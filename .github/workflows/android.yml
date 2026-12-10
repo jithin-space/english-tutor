@@ -25,6 +25,11 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
       - run: ./gradlew ktlintCheck detekt testDebugUnitTest assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: english-tutor-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          retention-days: 14
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
