@@ -17,8 +17,10 @@ services:
       # volume keeps the image's ownership (uid 1000), so no chown is needed.
       - tutor-data:/app/data
     ports:
-      # Localhost only. On a server, Caddy (below) is the only public entry point.
-      - "127.0.0.1:8000:8000"
+      # Localhost by default. On a server, Caddy (below) is the only public entry
+      # point. For a phone on your home Wi-Fi, set API_BIND to the laptop's LAN IP
+      # (see docs/deploy.md, "Run on your own computer").
+      - "${API_BIND:-127.0.0.1}:8000:8000"
     depends_on:
       - kokoro
     restart: unless-stopped
