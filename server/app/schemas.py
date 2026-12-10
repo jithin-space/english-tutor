@@ -1,8 +1,9 @@
 """Data shapes shared by the API, the tutor and the store."""
 
+import re
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 # A fixed list keeps the error log's counts meaningful across sessions.
 ErrorPatternName = Literal[
@@ -53,6 +54,41 @@ class SessionSummary(BaseModel):
     focus_next: list[str] = Field(description="One or two focus areas for next time")
 
 
+FactCategory = Literal[
+    "work", "goals", "people", "upcoming_events", "interests", "hard_situations", "life"
+]
+
+
+class FactUpdate(BaseModel):
+    """A change to the learner's profile, extracted from a session."""
+
+    action: Literal["add", "update", "remove"]
+    key: str = Field(
+        description="Short snake_case id. Reuse an existing key to update or remove a fact."
+    )
+    category: FactCategory
+    fact: str = Field(description="One short sentence in the third person")
+
+    @field_validator("key")
+    @classmethod
+    def _normalise_key(cls, value: str) -> str:
+        """Claude may return "Client-Call"; store it as "client_call"."""
+        key = re.sub(r"[^a-z0-9]+", "_", value.lower()).strip("_")[:64]
+        return key or "fact"
+
+
+class SessionReview(SessionSummary):
+    """What Claude returns at the end of a session: the summary plus profile changes."""
+
+    profile_updates: list[FactUpdate] = Field(
+        description="Durable facts learned or changed this session; empty if none"
+    )
+
+
+class Greeting(BaseModel):
+    text: str = Field(description="The tutor's spoken opening line")
+
+
 class Message(BaseModel):
     role: str  # "learner" or "tutor"
     text: str
@@ -76,3 +112,8 @@ class TurnOut(BaseModel):
 
 class SessionEndOut(SessionSummary):
     session_id: str
+    learner_words: int
+    tutor_words: int
+    learner_word_share: float = Field(
+        description="Share of all words spoken by the learner, 0 to 1 (higher is better)"
+    )

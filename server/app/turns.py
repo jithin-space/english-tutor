@@ -5,6 +5,7 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
+from .coaching import coaching_note, rate_turn
 from .schemas import Correction, Message
 from .store import Store
 from .stt import Transcriber
@@ -83,7 +84,11 @@ async def take_turn(
     """Asks the tutor first, and saves the exchange only once it has answered,
     so a failed turn can be retried without duplicating the learner's words."""
     history = store.history(session_id)
-    turn = await tutor.respond(conversation_for_tutor(history, transcript), store.learner_notes())
+    signals = rate_turn(transcript)
+    note = coaching_note([*store.learner_signals(session_id), signals], store.focus_patterns())
+    turn = await tutor.respond(
+        conversation_for_tutor(history, transcript), store.learner_notes(), note
+    )
     corrections = turn.corrections[:MAX_CORRECTIONS]
     tutor_turn_id = store.add_exchange(
         session_id,
@@ -91,5 +96,6 @@ async def take_turn(
         audio_path=str(audio_path) if audio_path else None,
         corrections=corrections,
         tutor_reply=turn.reply,
+        signals=signals,
     )
     return TurnResult(tutor_turn_id, transcript, turn.reply, corrections)

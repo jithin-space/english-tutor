@@ -89,6 +89,18 @@ def create_app(
             return None, None
         return speaker.audio_format, base64.b64encode(audio).decode()
 
+    async def opening_line(request: Request, store: Store) -> str:
+        """A personal greeting once the tutor knows the learner, else a friendly default."""
+        notes = store.learner_notes()
+        if not notes:
+            return GREETING
+        try:
+            greeting: str = await request.app.state.tutor.greet(notes)
+        except (TutorRefused, TutorUnavailable) as exc:
+            log.warning("Personal greeting failed, using the default: %s", exc)
+            return GREETING
+        return greeting.strip() or GREETING
+
     @app.get("/health")
     async def health() -> dict[str, str]:
         return {"status": "ok"}
@@ -97,11 +109,12 @@ def create_app(
     async def start_session(request: Request) -> SessionOut:
         store: Store = request.app.state.store
         session_id = store.create_session()
-        store.add_turn(session_id, "tutor", GREETING)
-        audio_format, audio_b64 = await speak(request, GREETING)
+        greeting = await opening_line(request, store)
+        store.add_turn(session_id, "tutor", greeting)
+        audio_format, audio_b64 = await speak(request, greeting)
         return SessionOut(
             session_id=session_id,
-            greeting=GREETING,
+            greeting=greeting,
             audio_format=audio_format,
             audio_base64=audio_b64,
         )
@@ -176,7 +189,9 @@ def create_app(
     ) -> SessionEndOut:
         store: Store = request.app.state.store
         try:
-            summary = await request.app.state.tutor.summarize(store.history(session_id))
+            review = await request.app.state.tutor.summarize(
+                store.history(session_id), store.known_facts_text()
+            )
         except TutorRefused as exc:
             raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Could not summarise") from exc
         except TutorUnavailable as exc:
@@ -184,8 +199,15 @@ def create_app(
             raise HTTPException(
                 status.HTTP_503_SERVICE_UNAVAILABLE, "The tutor is unavailable. Try again."
             ) from exc
-        store.end_session(session_id, summary)
-        return SessionEndOut(session_id=session_id, **summary.model_dump())
+        store.end_session(session_id, review)
+        learner_words, tutor_words = store.word_counts(session_id)
+        return SessionEndOut(
+            session_id=session_id,
+            learner_words=learner_words,
+            tutor_words=tutor_words,
+            learner_word_share=round(learner_words / max(learner_words + tutor_words, 1), 2),
+            **review.model_dump(exclude={"profile_updates"}),
+        )
 
     return app
 

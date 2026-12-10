@@ -25,9 +25,9 @@ Interactive docs are at `/docs` when `ENABLE_API_DOCS=true`.
 
 | Endpoint | What it does |
 |---|---|
-| `POST /sessions` | Starts a session; returns `session_id` and a spoken greeting |
+| `POST /sessions` | Starts a session; returns `session_id` and a spoken greeting (personal once the tutor knows the learner) |
 | `POST /sessions/{id}/turns` | Multipart: `audio` (WAV) or `text`. Returns `transcript`, `reply`, `corrections` (≤ 2) and `audio_base64` (MP3). Errors: 413 too long, 415 not WAV, 422 no speech, 502 tutor declined, 503 tutor or speech-to-text unavailable (safe to retry) |
-| `POST /sessions/{id}/end` | Ends the session; returns the summary, strengths, error patterns and next focus, and updates the error log |
+| `POST /sessions/{id}/end` | Ends the session; returns the summary, strengths, error patterns, next focus and the learner's share of words spoken; updates the error log and the learner profile |
 
 Try it without the app:
 
@@ -55,6 +55,7 @@ Tests use fake speech-to-text, tutor and voice, so they never call paid APIs.
 | `app/main.py` | HTTP routes and wiring |
 | `app/turns.py` | One learner turn: audio, transcription, tutor, saving |
 | `app/tutor.py` | Claude prompts and structured replies |
+| `app/coaching.py` | Turn rating and the per-turn coaching note |
 | `app/stt.py`, `app/tts.py` | faster-whisper and Kokoro adapters |
 | `app/db.py`, `app/store.py` | SQLAlchemy models and data access |
 | `migrations/` | Alembic migrations (run on start-up; `alembic upgrade head` by hand) |
