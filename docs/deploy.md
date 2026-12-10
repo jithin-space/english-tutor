@@ -42,18 +42,34 @@ RAM any English model fits; the trade-off is speed:
 Kokoro (the voice) needs about 1–2 GB more. Measure your own timings with
 `scripts/smoke.sh` and a real recording; numbers depend on the CPU.
 
-**3. Install and start:**
+**3. Get a Claude API key.** Sign in at <https://console.anthropic.com>, add
+credit under *Billing* (a few dollars is plenty for testing), then create a key
+under *API keys*. Paste it into `.env` yourself in the next step; never send it
+in a chat, issue or commit.
+
+**4. Install and start:**
 
 ```sh
 git clone https://github.com/jithin-space/english-tutor.git
 cd english-tutor/server
-cp .env.example .env     # set API_TOKEN (openssl rand -hex 32) and ANTHROPIC_API_KEY
+cp .env.example .env
+sed -i "s/^API_TOKEN=$/API_TOKEN=$(openssl rand -hex 32)/" .env
+nano .env                # paste ANTHROPIC_API_KEY; CLAUDE_MODEL=claude-sonnet-5-5 costs less while testing
 docker compose up -d --build
-API_TOKEN=... scripts/smoke.sh          # checks http://127.0.0.1:8000 end to end
+API_TOKEN=$(grep '^API_TOKEN=' .env | cut -d= -f2) scripts/smoke.sh   # checks http://127.0.0.1:8000
 ```
 
+The first build and start take a while: the voice image is large. The smoke
+test saves a short practice session, so the tutor may mention it in your first
+real greeting.
+
+The first spoken turn also downloads the Whisper model (about 0.5 GB for
+`small.en`) into the data volume, so it can take a minute or more. Later turns
+are much faster.
+
 Containers stop when the computer sleeps or shuts down; start them again with
-`docker compose up -d`. To reach the server from your phone, use Tailscale (Option A).
+`docker compose up -d`. To reach the server from your phone, use Tailscale (Option A), then
+[install the app](#install-the-app-on-the-phone).
 
 ### Option A: Tailscale (recommended)
 
@@ -62,21 +78,91 @@ devices (its clients are open source; Headscale is a self-hosted
 coordination server if you prefer). The phone works on any network, not
 only at home, and gets real HTTPS.
 
-1. Install Tailscale on the computer and on the phone, and sign in to both
-   with the same account.
-2. In the Tailscale admin console, turn on MagicDNS and HTTPS certificates
-   for your tailnet (once; `tailscale serve` prints a link to this page on
-   first use).
-3. On the computer, share the API over HTTPS inside your tailnet only:
+1. Install Tailscale on the computer and sign in. Install the Tailscale app on
+   the phone and sign in with the same account.
    ```sh
-   sudo tailscale serve --bg 8000
-   tailscale serve status     # shows https://<computer-name>.<tailnet>.ts.net
+   curl -fsSL https://tailscale.com/install.sh | sh
+   sudo tailscale up --operator=$USER    # see below if you also use another VPN
+   tailscale status                      # lists the computer and the phone
+   ```
+   `--operator=$USER` lets you run `tailscale serve` later without `sudo`.
+2. Share the API over HTTPS inside your tailnet only:
+   ```sh
+   tailscale serve --bg 8000
+   ```
+   The first time, it prints a link to enable Serve for your tailnet. Open it,
+   **untick "Tailscale Funnel"** (Funnel would publish the tutor to the whole
+   internet), and enable HTTPS. Then run the command again. Device names
+   appear in the public certificate log, so pick a name you don't mind.
+3. Check it:
+   ```sh
+   tailscale serve status     # https://<computer-name>.<tailnet>.ts.net (tailnet only)
+   tailscale funnel status    # must not say "Funnel on"
    ```
 4. In the app's settings use that `https://…ts.net` address and your
    `API_TOKEN`.
 
 The API is still bound to `127.0.0.1`; only devices in your tailnet can reach
-it. Stop sharing with `sudo tailscale serve --https=443 off`.
+it. Stop sharing with `tailscale serve --https=443 off`.
+
+#### If you already use another WireGuard VPN (NetBird, a company VPN)
+
+NetBird and Tailscale both take addresses from `100.64.0.0/10`. They can run
+side by side, but two Tailscale defaults can break the other VPN:
+
+- Its firewall rules drop traffic from `100.64.0.0/10` that does not arrive
+  through Tailscale, which cuts off the other VPN's peers.
+- It takes over `/etc/resolv.conf`, which replaces the company DNS.
+
+First see which range the other VPN uses (NetBird's interface is `wt0`):
+
+```sh
+ip -brief addr | grep -E 'wt0|wg|tailscale'
+ip route | grep '^100\.'
+```
+
+Then start Tailscale without those two features (or apply them later with
+`sudo tailscale set ...` and the same flags):
+
+```sh
+sudo tailscale up --operator=$USER --netfilter-mode=off --accept-dns=false
+```
+
+This is safe here because the API listens on `127.0.0.1` only. Check that the
+other VPN still works (`netbird status`, and open a company site). If a phone or
+computer gets a Tailscale address inside the other VPN's range, change it under
+*Machines* in the Tailscale admin console. `sudo tailscale down` undoes
+everything at once.
+
+With `--accept-dns=false` the computer itself cannot resolve `*.ts.net` names
+(the phone still can). To test from the computer, pass the Tailscale address:
+
+```sh
+curl --resolve <computer-name>.<tailnet>.ts.net:443:$(tailscale ip -4) \
+  https://<computer-name>.<tailnet>.ts.net/health
+```
+
+### Install the app on the phone
+
+1. Get the APK: a tagged release from the repository's *Releases* page, or the
+   `english-tutor-debug-apk` artifact of the latest *Android* workflow run on
+   `main` (`gh run download <run-id> -n english-tutor-debug-apk`).
+2. Copy it to the phone. One way is to share it over the tailnet for a few
+   minutes (port proxies need no `sudo` once you are the operator):
+   ```sh
+   mkdir -p /tmp/tutor-share && cp app-debug.apk /tmp/tutor-share/english-tutor.apk
+   python3 -m http.server 8090 --bind 127.0.0.1 --directory /tmp/tutor-share &
+   tailscale serve --bg --https=8443 8090
+   # on the phone: https://<computer-name>.<tailnet>.ts.net:8443/english-tutor.apk
+   tailscale serve --https=8443 off && kill %1 && rm -r /tmp/tutor-share   # afterwards
+   ```
+   Put only the files you mean to share in that folder.
+3. Open the APK on the phone and allow "Install unknown apps" for the browser
+   when Android asks.
+4. In the app's settings enter the `https://…ts.net` address and the
+   `API_TOKEN` from `.env`. Keep the Tailscale app connected on the phone.
+5. Start a session, hold the button to talk, and end the session to see the
+   summary.
 
 ### Option B: home Wi-Fi only (not supported by the app)
 
@@ -221,3 +307,8 @@ The same steps work for a new `ANTHROPIC_API_KEY`.
 | Replies have no audio | `docker compose logs kokoro` |
 | No HTTPS certificate | DNS points at the VPS; ports 80/443 open; `docker compose logs caddy` |
 | Slow turns | Try `WHISPER_MODEL=base.en`, or a GPU host with `WHISPER_DEVICE=cuda` |
+| Every spoken turn returns 503; the log shows `unexpected keyword argument 'metadata_errors'` | PyAV 19 is installed; pull the latest code and `docker compose up -d --build` (the `stt` extra caps it) |
+| App: "Could not reach the server" on the first spoken turn | The Whisper model is still downloading or loading; wait a minute and tap Retry; check `docker compose logs api` |
+| App: "server unavailable" | `docker compose ps`, then `docker compose logs api` for the error |
+| Phone cannot reach the `ts.net` address | Tailscale connected on the phone; `tailscale serve status` on the computer; containers running |
+| Company VPN or DNS stops working after installing Tailscale | `sudo tailscale set --netfilter-mode=off --accept-dns=false`; see [the VPN section](#if-you-already-use-another-wireguard-vpn-netbird-a-company-vpn) |
