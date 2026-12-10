@@ -29,7 +29,7 @@ See [docs/architecture.md](docs/architecture.md) for details and the roadmap.
 |---|---|
 | `server/` | FastAPI backend, run with Docker Compose on your own server |
 | `android/` | Native Android client in Kotlin |
-| `docs/` | Architecture notes and design decisions |
+| `docs/` | Architecture notes; decision records in `docs/adr/` |
 
 ## Principles
 
@@ -40,4 +40,5 @@ See [docs/architecture.md](docs/architecture.md) for details and the roadmap.
 
 ## Contributing
 
-Issues and ideas go in GitHub Issues. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Issues and ideas go in GitHub Issues. See [CONTRIBUTING.md](CONTRIBUTING.md)
+for workflow and coding conventions, and [CLAUDE.md](CLAUDE.md) for a short version.
