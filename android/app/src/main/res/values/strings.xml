@@ -45,11 +45,11 @@
     <string name="error_not_configured">Add the server URL and token in settings first.</string>
     <string name="error_unauthorized">The server did not accept the API token. Check it in settings.</string>
     <string name="error_timeout">The server took too long to answer.</string>
-    <string name="error_network">Could not reach the server. Check your connection.</string>
+    <string name="error_network">Could not reach the server. Check that your phone is online, that Tailscale is connected on the phone, and that the server is running on its computer.</string>
     <string name="error_session_gone">This session is no longer open on the server. Start a new one.</string>
     <string name="error_too_long">That recording was too long. Try a shorter turn.</string>
     <string name="error_invalid_audio">The server could not read the recording. Please try again.</string>
     <string name="error_no_speech">The tutor did not hear any speech. Hold the button and try again.</string>
-    <string name="error_unavailable">The tutor is busy or unavailable right now.</string>
+    <string name="error_unavailable">The server is up, but speech-to-text or the tutor is down right now. Tap Retry in a moment. If it keeps happening, check the server logs.</string>
     <string name="error_server">The server had a problem (error %1$d).</string>
 </resources>
