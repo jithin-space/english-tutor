@@ -2,6 +2,7 @@
 name = "english-tutor-server"
 version = "0.1.0"
 description = "Self-hosted backend for the English Tutor app"
+license = "AGPL-3.0-or-later"
 requires-python = ">=3.12"
 dependencies = [
     "anthropic>=2.19,<3",
@@ -20,7 +21,7 @@ stt = ["faster-whisper>=1.2,<2"]
 dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11"]
 
 [build-system]
-requires = ["setuptools>=69"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
