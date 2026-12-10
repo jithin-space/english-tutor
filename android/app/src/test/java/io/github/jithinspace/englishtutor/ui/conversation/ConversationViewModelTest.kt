@@ -1,0 +1,239 @@
+package io.github.jithinspace.englishtutor.ui.conversation
+
+import io.github.jithinspace.englishtutor.data.Correction
+import io.github.jithinspace.englishtutor.data.Outcome
+import io.github.jithinspace.englishtutor.data.ReplyAudio
+import io.github.jithinspace.englishtutor.data.SessionStart
+import io.github.jithinspace.englishtutor.data.SessionSummary
+import io.github.jithinspace.englishtutor.data.TurnResult
+import io.github.jithinspace.englishtutor.data.TutorError
+import io.github.jithinspace.englishtutor.testing.FakePlayer
+import io.github.jithinspace.englishtutor.testing.FakeRecorder
+import io.github.jithinspace.englishtutor.testing.FakeSettingsRepository
+import io.github.jithinspace.englishtutor.testing.FakeTutorRepository
+import io.github.jithinspace.englishtutor.testing.MainDispatcherRule
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class ConversationViewModelTest {
+    @get:Rule
+    val mainDispatcher = MainDispatcherRule()
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val repository = FakeTutorRepository()
+    private val player = FakePlayer()
+    private lateinit var recorder: FakeRecorder
+    private lateinit var viewModel: ConversationViewModel
+
+    private val greetingAudio = ReplyAudio(byteArrayOf(1), "mp3")
+    private val replyAudio = ReplyAudio(byteArrayOf(2), "mp3")
+    private val turn =
+        TurnResult(
+            transcript = "I goed to office",
+            reply = "Which office?",
+            corrections = listOf(Correction("goed", "went", "Irregular past tense.")),
+            audio = replyAudio,
+        )
+    private val summary = SessionSummary("Good session.", listOf("Fluent"), emptyList(), listOf("Articles"))
+
+    @Before
+    fun setUp() {
+        recorder = FakeRecorder(folder.root)
+        viewModel =
+            ConversationViewModel(
+                repository,
+                recorder,
+                player,
+                FakeSettingsRepository("https://tutor.example.org/", "test-token"),
+            )
+    }
+
+    private fun startActiveSession() {
+        repository.startResults += Outcome.Success(SessionStart("s1", "Hi there!", greetingAudio))
+        viewModel.startSession()
+    }
+
+    private fun speak() {
+        viewModel.onTalkPressed()
+        viewModel.onTalkReleased()
+    }
+
+    @Test
+    fun `starting a session shows and plays the greeting`() {
+        startActiveSession()
+
+        val state = viewModel.state.value
+        assertEquals(Phase.Active, state.phase)
+        assertEquals(listOf("Hi there!"), state.messages.map { (it as ChatMessage.Tutor).text })
+        assertEquals(listOf(greetingAudio), player.played)
+        assertTrue(state.isConfigured)
+    }
+
+    @Test
+    fun `a failed start can be retried`() {
+        repository.startResults += Outcome.Failure(TutorError.Network)
+        viewModel.startSession()
+
+        assertEquals(Phase.Idle, viewModel.state.value.phase)
+        assertEquals(TutorError.Network, viewModel.state.value.error)
+        assertEquals(RetryAction.StartSession, viewModel.state.value.retryAction)
+
+        repository.startResults += Outcome.Success(SessionStart("s1", "Hi there!", null))
+        viewModel.retry()
+
+        assertEquals(Phase.Active, viewModel.state.value.phase)
+        assertNull(viewModel.state.value.error)
+    }
+
+    @Test
+    fun `holding and releasing the talk button sends the turn and shows corrections`() {
+        startActiveSession()
+        repository.turnResults += Outcome.Success(turn)
+
+        viewModel.onTalkPressed()
+        assertTrue(viewModel.state.value.isRecording)
+        viewModel.onTalkReleased()
+
+        val state = viewModel.state.value
+        assertFalse(state.isRecording)
+        assertFalse(state.isSending)
+        val learner = state.messages[1] as ChatMessage.Learner
+        assertEquals("I goed to office", learner.transcript)
+        assertEquals(turn.corrections, learner.corrections)
+        assertEquals("Which office?", (state.messages[2] as ChatMessage.Tutor).text)
+        assertEquals(listOf(greetingAudio, replyAudio), player.played)
+        assertFalse("the sent recording is deleted", repository.sentFiles.single().exists())
+    }
+
+    @Test
+    fun `a failed turn keeps the recording so retry sends the same audio`() {
+        startActiveSession()
+        repository.turnResults += Outcome.Failure(TutorError.Unavailable("Speech-to-text is down"))
+        speak()
+
+        val state = viewModel.state.value
+        assertEquals(Phase.Active, state.phase)
+        assertEquals(RetryAction.SendTurn, state.retryAction)
+        val firstAttempt = repository.sentFiles.single()
+        assertTrue(firstAttempt.exists())
+
+        repository.turnResults += Outcome.Success(turn)
+        viewModel.retry()
+
+        assertSame(firstAttempt, repository.sentFiles[1])
+        assertEquals(3, viewModel.state.value.messages.size)
+        assertNull(viewModel.state.value.error)
+    }
+
+    @Test
+    fun `no speech is reported without a retry`() {
+        startActiveSession()
+        repository.turnResults += Outcome.Failure(TutorError.NoSpeech("No speech heard"))
+        speak()
+
+        val state = viewModel.state.value
+        assertEquals(TutorError.NoSpeech("No speech heard"), state.error)
+        assertNull(state.retryAction)
+        assertTrue(state.canTalk)
+        assertFalse(repository.sentFiles.single().exists())
+    }
+
+    @Test
+    fun `a very short press is not sent`() {
+        startActiveSession()
+        recorder.nextDurationMillis = 100
+
+        speak()
+
+        assertEquals(Notice.TooShort, viewModel.state.value.notice)
+        assertTrue(repository.sentFiles.isEmpty())
+        assertTrue(viewModel.state.value.canTalk)
+    }
+
+    @Test
+    fun `an unavailable microphone shows a notice`() {
+        startActiveSession()
+        recorder.available = false
+
+        viewModel.onTalkPressed()
+
+        assertFalse(viewModel.state.value.isRecording)
+        assertEquals(Notice.MicUnavailable, viewModel.state.value.notice)
+    }
+
+    @Test
+    fun `denying the microphone permission shows a notice`() {
+        viewModel.onMicPermissionResult(granted = false)
+        assertEquals(Notice.MicPermissionDenied, viewModel.state.value.notice)
+
+        viewModel.onMicPermissionResult(granted = true)
+        assertNull(viewModel.state.value.notice)
+    }
+
+    @Test
+    fun `talking is ignored before a session starts`() {
+        viewModel.onTalkPressed()
+
+        assertFalse(recorder.isRecording)
+        assertFalse(viewModel.state.value.isRecording)
+    }
+
+    @Test
+    fun `ending the session shows the summary`() {
+        startActiveSession()
+        repository.endResults += Outcome.Success(summary)
+
+        viewModel.endSession()
+
+        assertEquals(Phase.Ended, viewModel.state.value.phase)
+        assertEquals(summary, viewModel.state.value.summary)
+    }
+
+    @Test
+    fun `a failed end keeps the session open and can be retried`() {
+        startActiveSession()
+        repository.endResults += Outcome.Failure(TutorError.Timeout)
+        viewModel.endSession()
+
+        assertEquals(Phase.Active, viewModel.state.value.phase)
+        assertEquals(RetryAction.EndSession, viewModel.state.value.retryAction)
+
+        repository.endResults += Outcome.Success(summary)
+        viewModel.retry()
+
+        assertEquals(Phase.Ended, viewModel.state.value.phase)
+    }
+
+    @Test
+    fun `a session that is gone on the server goes back to the start`() {
+        startActiveSession()
+        repository.turnResults += Outcome.Failure(TutorError.SessionGone)
+        speak()
+
+        assertEquals(Phase.Idle, viewModel.state.value.phase)
+        assertNull(viewModel.state.value.retryAction)
+    }
+
+    @Test
+    fun `replay plays the tutor's audio again`() {
+        startActiveSession()
+        val greetingId =
+            viewModel.state.value.messages
+                .first()
+                .id
+
+        viewModel.replay(greetingId)
+
+        assertEquals(listOf(greetingAudio, greetingAudio), player.played)
+        assertNull(viewModel.state.value.playingMessageId)
+    }
+}

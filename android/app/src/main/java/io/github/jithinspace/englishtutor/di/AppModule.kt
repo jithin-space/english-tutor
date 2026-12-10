@@ -1,0 +1,80 @@
+package io.github.jithinspace.englishtutor.di
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.preferencesDataStoreFile
+import dagger.Binds
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import io.github.jithinspace.englishtutor.audio.AudioRecordRecorder
+import io.github.jithinspace.englishtutor.audio.MediaPlayerPlayer
+import io.github.jithinspace.englishtutor.audio.Player
+import io.github.jithinspace.englishtutor.audio.Recorder
+import io.github.jithinspace.englishtutor.data.DefaultTutorRepository
+import io.github.jithinspace.englishtutor.data.TutorRepository
+import io.github.jithinspace.englishtutor.data.api.RetrofitTutorApiFactory
+import io.github.jithinspace.englishtutor.data.api.TutorApiFactory
+import io.github.jithinspace.englishtutor.data.settings.DataStoreSettingsRepository
+import io.github.jithinspace.englishtutor.data.settings.KeystoreTokenCipher
+import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
+import io.github.jithinspace.englishtutor.data.settings.TokenCipher
+import kotlinx.serialization.json.Json
+import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
+import javax.inject.Singleton
+
+private const val CONNECT_TIMEOUT_SECONDS = 15L
+private const val WRITE_TIMEOUT_SECONDS = 60L
+private const val READ_TIMEOUT_SECONDS = 120L
+
+@Module
+@InstallIn(SingletonComponent::class)
+object AppModule {
+    @Provides
+    @Singleton
+    fun json(): Json = Json { ignoreUnknownKeys = true }
+
+    /** A turn runs speech-to-text, Claude and text-to-speech, so reads can take a while. */
+    @Provides
+    @Singleton
+    fun okHttpClient(): OkHttpClient =
+        OkHttpClient
+            .Builder()
+            .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .writeTimeout(WRITE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .readTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .build()
+
+    @Provides
+    @Singleton
+    fun settingsDataStore(
+        @ApplicationContext context: Context,
+    ): DataStore<Preferences> = PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("settings") }
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class BindingsModule {
+    @Binds
+    abstract fun tutorRepository(impl: DefaultTutorRepository): TutorRepository
+
+    @Binds
+    abstract fun settingsRepository(impl: DataStoreSettingsRepository): SettingsRepository
+
+    @Binds
+    abstract fun tokenCipher(impl: KeystoreTokenCipher): TokenCipher
+
+    @Binds
+    abstract fun tutorApiFactory(impl: RetrofitTutorApiFactory): TutorApiFactory
+
+    @Binds
+    abstract fun recorder(impl: AudioRecordRecorder): Recorder
+
+    @Binds
+    abstract fun player(impl: MediaPlayerPlayer): Player
+}

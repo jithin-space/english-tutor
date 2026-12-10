@@ -1,0 +1,192 @@
+package io.github.jithinspace.englishtutor.data
+
+import io.github.jithinspace.englishtutor.data.api.RetrofitTutorApiFactory
+import io.github.jithinspace.englishtutor.testing.FakeSettingsRepository
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.util.Base64
+import java.util.concurrent.TimeUnit
+
+class DefaultTutorRepositoryTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val server = MockWebServer()
+    private lateinit var repository: DefaultTutorRepository
+
+    @Before
+    fun setUp() {
+        server.start()
+        val client = OkHttpClient.Builder().readTimeout(1, TimeUnit.SECONDS).build()
+        val settings = FakeSettingsRepository(url = server.url("/api/").toString(), token = "test-token")
+        repository =
+            DefaultTutorRepository(settings, RetrofitTutorApiFactory(client, Json { ignoreUnknownKeys = true }))
+    }
+
+    @After
+    fun tearDown() {
+        server.shutdown()
+    }
+
+    @Test
+    fun `starts a session with the bearer token and decodes the greeting audio`() =
+        runTest {
+            val audio = byteArrayOf(1, 2, 3)
+            server.enqueue(
+                json(
+                    """{"session_id":"abc","greeting":"Hi!","audio_format":"mp3",
+                    |"audio_base64":"${Base64.getEncoder().encodeToString(audio)}"}
+                    """.trimMargin(),
+                ),
+            )
+
+            val result = repository.startSession() as Outcome.Success
+
+            assertEquals("abc", result.value.sessionId)
+            assertEquals("Hi!", result.value.greeting)
+            assertArrayEquals(audio, result.value.audio?.bytes)
+            assertEquals("mp3", result.value.audio?.format)
+            val request = server.takeRequest()
+            assertEquals("POST", request.method)
+            assertEquals("/api/sessions", request.path)
+            assertEquals("Bearer test-token", request.getHeader("Authorization"))
+        }
+
+    @Test
+    fun `sends the recording as a multipart audio field and maps corrections`() =
+        runTest {
+            server.enqueue(
+                json(
+                    """{"turn_id":1,"transcript":"I goed home","reply":"Nice!","audio_format":null,
+                    |"audio_base64":null,"corrections":[{"original":"goed","corrected":"went",
+                    |"explanation":"Irregular past tense.","pattern":"past_tense"}]}
+                    """.trimMargin(),
+                ),
+            )
+            val wav = folder.newFile("turn.wav").apply { writeBytes("RIFF-test".toByteArray()) }
+
+            val result = repository.sendTurn("abc", wav) as Outcome.Success
+
+            assertEquals("I goed home", result.value.transcript)
+            assertEquals(listOf(Correction("goed", "went", "Irregular past tense.")), result.value.corrections)
+            assertNull(result.value.audio)
+            val request = server.takeRequest()
+            assertEquals("/api/sessions/abc/turns", request.path)
+            val body = request.body.readUtf8()
+            assertTrue(body.contains("name=\"audio\"; filename=\"turn.wav\""))
+            assertTrue(body.contains("Content-Type: audio/wav"))
+            assertTrue(body.contains("RIFF-test"))
+        }
+
+    @Test
+    fun `ends a session and maps the summary`() =
+        runTest {
+            server.enqueue(
+                json(
+                    """{"session_id":"abc","summary":"Good work.","strengths":["Fluent"],
+                    |"errors":[{"pattern":"articles","example":"I went to office","fix":"to the office"}],
+                    |"focus_next":["Articles"]}
+                    """.trimMargin(),
+                ),
+            )
+
+            val result = repository.endSession("abc") as Outcome.Success
+
+            assertEquals(
+                SessionSummary(
+                    summary = "Good work.",
+                    strengths = listOf("Fluent"),
+                    errors = listOf(ErrorNote("articles", "I went to office", "to the office")),
+                    focusNext = listOf("Articles"),
+                ),
+                result.value,
+            )
+            assertEquals("/api/sessions/abc/end", server.takeRequest().path)
+        }
+
+    @Test
+    fun `maps HTTP errors to tutor errors`() =
+        runTest {
+            val cases =
+                listOf(
+                    401 to TutorError.Unauthorized,
+                    404 to TutorError.SessionGone,
+                    409 to TutorError.SessionGone,
+                    413 to TutorError.RecordingTooLong,
+                    415 to TutorError.InvalidAudio,
+                    422 to TutorError.NoSpeech("No speech heard"),
+                    503 to TutorError.Unavailable("No speech heard"),
+                    500 to TutorError.Server(500, "No speech heard"),
+                )
+            for ((code, expected) in cases) {
+                server.enqueue(json("""{"detail":"No speech heard"}""", code))
+                assertEquals("HTTP $code", Outcome.Failure(expected), repository.startSession())
+            }
+        }
+
+    @Test
+    fun `ignores FastAPI validation details that are not text`() =
+        runTest {
+            server.enqueue(json("""{"detail":[{"loc":["body"],"msg":"field required"}]}""", 422))
+
+            assertEquals(Outcome.Failure(TutorError.NoSpeech(null)), repository.startSession())
+        }
+
+    @Test
+    fun `reports a timeout when the server does not answer`() =
+        runTest {
+            server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+
+            assertEquals(Outcome.Failure(TutorError.Timeout), repository.startSession())
+        }
+
+    @Test
+    fun `reports a network error when the connection drops`() =
+        runTest {
+            server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
+
+            assertEquals(Outcome.Failure(TutorError.Network), repository.startSession())
+        }
+
+    @Test
+    fun `reports an unreadable response as a server error`() =
+        runTest {
+            server.enqueue(json("""{"unexpected":true}"""))
+
+            assertEquals(Outcome.Failure(TutorError.Server(0, null)), repository.startSession())
+        }
+
+    @Test
+    fun `asks for settings before calling the server`() =
+        runTest {
+            val unconfigured =
+                DefaultTutorRepository(
+                    FakeSettingsRepository(),
+                    RetrofitTutorApiFactory(OkHttpClient(), Json),
+                )
+
+            assertEquals(Outcome.Failure(TutorError.NotConfigured), unconfigured.startSession())
+            assertEquals(0, server.requestCount)
+        }
+
+    private fun json(
+        body: String,
+        code: Int = 200,
+    ) = MockResponse()
+        .setResponseCode(code)
+        .setHeader("Content-Type", "application/json")
+        .setBody(body)
+}
