@@ -154,11 +154,13 @@ curl --resolve <computer-name>.<tailnet>.ts.net:443:$(tailscale ip -4) \
    python3 -m http.server 8090 --bind 127.0.0.1 --directory /tmp/tutor-share &
    tailscale serve --bg --https=8443 8090
    # on the phone: https://<computer-name>.<tailnet>.ts.net:8443/english-tutor.apk
-   tailscale serve --https=8443 off && kill %1 && rm -r /tmp/tutor-share   # afterwards
+   tailscale serve --https=8443 off && pkill -f "http.server 8090" && rm -r /tmp/tutor-share   # afterwards
    ```
    Put only the files you mean to share in that folder.
 3. Open the APK on the phone and allow "Install unknown apps" for the browser
    when Android asks.
+   Each CI debug APK is signed with a different key, so to update you must
+   uninstall the old app first, which clears the server address and token.
 4. In the app's settings enter the `https://…ts.net` address and the
    `API_TOKEN` from `.env`. Keep the Tailscale app connected on the phone.
 5. Start a session, hold the button to talk, and end the session to see the
@@ -308,7 +310,7 @@ The same steps work for a new `ANTHROPIC_API_KEY`.
 | No HTTPS certificate | DNS points at the VPS; ports 80/443 open; `docker compose logs caddy` |
 | Slow turns | Try `WHISPER_MODEL=base.en`, or a GPU host with `WHISPER_DEVICE=cuda` |
 | Every spoken turn returns 503; the log shows `unexpected keyword argument 'metadata_errors'` | PyAV 19 is installed; pull the latest code and `docker compose up -d --build` (the `stt` extra caps it) |
-| App: "Could not reach the server" on the first spoken turn | The Whisper model is still downloading or loading; wait a minute and tap Retry; check `docker compose logs api` |
+| App: "Could not reach the server" or "The server took too long to answer" on the first spoken turn | The Whisper model is still downloading or loading; wait a minute and tap Retry; check `docker compose logs api` |
 | App: "server unavailable" | `docker compose ps`, then `docker compose logs api` for the error |
 | Phone cannot reach the `ts.net` address | Tailscale connected on the phone; `tailscale serve status` on the computer; containers running |
 | Company VPN or DNS stops working after installing Tailscale | `sudo tailscale set --netfilter-mode=off --accept-dns=false`; see [the VPN section](#if-you-already-use-another-wireguard-vpn-netbird-a-company-vpn) |
