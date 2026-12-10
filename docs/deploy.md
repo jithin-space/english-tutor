@@ -1,9 +1,102 @@
 # Deploying the server
 
-How to run the English Tutor server on a Linux VPS with Docker Compose and HTTPS.
-All commands run on the VPS unless noted.
+Two ways to run the English Tutor server:
 
-## What you need
+- **[Run on your own computer](#run-on-your-own-computer)**: no VPS or domain
+  needed. Best for development and first phone tests.
+- **[Run on a VPS](#run-on-a-vps)**: always on, with HTTPS on your own domain.
+
+## Run on your own computer
+
+Works on any Linux, macOS or Windows (WSL 2) machine with Docker, about 4 GB of
+free RAM and 10 GB of disk. The steps below are for **Debian** (12 or later).
+
+**1. Install Docker Engine from Docker's Debian repository** (once):
+
+```sh
+sudo apt-get update
+sudo apt-get install -y ca-certificates curl jq
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] \
+  https://download.docker.com/linux/debian $(. /etc/os-release && echo "$VERSION_CODENAME") stable" \
+  | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+sudo apt-get update
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo usermod -aG docker "$USER"     # then log out and back in
+docker run --rm hello-world         # check
+```
+
+(Debian's own `docker.io` package works too, but its Compose v2 plugin may be
+missing or older.)
+
+**2. Choose the Whisper model.** Speech-to-text runs on the CPU. With 16 GB of
+RAM any English model fits; the trade-off is speed:
+
+| `WHISPER_MODEL` | RAM (int8) | Speed on a laptop CPU | Use when |
+|---|---|---|---|
+| `base.en` | ~0.5 GB | fastest | testing the loop |
+| `small.en` (default) | ~1 GB | ~1–3 s per short turn | daily practice |
+| `medium.en` | ~2.5 GB | about 2–3× slower than small | accuracy matters more than speed |
+
+Kokoro (the voice) needs about 1–2 GB more. Measure your own timings with
+`scripts/smoke.sh` and a real recording; numbers depend on the CPU.
+
+**3. Install and start:**
+
+```sh
+git clone https://github.com/jithin-space/english-tutor.git
+cd english-tutor/server
+cp .env.example .env     # set API_TOKEN (openssl rand -hex 32) and ANTHROPIC_API_KEY
+docker compose up -d --build
+API_TOKEN=... scripts/smoke.sh          # checks http://127.0.0.1:8000 end to end
+```
+
+Containers stop when the computer sleeps or shuts down; start them again with
+`docker compose up -d`. To reach the server from your phone, pick one option.
+
+### Option A: Tailscale (recommended)
+
+[Tailscale](https://tailscale.com) is a free private network between your
+devices (its clients are open source; Headscale is a self-hosted
+coordination server if you prefer). The phone works on any network, not
+only at home, and gets real HTTPS.
+
+1. Install Tailscale on the computer and on the phone, and sign in to both
+   with the same account.
+2. In the Tailscale admin console, turn on MagicDNS and HTTPS certificates
+   for your tailnet (once; `tailscale serve` prints a link to this page on
+   first use).
+3. On the computer, share the API over HTTPS inside your tailnet only:
+   ```sh
+   sudo tailscale serve --bg 8000
+   tailscale serve status     # shows https://<computer-name>.<tailnet>.ts.net
+   ```
+4. In the app's settings use that `https://…ts.net` address and your
+   `API_TOKEN`.
+
+The API is still bound to `127.0.0.1`; only devices in your tailnet can reach
+it. Stop sharing with `sudo tailscale serve --https=443 off`.
+
+### Option B: home Wi-Fi only
+
+1. Find the computer's LAN IP (`ip -4 addr` on Linux, `ipconfig getifaddr en0`
+   on macOS), for example `192.168.1.20`.
+2. In `.env`, set `API_BIND=192.168.1.20`, then `docker compose up -d`.
+3. Docker bypasses ufw for published ports, so port 8000 is now open to
+   every device on this network, whatever your firewall rules say. That is
+   why this option is only for a trusted home Wi-Fi.
+4. In the app use `http://192.168.1.20:8000` and your `API_TOKEN`.
+
+This is plain HTTP: anyone on the same Wi-Fi could read the traffic, so use it
+only on a network you trust, and prefer Tailscale. The Android app must allow
+cleartext traffic for this address (a debug-build setting).
+
+## Run on a VPS
+
+All commands in this section run on the VPS unless noted.
+
+### What you need
 
 - A VPS with Debian 12 / Ubuntu 24.04 (or similar), **4 GB RAM or more**
   (faster-whisper `small.en` plus Kokoro on CPU), about 10 GB free disk.
@@ -11,10 +104,12 @@ All commands run on the VPS unless noted.
   record pointing at the VPS.
 - A Claude API key from <https://console.anthropic.com>.
 
-## 1. Prepare the server (once)
+### 1. Prepare the server (once)
 
 ```sh
-# Docker Engine and the Compose plugin (official convenience script)
+# Docker Engine and the Compose plugin. The convenience script is quickest;
+# for a production server you may prefer Docker's apt repository:
+# https://docs.docker.com/engine/install/debian/ (or .../ubuntu/)
 curl -fsSL https://get.docker.com | sh
 sudo usermod -aG docker "$USER"        # log out and back in afterwards
 sudo systemctl enable --now docker     # containers come back after a reboot
@@ -29,7 +124,12 @@ sudo ufw enable
 The API container listens on `127.0.0.1:8000` only; Caddy is the single
 public entry point.
 
-## 2. Install the app
+Note: Docker writes its own iptables rules, so a port published as
+`"8000:8000"` would be reachable from the internet **even if ufw blocks it**.
+That is why the API is published as `127.0.0.1:8000:8000`; keep it that way
+and only publish 80/443 (Caddy) publicly.
+
+### 2. Install the app
 
 ```sh
 git clone https://github.com/jithin-space/english-tutor.git
@@ -49,7 +149,7 @@ Edit `.env`:
 
 Never commit `.env` or paste its values into chat or issues.
 
-## 3. Start
+### 3. Start
 
 ```sh
 docker compose --profile https up -d --build
@@ -61,7 +161,7 @@ Caddy gets the HTTPS certificate on first start; this needs ports 80 and 443
 reachable and DNS already pointing at the VPS. The first turn is slow while
 the Whisper model downloads into the data volume.
 
-## 4. Check it end to end
+### 4. Check it end to end
 
 ```sh
 export API_TOKEN=...                   # the value from .env
@@ -72,7 +172,7 @@ scripts/smoke.sh https://tutor.example.org turn.wav   # spoken turn (16 kHz mono
 The script prints the HTTP status and time of each step: record the turn
 latency on the deployment issue.
 
-## Update to the latest version
+### Update to the latest version
 
 ```sh
 cd english-tutor && git pull
@@ -81,28 +181,29 @@ cd server && docker compose --profile https up -d --build
 
 Database migrations run automatically when the API starts.
 
-## Back up and restore data
+### Back up and restore data
 
-All learner data (SQLite database, recordings, Whisper models) is in the
+These work the same on your own computer. All learner data (SQLite
+database, recordings, Whisper models) is in the
 `tutor-data` volume.
 
 ```sh
-# Back up (from english-tutor/server). The volume is named <project>_tutor-data.
+# Back up (from english-tutor/server). The volume is english-tutor_tutor-data.
 docker compose stop api
-docker run --rm -v server_tutor-data:/data -v "$PWD":/backup alpine \
+docker run --rm -v english-tutor_tutor-data:/data -v "$PWD":/backup alpine \
   tar czf /backup/tutor-data-$(date +%F).tar.gz -C /data --exclude=./models .
 docker compose start api
 
 # Restore
 docker compose stop api
-docker run --rm -v server_tutor-data:/data -v "$PWD":/backup alpine \
+docker run --rm -v english-tutor_tutor-data:/data -v "$PWD":/backup alpine \
   sh -c 'rm -rf /data/* && tar xzf /backup/tutor-data-YYYY-MM-DD.tar.gz -C /data && chown -R 1000:1000 /data'
 docker compose start api
 ```
 
-Check the exact volume name with `docker volume ls`. Copy backups off the VPS.
+Copy backups off the VPS (for example with `scp` or `rsync`).
 
-## Rotate the API token
+### Rotate the API token
 
 1. Generate a new one: `openssl rand -hex 32`.
 2. Put it in `.env` as `API_TOKEN`.

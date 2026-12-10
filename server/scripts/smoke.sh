@@ -12,18 +12,25 @@ WAV_FILE="${2:-}"
 : "${API_TOKEN:?Set API_TOKEN}"
 command -v jq >/dev/null || { echo "Please install jq"; exit 1; }
 
-auth=(-H "Authorization: Bearer ${API_TOKEN}")
+# The token is passed through a file descriptor so it never shows up in `ps`.
 call() {  # call <label> <curl args...>; prints the body, logs status and time
   local label="$1"; shift
   local out status seconds
   out=$(mktemp)
-  read -r status seconds < <(curl -sS -o "$out" -w '%{http_code} %{time_total}\n' "${auth[@]}" "$@")
+  read -r status seconds < <(
+    curl -sS -o "$out" -w '%{http_code} %{time_total}\n' \
+      -H @<(printf 'Authorization: Bearer %s\n' "$API_TOKEN") "$@"
+  )
   printf '%-8s HTTP %s in %ss\n' "$label" "$status" "$seconds" >&2
   [[ "$status" == 2* ]] || { cat "$out" >&2; rm -f "$out"; exit 1; }
   cat "$out"; rm -f "$out"
 }
 
-curl -fsS "$BASE_URL/health" >/dev/null && echo "health   ok" >&2
+if ! curl -fsS "$BASE_URL/health" >/dev/null; then
+  echo "health   FAILED: is the server running at $BASE_URL?" >&2
+  exit 1
+fi
+echo "health   ok" >&2
 
 session=$(call start -X POST "$BASE_URL/sessions")
 sid=$(jq -r .session_id <<<"$session")
