@@ -42,3 +42,10 @@ See [docs/architecture.md](docs/architecture.md) for details and the roadmap.
 
 Issues and ideas go in GitHub Issues. See [CONTRIBUTING.md](CONTRIBUTING.md)
 for workflow and coding conventions, and [CLAUDE.md](CLAUDE.md) for a short version.
+
+## Licence
+
+English Tutor is free software, released under the
+[GNU Affero General Public License v3.0 or later](LICENSE).
+If you run a modified version of the server for other people, the AGPL asks you
+to offer them its source code (section 13).
