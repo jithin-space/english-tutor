@@ -35,6 +35,11 @@ class TurnRow(Base):
     role: Mapped[str] = mapped_column(String(10))
     text: Mapped[str] = mapped_column(Text)
     audio_path: Mapped[str | None] = mapped_column(Text)
+    # Speaking measures, filled in for every turn; clarity only for the learner.
+    word_count: Mapped[int | None]
+    filler_count: Mapped[int | None]
+    restart_count: Mapped[int | None]
+    clarity: Mapped[str | None] = mapped_column(String(10))
 
     session: Mapped[SessionRow] = relationship(back_populates="turns")
     corrections: Mapped[list["CorrectionRow"]] = relationship(back_populates="turn")

@@ -200,3 +200,35 @@ def test_first_message_to_tutor_is_neutral_opening(client, fakes):
     history, _ = fakes[1].calls[-1]
     assert history[0].text == "(The learner joins the session.)"
     assert history[1].role == "tutor"
+
+
+# --- Coaching ------------------------------------------------------------------
+
+
+def test_tutor_gets_coaching_note_and_simplifies_after_two_weak_turns(client, fakes):
+    session_id = start(client)
+    client.post(f"/sessions/{session_id}/turns", data={"text": "um yes"})
+    assert "two answers in a row" not in fakes[1].coaching[-1]
+    client.post(f"/sessions/{session_id}/turns", data={"text": "uh fine"})
+    assert "two answers in a row" in fakes[1].coaching[-1]
+
+
+def test_coaching_steers_to_recurring_patterns(client, fakes):
+    first = start(client)
+    client.post(f"/sessions/{first}/turns", data={"text": "I go to office"})
+    client.post(f"/sessions/{first}/end")
+    second = start(client)
+    client.post(f"/sessions/{second}/turns", data={"text": "Hello there, how are you today?"})
+    assert "past tense" in fakes[1].coaching[-1]
+
+
+def test_summary_reports_speaking_share(client):
+    session_id = start(client)
+    client.post(
+        f"/sessions/{session_id}/turns",
+        data={"text": "Yesterday I went to the office and met my manager about it"},
+    )
+    body = client.post(f"/sessions/{session_id}/end").json()
+    assert body["learner_words"] == 12
+    assert body["tutor_words"] > 0
+    assert 0 < body["learner_word_share"] < 1

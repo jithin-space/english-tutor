@@ -27,10 +27,12 @@ class FakeTranscriber:
 class FakeTutor:
     def __init__(self) -> None:
         self.calls: list[tuple[list[Message], str]] = []
+        self.coaching: list[str] = []
         self.error: Exception | None = None
 
-    async def respond(self, history: list[Message], learner_notes: str) -> TutorTurn:
+    async def respond(self, history: list[Message], learner_notes: str, coaching: str) -> TutorTurn:
         self.calls.append((history, learner_notes))
+        self.coaching.append(coaching)
         if self.error:
             raise self.error
         return TutorTurn(

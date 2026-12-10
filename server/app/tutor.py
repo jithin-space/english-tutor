@@ -17,7 +17,7 @@ daily life.
 How you talk:
 - Your reply is spoken aloud, so write plain sentences: no lists, markdown, emoji or \
 stage directions. Keep it to two to four short sentences.
-- The learner should do most of the talking. End almost every reply with one open \
+- The learner should do most of the talking. End every reply with one open \
 follow-up question about what they just said.
 - If their answer was clear and confident, go deeper on the topic. If it was very short \
 or hard to follow, rephrase your question more simply or move to an easier topic.
@@ -60,7 +60,9 @@ class TutorUnavailable(RuntimeError):
 
 
 class Tutor(Protocol):
-    async def respond(self, history: list[Message], learner_notes: str) -> TutorTurn: ...
+    async def respond(
+        self, history: list[Message], learner_notes: str, coaching: str
+    ) -> TutorTurn: ...
 
     async def summarize(self, history: list[Message]) -> SessionSummary: ...
 
@@ -117,14 +119,19 @@ class ClaudeTutor:
             raise TutorRefused(f"Claude did not answer (stop_reason={response.stop_reason})")
         return parsed
 
-    async def respond(self, history: list[Message], learner_notes: str) -> TutorTurn:
+    async def respond(self, history: list[Message], learner_notes: str, coaching: str) -> TutorTurn:
+        """`learner_notes` is stable for the session and goes in the system prompt;
+        `coaching` changes every turn, so it is sent as a system message after the
+        learner's latest message, which keeps the cached prefix intact."""
         system: list[BetaTextBlockParam] = [{"type": "text", "text": SYSTEM_PROMPT}]
         if learner_notes:
             notes = f"What you know about this learner:\n{learner_notes}"
             system.append({"type": "text", "text": notes})
         return await self._parse(
             system=system,
-            messages=_to_claude_messages(history),
+            messages=[*_to_claude_messages(history), {"role": "system", "content": coaching}]
+            if coaching
+            else _to_claude_messages(history),
             effort=self._turn_effort,
             output_format=TutorTurn,
         )

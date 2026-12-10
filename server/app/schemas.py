@@ -76,3 +76,8 @@ class TurnOut(BaseModel):
 
 class SessionEndOut(SessionSummary):
     session_id: str
+    learner_words: int
+    tutor_words: int
+    learner_word_share: float = Field(
+        description="Share of all words spoken by the learner, 0 to 1 (higher is better)"
+    )

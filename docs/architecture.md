@@ -16,6 +16,14 @@ sends it to the server over HTTPS, and plays back the answer.
 5. **Memory (SQLite):** sessions, turns, corrections and an error log with
    counts per pattern. At the end of a session the tutor writes a summary.
 
+**Coaching (in session):** every learner turn is rated from its raw
+transcript (word count, fillers, restarts → clear, short or unclear). A short
+coaching note tells Claude to go deeper after clear answers, to simplify after
+two weak answers in a row, and to steer towards the learner's top error
+patterns. The note travels as a mid-conversation system message, so the
+cached prompt prefix stays valid. The session summary reports the learner's
+share of words spoken.
+
 Why turn-based first: it matches the MVP in the design doc, keeps every turn's
 raw audio for analysis, and is easy to test end to end. Streaming comes later.
 

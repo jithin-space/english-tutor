@@ -185,7 +185,14 @@ def create_app(
                 status.HTTP_503_SERVICE_UNAVAILABLE, "The tutor is unavailable. Try again."
             ) from exc
         store.end_session(session_id, summary)
-        return SessionEndOut(session_id=session_id, **summary.model_dump())
+        learner_words, tutor_words = store.word_counts(session_id)
+        return SessionEndOut(
+            session_id=session_id,
+            learner_words=learner_words,
+            tutor_words=tutor_words,
+            learner_word_share=round(learner_words / max(learner_words + tutor_words, 1), 2),
+            **summary.model_dump(),
+        )
 
     return app
 
