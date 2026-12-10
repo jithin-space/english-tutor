@@ -53,7 +53,7 @@ API_TOKEN=... scripts/smoke.sh          # checks http://127.0.0.1:8000 end to en
 ```
 
 Containers stop when the computer sleeps or shuts down; start them again with
-`docker compose up -d`. To reach the server from your phone, pick one option.
+`docker compose up -d`. To reach the server from your phone, use Tailscale (Option A).
 
 ### Option A: Tailscale (recommended)
 
@@ -78,19 +78,14 @@ only at home, and gets real HTTPS.
 The API is still bound to `127.0.0.1`; only devices in your tailnet can reach
 it. Stop sharing with `sudo tailscale serve --https=443 off`.
 
-### Option B: home Wi-Fi only
+### Option B: home Wi-Fi only (not supported by the app)
 
-1. Find the computer's LAN IP (`ip -4 addr` on Linux, `ipconfig getifaddr en0`
-   on macOS), for example `192.168.1.20`.
-2. In `.env`, set `API_BIND=192.168.1.20`, then `docker compose up -d`.
-3. Docker bypasses ufw for published ports, so port 8000 is now open to
-   every device on this network, whatever your firewall rules say. That is
-   why this option is only for a trusted home Wi-Fi.
-4. In the app use `http://192.168.1.20:8000` and your `API_TOKEN`.
-
-This is plain HTTP: anyone on the same Wi-Fi could read the traffic, so use it
-only on a network you trust, and prefer Tailscale. The Android app must allow
-cleartext traffic for this address (a debug-build setting).
+The Android app talks to the server over HTTPS only, so a plain
+`http://192.168.x.x:8000` address on your Wi-Fi does not work with it. Use
+Tailscale (above) for the phone. `API_BIND` can still expose the API on your
+LAN for testing with `curl` from another computer; note that Docker bypasses
+ufw for published ports, so the port is then open to every device on that
+network.
 
 ## Run on a VPS
 
@@ -183,8 +178,7 @@ Database migrations run automatically when the API starts.
 
 ### Back up and restore data
 
-These work the same on your own computer. All learner data (SQLite
-database, recordings, Whisper models) is in the
+These work the same on your own computer. All learner data is in the
 `tutor-data` volume.
 
 ```sh
@@ -202,6 +196,12 @@ docker compose start api
 ```
 
 Copy backups off the VPS (for example with `scp` or `rsync`).
+
+**What a backup contains:** the SQLite database (session transcripts,
+corrections, the error log, and the learner profile, which can mention other
+people by name, such as colleagues or family, and upcoming events) and the raw
+voice recordings. Treat backups as personal data: store them encrypted (for
+example `gpg -c` or an encrypted disk) and delete old ones you no longer need.
 
 ### Rotate the API token
 
