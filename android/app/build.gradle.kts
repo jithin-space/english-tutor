@@ -11,9 +11,13 @@ plugins {
     alias(libs.plugins.detekt)
 }
 
-// Release signing comes from GitHub secrets in CI (see .github/workflows/android-release.yml).
-// Without them, release builds fall back to the debug key so the pipeline still produces an APK.
+// Release signing uses the permanent key from GitHub secrets (see docs/release.md).
+// The release workflow sets REQUIRE_RELEASE_SIGNING=true, so a missing key fails the build there.
+// Local release builds without the key are signed with the debug key and are for testing only.
 val releaseKeystore: String? = System.getenv("ANDROID_KEYSTORE_PATH")
+if (System.getenv("REQUIRE_RELEASE_SIGNING") == "true" && releaseKeystore == null) {
+    throw GradleException("REQUIRE_RELEASE_SIGNING is set but ANDROID_KEYSTORE_PATH is missing")
+}
 
 android {
     namespace = "io.github.jithinspace.englishtutor"

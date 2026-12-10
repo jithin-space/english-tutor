@@ -36,7 +36,7 @@ Unit tests use fakes for the recorder, player and repositories, and
 
 ## Release
 
-Push a tag such as `v0.1.0`. The `Android release` workflow builds the APK and
-attaches it to a GitHub Release. Signing uses the `ANDROID_KEYSTORE_BASE64`,
-`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`
-secrets; without them the APK is debug-signed (see `docs/adr/0002`).
+Push a tag such as `v0.1.0`. The `Android release` workflow builds the APK,
+signs it with the permanent release key and attaches it to a GitHub Release.
+See [docs/release.md](../docs/release.md) for the one-time key setup and the
+release steps.
