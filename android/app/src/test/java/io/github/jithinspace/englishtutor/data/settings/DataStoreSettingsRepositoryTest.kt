@@ -53,6 +53,28 @@ class DataStoreSettingsRepositoryTest {
         }
 
     @Test
+    fun `a token that can no longer be decrypted is cleared so the learner re-enters it`() =
+        runTest {
+            val dataStore =
+                PreferenceDataStoreFactory.create(scope = backgroundScope) {
+                    File(folder.root, "settings.preferences_pb")
+                }
+            DataStoreSettingsRepository(dataStore, FakeTokenCipher()).save("https://tutor.example.org/", "secret-token")
+            val keyLost =
+                object : TokenCipher {
+                    override fun encrypt(plaintext: String): String = error("not used")
+
+                    override fun decrypt(ciphertext: String): String? = null
+                }
+            val repository = DataStoreSettingsRepository(dataStore, keyLost)
+
+            assertNull(repository.serverSettings())
+            assertFalse(repository.hasToken())
+            assertFalse(repository.isConfigured.first())
+            assertEquals("https://tutor.example.org/", repository.serverUrl())
+        }
+
+    @Test
     fun `settings never print the token`() {
         assertFalse(ServerSettings("https://tutor.example.org/", "secret-token").toString().contains("secret"))
     }

@@ -47,8 +47,15 @@ class DataStoreSettingsRepository
         override suspend fun serverSettings(): ServerSettings? {
             val prefs = dataStore.data.first()
             val url = prefs[SERVER_URL] ?: return null
-            val token = prefs[TOKEN_CIPHERTEXT]?.let(cipher::decrypt) ?: return null
+            val token = prefs[TOKEN_CIPHERTEXT]?.let { decryptOrForget(it) } ?: return null
             return ServerSettings(url, token)
+        }
+
+        /** If the Keystore key is gone (for example after a restore), forgets the token so it is entered again. */
+        private suspend fun decryptOrForget(ciphertext: String): String? {
+            val token = cipher.decrypt(ciphertext)
+            if (token == null) dataStore.edit { it.remove(TOKEN_CIPHERTEXT) }
+            return token
         }
 
         override suspend fun serverUrl(): String? = dataStore.data.first()[SERVER_URL]

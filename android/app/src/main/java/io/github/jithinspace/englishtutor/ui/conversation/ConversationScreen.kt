@@ -290,8 +290,12 @@ private fun HoldToTalkButton(
                 detectTapGestures(
                     onPress = {
                         currentOnPress()
-                        tryAwaitRelease()
-                        currentOnRelease()
+                        try {
+                            tryAwaitRelease()
+                        } finally {
+                            // Also runs if the gesture is cancelled, so the microphone never stays on.
+                            currentOnRelease()
+                        }
                     },
                 )
             }

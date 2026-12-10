@@ -9,11 +9,13 @@ import android.media.MediaRecorder
 import androidx.core.content.ContextCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import java.io.File
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -45,64 +47,70 @@ class AudioRecordRecorder
         @param:ApplicationContext private val context: Context,
     ) : Recorder {
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        private var job: Job? = null
-        private var current: Active? = null
+        private var active: Deferred<Recording?>? = null
 
         @Volatile private var recording = false
 
-        private class Active(
-            val file: File,
-            val writer: WavWriter,
-        )
-
         override fun start(): Boolean {
-            if (job != null) return false
+            if (active != null) return false
             val permission = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
             if (permission != PackageManager.PERMISSION_GRANTED) return false
             val record = openAudioRecord() ?: return false
             val file = File(context.cacheDir, "turn-${System.currentTimeMillis()}.wav")
-            val active = Active(file, WavWriter(file))
-            current = active
             recording = true
-            job =
-                scope.launch {
-                    val buffer = ByteArray(BUFFER_BYTES)
-                    try {
-                        record.startRecording()
-                        while (recording) {
-                            val read = record.read(buffer, 0, buffer.size)
-                            if (read > 0) active.writer.write(buffer, 0, read)
-                        }
-                    } catch (_: IllegalStateException) {
-                        // The microphone was taken away (for example by a phone call); keep what we have.
-                    } finally {
-                        if (record.recordingState == AudioRecord.RECORDSTATE_RECORDING) record.stop()
-                        record.release()
-                    }
-                }
+            active = scope.async { capture(record, file) }
             return true
         }
 
         override suspend fun stop(): Recording? {
-            val active = current ?: return null
+            val finishing = active ?: return null
             recording = false
-            job?.join()
-            job = null
-            current = null
-            active.writer.close()
-            return Recording(active.file, active.writer.durationMillis)
+            active = null
+            return finishing.await()
         }
 
         override fun cancel() {
-            val active = current ?: return
-            val finishing = job
+            val finishing = active ?: return
             recording = false
-            job = null
-            current = null
-            scope.launch {
-                finishing?.join()
-                active.writer.close()
-                active.file.delete()
+            active = null
+            scope.launch { finishing.await()?.file?.delete() }
+        }
+
+        /** Runs on the IO dispatcher until [recording] is false. Returns null if anything failed. */
+        private fun capture(
+            record: AudioRecord,
+            file: File,
+        ): Recording? {
+            val buffer = ByteArray(BUFFER_BYTES)
+            return try {
+                WavWriter(file)
+                    .use { writer ->
+                        record.startRecording()
+                        copyUntilReleased(record, writer, buffer)
+                        writer
+                    }.let { writer -> Recording(file, writer.durationMillis) }
+            } catch (_: IOException) {
+                file.delete() // for example, storage is full
+                null
+            } catch (_: IllegalStateException) {
+                file.delete() // the recorder could not start
+                null
+            } finally {
+                if (record.recordingState == AudioRecord.RECORDSTATE_RECORDING) record.stop()
+                record.release()
+            }
+        }
+
+        private fun copyUntilReleased(
+            record: AudioRecord,
+            writer: WavWriter,
+            buffer: ByteArray,
+        ) {
+            while (recording) {
+                val read = record.read(buffer, 0, buffer.size)
+                // Negative codes (for example ERROR_DEAD_OBJECT when a call takes the mic) end the turn.
+                if (read < 0) return
+                writer.write(buffer, 0, read)
             }
         }
 
