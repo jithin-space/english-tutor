@@ -2,6 +2,7 @@
 
 import re
 import uuid
+from datetime import datetime
 from pathlib import Path
 from typing import cast
 
@@ -12,10 +13,12 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from .coaching import Clarity, TurnSignals
-from .db import CorrectionRow, ErrorLogRow, SessionRow, TurnRow, utcnow
-from .schemas import Correction, Message, SessionSummary
+from .db import CorrectionRow, ErrorLogRow, LearnerFactRow, SessionRow, TurnRow, utcnow
+from .schemas import Correction, FactUpdate, Message, SessionReview, SessionSummary
 
 SERVER_DIR = Path(__file__).resolve().parent.parent
+# An error pattern absent for this many sessions in a row counts as fixed.
+FIXED_AFTER_SESSIONS = 3
 
 
 def _word_count(text: str) -> int:
@@ -158,41 +161,104 @@ class Store:
         """The learner's most frequent error patterns, to practise this session."""
         return [e.pattern for e in self.top_errors(limit)]
 
-    def end_session(self, session_id: str, summary: SessionSummary) -> None:
+    def end_session(self, session_id: str, review: SessionReview) -> None:
+        """Saves the summary, updates the error log and applies profile changes."""
         now = utcnow()
+        summary = SessionSummary(**review.model_dump(exclude={"profile_updates"}))
         with self._db() as db, db.begin():
             session = db.get(SessionRow, session_id)
             if session is None:
                 raise KeyError(session_id)
             session.ended_at = now
             session.summary_json = summary.model_dump_json()
-            for error in summary.errors:
-                row = db.get(ErrorLogRow, error.pattern)
-                if row is None:
-                    db.add(
-                        ErrorLogRow(
-                            pattern=error.pattern,
-                            count=1,
-                            first_seen=now,
-                            last_seen=now,
-                            last_example=error.example,
-                            last_fix=error.fix,
-                        )
+            self._update_error_log(db, summary, now)
+            self._apply_fact_updates(db, review.profile_updates, session_id, now)
+
+    @staticmethod
+    def _update_error_log(db: Session, summary: SessionSummary, now: datetime) -> None:
+        seen = {e.pattern: e for e in summary.errors}
+        for row in db.scalars(select(ErrorLogRow)).all():
+            if row.pattern in seen:
+                continue
+            row.sessions_absent += 1
+            if row.status == "active" and row.sessions_absent >= FIXED_AFTER_SESSIONS:
+                row.status = "fixed"
+        for pattern, error in seen.items():
+            log_row = db.get(ErrorLogRow, pattern)
+            if log_row is None:
+                db.add(
+                    ErrorLogRow(
+                        pattern=pattern,
+                        count=1,
+                        status="active",
+                        sessions_absent=0,
+                        first_seen=now,
+                        last_seen=now,
+                        last_example=error.example,
+                        last_fix=error.fix,
                     )
-                else:
-                    row.count += 1
-                    row.last_seen = now
-                    row.last_example = error.example
-                    row.last_fix = error.fix
+                )
+            else:
+                log_row.count += 1
+                log_row.status = "active"  # a fixed pattern that returns resurfaces
+                log_row.sessions_absent = 0
+                log_row.last_seen = now
+                log_row.last_example = error.example
+                log_row.last_fix = error.fix
+
+    @staticmethod
+    def _apply_fact_updates(
+        db: Session, updates: list[FactUpdate], session_id: str, now: datetime
+    ) -> None:
+        for update in updates:
+            row = db.get(LearnerFactRow, update.key)
+            if update.action == "remove":
+                if row is not None:
+                    db.delete(row)
+            elif row is None:
+                db.add(
+                    LearnerFactRow(
+                        key=update.key,
+                        category=update.category,
+                        fact=update.fact,
+                        source_session_id=session_id,
+                        created_at=now,
+                        updated_at=now,
+                    )
+                )
+            else:  # "add" for a known key is treated as an update: no duplicates
+                row.category = update.category
+                row.fact = update.fact
+                row.source_session_id = session_id
+                row.updated_at = now
+            db.flush()
+
+    def learner_facts(self) -> list[LearnerFactRow]:
+        with self._db() as db:
+            return list(
+                db.scalars(
+                    select(LearnerFactRow).order_by(
+                        LearnerFactRow.category, LearnerFactRow.updated_at.desc()
+                    )
+                ).all()
+            )
 
     def top_errors(self, limit: int = 5) -> list[ErrorLogRow]:
+        """Active error patterns, most frequent first."""
         with self._db() as db:
             return list(
                 db.scalars(
                     select(ErrorLogRow)
+                    .where(ErrorLogRow.status == "active")
                     .order_by(ErrorLogRow.count.desc(), ErrorLogRow.last_seen.desc())
                     .limit(limit)
                 ).all()
+            )
+
+    def fixed_errors(self) -> list[str]:
+        with self._db() as db:
+            return list(
+                db.scalars(select(ErrorLogRow.pattern).where(ErrorLogRow.status == "fixed")).all()
             )
 
     def last_summary(self) -> SessionSummary | None:
@@ -206,8 +272,12 @@ class Store:
         return SessionSummary.model_validate_json(summary_json) if summary_json else None
 
     def learner_notes(self) -> str:
-        """A short text the tutor reads before each turn."""
+        """What the tutor knows about the learner, read at the start of every turn."""
         lines: list[str] = []
+        facts = self.learner_facts()
+        if facts:
+            lines.append("About the learner:")
+            lines += [f"- [{f.category}] {f.fact}" for f in facts]
         errors = self.top_errors()
         if errors:
             lines.append("Recurring error patterns (most frequent first):")
@@ -216,7 +286,18 @@ class Store:
                 f"-> {e.last_fix}"
                 for e in errors
             ]
+        fixed = self.fixed_errors()
+        if fixed:
+            lines.append(
+                "Patterns they have fixed (praise them if these stay correct): " + ", ".join(fixed)
+            )
         last = self.last_summary()
-        if last and last.focus_next:
-            lines.append("Focus for this session: " + "; ".join(last.focus_next))
+        if last:
+            lines.append(f"Last session: {last.summary}")
+            if last.focus_next:
+                lines.append("Focus for this session: " + "; ".join(last.focus_next))
         return "\n".join(lines)
+
+    def known_facts_text(self) -> str:
+        """The current profile in key form, so Claude can update facts by key."""
+        return "\n".join(f"{f.key} [{f.category}]: {f.fact}" for f in self.learner_facts())

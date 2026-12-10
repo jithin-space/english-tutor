@@ -59,13 +59,31 @@ class CorrectionRow(Base):
 
 
 class ErrorLogRow(Base):
-    """One row per error pattern, counted once per session it appears in."""
+    """One row per error pattern, counted once per session it appears in.
+
+    A pattern absent for FIXED_AFTER_SESSIONS sessions in a row is marked
+    "fixed"; it becomes "active" again if it returns."""
 
     __tablename__ = "error_log"
 
     pattern: Mapped[str] = mapped_column(String(64), primary_key=True)
     count: Mapped[int]
+    status: Mapped[str] = mapped_column(String(10), default="active", server_default="active")
+    sessions_absent: Mapped[int] = mapped_column(default=0, server_default="0")
     first_seen: Mapped[datetime]
     last_seen: Mapped[datetime]
     last_example: Mapped[str] = mapped_column(Text)
     last_fix: Mapped[str] = mapped_column(Text)
+
+
+class LearnerFactRow(Base):
+    """A durable fact about the learner, kept up to date across sessions."""
+
+    __tablename__ = "learner_facts"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    category: Mapped[str] = mapped_column(String(20))
+    fact: Mapped[str] = mapped_column(Text)
+    source_session_id: Mapped[str] = mapped_column(ForeignKey("sessions.id"))
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(default=utcnow)

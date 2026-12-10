@@ -1,14 +1,22 @@
-from app.schemas import ErrorPattern, SessionSummary
+from app.schemas import ErrorPattern, FactUpdate, SessionReview
 from app.store import Store
 
 
-def summary(*patterns: str) -> SessionSummary:
-    return SessionSummary(
+def summary(*patterns: str, updates: list[FactUpdate] | None = None) -> SessionReview:
+    return SessionReview(
         summary="ok",
         strengths=[],
         errors=[ErrorPattern(pattern=p, example=f"{p} example", fix="fix") for p in patterns],
         focus_next=["articles"],
+        profile_updates=updates or [],
     )
+
+
+def run_session(store: Store, review: SessionReview) -> str:
+    session_id = store.create_session()
+    store.add_turn(session_id, "learner", "hello")
+    store.end_session(session_id, review)
+    return session_id
 
 
 def test_error_log_counts_sessions_per_pattern(tmp_path):
@@ -28,3 +36,48 @@ def test_migrations_are_idempotent(tmp_path):
     Store.for_data_dir(tmp_path)
     store = Store.for_data_dir(tmp_path)  # second start-up must not fail
     assert store.session_state("missing") is None
+
+
+def fact(action, key, text, category="work"):
+    return FactUpdate(action=action, key=key, category=category, fact=text)
+
+
+def test_facts_are_added_updated_and_removed_without_duplicates(tmp_path):
+    store = Store.for_data_dir(tmp_path)
+    run_session(store, summary(updates=[fact("add", "job", "Runs a small startup.")]))
+    # "add" with a known key updates instead of duplicating.
+    run_session(store, summary(updates=[fact("add", "job", "Runs a FOSS services startup.")]))
+    facts = store.learner_facts()
+    assert [(f.key, f.fact) for f in facts] == [("job", "Runs a FOSS services startup.")]
+
+    run_session(store, summary(updates=[fact("remove", "job", "")]))
+    assert store.learner_facts() == []
+
+
+def test_profile_and_last_summary_are_in_learner_notes(tmp_path):
+    store = Store.for_data_dir(tmp_path)
+    run_session(
+        store,
+        summary(updates=[fact("add", "client_call", "Client call on Friday.", "upcoming_events")]),
+    )
+    notes = store.learner_notes()
+    assert "[upcoming_events] Client call on Friday." in notes
+    assert "Last session: ok" in notes
+    assert "client_call [upcoming_events]: Client call on Friday." in store.known_facts_text()
+
+
+def test_pattern_is_fixed_after_three_absent_sessions_and_resurfaces(tmp_path):
+    store = Store.for_data_dir(tmp_path)
+    run_session(store, summary("articles"))
+    for _ in range(2):
+        run_session(store, summary())
+    assert [e.pattern for e in store.top_errors()] == ["articles"]  # absent twice: active
+
+    run_session(store, summary())  # third absent session
+    assert store.top_errors() == []
+    assert store.fixed_errors() == ["articles"]
+    assert "Patterns they have fixed" in store.learner_notes()
+
+    run_session(store, summary("articles"))  # it comes back
+    assert [e.pattern for e in store.top_errors()] == ["articles"]
+    assert store.fixed_errors() == []

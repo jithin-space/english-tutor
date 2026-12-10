@@ -232,3 +232,39 @@ def test_summary_reports_speaking_share(client):
     assert body["learner_words"] == 12
     assert body["tutor_words"] > 0
     assert 0 < body["learner_word_share"] < 1
+
+
+# --- Memory across sessions ----------------------------------------------------
+
+
+def test_first_session_uses_default_greeting(client, fakes):
+    body = client.post("/sessions").json()
+    assert body["greeting"].startswith("Hi!")
+    assert fakes[1].greet_notes == ""
+
+
+def test_next_session_opens_with_personal_greeting(client, fakes):
+    first = start(client)
+    client.post(f"/sessions/{first}/turns", data={"text": "I have a client call on Friday"})
+    end = client.post(f"/sessions/{first}/end").json()
+    assert "profile_updates" not in end
+
+    body = client.post("/sessions").json()
+    assert body["greeting"] == "Welcome back! How did the client call go?"
+    assert "Client call" in fakes[1].greet_notes or "client call" in fakes[1].greet_notes
+
+
+def test_summary_gets_known_facts(client, fakes):
+    first = start(client)
+    client.post(f"/sessions/{first}/end")
+    second = start(client)
+    client.post(f"/sessions/{second}/end")
+    assert "client_call [upcoming_events]" in fakes[1].known_facts
+
+
+def test_greeting_falls_back_when_tutor_is_down(client, fakes):
+    first = start(client)
+    client.post(f"/sessions/{first}/end")
+    fakes[1].error = TutorUnavailable("down")
+    body = client.post("/sessions").json()
+    assert body["greeting"].startswith("Hi!")

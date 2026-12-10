@@ -24,6 +24,14 @@ patterns. The note travels as a mid-conversation system message, so the
 cached prompt prefix stays valid. The session summary reports the learner's
 share of words spoken.
 
+**Memory (across sessions):** at the end of a session Claude returns the
+summary and profile updates (durable facts about work, goals, people,
+upcoming events, interests and hard situations), stored by key so facts are
+updated rather than duplicated. Error patterns absent for three sessions are
+marked fixed and come back if they return. The next session opens with a
+personal greeting built from the profile, the active patterns and the last
+summary.
+
 Why turn-based first: it matches the MVP in the design doc, keeps every turn's
 raw audio for analysis, and is easy to test end to end. Streaming comes later.
 

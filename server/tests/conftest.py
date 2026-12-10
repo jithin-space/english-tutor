@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.main import create_app
-from app.schemas import Correction, ErrorPattern, Message, SessionSummary, TutorTurn
+from app.schemas import Correction, ErrorPattern, FactUpdate, Message, SessionReview, TutorTurn
 
 TOKEN = "test-token-0123456789"
 
@@ -28,6 +28,16 @@ class FakeTutor:
     def __init__(self) -> None:
         self.calls: list[tuple[list[Message], str]] = []
         self.coaching: list[str] = []
+        self.known_facts = ""
+        self.greet_notes = ""
+        self.profile_updates: list[FactUpdate] = [
+            FactUpdate(
+                action="add",
+                key="client_call",
+                category="upcoming_events",
+                fact="Has a client call on Friday.",
+            )
+        ]
         self.error: Exception | None = None
 
     async def respond(self, history: list[Message], learner_notes: str, coaching: str) -> TutorTurn:
@@ -49,10 +59,11 @@ class FakeTutor:
             ],
         )
 
-    async def summarize(self, history: list[Message]) -> SessionSummary:
+    async def summarize(self, history: list[Message], known_facts: str) -> SessionReview:
+        self.known_facts = known_facts
         if self.error:
             raise self.error
-        return SessionSummary(
+        return SessionReview(
             summary="Good session.",
             strengths=["Clear ideas"],
             errors=[
@@ -61,7 +72,14 @@ class FakeTutor:
                 )
             ],
             focus_next=["Past tense in stories"],
+            profile_updates=self.profile_updates,
         )
+
+    async def greet(self, learner_notes: str) -> str:
+        self.greet_notes = learner_notes
+        if self.error:
+            raise self.error
+        return "Welcome back! How did the client call go?"
 
 
 class FakeSpeaker:

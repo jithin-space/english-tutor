@@ -7,7 +7,7 @@ from anthropic import omit
 from anthropic.types.beta import BetaMessageParam, BetaTextBlockParam
 from pydantic import BaseModel
 
-from .schemas import Message, SessionSummary, TutorTurn
+from .schemas import Greeting, Message, SessionReview, TutorTurn
 
 SYSTEM_PROMPT = """\
 You are a friendly English speaking tutor in a voice conversation. The learner is an \
@@ -36,10 +36,26 @@ also ask them, in your spoken reply, to say that word again.\
 """
 
 SUMMARY_PROMPT = """\
-The practice session below has ended. Write an encouraging, honest end-of-session \
-summary for the learner: what went well, the recurring error patterns with a real \
-example and the fix for each, and one or two things to focus on next time. Use simple \
-English.\
+The practice session below has ended. Do two things.
+
+1. Write an encouraging, honest end-of-session summary for the learner: what went \
+well, the recurring error patterns with a real example and the fix for each, and one \
+or two things to focus on next time. Use simple English.
+
+2. Update the learner's profile with durable facts from this session: their work, \
+goals, people they talk with, upcoming events (with dates if given), interests and \
+situations they find hard. Skip one-off details and passing moods. Compare with the \
+known facts: reuse a fact's key to update it when it has changed, remove a fact that \
+is no longer true, and add only genuinely new facts. Return an empty list if nothing \
+durable was said.\
+"""
+
+GREETING_PROMPT = """\
+You are a friendly English speaking tutor starting a new voice practice session. \
+Using what you know about the learner, open with one or two short, warm spoken \
+sentences that end with a personal question, for example about an upcoming event they \
+mentioned or something from last time ("How did the client call go?"). Plain \
+sentences only: no lists, markdown or emoji.\
 """
 
 # Models that accept server-side refusal fallbacks with the "default" routing.
@@ -64,7 +80,9 @@ class Tutor(Protocol):
         self, history: list[Message], learner_notes: str, coaching: str
     ) -> TutorTurn: ...
 
-    async def summarize(self, history: list[Message]) -> SessionSummary: ...
+    async def summarize(self, history: list[Message], known_facts: str) -> SessionReview: ...
+
+    async def greet(self, learner_notes: str) -> str: ...
 
 
 def _to_claude_messages(history: list[Message]) -> list[BetaMessageParam]:
@@ -136,13 +154,26 @@ class ClaudeTutor:
             output_format=TutorTurn,
         )
 
-    async def summarize(self, history: list[Message]) -> SessionSummary:
+    async def summarize(self, history: list[Message], known_facts: str) -> SessionReview:
         transcript = "\n".join(
             f"{'Learner' if m.role == 'learner' else 'Tutor'}: {m.text}" for m in history
         )
+        content = (
+            f"Known facts about the learner (key [category]: fact):\n{known_facts or '(none)'}"
+            f"\n\nSession transcript:\n{transcript or '(no turns)'}"
+        )
         return await self._parse(
             system=SUMMARY_PROMPT,
-            messages=[{"role": "user", "content": transcript or "(no turns)"}],
+            messages=[{"role": "user", "content": content}],
             effort=self._summary_effort,
-            output_format=SessionSummary,
+            output_format=SessionReview,
         )
+
+    async def greet(self, learner_notes: str) -> str:
+        greeting = await self._parse(
+            system=GREETING_PROMPT,
+            messages=[{"role": "user", "content": learner_notes}],
+            effort=self._turn_effort,
+            output_format=Greeting,
+        )
+        return greeting.text

@@ -53,6 +53,35 @@ class SessionSummary(BaseModel):
     focus_next: list[str] = Field(description="One or two focus areas for next time")
 
 
+FactCategory = Literal[
+    "work", "goals", "people", "upcoming_events", "interests", "hard_situations", "life"
+]
+
+
+class FactUpdate(BaseModel):
+    """A change to the learner's profile, extracted from a session."""
+
+    action: Literal["add", "update", "remove"]
+    key: str = Field(
+        description="Short snake_case id. Reuse an existing key to update or remove a fact.",
+        pattern=r"^[a-z0-9_]{1,64}$",
+    )
+    category: FactCategory
+    fact: str = Field(description="One short sentence in the third person")
+
+
+class SessionReview(SessionSummary):
+    """What Claude returns at the end of a session: the summary plus profile changes."""
+
+    profile_updates: list[FactUpdate] = Field(
+        description="Durable facts learned or changed this session; empty if none"
+    )
+
+
+class Greeting(BaseModel):
+    text: str = Field(description="The tutor's spoken opening line")
+
+
 class Message(BaseModel):
     role: str  # "learner" or "tutor"
     text: str
