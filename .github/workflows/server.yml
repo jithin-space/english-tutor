@@ -35,3 +35,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t english-tutor-server .
+      - name: Validate compose files
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+          API_DOMAIN=tutor.example.org docker compose --profile https config --quiet
+      - name: Check shell scripts
+        run: shellcheck scripts/*.sh

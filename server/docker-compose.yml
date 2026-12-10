@@ -1,5 +1,8 @@
 # Runs the English Tutor server and its text-to-speech service.
-# Usage: cp .env.example .env, fill it in, then `docker compose up -d --build`.
+# Local:      cp .env.example .env, fill it in, then `docker compose up -d --build`.
+# Production: set API_DOMAIN in .env too, then
+#             `docker compose --profile https up -d --build` (adds Caddy with HTTPS).
+# See docs/deploy.md.
 services:
   api:
     build: .
@@ -11,7 +14,7 @@ services:
       # volume keeps the image's ownership (uid 1000), so no chown is needed.
       - tutor-data:/app/data
     ports:
-      # Bound to localhost: put a reverse proxy with HTTPS (Caddy, nginx) in front.
+      # Localhost only. On a server, Caddy (below) is the only public entry point.
       - "127.0.0.1:8000:8000"
     depends_on:
       - kokoro
@@ -22,5 +25,25 @@ services:
     image: ghcr.io/remsky/kokoro-fastapi-cpu:v0.10.0
     restart: unless-stopped
 
+  caddy:
+    # Reverse proxy with automatic HTTPS (Let's Encrypt) for API_DOMAIN.
+    image: caddy:2.11.9-alpine
+    profiles: ["https"]
+    environment:
+      API_DOMAIN: ${API_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - api
+    restart: unless-stopped
+
 volumes:
   tutor-data:
+  caddy-data:
+  caddy-config:
