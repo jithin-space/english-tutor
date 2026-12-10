@@ -7,8 +7,9 @@ services:
     environment:
       TTS_URL: http://kokoro:8880
     volumes:
-      # SQLite database, raw turn audio and downloaded Whisper models.
-      - ./data:/app/data
+      # SQLite database, raw turn audio and downloaded Whisper models. A named
+      # volume keeps the image's ownership (uid 1000), so no chown is needed.
+      - tutor-data:/app/data
     ports:
       # Bound to localhost: put a reverse proxy with HTTPS (Caddy, nginx) in front.
       - "127.0.0.1:8000:8000"
@@ -20,3 +21,6 @@ services:
     # CPU build of Kokoro-FastAPI (Apache-2.0). Use kokoro-fastapi-gpu on a GPU host.
     image: ghcr.io/remsky/kokoro-fastapi-cpu:v0.10.0
     restart: unless-stopped
+
+volumes:
+  tutor-data:

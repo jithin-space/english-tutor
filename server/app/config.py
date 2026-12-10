@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -34,6 +34,16 @@ class Settings(BaseSettings):
 
     # Where the SQLite database and raw turn audio are stored.
     data_dir: Path = Path("data")
+
+    # Interactive API docs at /docs. Off by default on a public server.
+    enable_api_docs: bool = False
+
+    @field_validator("api_token")
+    @classmethod
+    def _reject_placeholder_token(cls, value: str) -> str:
+        if "change-me" in value.lower() or len(set(value)) < 8:
+            raise ValueError("API_TOKEN looks like a placeholder; generate one with openssl")
+        return value
 
 
 @lru_cache

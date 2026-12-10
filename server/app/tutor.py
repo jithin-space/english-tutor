@@ -24,23 +24,22 @@ or hard to follow, rephrase your question more simply or move to an easier topic
 - Speak naturally, at a slightly slower pace, using everyday vocabulary.
 
 How you correct:
-- The learner's words come from speech-to-text, so ignore punctuation and capital \
-letters. If a word looks wrong in a way that suggests it was misheard (a real word \
-that makes no sense there), it may be a pronunciation problem: record it with the \
-pattern "pronunciation" and gently ask them to say it again.
-- Give at most two corrections per turn, only for mistakes a listener would notice: \
-grammar, word choice, word order, articles, tenses. Skip tiny slips.
-- Do not mention the corrections in your spoken reply; they are shown on screen. Just \
-keep the conversation going.
-- If there is nothing worth correcting, return an empty list.\
+- Correct only the learner's latest message. Earlier messages were already corrected.
+- Give at most two corrections, only for mistakes a listener would notice: grammar, \
+word choice, word order, articles, tenses. Skip tiny slips. If there is nothing worth \
+correcting, return an empty list.
+- Corrections are shown on screen, so do not mention them in your spoken reply.
+- The one exception is a likely pronunciation problem. The learner's words come from \
+speech-to-text, so ignore punctuation and capital letters, but if a word looks misheard \
+(a real word that makes no sense there), record it with the pattern "pronunciation" and \
+also ask them, in your spoken reply, to say that word again.\
 """
 
 SUMMARY_PROMPT = """\
 The practice session below has ended. Write an encouraging, honest end-of-session \
 summary for the learner: what went well, the recurring error patterns with a real \
 example and the fix for each, and one or two things to focus on next time. Use simple \
-English. Group errors by pattern in snake_case (articles, past_tense, \
-question_word_order, word_choice, ...).\
+English.\
 """
 
 # Models that accept server-side refusal fallbacks with the "default" routing.
@@ -54,6 +53,10 @@ Effort = Literal["low", "medium", "high", "xhigh", "max"]
 
 class TutorRefused(RuntimeError):
     """Claude declined to answer this turn."""
+
+
+class TutorUnavailable(RuntimeError):
+    """The Claude API could not be reached or returned an error."""
 
 
 class Tutor(Protocol):
@@ -95,17 +98,20 @@ class ClaudeTutor:
         effort: Effort,
         output_format: type[T],
     ) -> T:
-        response = await self._client.beta.messages.parse(
-            model=self._model,
-            max_tokens=16000,
-            system=system,
-            messages=messages,
-            output_config={"effort": effort},
-            output_format=output_format,
-            cache_control={"type": "ephemeral"},
-            betas=[_FALLBACK_BETA] if self._use_fallbacks else omit,
-            fallbacks="default" if self._use_fallbacks else omit,
-        )
+        try:
+            response = await self._client.beta.messages.parse(
+                model=self._model,
+                max_tokens=16000,
+                system=system,
+                messages=messages,
+                output_config={"effort": effort},
+                output_format=output_format,
+                cache_control={"type": "ephemeral"},
+                betas=[_FALLBACK_BETA] if self._use_fallbacks else omit,
+                fallbacks="default" if self._use_fallbacks else omit,
+            )
+        except anthropic.APIError as exc:
+            raise TutorUnavailable(f"Claude API error: {type(exc).__name__}") from exc
         parsed = response.parsed_output
         if response.stop_reason == "refusal" or parsed is None:
             raise TutorRefused(f"Claude did not answer (stop_reason={response.stop_reason})")

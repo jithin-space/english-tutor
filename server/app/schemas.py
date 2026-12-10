@@ -1,6 +1,25 @@
 """Data shapes shared by the API, the tutor and the store."""
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
+
+# A fixed list keeps the error log's counts meaningful across sessions.
+ErrorPatternName = Literal[
+    "articles",
+    "past_tense",
+    "other_tenses",
+    "subject_verb_agreement",
+    "question_word_order",
+    "word_order",
+    "word_choice",
+    "prepositions",
+    "plurals_and_countability",
+    "pronouns",
+    "missing_words",
+    "pronunciation",
+    "other",
+]
 
 
 class Correction(BaseModel):
@@ -9,12 +28,7 @@ class Correction(BaseModel):
     original: str = Field(description="The learner's words, quoted exactly")
     corrected: str = Field(description="The natural, correct version")
     explanation: str = Field(description="One short sentence on why")
-    pattern: str = Field(
-        description=(
-            "Error category in snake_case, e.g. articles, past_tense, "
-            "question_word_order, word_choice, plurals, prepositions, pronunciation"
-        )
-    )
+    pattern: ErrorPatternName = Field(description="The error category")
 
 
 class TutorTurn(BaseModel):
@@ -27,7 +41,7 @@ class TutorTurn(BaseModel):
 
 
 class ErrorPattern(BaseModel):
-    pattern: str
+    pattern: ErrorPatternName
     example: str = Field(description="A real example from this session")
     fix: str
 

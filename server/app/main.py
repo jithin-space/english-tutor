@@ -10,12 +10,13 @@ from pathlib import Path
 from fastapi import Depends, FastAPI, Form, HTTPException, Request, UploadFile, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from . import turns
 from .config import Settings, get_settings
-from .schemas import Message, SessionEndOut, SessionOut, TurnOut
+from .schemas import SessionEndOut, SessionOut, TurnOut
 from .store import Store
 from .stt import FasterWhisperTranscriber, Transcriber
 from .tts import KokoroSpeaker, Speaker
-from .tutor import ClaudeTutor, Tutor, TutorRefused
+from .tutor import ClaudeTutor, Tutor, TutorRefused, TutorUnavailable
 
 log = logging.getLogger("english_tutor")
 
@@ -52,14 +53,22 @@ def create_app(
         if hasattr(app.state.speaker, "aclose"):
             await app.state.speaker.aclose()
 
-    app = FastAPI(title="English Tutor", version="0.1.0", lifespan=lifespan)
+    docs = settings.enable_api_docs
+    app = FastAPI(
+        title="English Tutor",
+        version="0.1.0",
+        lifespan=lifespan,
+        docs_url="/docs" if docs else None,
+        redoc_url=None,
+        openapi_url="/openapi.json" if docs else None,
+    )
     bearer = HTTPBearer(auto_error=False)
 
     def require_token(
         request: Request, creds: HTTPAuthorizationCredentials | None = Depends(bearer)
     ) -> None:
         expected = request.app.state.settings.api_token
-        if creds is None or not hmac.compare_digest(creds.credentials, expected):
+        if creds is None or not hmac.compare_digest(creds.credentials.encode(), expected.encode()):
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or missing token")
 
     def open_session(request: Request, session_id: str) -> str:
@@ -109,56 +118,50 @@ def create_app(
         text: str | None = Form(default=None),
     ) -> TurnOut:
         """Send one spoken turn as a WAV file (field "audio"), or typed text (field "text")."""
-        store: Store = request.app.state.store
+        state = request.app.state
         audio_path: Path | None = None
 
         if audio is not None:
             data = await audio.read(MAX_AUDIO_BYTES + 1)
             if len(data) > MAX_AUDIO_BYTES:
                 raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Recording is too long")
-            if data[:4] != b"RIFF" or data[8:12] != b"WAVE":
-                raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "Send a WAV file")
-            audio_dir = request.app.state.settings.data_dir / "audio" / session_id
-            audio_dir.mkdir(parents=True, exist_ok=True)
-            audio_path = audio_dir / f"{len(store.history(session_id)):04d}.wav"
-            audio_path.write_bytes(data)
-            transcript = await request.app.state.transcriber.transcribe(audio_path)
+            try:
+                audio_path = turns.save_audio(state.settings.data_dir, session_id, data)
+                transcript = await turns.transcribe(state.transcriber, audio_path)
+            except turns.InvalidAudio as exc:
+                raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, str(exc)) from exc
+            except turns.NoSpeech as exc:
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+            except turns.TranscriptionFailed as exc:
+                raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
         elif text and text.strip():
             transcript = text.strip()
         else:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Send audio or text")
 
-        if not transcript:
-            raise HTTPException(
-                status.HTTP_422_UNPROCESSABLE_CONTENT, "I couldn't hear any speech. Try again?"
-            )
-
-        learner_turn_id = store.add_turn(
-            session_id, "learner", transcript, str(audio_path) if audio_path else None
-        )
-        history = store.history(session_id)
-        # Claude expects the conversation to start with the learner, so the
-        # greeting is folded into the first learner message's context.
-        if history and history[0].role == "tutor":
-            history = [
-                Message(role="learner", text=f'(You opened with: "{history[0].text}")'),
-                *history,
-            ]
         try:
-            turn = await request.app.state.tutor.respond(history, store.learner_notes())
+            result = await turns.take_turn(
+                store=state.store,
+                tutor=state.tutor,
+                session_id=session_id,
+                transcript=transcript,
+                audio_path=audio_path,
+            )
         except TutorRefused as exc:
             log.warning("%s", exc)
             raise HTTPException(status.HTTP_502_BAD_GATEWAY, "The tutor could not answer") from exc
+        except TutorUnavailable as exc:
+            log.warning("%s", exc)
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE, "The tutor is unavailable. Try again."
+            ) from exc
 
-        corrections = turn.corrections[:2]
-        store.add_corrections(learner_turn_id, corrections)
-        tutor_turn_id = store.add_turn(session_id, "tutor", turn.reply)
-        audio_format, audio_b64 = await speak(request, turn.reply)
+        audio_format, audio_b64 = await speak(request, result.reply)
         return TurnOut(
-            turn_id=tutor_turn_id,
-            transcript=transcript,
-            reply=turn.reply,
-            corrections=corrections,
+            turn_id=result.turn_id,
+            transcript=result.transcript,
+            reply=result.reply,
+            corrections=result.corrections,
             audio_format=audio_format,
             audio_base64=audio_b64,
         )
@@ -176,6 +179,11 @@ def create_app(
             summary = await request.app.state.tutor.summarize(store.history(session_id))
         except TutorRefused as exc:
             raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Could not summarise") from exc
+        except TutorUnavailable as exc:
+            log.warning("%s", exc)
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE, "The tutor is unavailable. Try again."
+            ) from exc
         store.end_session(session_id, summary)
         return SessionEndOut(session_id=session_id, **summary.model_dump())
 

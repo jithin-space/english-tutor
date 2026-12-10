@@ -15,18 +15,24 @@ TOKEN = "test-token-0123456789"
 class FakeTranscriber:
     def __init__(self) -> None:
         self.text = "yesterday I go to office and meet my manager"
+        self.fail = False
 
     async def transcribe(self, wav_path: Path) -> str:
         assert wav_path.exists()
+        if self.fail:
+            raise RuntimeError("corrupt audio")
         return self.text
 
 
 class FakeTutor:
     def __init__(self) -> None:
         self.calls: list[tuple[list[Message], str]] = []
+        self.error: Exception | None = None
 
     async def respond(self, history: list[Message], learner_notes: str) -> TutorTurn:
         self.calls.append((history, learner_notes))
+        if self.error:
+            raise self.error
         return TutorTurn(
             reply="Nice! What did you talk about with your manager?",
             corrections=[
@@ -42,6 +48,8 @@ class FakeTutor:
         )
 
     async def summarize(self, history: list[Message]) -> SessionSummary:
+        if self.error:
+            raise self.error
         return SessionSummary(
             summary="Good session.",
             strengths=["Clear ideas"],

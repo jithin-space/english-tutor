@@ -67,9 +67,26 @@ class Store:
             db.flush()
             return turn.id
 
-    def add_corrections(self, turn_id: int, corrections: list[Correction]) -> None:
+    def add_exchange(
+        self,
+        session_id: str,
+        *,
+        learner_text: str,
+        audio_path: str | None,
+        corrections: list[Correction],
+        tutor_reply: str,
+    ) -> int:
+        """Saves a learner turn, its corrections and the tutor's reply in one
+        transaction. Returns the tutor turn's id."""
         with self._db() as db, db.begin():
-            db.add_all(CorrectionRow(turn_id=turn_id, **c.model_dump()) for c in corrections)
+            learner = TurnRow(
+                session_id=session_id, role="learner", text=learner_text, audio_path=audio_path
+            )
+            learner.corrections = [CorrectionRow(**c.model_dump()) for c in corrections]
+            tutor = TurnRow(session_id=session_id, role="tutor", text=tutor_reply)
+            db.add_all([learner, tutor])
+            db.flush()
+            return tutor.id
 
     def history(self, session_id: str) -> list[Message]:
         with self._db() as db:

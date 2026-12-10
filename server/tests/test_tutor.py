@@ -3,10 +3,13 @@
 import asyncio
 from types import SimpleNamespace
 
+import anthropic
+import httpx
+import pytest
 from anthropic import omit
 
 from app.schemas import Message, TutorTurn
-from app.tutor import ClaudeTutor, TutorRefused
+from app.tutor import ClaudeTutor, TutorRefused, TutorUnavailable
 
 
 class FakeMessages:
@@ -52,8 +55,24 @@ def test_no_fallbacks_for_models_without_support():
 def test_refusal_raises():
     refused = SimpleNamespace(stop_reason="refusal", parsed_output=None)
     tutor, _ = make_tutor("claude-opus-5-5", refused)
-    try:
+    with pytest.raises(TutorRefused):
         asyncio.run(tutor.respond([Message(role="learner", text="hi")], ""))
-    except TutorRefused:
-        return
-    raise AssertionError("expected TutorRefused")
+
+
+def test_api_error_becomes_tutor_unavailable():
+    class FailingMessages(FakeMessages):
+        async def parse(self, **kwargs):
+            raise anthropic.APIConnectionError(request=httpx.Request("POST", "https://x"))
+
+    tutor = ClaudeTutor(
+        "claude-opus-5-5",
+        client=SimpleNamespace(beta=SimpleNamespace(messages=FailingMessages(None))),
+    )
+    with pytest.raises(TutorUnavailable):
+        asyncio.run(tutor.respond([Message(role="learner", text="hi")], ""))
+
+
+def test_prompt_corrects_only_latest_message():
+    from app.tutor import SYSTEM_PROMPT
+
+    assert "only the learner's latest message" in SYSTEM_PROMPT

@@ -95,3 +95,108 @@ def test_end_session_logs_errors_and_feeds_next_session(client, fakes):
     _history, notes = fakes[1].calls[-1]
     assert "past_tense" in notes
     assert "Past tense in stories" in notes
+
+
+# --- Failure paths -------------------------------------------------------------
+
+import anthropic  # noqa: E402
+import httpx  # noqa: E402
+import pytest  # noqa: E402
+
+from app.main import MAX_AUDIO_BYTES  # noqa: E402
+from app.tutor import TutorRefused, TutorUnavailable  # noqa: E402
+
+
+@pytest.mark.parametrize("path", ["/sessions/x/turns", "/sessions/x/end"])
+def test_session_endpoints_need_token(client, path):
+    client.headers.pop("Authorization")
+    assert client.post(path, data={"text": "Hi"}).status_code == 401
+
+
+def test_non_ascii_token_is_401_not_500(client):
+    response = client.post(
+        "/sessions", headers={"Authorization": "Bearer tökén-ünïcödé".encode("latin-1")}
+    )
+    assert response.status_code == 401
+
+
+def test_api_docs_are_off_by_default(client):
+    assert client.get("/docs").status_code == 404
+    assert client.get("/openapi.json").status_code == 404
+
+
+def test_end_unknown_session_is_404(client):
+    assert client.post("/sessions/nope/end").status_code == 404
+
+
+def test_end_twice_is_409(client):
+    session_id = start(client)
+    assert client.post(f"/sessions/{session_id}/end").status_code == 200
+    assert client.post(f"/sessions/{session_id}/end").status_code == 409
+
+
+def test_recording_too_large_is_413(client):
+    session_id = start(client)
+    big = b"RIFF" + b"\0\0\0\0" + b"WAVE" + b"\0" * MAX_AUDIO_BYTES
+    response = client.post(
+        f"/sessions/{session_id}/turns", files={"audio": ("t.wav", big, "audio/wav")}
+    )
+    assert response.status_code == 413
+
+
+def test_transcription_error_is_503(client, fakes):
+    fakes[0].fail = True
+    session_id = start(client)
+    response = client.post(
+        f"/sessions/{session_id}/turns", files={"audio": ("t.wav", make_wav(), "audio/wav")}
+    )
+    assert response.status_code == 503
+
+
+API_ERROR = anthropic.APIConnectionError(request=httpx.Request("POST", "https://x"))
+
+
+@pytest.mark.parametrize(
+    ("error", "code"),
+    [(TutorRefused("declined"), 502), (TutorUnavailable("down"), 503)],
+)
+def test_tutor_failure_returns_clean_error_and_saves_nothing(client, fakes, error, code):
+    session_id = start(client)
+    fakes[1].error = error
+    response = client.post(f"/sessions/{session_id}/turns", data={"text": "I go to office"})
+    assert response.status_code == code
+
+    # The retry succeeds and the learner's words appear only once.
+    fakes[1].error = None
+    assert client.post(f"/sessions/{session_id}/turns", data={"text": "I go to office"}).is_success
+    history, _ = fakes[1].calls[-1]
+    assert [m.text for m in history].count("I go to office") == 1
+
+
+@pytest.mark.parametrize(
+    ("error", "code"),
+    [(TutorRefused("declined"), 502), (TutorUnavailable("down"), 503)],
+)
+def test_summary_failure_keeps_session_open(client, fakes, error, code):
+    session_id = start(client)
+    fakes[1].error = error
+    assert client.post(f"/sessions/{session_id}/end").status_code == code
+    fakes[1].error = None
+    assert client.post(f"/sessions/{session_id}/end").status_code == 200
+
+
+def test_recordings_get_unique_names(client, tmp_path):
+    session_id = start(client)
+    for _ in range(2):
+        client.post(
+            f"/sessions/{session_id}/turns", files={"audio": ("t.wav", make_wav(), "audio/wav")}
+        )
+    assert len(list((tmp_path / "audio" / session_id).glob("*.wav"))) == 2
+
+
+def test_first_message_to_tutor_is_neutral_opening(client, fakes):
+    session_id = start(client)
+    client.post(f"/sessions/{session_id}/turns", data={"text": "Hello"})
+    history, _ = fakes[1].calls[-1]
+    assert history[0].text == "(The learner joins the session.)"
+    assert history[1].role == "tutor"
