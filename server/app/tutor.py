@@ -134,7 +134,9 @@ class ClaudeTutor:
         output_format: type[T],
         timeout: float | None = None,
     ) -> T:
-        client = self._client.with_options(timeout=timeout) if timeout else self._client
+        client = (
+            self._client.with_options(timeout=timeout, max_retries=0) if timeout else self._client
+        )
         try:
             response = await client.beta.messages.parse(
                 model=self._model,

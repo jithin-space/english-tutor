@@ -18,8 +18,8 @@ services:
       - tutor-data:/app/data
     ports:
       # Localhost by default. On a server, Caddy (below) is the only public entry
-      # point. For a phone on your home Wi-Fi, set API_BIND to the laptop's LAN IP
-      # (see docs/deploy.md, "Run on your own computer").
+      # point; on a laptop, phones connect through Tailscale. API_BIND can expose
+      # it on a LAN IP for curl tests (see docs/deploy.md).
       - "${API_BIND:-127.0.0.1}:8000:8000"
     depends_on:
       - kokoro
