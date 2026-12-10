@@ -3,6 +3,9 @@
 # Production: set API_DOMAIN in .env too, then
 #             `docker compose --profile https up -d --build` (adds Caddy with HTTPS).
 # See docs/deploy.md.
+# Fixed project name, so volumes are always english-tutor_tutor-data etc.
+name: english-tutor
+
 services:
   api:
     build: .

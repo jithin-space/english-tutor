@@ -14,7 +14,9 @@ All commands run on the VPS unless noted.
 ## 1. Prepare the server (once)
 
 ```sh
-# Docker Engine and the Compose plugin (official convenience script)
+# Docker Engine and the Compose plugin. The convenience script is quickest;
+# for a production server you may prefer Docker's apt repository:
+# https://docs.docker.com/engine/install/debian/ (or .../ubuntu/)
 curl -fsSL https://get.docker.com | sh
 sudo usermod -aG docker "$USER"        # log out and back in afterwards
 sudo systemctl enable --now docker     # containers come back after a reboot
@@ -28,6 +30,11 @@ sudo ufw enable
 
 The API container listens on `127.0.0.1:8000` only; Caddy is the single
 public entry point.
+
+Note: Docker writes its own iptables rules, so a port published as
+`"8000:8000"` would be reachable from the internet **even if ufw blocks it**.
+That is why the API is published as `127.0.0.1:8000:8000`; keep it that way
+and only publish 80/443 (Caddy) publicly.
 
 ## 2. Install the app
 
@@ -87,20 +94,20 @@ All learner data (SQLite database, recordings, Whisper models) is in the
 `tutor-data` volume.
 
 ```sh
-# Back up (from english-tutor/server). The volume is named <project>_tutor-data.
+# Back up (from english-tutor/server). The volume is english-tutor_tutor-data.
 docker compose stop api
-docker run --rm -v server_tutor-data:/data -v "$PWD":/backup alpine \
+docker run --rm -v english-tutor_tutor-data:/data -v "$PWD":/backup alpine \
   tar czf /backup/tutor-data-$(date +%F).tar.gz -C /data --exclude=./models .
 docker compose start api
 
 # Restore
 docker compose stop api
-docker run --rm -v server_tutor-data:/data -v "$PWD":/backup alpine \
+docker run --rm -v english-tutor_tutor-data:/data -v "$PWD":/backup alpine \
   sh -c 'rm -rf /data/* && tar xzf /backup/tutor-data-YYYY-MM-DD.tar.gz -C /data && chown -R 1000:1000 /data'
 docker compose start api
 ```
 
-Check the exact volume name with `docker volume ls`. Copy backups off the VPS.
+Copy backups off the VPS (for example with `scp` or `rsync`).
 
 ## Rotate the API token
 
