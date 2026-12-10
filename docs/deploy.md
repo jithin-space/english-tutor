@@ -64,12 +64,15 @@ only at home, and gets real HTTPS.
 
 1. Install Tailscale on the computer and on the phone, and sign in to both
    with the same account.
-2. On the computer, share the API over HTTPS inside your tailnet only:
+2. In the Tailscale admin console, turn on MagicDNS and HTTPS certificates
+   for your tailnet (once; `tailscale serve` prints a link to this page on
+   first use).
+3. On the computer, share the API over HTTPS inside your tailnet only:
    ```sh
    sudo tailscale serve --bg 8000
    tailscale serve status     # shows https://<computer-name>.<tailnet>.ts.net
    ```
-3. In the app's settings use that `https://…ts.net` address and your
+4. In the app's settings use that `https://…ts.net` address and your
    `API_TOKEN`.
 
 The API is still bound to `127.0.0.1`; only devices in your tailnet can reach
@@ -80,8 +83,9 @@ it. Stop sharing with `sudo tailscale serve --https=443 off`.
 1. Find the computer's LAN IP (`ip -4 addr` on Linux, `ipconfig getifaddr en0`
    on macOS), for example `192.168.1.20`.
 2. In `.env`, set `API_BIND=192.168.1.20`, then `docker compose up -d`.
-3. Allow the port on a Linux firewall if you use one:
-   `sudo ufw allow from 192.168.1.0/24 to any port 8000 proto tcp`.
+3. Docker bypasses ufw for published ports, so port 8000 is now open to
+   every device on this network, whatever your firewall rules say. That is
+   why this option is only for a trusted home Wi-Fi.
 4. In the app use `http://192.168.1.20:8000` and your `API_TOKEN`.
 
 This is plain HTTP: anyone on the same Wi-Fi could read the traffic, so use it
