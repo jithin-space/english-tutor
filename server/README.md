@@ -15,7 +15,8 @@ curl http://127.0.0.1:8000/health
 Data (database, recordings, Whisper models) lives in the `tutor-data` Docker volume.
 The first turn is slow while the Whisper model downloads.
 The server refuses to start with an empty or placeholder `API_TOKEN`.
-On a VPS, put a reverse proxy with HTTPS in front of port 8000.
+For a VPS with HTTPS, backups and updates, follow [docs/deploy.md](../docs/deploy.md).
+`scripts/smoke.sh` checks a running server end to end and times each step.
 
 ## API
 

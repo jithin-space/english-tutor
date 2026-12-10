@@ -1,0 +1,23 @@
+# HTTPS front door for the English Tutor API. Caddy gets and renews the
+# certificate for API_DOMAIN automatically.
+{$API_DOMAIN} {
+	encode gzip
+
+	# Recordings can be up to 20 MB.
+	request_body {
+		max_size 25MB
+	}
+
+	reverse_proxy api:8000
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}
