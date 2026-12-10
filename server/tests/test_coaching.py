@@ -15,7 +15,7 @@ def test_short_answer_ignores_fillers():
 def test_fillers_and_restarts_make_it_unclear():
     s = rate_turn("so I I went to um the uh you know the office and we we talked um about it")
     assert s.restart_count >= 2
-    assert s.filler_count >= 4
+    assert s.filler_count >= 3
     assert s.clarity == "unclear"
 
 
@@ -48,3 +48,13 @@ def test_note_steers_to_focus_patterns_without_drills():
     note = coaching_note([sig("clear")], ["past_tense", "articles"])
     assert "past tense, articles" in note
     assert "Do not announce a drill" in note
+
+
+def test_phrase_fillers_count_only_at_clause_start():
+    fluent = rate_turn("What kind of car do you drive, and what sort of work do you mean")
+    assert fluent.filler_count == 0
+    assert rate_turn("We met the client, you know, and it went well today").filler_count == 1
+
+
+def test_valid_doubled_words_are_not_restarts():
+    assert rate_turn("He said that that plan had had problems before").restart_count == 0

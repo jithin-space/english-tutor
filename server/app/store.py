@@ -19,6 +19,10 @@ from .schemas import Correction, FactUpdate, Message, SessionReview, SessionSumm
 SERVER_DIR = Path(__file__).resolve().parent.parent
 # An error pattern absent for this many sessions in a row counts as fixed.
 FIXED_AFTER_SESSIONS = 3
+# A session only counts as evidence that a pattern is gone if the learner spoke
+# at least this much in it.
+EVIDENCE_MIN_LEARNER_TURNS = 3
+EVIDENCE_MIN_LEARNER_WORDS = 50
 
 
 def _word_count(text: str) -> int:
@@ -171,14 +175,26 @@ class Store:
                 raise KeyError(session_id)
             session.ended_at = now
             session.summary_json = summary.model_dump_json()
-            self._update_error_log(db, summary, now)
+            self._update_error_log(db, summary, now, self._is_evidence(db, session_id))
             self._apply_fact_updates(db, review.profile_updates, session_id, now)
 
     @staticmethod
-    def _update_error_log(db: Session, summary: SessionSummary, now: datetime) -> None:
+    def _is_evidence(db: Session, session_id: str) -> bool:
+        """True if the learner spoke enough for a missing pattern to mean something."""
+        turns, words = db.execute(
+            select(func.count(TurnRow.id), func.coalesce(func.sum(TurnRow.word_count), 0)).where(
+                TurnRow.session_id == session_id, TurnRow.role == "learner"
+            )
+        ).one()
+        return bool(turns >= EVIDENCE_MIN_LEARNER_TURNS or words >= EVIDENCE_MIN_LEARNER_WORDS)
+
+    @staticmethod
+    def _update_error_log(
+        db: Session, summary: SessionSummary, now: datetime, evidence: bool
+    ) -> None:
         seen = {e.pattern: e for e in summary.errors}
         for row in db.scalars(select(ErrorLogRow)).all():
-            if row.pattern in seen:
+            if row.pattern in seen or not evidence:
                 continue
             row.sessions_absent += 1
             if row.status == "active" and row.sessions_absent >= FIXED_AFTER_SESSIONS:

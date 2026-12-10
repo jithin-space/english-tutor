@@ -16,7 +16,12 @@ UNCLEAR_FILLER_RATIO = 0.15
 UNCLEAR_RESTARTS = 2
 
 _SINGLE_FILLERS = {"um", "umm", "uh", "uhh", "er", "erm", "ah", "hmm", "mm"}
-_PHRASE_FILLERS = ("you know", "i mean", "kind of", "sort of")
+# Phrases count only at the start of a clause ("..., you know, ..."), because
+# inside a clause they are usually real content ("what kind of car").
+_PHRASE_FILLERS = ("you know", "i mean")
+_CLAUSE_START = r"(?:^|[,.;!?]\s*)"
+# Doubled words that are correct English, not restarts.
+_VALID_DOUBLES = {"that", "had", "is", "very", "so", "really", "no", "bye"}
 _WORD = re.compile(r"[a-z']+")
 
 
@@ -33,10 +38,12 @@ def rate_turn(transcript: str) -> TurnSignals:
     text = transcript.lower()
     words = _WORD.findall(text)
     fillers = sum(1 for w in words if w in _SINGLE_FILLERS)
-    fillers += sum(len(re.findall(rf"\b{p}\b", text)) for p in _PHRASE_FILLERS)
+    fillers += sum(len(re.findall(rf"{_CLAUSE_START}{p}\b", text.strip())) for p in _PHRASE_FILLERS)
     # A restart is a word said twice in a row ("I I went") or a cut-off
     # word marked by a dash ("we wen- we went").
-    restarts = sum(1 for a, b in zip(words, words[1:], strict=False) if a == b)
+    restarts = sum(
+        1 for a, b in zip(words, words[1:], strict=False) if a == b and a not in _VALID_DOUBLES
+    )
     restarts += len(re.findall(r"\w-(\s|$)", text))
 
     content_words = len(words) - fillers

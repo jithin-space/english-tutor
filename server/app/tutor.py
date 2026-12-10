@@ -3,6 +3,7 @@
 from typing import Literal, Protocol, TypeVar
 
 import anthropic
+import pydantic
 from anthropic import omit
 from anthropic.types.beta import BetaMessageParam, BetaTextBlockParam
 from pydantic import BaseModel
@@ -60,6 +61,19 @@ sentences only: no lists, markdown or emoji.\
 
 # Models that accept server-side refusal fallbacks with the "default" routing.
 _FALLBACK_MODELS = {"claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5", "claude-fable-5-2"}
+# Models that accept {"role": "system"} messages inside `messages`. On others the
+# coaching note goes into the system prompt instead (it then skips prompt caching).
+_SYSTEM_MESSAGE_MODELS = {
+    "claude-opus-5-5",
+    "claude-opus-5",
+    "claude-opus-4-8",
+    "claude-sonnet-5-5",
+    "claude-haiku-5-5",
+    "claude-fable-5-2",
+    "claude-fable-5-1",
+    "claude-fable-5",
+}
+GREETING_TIMEOUT_SECONDS = 10.0
 _FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
 
@@ -109,6 +123,7 @@ class ClaudeTutor:
         self._turn_effort: Effort = turn_effort
         self._summary_effort: Effort = summary_effort
         self._use_fallbacks = fallbacks and model in _FALLBACK_MODELS
+        self._system_messages = model in _SYSTEM_MESSAGE_MODELS
 
     async def _parse(
         self,
@@ -117,9 +132,11 @@ class ClaudeTutor:
         messages: list[BetaMessageParam],
         effort: Effort,
         output_format: type[T],
+        timeout: float | None = None,
     ) -> T:
+        client = self._client.with_options(timeout=timeout) if timeout else self._client
         try:
-            response = await self._client.beta.messages.parse(
+            response = await client.beta.messages.parse(
                 model=self._model,
                 max_tokens=16000,
                 system=system,
@@ -132,6 +149,12 @@ class ClaudeTutor:
             )
         except anthropic.APIError as exc:
             raise TutorUnavailable(f"Claude API error: {type(exc).__name__}") from exc
+        except pydantic.ValidationError as exc:
+            # The reply did not match the schema (e.g. a constraint the API could
+            # not enforce): treat it like a declined answer, not a crash.
+            raise TutorRefused(
+                f"Claude's reply did not match the schema: {exc.error_count()} errors"
+            ) from exc
         parsed = response.parsed_output
         if response.stop_reason == "refusal" or parsed is None:
             raise TutorRefused(f"Claude did not answer (stop_reason={response.stop_reason})")
@@ -145,11 +168,14 @@ class ClaudeTutor:
         if learner_notes:
             notes = f"What you know about this learner:\n{learner_notes}"
             system.append({"type": "text", "text": notes})
+        messages = _to_claude_messages(history)
+        if coaching and self._system_messages:
+            messages.append({"role": "system", "content": coaching})
+        elif coaching:
+            system.append({"type": "text", "text": coaching})
         return await self._parse(
             system=system,
-            messages=[*_to_claude_messages(history), {"role": "system", "content": coaching}]
-            if coaching
-            else _to_claude_messages(history),
+            messages=messages,
             effort=self._turn_effort,
             output_format=TutorTurn,
         )
@@ -175,5 +201,6 @@ class ClaudeTutor:
             messages=[{"role": "user", "content": learner_notes}],
             effort=self._turn_effort,
             output_format=Greeting,
+            timeout=GREETING_TIMEOUT_SECONDS,  # don't hold up the session start
         )
         return greeting.text

@@ -12,9 +12,10 @@ def summary(*patterns: str, updates: list[FactUpdate] | None = None) -> SessionR
     )
 
 
-def run_session(store: Store, review: SessionReview) -> str:
+def run_session(store: Store, review: SessionReview, learner_turns: int = 3) -> str:
     session_id = store.create_session()
-    store.add_turn(session_id, "learner", "hello")
+    for _ in range(learner_turns):
+        store.add_turn(session_id, "learner", "I talked about my work today")
     store.end_session(session_id, review)
     return session_id
 
@@ -81,3 +82,16 @@ def test_pattern_is_fixed_after_three_absent_sessions_and_resurfaces(tmp_path):
     run_session(store, summary("articles"))  # it comes back
     assert [e.pattern for e in store.top_errors()] == ["articles"]
     assert store.fixed_errors() == []
+
+
+def test_short_sessions_do_not_count_towards_fixing(tmp_path):
+    store = Store.for_data_dir(tmp_path)
+    run_session(store, summary("articles"))
+    for _ in range(5):
+        run_session(store, summary(), learner_turns=1)  # too little speech
+    assert [e.pattern for e in store.top_errors()] == ["articles"]
+
+
+def test_fact_keys_are_normalised():
+    assert fact("add", "Client-Call ", "x").key == "client_call"
+    assert fact("add", "!!!", "x").key == "fact"

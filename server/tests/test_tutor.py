@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import anthropic
 import httpx
+import pydantic
 import pytest
 from anthropic import omit
 
@@ -77,3 +78,22 @@ def test_prompt_corrects_only_latest_message():
     from app.tutor import SYSTEM_PROMPT
 
     assert "only the learner's latest message" in SYSTEM_PROMPT
+
+
+def test_schema_mismatch_becomes_refusal():
+    class BadSchema(FakeMessages):
+        async def parse(self, **kwargs):
+            raise pydantic.ValidationError.from_exception_data("TutorTurn", [])
+
+    tutor = ClaudeTutor(
+        "claude-opus-5-5", client=SimpleNamespace(beta=SimpleNamespace(messages=BadSchema(None)))
+    )
+    with pytest.raises(TutorRefused):
+        asyncio.run(tutor.respond([Message(role="learner", text="hi")], "", ""))
+
+
+def test_coaching_goes_into_system_prompt_on_models_without_system_messages():
+    tutor, messages = make_tutor("claude-sonnet-5", ok_response())
+    asyncio.run(tutor.respond([Message(role="learner", text="hi")], "", "coach note"))
+    assert [m["role"] for m in messages.kwargs["messages"]] == ["user"]
+    assert messages.kwargs["system"][-1]["text"] == "coach note"
