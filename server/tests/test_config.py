@@ -13,4 +13,4 @@ def test_rejects_empty_short_or_placeholder_tokens(token):
 
 
 def test_accepts_random_token():
-    assert Settings(api_token="3f9a1c7e5b2d4f6081a9c3e5").api_token
+    assert Settings(api_token="test-token-abcdefghij").api_token
