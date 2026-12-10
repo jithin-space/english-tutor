@@ -1,0 +1,66 @@
+"""Database models (SQLAlchemy 2.0). Schema changes go through Alembic migrations."""
+
+from datetime import UTC, datetime
+
+from sqlalchemy import CheckConstraint, ForeignKey, String, Text
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+
+def utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class SessionRow(Base):
+    __tablename__ = "sessions"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    started_at: Mapped[datetime] = mapped_column(default=utcnow)
+    ended_at: Mapped[datetime | None]
+    summary_json: Mapped[str | None] = mapped_column(Text)
+
+    turns: Mapped[list["TurnRow"]] = relationship(back_populates="session", order_by="TurnRow.id")
+
+
+class TurnRow(Base):
+    __tablename__ = "turns"
+    __table_args__ = (CheckConstraint("role IN ('learner', 'tutor')", name="ck_turns_role"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    session_id: Mapped[str] = mapped_column(ForeignKey("sessions.id"), index=True)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    role: Mapped[str] = mapped_column(String(10))
+    text: Mapped[str] = mapped_column(Text)
+    audio_path: Mapped[str | None] = mapped_column(Text)
+
+    session: Mapped[SessionRow] = relationship(back_populates="turns")
+    corrections: Mapped[list["CorrectionRow"]] = relationship(back_populates="turn")
+
+
+class CorrectionRow(Base):
+    __tablename__ = "corrections"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    turn_id: Mapped[int] = mapped_column(ForeignKey("turns.id"), index=True)
+    original: Mapped[str] = mapped_column(Text)
+    corrected: Mapped[str] = mapped_column(Text)
+    explanation: Mapped[str] = mapped_column(Text)
+    pattern: Mapped[str] = mapped_column(String(64))
+
+    turn: Mapped[TurnRow] = relationship(back_populates="corrections")
+
+
+class ErrorLogRow(Base):
+    """One row per error pattern, counted once per session it appears in."""
+
+    __tablename__ = "error_log"
+
+    pattern: Mapped[str] = mapped_column(String(64), primary_key=True)
+    count: Mapped[int]
+    first_seen: Mapped[datetime]
+    last_seen: Mapped[datetime]
+    last_example: Mapped[str] = mapped_column(Text)
+    last_fix: Mapped[str] = mapped_column(Text)

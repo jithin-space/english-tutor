@@ -1,0 +1,51 @@
+"""Server configuration, read from environment variables or a .env file."""
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    # Shared secret the Android app sends as "Authorization: Bearer <token>".
+    api_token: str = Field(min_length=16)
+
+    # Claude. ANTHROPIC_API_KEY is read by the SDK itself.
+    claude_model: str = "claude-opus-5-5"
+    # Effort for conversational turns (low keeps replies fast) and summaries.
+    claude_turn_effort: Literal["low", "medium", "high", "xhigh", "max"] = "low"
+    claude_summary_effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
+    # Retry on a fallback model if the main model declines a request.
+    claude_fallbacks: bool = True
+
+    # Speech-to-text (faster-whisper).
+    whisper_model: str = "small.en"
+    whisper_device: str = "cpu"
+    whisper_compute_type: str = "int8"
+
+    # Text-to-speech (Kokoro-FastAPI, OpenAI-compatible endpoint).
+    tts_url: str = "http://kokoro:8880"
+    tts_voice: str = "af_heart"
+    tts_speed: float = 0.95
+
+    # Where the SQLite database and raw turn audio are stored.
+    data_dir: Path = Path("data")
+
+    # Interactive API docs at /docs. Off by default on a public server.
+    enable_api_docs: bool = False
+
+    @field_validator("api_token")
+    @classmethod
+    def _reject_placeholder_token(cls, value: str) -> str:
+        if "change-me" in value.lower() or len(set(value)) < 8:
+            raise ValueError("API_TOKEN looks like a placeholder; generate one with openssl")
+        return value
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

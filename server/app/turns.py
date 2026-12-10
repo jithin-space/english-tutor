@@ -1,0 +1,95 @@
+"""One learner turn: transcribe, ask the tutor, then save the whole exchange."""
+
+import logging
+import uuid
+from dataclasses import dataclass
+from pathlib import Path
+
+from .schemas import Correction, Message
+from .store import Store
+from .stt import Transcriber
+from .tutor import Tutor
+
+log = logging.getLogger(__name__)
+
+MAX_CORRECTIONS = 2
+# Claude expects the conversation to start with the learner, so a neutral
+# opening line goes before the tutor's greeting.
+SESSION_OPENING = Message(role="learner", text="(The learner joins the session.)")
+
+
+class InvalidAudio(ValueError):
+    """The upload is not a WAV file."""
+
+
+class NoSpeech(ValueError):
+    """The recording held no recognisable speech."""
+
+
+class TranscriptionFailed(RuntimeError):
+    """Speech-to-text failed for a reason other than silence."""
+
+
+@dataclass(frozen=True)
+class TurnResult:
+    turn_id: int
+    transcript: str
+    reply: str
+    corrections: list[Correction]
+
+
+def is_wav(data: bytes) -> bool:
+    return data[:4] == b"RIFF" and data[8:12] == b"WAVE"
+
+
+def save_audio(data_dir: Path, session_id: str, data: bytes) -> Path:
+    """Stores the raw recording under a unique name for later analysis."""
+    if not is_wav(data):
+        raise InvalidAudio("Send a WAV file")
+    audio_dir = data_dir / "audio" / session_id
+    audio_dir.mkdir(parents=True, exist_ok=True)
+    path = audio_dir / f"{uuid.uuid4().hex}.wav"
+    path.write_bytes(data)
+    return path
+
+
+async def transcribe(transcriber: Transcriber, audio_path: Path) -> str:
+    try:
+        transcript = await transcriber.transcribe(audio_path)
+    except Exception as exc:
+        log.exception("Speech-to-text failed for %s", audio_path.name)
+        raise TranscriptionFailed("Speech recognition failed") from exc
+    if not transcript.strip():
+        raise NoSpeech("I couldn't hear any speech. Try again?")
+    return transcript.strip()
+
+
+def conversation_for_tutor(history: list[Message], learner_text: str) -> list[Message]:
+    """The session so far plus the new learner message, starting with the learner."""
+    messages = [*history, Message(role="learner", text=learner_text)]
+    if messages[0].role == "tutor":
+        messages.insert(0, SESSION_OPENING)
+    return messages
+
+
+async def take_turn(
+    *,
+    store: Store,
+    tutor: Tutor,
+    session_id: str,
+    transcript: str,
+    audio_path: Path | None,
+) -> TurnResult:
+    """Asks the tutor first, and saves the exchange only once it has answered,
+    so a failed turn can be retried without duplicating the learner's words."""
+    history = store.history(session_id)
+    turn = await tutor.respond(conversation_for_tutor(history, transcript), store.learner_notes())
+    corrections = turn.corrections[:MAX_CORRECTIONS]
+    tutor_turn_id = store.add_exchange(
+        session_id,
+        learner_text=transcript,
+        audio_path=str(audio_path) if audio_path else None,
+        corrections=corrections,
+        tutor_reply=turn.reply,
+    )
+    return TurnResult(tutor_turn_id, transcript, turn.reply, corrections)

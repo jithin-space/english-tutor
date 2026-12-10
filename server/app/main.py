@@ -1,0 +1,196 @@
+"""HTTP API for the English Tutor: one spoken turn at a time."""
+
+import base64
+import hmac
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import Depends, FastAPI, Form, HTTPException, Request, UploadFile, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
+from . import turns
+from .config import Settings, get_settings
+from .schemas import SessionEndOut, SessionOut, TurnOut
+from .store import Store
+from .stt import FasterWhisperTranscriber, Transcriber
+from .tts import KokoroSpeaker, Speaker
+from .tutor import ClaudeTutor, Tutor, TutorRefused, TutorUnavailable
+
+log = logging.getLogger("english_tutor")
+
+MAX_AUDIO_BYTES = 20 * 1024 * 1024  # about 10 minutes of 16 kHz mono WAV
+GREETING = "Hi! It's good to hear from you. What's been happening in your day so far?"
+
+
+def create_app(
+    settings: Settings | None = None,
+    *,
+    transcriber: Transcriber | None = None,
+    tutor: Tutor | None = None,
+    speaker: Speaker | None = None,
+) -> FastAPI:
+    settings = settings or get_settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        app.state.settings = settings
+        app.state.store = Store.for_data_dir(settings.data_dir)
+        app.state.transcriber = transcriber or FasterWhisperTranscriber(
+            settings.whisper_model, settings.whisper_device, settings.whisper_compute_type
+        )
+        app.state.tutor = tutor or ClaudeTutor(
+            settings.claude_model,
+            turn_effort=settings.claude_turn_effort,
+            summary_effort=settings.claude_summary_effort,
+            fallbacks=settings.claude_fallbacks,
+        )
+        app.state.speaker = speaker or KokoroSpeaker(
+            settings.tts_url, settings.tts_voice, settings.tts_speed
+        )
+        yield
+        if hasattr(app.state.speaker, "aclose"):
+            await app.state.speaker.aclose()
+
+    docs = settings.enable_api_docs
+    app = FastAPI(
+        title="English Tutor",
+        version="0.1.0",
+        lifespan=lifespan,
+        docs_url="/docs" if docs else None,
+        redoc_url=None,
+        openapi_url="/openapi.json" if docs else None,
+    )
+    bearer = HTTPBearer(auto_error=False)
+
+    def require_token(
+        request: Request, creds: HTTPAuthorizationCredentials | None = Depends(bearer)
+    ) -> None:
+        expected = request.app.state.settings.api_token
+        if creds is None or not hmac.compare_digest(creds.credentials.encode(), expected.encode()):
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or missing token")
+
+    def open_session(request: Request, session_id: str) -> str:
+        state = request.app.state.store.session_state(session_id)
+        if state is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Session not found")
+        if state == "ended":
+            raise HTTPException(status.HTTP_409_CONFLICT, "Session has ended")
+        return session_id
+
+    async def speak(request: Request, text: str) -> tuple[str | None, str | None]:
+        """Returns (format, base64 audio), or (None, None) if TTS is unavailable."""
+        speaker: Speaker = request.app.state.speaker
+        try:
+            audio = await speaker.speak(text)
+        except Exception:  # the text reply is still useful without audio
+            log.exception("Text-to-speech failed")
+            return None, None
+        return speaker.audio_format, base64.b64encode(audio).decode()
+
+    @app.get("/health")
+    async def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    @app.post("/sessions", dependencies=[Depends(require_token)], response_model=SessionOut)
+    async def start_session(request: Request) -> SessionOut:
+        store: Store = request.app.state.store
+        session_id = store.create_session()
+        store.add_turn(session_id, "tutor", GREETING)
+        audio_format, audio_b64 = await speak(request, GREETING)
+        return SessionOut(
+            session_id=session_id,
+            greeting=GREETING,
+            audio_format=audio_format,
+            audio_base64=audio_b64,
+        )
+
+    @app.post(
+        "/sessions/{session_id}/turns",
+        dependencies=[Depends(require_token)],
+        response_model=TurnOut,
+    )
+    async def take_turn(
+        request: Request,
+        session_id: str = Depends(open_session),
+        audio: UploadFile | None = None,
+        text: str | None = Form(default=None),
+    ) -> TurnOut:
+        """Send one spoken turn as a WAV file (field "audio"), or typed text (field "text")."""
+        state = request.app.state
+        audio_path: Path | None = None
+
+        if audio is not None:
+            data = await audio.read(MAX_AUDIO_BYTES + 1)
+            if len(data) > MAX_AUDIO_BYTES:
+                raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Recording is too long")
+            try:
+                audio_path = turns.save_audio(state.settings.data_dir, session_id, data)
+                transcript = await turns.transcribe(state.transcriber, audio_path)
+            except turns.InvalidAudio as exc:
+                raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, str(exc)) from exc
+            except turns.NoSpeech as exc:
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+            except turns.TranscriptionFailed as exc:
+                raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
+        elif text and text.strip():
+            transcript = text.strip()
+        else:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Send audio or text")
+
+        try:
+            result = await turns.take_turn(
+                store=state.store,
+                tutor=state.tutor,
+                session_id=session_id,
+                transcript=transcript,
+                audio_path=audio_path,
+            )
+        except TutorRefused as exc:
+            log.warning("%s", exc)
+            raise HTTPException(status.HTTP_502_BAD_GATEWAY, "The tutor could not answer") from exc
+        except TutorUnavailable as exc:
+            log.warning("%s", exc)
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE, "The tutor is unavailable. Try again."
+            ) from exc
+
+        audio_format, audio_b64 = await speak(request, result.reply)
+        return TurnOut(
+            turn_id=result.turn_id,
+            transcript=result.transcript,
+            reply=result.reply,
+            corrections=result.corrections,
+            audio_format=audio_format,
+            audio_base64=audio_b64,
+        )
+
+    @app.post(
+        "/sessions/{session_id}/end",
+        dependencies=[Depends(require_token)],
+        response_model=SessionEndOut,
+    )
+    async def end_session(
+        request: Request, session_id: str = Depends(open_session)
+    ) -> SessionEndOut:
+        store: Store = request.app.state.store
+        try:
+            summary = await request.app.state.tutor.summarize(store.history(session_id))
+        except TutorRefused as exc:
+            raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Could not summarise") from exc
+        except TutorUnavailable as exc:
+            log.warning("%s", exc)
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE, "The tutor is unavailable. Try again."
+            ) from exc
+        store.end_session(session_id, summary)
+        return SessionEndOut(session_id=session_id, **summary.model_dump())
+
+    return app
+
+
+def app_factory() -> FastAPI:
+    """Entry point for uvicorn: `uvicorn app.main:app_factory --factory`."""
+    logging.basicConfig(level=logging.INFO)
+    return create_app()

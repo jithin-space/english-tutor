@@ -1,0 +1,3 @@
+# False positives: fake tokens in tests, not real secrets.
+# Format: <commit>:<file>:<rule>:<line>
+b8d74969f76c5a72a10325f889208d22b53ab356:server/tests/test_config.py:generic-api-key:16
