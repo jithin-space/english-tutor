@@ -17,7 +17,9 @@ dependencies = [
 
 [project.optional-dependencies]
 # Heavy speech-to-text dependency, only needed where the server really runs.
-stt = ["faster-whisper>=1.2,<2"]
+# PyAV 19 removed av.open(metadata_errors=...), which faster-whisper 1.2.1 still
+# passes, so every spoken turn failed. Drop the cap once faster-whisper supports it.
+stt = ["faster-whisper>=1.2,<2", "av<19"]
 dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11"]
 
 [build-system]
