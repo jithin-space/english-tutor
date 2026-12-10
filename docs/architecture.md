@@ -1,0 +1,30 @@
+# Architecture
+
+## MVP: one turn at a time
+
+The first version is deliberately simple: the app records one spoken turn,
+sends it to the server over HTTPS, and plays back the answer.
+
+1. **Capture (Android):** hold to talk, record 16 kHz mono WAV with `AudioRecord`.
+2. **Ears (server):** faster-whisper turns the audio into a transcript. The raw
+   WAV is kept so pronunciation and prosody analysis can be added later without
+   relying on an auto-corrected transcript.
+3. **Brain (Claude API):** gets the transcript, the session so far and the
+   learner's memory. Returns a conversational reply plus at most two light
+   corrections as structured data.
+4. **Voice (server):** Kokoro-FastAPI speaks the reply.
+5. **Memory (SQLite):** sessions, turns, corrections and an error log with
+   counts per pattern. At the end of a session the tutor writes a summary.
+
+Why turn-based first: it matches the MVP in the design doc, keeps every turn's
+raw audio for analysis, and is easy to test end to end. Streaming comes later.
+
+## Roadmap
+
+1. Repository scaffold.
+2. Server voice loop: sessions, turns, end-of-session summary, error log.
+3. Android client with hold-to-talk; APK built by GitHub Actions on tags.
+4. Proactive coaching: follow-up questions and topic changes based on how
+   clear the learner's answers are; memory carried between sessions.
+5. Streaming voice with Pipecat and pipecat-client-android, after a spike.
+6. Analysis: WhisperX timestamps for fillers and pauses; pronunciation scores.
