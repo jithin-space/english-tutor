@@ -1,0 +1,23 @@
+# Only the differences from detekt's default rules (buildUponDefaultConfig = true).
+naming:
+  FunctionNaming:
+    ignoreAnnotated: ['Composable']
+complexity:
+  LongParameterList:
+    ignoreAnnotated: ['Composable']
+  LongMethod:
+    ignoreAnnotated: ['Composable']
+  # ViewModels expose one function per user action, and Compose screens are built from many small functions.
+  TooManyFunctions:
+    thresholdInClasses: 20
+    thresholdInFiles: 20
+style:
+  MagicNumber:
+    excludes: ['**/test/**', '**/ui/**']
+  MaxLineLength:
+    maxLineLength: 120
+  UnusedPrivateMember:
+    ignoreAnnotated: ['Preview']
+  ReturnCount:
+    max: 3
+    excludeGuardClauses: true

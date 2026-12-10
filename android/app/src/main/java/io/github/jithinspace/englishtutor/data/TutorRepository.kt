@@ -1,0 +1,152 @@
+package io.github.jithinspace.englishtutor.data
+
+import io.github.jithinspace.englishtutor.data.api.CorrectionDto
+import io.github.jithinspace.englishtutor.data.api.SessionEndDto
+import io.github.jithinspace.englishtutor.data.api.TutorApi
+import io.github.jithinspace.englishtutor.data.api.TutorApiFactory
+import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.asRequestBody
+import retrofit2.HttpException
+import java.io.File
+import java.io.IOException
+import java.net.SocketTimeoutException
+import java.util.Base64
+import javax.inject.Inject
+
+interface TutorRepository {
+    suspend fun startSession(): Outcome<SessionStart>
+
+    /** Sends one recorded turn, a 16 kHz mono WAV file. */
+    suspend fun sendTurn(
+        sessionId: String,
+        recording: File,
+    ): Outcome<TurnResult>
+
+    suspend fun endSession(sessionId: String): Outcome<SessionSummary>
+}
+
+class DefaultTutorRepository
+    @Inject
+    constructor(
+        private val settings: SettingsRepository,
+        private val apiFactory: TutorApiFactory,
+    ) : TutorRepository {
+        private val errorJson = Json { ignoreUnknownKeys = true }
+
+        override suspend fun startSession(): Outcome<SessionStart> =
+            call { api ->
+                val dto = api.startSession()
+                SessionStart(dto.sessionId, dto.greeting, decodeAudio(dto.audioBase64, dto.audioFormat))
+            }
+
+        override suspend fun sendTurn(
+            sessionId: String,
+            recording: File,
+        ): Outcome<TurnResult> =
+            call { api ->
+                val part =
+                    MultipartBody.Part.createFormData(
+                        "audio",
+                        "turn.wav",
+                        recording.asRequestBody(WAV_MEDIA_TYPE),
+                    )
+                val dto = api.takeTurn(sessionId, part)
+                TurnResult(
+                    transcript = dto.transcript,
+                    reply = dto.reply,
+                    corrections = dto.corrections.map(CorrectionDto::toModel),
+                    audio = decodeAudio(dto.audioBase64, dto.audioFormat),
+                )
+            }
+
+        override suspend fun endSession(sessionId: String): Outcome<SessionSummary> =
+            call { api -> api.endSession(sessionId).toModel() }
+
+        private suspend fun <T> call(block: suspend (TutorApi) -> T): Outcome<T> {
+            val current = settings.serverSettings() ?: return Outcome.Failure(TutorError.NotConfigured)
+            return try {
+                Outcome.Success(block(apiFactory.create(current)))
+            } catch (e: HttpException) {
+                Outcome.Failure(httpError(e))
+            } catch (_: SocketTimeoutException) {
+                Outcome.Failure(TutorError.Timeout)
+            } catch (_: IOException) {
+                Outcome.Failure(TutorError.Network)
+            } catch (_: SerializationException) {
+                Outcome.Failure(TutorError.Server(code = 0, detail = null))
+            }
+        }
+
+        private fun httpError(e: HttpException): TutorError {
+            val detail =
+                e
+                    .response()
+                    ?.errorBody()
+                    ?.string()
+                    ?.let(::parseDetail)
+            return when (e.code()) {
+                HTTP_UNAUTHORIZED -> TutorError.Unauthorized
+                HTTP_NOT_FOUND, HTTP_CONFLICT -> TutorError.SessionGone
+                HTTP_TOO_LARGE -> TutorError.RecordingTooLong
+                HTTP_UNSUPPORTED_MEDIA -> TutorError.InvalidAudio
+                HTTP_UNPROCESSABLE -> TutorError.NoSpeech(detail)
+                HTTP_UNAVAILABLE -> TutorError.Unavailable(detail)
+                else -> TutorError.Server(e.code(), detail)
+            }
+        }
+
+        /** FastAPI errors look like {"detail": "..."}; validation errors have a list there instead. */
+        private fun parseDetail(body: String): String? =
+            try {
+                (errorJson.parseToJsonElement(body).jsonObject["detail"] as? JsonPrimitive)
+                    ?.takeIf { it.isString }
+                    ?.content
+            } catch (_: SerializationException) {
+                null
+            } catch (_: IllegalArgumentException) {
+                null
+            }
+
+        private suspend fun decodeAudio(
+            base64: String?,
+            format: String?,
+        ): ReplyAudio? {
+            if (base64 == null || format == null) return null
+            return withContext(Dispatchers.Default) {
+                try {
+                    ReplyAudio(Base64.getDecoder().decode(base64), format)
+                } catch (_: IllegalArgumentException) {
+                    null // the text reply is still useful without audio
+                }
+            }
+        }
+
+        private companion object {
+            val WAV_MEDIA_TYPE = "audio/wav".toMediaType()
+            const val HTTP_UNAUTHORIZED = 401
+            const val HTTP_NOT_FOUND = 404
+            const val HTTP_CONFLICT = 409
+            const val HTTP_TOO_LARGE = 413
+            const val HTTP_UNSUPPORTED_MEDIA = 415
+            const val HTTP_UNPROCESSABLE = 422
+            const val HTTP_UNAVAILABLE = 503
+        }
+    }
+
+private fun CorrectionDto.toModel() = Correction(original, corrected, explanation)
+
+private fun SessionEndDto.toModel() =
+    SessionSummary(
+        summary = summary,
+        strengths = strengths,
+        errors = errors.map { ErrorNote(it.pattern, it.example, it.fix) },
+        focusNext = focusNext,
+    )

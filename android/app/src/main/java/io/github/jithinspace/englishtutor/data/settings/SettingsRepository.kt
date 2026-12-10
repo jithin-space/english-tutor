@@ -1,0 +1,73 @@
+package io.github.jithinspace.englishtutor.data.settings
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import javax.inject.Inject
+
+/** Where the tutor server is and how to authenticate. [baseUrl] always ends with "/". */
+data class ServerSettings(
+    val baseUrl: String,
+    val token: String,
+) {
+    override fun toString(): String = "ServerSettings(baseUrl=$baseUrl, token=***)"
+}
+
+interface SettingsRepository {
+    val isConfigured: Flow<Boolean>
+
+    /** Both the URL and the token, or null until both are saved. */
+    suspend fun serverSettings(): ServerSettings?
+
+    suspend fun serverUrl(): String?
+
+    suspend fun hasToken(): Boolean
+
+    /** Saves the URL; a null [token] keeps the token already saved. */
+    suspend fun save(
+        serverUrl: String,
+        token: String?,
+    )
+}
+
+/** Keeps the URL in DataStore, and the token only as ciphertext from [TokenCipher]. */
+class DataStoreSettingsRepository
+    @Inject
+    constructor(
+        private val dataStore: DataStore<Preferences>,
+        private val cipher: TokenCipher,
+    ) : SettingsRepository {
+        override val isConfigured: Flow<Boolean> =
+            dataStore.data.map { it[SERVER_URL] != null && it[TOKEN_CIPHERTEXT] != null }
+
+        override suspend fun serverSettings(): ServerSettings? {
+            val prefs = dataStore.data.first()
+            val url = prefs[SERVER_URL] ?: return null
+            val token = prefs[TOKEN_CIPHERTEXT]?.let(cipher::decrypt) ?: return null
+            return ServerSettings(url, token)
+        }
+
+        override suspend fun serverUrl(): String? = dataStore.data.first()[SERVER_URL]
+
+        override suspend fun hasToken(): Boolean = dataStore.data.first()[TOKEN_CIPHERTEXT] != null
+
+        override suspend fun save(
+            serverUrl: String,
+            token: String?,
+        ) {
+            val ciphertext = token?.let(cipher::encrypt)
+            dataStore.edit { prefs ->
+                prefs[SERVER_URL] = serverUrl
+                if (ciphertext != null) prefs[TOKEN_CIPHERTEXT] = ciphertext
+            }
+        }
+
+        private companion object {
+            val SERVER_URL = stringPreferencesKey("server_url")
+            val TOKEN_CIPHERTEXT = stringPreferencesKey("token_ciphertext")
+        }
+    }

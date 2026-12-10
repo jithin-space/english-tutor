@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">English Tutor</string>
+    <string name="settings_title">Settings</string>
+    <string name="back">Back</string>
+    <string name="save">Save</string>
+    <string name="retry">Retry</string>
+    <string name="dismiss">Dismiss</string>
+    <string name="open_settings">Open settings</string>
+    <string name="open_system_settings">Open system settings</string>
+
+    <string name="settings_server_url">Server URL</string>
+    <string name="settings_url_invalid">Enter an HTTPS address, for example https://tutor.example.org</string>
+    <string name="settings_token">API token</string>
+    <string name="settings_token_saved">A token is saved</string>
+    <string name="settings_token_keep">Leave empty to keep the saved token.</string>
+    <string name="settings_token_missing">Enter the API token from your server\'s .env file.</string>
+    <string name="settings_saved">Saved.</string>
+
+    <string name="not_configured">Add your tutor server in settings to start practising.</string>
+    <string name="start_hint">Ready for some speaking practice?</string>
+    <string name="start_session">Start session</string>
+    <string name="end_session">End session</string>
+    <string name="hold_to_talk">Hold to talk</string>
+    <string name="release_to_send">Release to send</string>
+    <string name="tutor_label">Tutor</string>
+    <string name="you_label">You</string>
+    <string name="corrections_label">Corrections</string>
+    <string name="correction_line">“%1$s” → “%2$s”</string>
+    <string name="replay">Replay</string>
+    <string name="playing">Playing…</string>
+
+    <string name="mic_rationale">The tutor needs your microphone to hear you speak. Your recordings go only to your own server.</string>
+    <string name="mic_allow">Allow microphone</string>
+    <string name="notice_mic_denied">Microphone access is off, so the tutor cannot hear you. You can turn it on in system settings.</string>
+    <string name="notice_mic_unavailable">The microphone could not be opened. Another app may be using it.</string>
+    <string name="notice_too_short">That was too short. Hold the button while you speak.</string>
+
+    <string name="summary_title">Session summary</string>
+    <string name="summary_strengths">What went well</string>
+    <string name="summary_errors">Patterns to work on</string>
+    <string name="summary_error_line">“%1$s”: %2$s</string>
+    <string name="summary_focus">Focus next time</string>
+
+    <string name="error_not_configured">Add the server URL and token in settings first.</string>
+    <string name="error_unauthorized">The server did not accept the API token. Check it in settings.</string>
+    <string name="error_timeout">The server took too long to answer.</string>
+    <string name="error_network">Could not reach the server. Check your connection.</string>
+    <string name="error_session_gone">This session is no longer open on the server. Start a new one.</string>
+    <string name="error_too_long">That recording was too long. Try a shorter turn.</string>
+    <string name="error_invalid_audio">The server could not read the recording. Please try again.</string>
+    <string name="error_no_speech">The tutor did not hear any speech. Hold the button and try again.</string>
+    <string name="error_unavailable">The tutor is busy or unavailable right now.</string>
+    <string name="error_server">The server had a problem (error %1$d).</string>
+</resources>

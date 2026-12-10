@@ -1,0 +1,215 @@
+package io.github.jithinspace.englishtutor.ui.conversation
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.jithinspace.englishtutor.audio.Player
+import io.github.jithinspace.englishtutor.audio.Recorder
+import io.github.jithinspace.englishtutor.audio.Recording
+import io.github.jithinspace.englishtutor.data.Outcome
+import io.github.jithinspace.englishtutor.data.ReplyAudio
+import io.github.jithinspace.englishtutor.data.TutorError
+import io.github.jithinspace.englishtutor.data.TutorRepository
+import io.github.jithinspace.englishtutor.data.isRetryable
+import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@HiltViewModel
+class ConversationViewModel
+    @Inject
+    constructor(
+        private val repository: TutorRepository,
+        private val recorder: Recorder,
+        private val player: Player,
+        settings: SettingsRepository,
+    ) : ViewModel() {
+        private val _state = MutableStateFlow(ConversationUiState())
+        val state: StateFlow<ConversationUiState> = _state.asStateFlow()
+
+        private var sessionId: String? = null
+        private var pendingRecording: Recording? = null
+        private var playJob: Job? = null
+        private var nextMessageId = 0L
+
+        init {
+            viewModelScope.launch {
+                settings.isConfigured.collect { configured -> _state.update { it.copy(isConfigured = configured) } }
+            }
+        }
+
+        fun startSession() {
+            val phase = _state.value.phase
+            if (phase != Phase.Idle && phase != Phase.Ended) return
+            sessionId = null
+            _state.value = ConversationUiState(isConfigured = _state.value.isConfigured, phase = Phase.Starting)
+            viewModelScope.launch {
+                when (val result = repository.startSession()) {
+                    is Outcome.Success -> {
+                        sessionId = result.value.sessionId
+                        val greeting = ChatMessage.Tutor(newId(), result.value.greeting, result.value.audio)
+                        _state.update { it.copy(phase = Phase.Active, messages = listOf(greeting)) }
+                        play(greeting)
+                    }
+                    is Outcome.Failure -> fail(result.error, RetryAction.StartSession, Phase.Idle)
+                }
+            }
+        }
+
+        fun onTalkPressed() {
+            if (!_state.value.canTalk || _state.value.isRecording) return
+            stopPlayback()
+            discardPending()
+            if (recorder.start()) {
+                _state.update { it.copy(isRecording = true, notice = null, error = null, retryAction = null) }
+            } else {
+                _state.update { it.copy(notice = Notice.MicUnavailable) }
+            }
+        }
+
+        fun onTalkReleased() {
+            if (!_state.value.isRecording) return
+            // Busy until the file is finished, so a quick second press cannot start a new recording.
+            _state.update { it.copy(isRecording = false, isSending = true) }
+            viewModelScope.launch {
+                val recording = recorder.stop()
+                if (recording == null) {
+                    _state.update { it.copy(isSending = false) }
+                } else if (recording.durationMillis < MIN_TURN_MILLIS) {
+                    recording.file.delete()
+                    _state.update { it.copy(isSending = false, notice = Notice.TooShort) }
+                } else {
+                    sendTurn(recording)
+                }
+            }
+        }
+
+        fun onMicPermissionResult(granted: Boolean) {
+            _state.update { it.copy(notice = if (granted) null else Notice.MicPermissionDenied) }
+        }
+
+        fun endSession() {
+            val id = sessionId ?: return
+            if (_state.value.phase != Phase.Active || _state.value.isSending) return
+            if (_state.value.isRecording) recorder.cancel()
+            stopPlayback()
+            discardPending()
+            _state.update { it.copy(phase = Phase.Ending, isRecording = false, error = null, retryAction = null) }
+            viewModelScope.launch {
+                when (val result = repository.endSession(id)) {
+                    is Outcome.Success -> _state.update { it.copy(phase = Phase.Ended, summary = result.value) }
+                    is Outcome.Failure -> fail(result.error, RetryAction.EndSession, Phase.Active)
+                }
+            }
+        }
+
+        fun retry() {
+            when (_state.value.retryAction) {
+                RetryAction.StartSession -> startSession()
+                RetryAction.SendTurn ->
+                    pendingRecording?.let { recording ->
+                        viewModelScope.launch { sendTurn(recording) }
+                    }
+                RetryAction.EndSession -> endSession()
+                null -> Unit
+            }
+        }
+
+        fun dismissError() {
+            discardPending()
+            _state.update { it.copy(error = null, retryAction = null) }
+        }
+
+        fun dismissNotice() {
+            _state.update { it.copy(notice = null) }
+        }
+
+        fun replay(messageId: Long) {
+            val message = _state.value.messages.find { it.id == messageId } as? ChatMessage.Tutor ?: return
+            play(message)
+        }
+
+        override fun onCleared() {
+            recorder.cancel()
+            discardPending()
+        }
+
+        private suspend fun sendTurn(recording: Recording) {
+            val id = sessionId ?: return
+            pendingRecording = recording
+            _state.update { it.copy(isSending = true, error = null, retryAction = null) }
+            when (val result = repository.sendTurn(id, recording.file)) {
+                is Outcome.Success -> {
+                    discardPending()
+                    val turn = result.value
+                    val learner = ChatMessage.Learner(newId(), turn.transcript, turn.corrections)
+                    val tutor = ChatMessage.Tutor(newId(), turn.reply, turn.audio)
+                    _state.update { it.copy(isSending = false, messages = it.messages + learner + tutor) }
+                    play(tutor)
+                }
+                is Outcome.Failure -> {
+                    if (!result.error.isRetryable) discardPending()
+                    val phase = if (result.error == TutorError.SessionGone) Phase.Idle else Phase.Active
+                    _state.update { it.copy(isSending = false) }
+                    fail(result.error, RetryAction.SendTurn, phase)
+                }
+            }
+        }
+
+        private fun fail(
+            error: TutorError,
+            action: RetryAction,
+            phase: Phase,
+        ) {
+            _state.update {
+                it.copy(
+                    phase = phase,
+                    error = error,
+                    retryAction = action.takeIf { error.isRetryable },
+                )
+            }
+        }
+
+        private fun play(message: ChatMessage.Tutor) {
+            val audio: ReplyAudio = message.audio ?: return
+            stopPlayback()
+            playJob =
+                viewModelScope.launch {
+                    _state.update { it.copy(playingMessageId = message.id) }
+                    try {
+                        player.play(audio)
+                    } finally {
+                        _state.update {
+                            if (it.playingMessageId ==
+                                message.id
+                            ) {
+                                it.copy(playingMessageId = null)
+                            } else {
+                                it
+                            }
+                        }
+                    }
+                }
+        }
+
+        private fun stopPlayback() {
+            playJob?.cancel()
+            playJob = null
+        }
+
+        private fun discardPending() {
+            pendingRecording?.file?.delete()
+            pendingRecording = null
+        }
+
+        private fun newId(): Long = nextMessageId++
+
+        private companion object {
+            const val MIN_TURN_MILLIS = 400L
+        }
+    }
