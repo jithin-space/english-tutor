@@ -1,0 +1,90 @@
+import io
+import wave
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.config import Settings
+from app.main import create_app
+from app.schemas import Correction, ErrorPattern, Message, SessionSummary, TutorTurn
+
+TOKEN = "test-token-0123456789"
+
+
+class FakeTranscriber:
+    def __init__(self) -> None:
+        self.text = "yesterday I go to office and meet my manager"
+
+    async def transcribe(self, wav_path: Path) -> str:
+        assert wav_path.exists()
+        return self.text
+
+
+class FakeTutor:
+    def __init__(self) -> None:
+        self.calls: list[tuple[list[Message], str]] = []
+
+    async def respond(self, history: list[Message], learner_notes: str) -> TutorTurn:
+        self.calls.append((history, learner_notes))
+        return TutorTurn(
+            reply="Nice! What did you talk about with your manager?",
+            corrections=[
+                Correction(
+                    original="I go to office",
+                    corrected="I went to the office",
+                    explanation="Use the past tense for yesterday, and 'the office'.",
+                    pattern="past_tense",
+                ),
+                Correction(original="a", corrected="b", explanation="c", pattern="articles"),
+                Correction(original="x", corrected="y", explanation="z", pattern="word_choice"),
+            ],
+        )
+
+    async def summarize(self, history: list[Message]) -> SessionSummary:
+        return SessionSummary(
+            summary="Good session.",
+            strengths=["Clear ideas"],
+            errors=[
+                ErrorPattern(
+                    pattern="past_tense", example="I go to office", fix="I went to the office"
+                )
+            ],
+            focus_next=["Past tense in stories"],
+        )
+
+
+class FakeSpeaker:
+    audio_format = "mp3"
+
+    def __init__(self) -> None:
+        self.fail = False
+
+    async def speak(self, text: str) -> bytes:
+        if self.fail:
+            raise RuntimeError("TTS down")
+        return b"ID3fake-mp3"
+
+
+@pytest.fixture
+def fakes():
+    return FakeTranscriber(), FakeTutor(), FakeSpeaker()
+
+
+@pytest.fixture
+def client(tmp_path, fakes):
+    transcriber, tutor, speaker = fakes
+    settings = Settings(api_token=TOKEN, data_dir=tmp_path)
+    app = create_app(settings, transcriber=transcriber, tutor=tutor, speaker=speaker)
+    with TestClient(app, headers={"Authorization": f"Bearer {TOKEN}"}) as c:
+        yield c
+
+
+def make_wav(seconds: float = 0.5) -> bytes:
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(16000)
+        w.writeframes(b"\x00\x00" * int(16000 * seconds))
+    return buffer.getvalue()

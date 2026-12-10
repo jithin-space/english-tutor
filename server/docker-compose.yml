@@ -1,0 +1,22 @@
+# Runs the English Tutor server and its text-to-speech service.
+# Usage: cp .env.example .env, fill it in, then `docker compose up -d --build`.
+services:
+  api:
+    build: .
+    env_file: .env
+    environment:
+      TTS_URL: http://kokoro:8880
+    volumes:
+      # SQLite database, raw turn audio and downloaded Whisper models.
+      - ./data:/app/data
+    ports:
+      # Bound to localhost: put a reverse proxy with HTTPS (Caddy, nginx) in front.
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      - kokoro
+    restart: unless-stopped
+
+  kokoro:
+    # CPU build of Kokoro-FastAPI (Apache-2.0). Use kokoro-fastapi-gpu on a GPU host.
+    image: ghcr.io/remsky/kokoro-fastapi-cpu:v0.10.0
+    restart: unless-stopped
