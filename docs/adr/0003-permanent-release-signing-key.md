@@ -15,8 +15,11 @@ lose its settings, for every update (issue #21).
 
 - Releases are signed with one permanent RSA 4096 key in a PKCS12 keystore that
   Jithin creates and backs up on his own machine (`docs/release.md`).
-- CI gets it only through four repository secrets. The release workflow fails if
-  any is missing, refuses a debug-signed result, prints the certificate's SHA-256
+- CI gets it only through four secrets in a GitHub environment named `release`
+  whose deployment rule allows only `v*` tags, so workflows on other branches
+  (including agent branches) cannot read them.
+- The release workflow fails if a secret is missing or the tagged commit is not
+  on `main`, refuses a debug-signed result, prints the certificate's SHA-256
   fingerprint and deletes the decoded keystore at the end.
 - `versionName` comes from the tag, and `versionCode` is derived from it
   (`major × 1,000,000 + minor × 1,000 + patch`) so it always increases.

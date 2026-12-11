@@ -30,10 +30,18 @@ Store `english-tutor-release.jks` and its password in your password manager
 kept at home. If the key is lost, no later version can be installed over the
 app: everyone has to uninstall it (losing its settings) and install again.
 
-### 3. Add the four secrets to GitHub
+### 3. Create the "release" environment and add the four secrets
 
-In the repository: **Settings → Secrets and variables → Actions → New
-repository secret**.
+The secrets go into a GitHub **environment**, not into plain repository
+secrets. Only the release workflow on a `v*` tag can read an environment's
+secrets; a workflow running on any other branch cannot.
+
+1. In the repository: **Settings → Environments → New environment**, name it
+   `release`.
+2. Under **Deployment branches and tags**, choose **Selected branches and
+   tags**, then **Add deployment branch or tag rule** → type **Tag** →
+   pattern `v*`.
+3. Still on that environment page, under **Environment secrets**, add:
 
 | Secret | Value |
 | --- | --- |
@@ -42,15 +50,18 @@ repository secret**.
 | `ANDROID_KEY_ALIAS` | `english-tutor` |
 | `ANDROID_KEY_PASSWORD` | the same password again (PKCS12 uses one password) |
 
-Or with the GitHub CLI, from the folder with the keystore (the password
-commands prompt, so it stays out of your shell history):
+Or add the secrets with the GitHub CLI once the environment exists, from the
+folder with the keystore (the password commands prompt, so it stays out of
+your shell history):
 
 ```sh
-base64 -w0 english-tutor-release.jks | gh secret set ANDROID_KEYSTORE_BASE64 -R jithin-space/english-tutor
-gh secret set ANDROID_KEYSTORE_PASSWORD -R jithin-space/english-tutor
-gh secret set ANDROID_KEY_ALIAS -R jithin-space/english-tutor --body english-tutor
-gh secret set ANDROID_KEY_PASSWORD -R jithin-space/english-tutor
+base64 -w0 english-tutor-release.jks | gh secret set ANDROID_KEYSTORE_BASE64 --env release -R jithin-space/english-tutor
+gh secret set ANDROID_KEYSTORE_PASSWORD --env release -R jithin-space/english-tutor
+gh secret set ANDROID_KEY_ALIAS --env release -R jithin-space/english-tutor --body english-tutor
+gh secret set ANDROID_KEY_PASSWORD --env release -R jithin-space/english-tutor
 ```
+
+Don't add them as repository secrets as well.
 
 ### 4. Note the fingerprint
 
@@ -58,13 +69,16 @@ gh secret set ANDROID_KEY_PASSWORD -R jithin-space/english-tutor
 keytool -list -v -keystore english-tutor-release.jks -alias english-tutor | grep SHA256
 ```
 
+It asks for the keystore password first.
+
 Every release log prints the same SHA-256 fingerprint under "Verify the
 signature". If it ever differs, stop and check the secrets.
 
 ## Each release
 
 1. Make sure CI is green on `main`.
-2. Tag and push from `main`. Tags must look like `vMAJOR.MINOR.PATCH`:
+2. Tag and push from `main` (the workflow refuses a tag on any other commit).
+   Tags must look like `vMAJOR.MINOR.PATCH`:
 
    ```sh
    git checkout main && git pull
