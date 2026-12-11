@@ -97,6 +97,23 @@ def test_end_session_logs_errors_and_feeds_next_session(client, fakes):
     assert "Past tense in stories" in notes
 
 
+def test_cached_prefix_is_stable_within_a_session(client, fakes):
+    """The learner notes sit before the cache breakpoint, so they must not change
+    between turns, even after earlier sessions filled in the learner's profile;
+    and each turn's history must start with the previous turn's history."""
+    first = start(client)
+    client.post(f"/sessions/{first}/turns", data={"text": "I go to office"})
+    client.post(f"/sessions/{first}/end")
+
+    session_id = start(client)
+    for text in ["Hello again", "I had a client call", "It went well"]:
+        client.post(f"/sessions/{session_id}/turns", data={"text": text})
+    calls = fakes[1].calls[-3:]
+    assert calls[0][1] and len({notes for _history, notes in calls}) == 1
+    for (earlier, _), (later, _) in zip(calls, calls[1:], strict=False):
+        assert later[: len(earlier)] == earlier
+
+
 # --- Failure paths -------------------------------------------------------------
 
 import anthropic  # noqa: E402

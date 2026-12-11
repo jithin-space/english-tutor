@@ -89,13 +89,13 @@ def create_app(
             return None, None
         return speaker.audio_format, base64.b64encode(audio).decode()
 
-    async def opening_line(request: Request, store: Store) -> str:
+    async def opening_line(request: Request, store: Store, session_id: str) -> str:
         """A personal greeting once the tutor knows the learner, else a friendly default."""
         notes = store.learner_notes()
         if not notes:
             return GREETING
         try:
-            greeting: str = await request.app.state.tutor.greet(notes)
+            greeting: str = await request.app.state.tutor.greet(notes, session_id=session_id)
         except (TutorRefused, TutorUnavailable) as exc:
             log.warning("Personal greeting failed, using the default: %s", exc)
             return GREETING
@@ -109,7 +109,7 @@ def create_app(
     async def start_session(request: Request) -> SessionOut:
         store: Store = request.app.state.store
         session_id = store.create_session()
-        greeting = await opening_line(request, store)
+        greeting = await opening_line(request, store, session_id)
         store.add_turn(session_id, "tutor", greeting)
         audio_format, audio_b64 = await speak(request, greeting)
         return SessionOut(
@@ -190,7 +190,7 @@ def create_app(
         store: Store = request.app.state.store
         try:
             review = await request.app.state.tutor.summarize(
-                store.history(session_id), store.known_facts_text()
+                store.history(session_id), store.known_facts_text(), session_id=session_id
             )
         except TutorRefused as exc:
             raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Could not summarise") from exc
