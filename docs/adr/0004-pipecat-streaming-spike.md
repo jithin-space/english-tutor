@@ -57,12 +57,22 @@ the phone, the laptop server and a Pipecat bot on it (see "Still to measure").
 ## Decision
 
 **Adopt later, not now.** Keep the HTTP turn loop for v0.1.0 and daily practice.
-Revisit streaming when both of these are true:
 
-- measured HTTP latency (release of the button to first tutor audio) is
-  regularly above about 3 seconds on Jithin's setup, and
-- we have a plan for the raw-audio requirement, for example uploading the local
-  clean WAV next to the stream, or a patched audio device module.
+Why the trigger is 3 seconds and not the 2 seconds in issue #7: hold-to-talk has
+no barge-in and no turn detection to get wrong, and the learner is waiting for a
+spoken answer, not interrupting. About 2 seconds is the target to aim for; up to
+about 3 seconds is acceptable for practice. Above that, we act.
+
+First, measure the HTTP loop (see "Still to measure"). If it is regularly above
+about 3 seconds, try the cheaper step before streaming: start playing the reply
+as soon as its first sentence is spoken (a chunked response, or one
+text-to-speech request per sentence). Much of the wait is the text-to-speech of
+the whole reply, and this needs no WebRTC, no APK 3x the size and no second
+pipeline.
+
+Revisit Pipecat streaming only if that is not enough, and we have a plan for the
+raw-audio requirement, for example uploading the local clean WAV next to the
+stream, or a patched audio device module.
 
 ## Consequences
 
