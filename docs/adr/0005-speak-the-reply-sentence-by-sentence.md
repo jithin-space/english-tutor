@@ -1,6 +1,6 @@
 # 0005. Speak the reply sentence by sentence
 
-- Status: proposed
+- Status: accepted (phase 1; phase 2 needs a spike first)
 - Date: 2026-12-11
 
 ## Context
