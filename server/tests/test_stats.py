@@ -208,3 +208,20 @@ def test_stats_need_the_token(tmp_path, fakes):
 def test_unknown_time_zone_fails_at_startup_with_a_clear_message():
     with pytest.raises(ValidationError, match="not a known IANA time zone"):
         Settings(api_token=TOKEN, learner_timezone="Mars/Olympus")
+
+
+def test_end_still_returns_the_summary_if_the_streak_query_fails(tmp_path, fakes, monkeypatch):
+    with make_client(tmp_path, fakes, NOW) as client:
+        session_id = practise(client, turns=3)
+
+        def broken(*_args, **_kwargs):
+            raise RuntimeError("database is locked")
+
+        monkeypatch.setattr(client.app.state.store, "practice_sessions", broken)
+        response = client.post(f"/sessions/{session_id}/end")
+        assert response.status_code == 200
+        body = response.json()
+        assert body["current_streak_days"] == 0 and body["practised_today"] is False
+        assert body["summary"]  # the real summary is still there
+        # The session did end: a retry is a conflict, not a second summary.
+        assert client.post(f"/sessions/{session_id}/end").status_code == 409

@@ -1,4 +1,5 @@
 import base64
+import logging
 
 from .conftest import make_wav
 
@@ -288,8 +289,6 @@ def test_greeting_falls_back_when_tutor_is_down(client, fakes):
 
 
 def test_turn_logs_timing_per_stage_without_learner_text(client, caplog):
-    import logging
-
     session_id = start(client)
     with caplog.at_level(logging.INFO, logger="english_tutor"):
         client.post(f"/sessions/{session_id}/turns", data={"text": "I go to office"})
