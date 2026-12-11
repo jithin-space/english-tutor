@@ -230,10 +230,17 @@ def create_app(
             ) from exc
         store.end_session(session_id, review)
         learner_words, tutor_words = store.word_counts(session_id)
-        progress = practice_stats(store)
+        # The session is already saved: a stats failure must not turn the summary into
+        # a 500 (a retry would get 409), so fall back to "no streak shown".
+        try:
+            progress = practice_stats(store)
+            streak, practised_today = progress.current_streak_days, progress.practised_today
+        except Exception:
+            log.exception("Could not compute the practice streak")
+            streak, practised_today = 0, False
         return SessionEndOut(
-            current_streak_days=progress.current_streak_days,
-            practised_today=progress.practised_today,
+            current_streak_days=streak,
+            practised_today=practised_today,
             session_id=session_id,
             learner_words=learner_words,
             tutor_words=tutor_words,
