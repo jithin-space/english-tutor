@@ -7,6 +7,7 @@ import ai.pipecat.client.small_webrtc_transport.SmallWebRTCTransport
 import ai.pipecat.client.small_webrtc_transport.SmallWebRTCTransportConnectParams
 import ai.pipecat.client.types.APIRequest
 import ai.pipecat.client.types.Transcript
+import ai.pipecat.client.types.Value
 import android.content.Context
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -74,6 +75,7 @@ class StreamingSpike(
                         webrtcRequestParams =
                             APIRequest(
                                 endpoint = offerUrl,
+                                requestData = Value.Null,
                                 headers = mapOf("Authorization" to "Bearer $token"),
                             ),
                     ),
