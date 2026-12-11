@@ -1,9 +1,14 @@
 """Runs a fixed set of learner turns through the real tutor and prints reply sizes.
 
 For judging prompt changes (reply length, model, effort) on the same inputs. It makes
-real, paid Claude calls: about ten short turns. Run it where ANTHROPIC_API_KEY is set:
+real, paid Claude calls: about ten short turns. Run it from `server/`, where `.env`
+holds ANTHROPIC_API_KEY and API_TOKEN (the settings need both to load):
 
     python scripts/reply_check.py [model]
+
+Each turn is sent with a one-message history, so it shows reply length and tone but not how
+a reply follows earlier turns. Compare runs with the same model and effort, and run the
+baseline twice: timing on ten turns is noisy.
 
 It prints, per turn, the spoken reply, its word count, output tokens, cache reads and
 seconds, then the averages. Compare runs by eye for quality: the replies should stay
