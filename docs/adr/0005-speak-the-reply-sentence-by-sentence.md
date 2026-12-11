@@ -32,8 +32,12 @@ each shippable alone.
 
 **Phase 1: speak the reply in sentences.** The server splits the reply into
 sentences, asks Kokoro for each one in order, and streams the result as it goes.
-`POST /sessions/{id}/turns` stays as it is. A new query flag, `?stream=1`, returns
-`application/x-ndjson` instead: one JSON object per line, flushed immediately.
+`POST /sessions/{id}/turns` stays exactly as it is. A new endpoint,
+`POST /sessions/{id}/turns/stream`, takes the same input (the `audio` or `text`
+form field) and returns `application/x-ndjson`: one JSON object per line, flushed
+immediately. A separate path (Kiran's preference; Neha was fine with a flag)
+makes the response type explicit and lets an app fall back to `/turns` on a 404
+from an older server. Both routes share the code that runs before the stream.
 
 1. `{"type": "turn", "turn_id", "transcript", "reply", "corrections"}`: the text
    and corrections, as soon as Claude has answered. The app can show them at once.
@@ -49,9 +53,15 @@ sentences, asks Kokoro for each one in order, and streams the result as it goes.
    error there keeps its current status code (401, 404, 409, 413, 415, 422, 502,
    503), because nothing has been sent yet. Once the stream starts, FastAPI has
    already sent `200`, so the generator only does text-to-speech. A test checks
-   that a tutor failure with `?stream=1` returns 503 and not a 200 with an error
+   that a tutor failure with the stream endpoint returns 503 and not a 200 with an error
    line.
 2. The turn is saved before the first line is sent, as it is today.
+   **The app never retries a stream once it has received the `turn` line:** the
+   text is in hand, and a retry would repeat the learner's turn. A drop before
+   the `turn` line has the same duplicate-turn risk as today's `/turns`. An
+   `Idempotency-Key` header (a retry returns the stored turn) would fix it for
+   both routes. It needs a stored key per turn and a migration, so it is a
+   separate issue after phase 1, not part of it.
 3. If Kokoro fails for sentence 0, the server sends `{"type": "audio_error"}` right
    after the `turn` line, which matches today's "text without audio". If it
    fails for a later sentence, `audio_error` ends the stream. The app keeps the
@@ -64,6 +74,11 @@ sentences, asks Kokoro for each one in order, and streams the result as it goes.
 6. If the app disconnects mid-stream, the turn is already saved, so nothing is
    lost, and the generator stops calling Kokoro when it is cancelled, so the CPU
    is not spent on audio nobody hears.
+
+Each audio line carries its own `format`, so the format can change without a new
+version. The first version uses MP3, as today. MP3 chunks may click at the joins,
+so if that is audible on the phone, switch Kokoro to `pcm` or `wav` for streamed
+sentences (the app plays them through an audio track) and keep `format` honest.
 
 The app queues the sentences and plays them back to back, starting with the first.
 Time to first sound becomes STT + Claude + text-to-speech of one short sentence,
@@ -81,7 +96,7 @@ validates the same schema. To be spiked before any commitment; the phase 1 wire
 format does not change.
 
 The default (non-streamed) response stays, so the CLI examples, the smoke test and
-older app versions keep working. The app switches to `?stream=1` once it can play
+older app versions keep working. The app switches to the stream endpoint once it can play
 queued sentences.
 
 ## Consequences
@@ -112,7 +127,7 @@ queued sentences.
 - **Every hop must flush.** The stream helps only if the first line reaches the
   phone before the last. Verify it on the real path (phone, `tailscale serve`,
   container), and on the Caddy profile too. `scripts/smoke.sh` gets a
-  `curl -N` check of `?stream=1` so a regression is caught, and `docs/deploy.md`
+  `curl -N` check of the stream endpoint so a regression is caught, and `docs/deploy.md`
   gets a line if any proxy needs a setting.
 - **Android specifics** (for the Android issue): the Retrofit method needs
   `@Streaming`, or Retrofit reads the whole body before returning and the gain
@@ -129,7 +144,7 @@ queued sentences.
 ## Open questions for review
 
 - NDJSON or Server-Sent Events? Neha: NDJSON is fine. Kiran to confirm for the app.
-- `?stream=1` or a separate endpoint? A flag, because the work before the stream is
+- the stream endpoint or a separate endpoint? A flag, because the work before the stream is
   shared (Neha agrees); revisit if the route gets hard to read.
 - Phase 1 before the phase 2 spike? Yes: it helps today and does not constrain
   phase 2 (Neha agrees).
