@@ -3,6 +3,7 @@
 import base64
 import hmac
 import logging
+import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -148,6 +149,7 @@ def create_app(
         """Send one spoken turn as a WAV file (field "audio"), or typed text (field "text")."""
         state = request.app.state
         audio_path: Path | None = None
+        started = time.monotonic()
 
         if audio is not None:
             data = await audio.read(MAX_AUDIO_BYTES + 1)
@@ -166,6 +168,7 @@ def create_app(
             transcript = text.strip()
         else:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Send audio or text")
+        heard = time.monotonic()
 
         try:
             result = await turns.take_turn(
@@ -184,7 +187,18 @@ def create_app(
                 status.HTTP_503_SERVICE_UNAVAILABLE, "The tutor is unavailable. Try again."
             ) from exc
 
+        answered = time.monotonic()
         audio_format, audio_b64 = await speak(request, result.reply)
+        spoken = time.monotonic()
+        # Where one turn's time goes, to find the slow stage. No learner text.
+        log.info(
+            "turn_timing session=%s stt_ms=%d tutor_ms=%d tts_ms=%d total_ms=%d",
+            session_id,
+            (heard - started) * 1000,
+            (answered - heard) * 1000,
+            (spoken - answered) * 1000,
+            (spoken - started) * 1000,
+        )
         return TurnOut(
             turn_id=result.turn_id,
             transcript=result.transcript,

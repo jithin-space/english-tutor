@@ -285,3 +285,15 @@ def test_greeting_falls_back_when_tutor_is_down(client, fakes):
     fakes[1].error = TutorUnavailable("down")
     body = client.post("/sessions").json()
     assert body["greeting"].startswith("Hi!")
+
+
+def test_turn_logs_timing_per_stage_without_learner_text(client, caplog):
+    import logging
+
+    session_id = start(client)
+    with caplog.at_level(logging.INFO, logger="english_tutor"):
+        client.post(f"/sessions/{session_id}/turns", data={"text": "I go to office"})
+    [line] = [r.getMessage() for r in caplog.records if r.getMessage().startswith("turn_timing")]
+    for part in (f"session={session_id}", "stt_ms=", "tutor_ms=", "tts_ms=", "total_ms="):
+        assert part in line
+    assert "office" not in line
