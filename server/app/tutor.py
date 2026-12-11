@@ -1,11 +1,18 @@
 """The tutor's brain: Claude turns a learner transcript into a reply and corrections."""
 
+import logging
+import time
 from typing import Literal, Protocol, TypeVar
 
 import anthropic
 import pydantic
 from anthropic import omit
-from anthropic.types.beta import BetaMessageParam, BetaTextBlockParam
+from anthropic.types.beta import (
+    BetaCacheControlEphemeralParam,
+    BetaMessageParam,
+    BetaTextBlockParam,
+    BetaUsage,
+)
 from pydantic import BaseModel
 
 from .schemas import Greeting, Message, SessionReview, TutorTurn
@@ -62,7 +69,7 @@ sentences only: no lists, markdown or emoji.\
 # Models that accept server-side refusal fallbacks with the "default" routing.
 _FALLBACK_MODELS = {"claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5", "claude-fable-5-2"}
 # Models that accept {"role": "system"} messages inside `messages`. On others the
-# coaching note goes into the system prompt instead (it then skips prompt caching).
+# coaching note goes into the learner's latest message, after the cache breakpoint.
 _SYSTEM_MESSAGE_MODELS = {
     "claude-opus-5-5",
     "claude-opus-5",
@@ -75,6 +82,9 @@ _SYSTEM_MESSAGE_MODELS = {
 }
 GREETING_TIMEOUT_SECONDS = 10.0
 _FALLBACK_BETA = "server-side-fallback-2026-07-01"
+
+log = logging.getLogger(__name__)
+Call = Literal["turn", "summary", "greeting"]
 
 
 T = TypeVar("T", bound=BaseModel)
@@ -91,22 +101,50 @@ class TutorUnavailable(RuntimeError):
 
 class Tutor(Protocol):
     async def respond(
-        self, history: list[Message], learner_notes: str, coaching: str
+        self, history: list[Message], learner_notes: str, coaching: str, *, session_id: str
     ) -> TutorTurn: ...
 
-    async def summarize(self, history: list[Message], known_facts: str) -> SessionReview: ...
+    async def summarize(
+        self, history: list[Message], known_facts: str, *, session_id: str
+    ) -> SessionReview: ...
 
-    async def greet(self, learner_notes: str) -> str: ...
+    async def greet(self, learner_notes: str, *, session_id: str) -> str: ...
+
+
+def _cache_point() -> BetaCacheControlEphemeralParam:
+    return {"type": "ephemeral"}
+
+
+def _text(text: str) -> BetaTextBlockParam:
+    return {"type": "text", "text": text}
 
 
 def _to_claude_messages(history: list[Message]) -> list[BetaMessageParam]:
+    """Every message is a list of text blocks, so a message renders the same way
+    whether or not it carries a cache breakpoint or a trailing coaching block."""
     messages: list[BetaMessageParam] = []
     for m in history:
         if m.role == "learner":
-            messages.append({"role": "user", "content": m.text})
+            messages.append({"role": "user", "content": [_text(m.text)]})
         else:
-            messages.append({"role": "assistant", "content": m.text})
+            messages.append({"role": "assistant", "content": [_text(m.text)]})
     return messages
+
+
+def _log_usage(call: Call, session_id: str, model: str, usage: BetaUsage, elapsed: float) -> None:
+    """Token counts and timing only: never the learner's words."""
+    log.info(
+        "claude_usage call=%s session=%s model=%s input=%d cache_write=%d cache_read=%d "
+        "output=%d ms=%d",
+        call,
+        session_id,
+        model,
+        usage.input_tokens,
+        usage.cache_creation_input_tokens or 0,
+        usage.cache_read_input_tokens or 0,
+        usage.output_tokens,
+        round(elapsed * 1000),
+    )
 
 
 class ClaudeTutor:
@@ -132,11 +170,14 @@ class ClaudeTutor:
         messages: list[BetaMessageParam],
         effort: Effort,
         output_format: type[T],
+        call: Call,
+        session_id: str,
         timeout: float | None = None,
     ) -> T:
         client = (
             self._client.with_options(timeout=timeout, max_retries=0) if timeout else self._client
         )
+        started = time.monotonic()
         try:
             response = await client.beta.messages.parse(
                 model=self._model,
@@ -145,7 +186,6 @@ class ClaudeTutor:
                 messages=messages,
                 output_config={"effort": effort},
                 output_format=output_format,
-                cache_control={"type": "ephemeral"},
                 betas=[_FALLBACK_BETA] if self._use_fallbacks else omit,
                 fallbacks="default" if self._use_fallbacks else omit,
             )
@@ -157,32 +197,57 @@ class ClaudeTutor:
             raise TutorRefused(
                 f"Claude's reply did not match the schema: {exc.error_count()} errors"
             ) from exc
+        # response.model, not self._model: a refusal fallback may have answered.
+        _log_usage(call, session_id, response.model, response.usage, time.monotonic() - started)
         parsed = response.parsed_output
         if response.stop_reason == "refusal" or parsed is None:
             raise TutorRefused(f"Claude did not answer (stop_reason={response.stop_reason})")
         return parsed
 
-    async def respond(self, history: list[Message], learner_notes: str, coaching: str) -> TutorTurn:
-        """`learner_notes` is stable for the session and goes in the system prompt;
-        `coaching` changes every turn, so it is sent as a system message after the
-        learner's latest message, which keeps the cached prefix intact."""
-        system: list[BetaTextBlockParam] = [{"type": "text", "text": SYSTEM_PROMPT}]
+    async def respond(
+        self, history: list[Message], learner_notes: str, coaching: str, *, session_id: str
+    ) -> TutorTurn:
+        """Lays the request out so that each turn reads the cache the previous one wrote.
+
+        In order: the system prompt and the learner notes (both stable for the whole
+        session: the notes only change when a session ends), then the conversation.
+        Breakpoints sit on the last system block and on the learner's latest words.
+        The coaching note changes every turn, so it goes after that breakpoint: as a
+        system message where the model accepts one, otherwise as a second text block
+        in the same user message. The next turn leaves it out, but everything up to
+        this turn's breakpoint is unchanged, so the next turn reads this turn's entry.
+        """
+        system: list[BetaTextBlockParam] = [_text(SYSTEM_PROMPT)]
         if learner_notes:
-            notes = f"What you know about this learner:\n{learner_notes}"
-            system.append({"type": "text", "text": notes})
+            system.append(_text(f"What you know about this learner:\n{learner_notes}"))
+        system[-1]["cache_control"] = _cache_point()
+
+        if not history or history[-1].role != "learner":
+            raise ValueError("The conversation must end with the learner's message")
         messages = _to_claude_messages(history)
+        latest_text: BetaTextBlockParam = _text(history[-1].text)
+        latest_text["cache_control"] = _cache_point()
+        latest_blocks: list[BetaTextBlockParam] = [latest_text]
+        if coaching and not self._system_messages:
+            latest_blocks.append(_text(coaching))
+        messages[-1] = {"role": "user", "content": latest_blocks}
         if coaching and self._system_messages:
             messages.append({"role": "system", "content": coaching})
-        elif coaching:
-            system.append({"type": "text", "text": coaching})
+
         return await self._parse(
             system=system,
             messages=messages,
             effort=self._turn_effort,
             output_format=TutorTurn,
+            call="turn",
+            session_id=session_id,
         )
 
-    async def summarize(self, history: list[Message], known_facts: str) -> SessionReview:
+    async def summarize(
+        self, history: list[Message], known_facts: str, *, session_id: str
+    ) -> SessionReview:
+        """One call per session with a prompt nothing else shares, so no cache point:
+        a cache write costs more than plain input and would never be read."""
         transcript = "\n".join(
             f"{'Learner' if m.role == 'learner' else 'Tutor'}: {m.text}" for m in history
         )
@@ -195,14 +260,19 @@ class ClaudeTutor:
             messages=[{"role": "user", "content": content}],
             effort=self._summary_effort,
             output_format=SessionReview,
+            call="summary",
+            session_id=session_id,
         )
 
-    async def greet(self, learner_notes: str) -> str:
+    async def greet(self, learner_notes: str, *, session_id: str) -> str:
+        """One short call per session, below the minimum cacheable length: no cache point."""
         greeting = await self._parse(
             system=GREETING_PROMPT,
             messages=[{"role": "user", "content": learner_notes}],
             effort=self._turn_effort,
             output_format=Greeting,
+            call="greeting",
+            session_id=session_id,
             timeout=GREETING_TIMEOUT_SECONDS,  # don't hold up the session start
         )
         return greeting.text

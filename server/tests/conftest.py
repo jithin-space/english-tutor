@@ -40,7 +40,9 @@ class FakeTutor:
         ]
         self.error: Exception | None = None
 
-    async def respond(self, history: list[Message], learner_notes: str, coaching: str) -> TutorTurn:
+    async def respond(
+        self, history: list[Message], learner_notes: str, coaching: str, *, session_id: str
+    ) -> TutorTurn:
         self.calls.append((history, learner_notes))
         self.coaching.append(coaching)
         if self.error:
@@ -59,7 +61,9 @@ class FakeTutor:
             ],
         )
 
-    async def summarize(self, history: list[Message], known_facts: str) -> SessionReview:
+    async def summarize(
+        self, history: list[Message], known_facts: str, *, session_id: str
+    ) -> SessionReview:
         self.known_facts = known_facts
         if self.error:
             raise self.error
@@ -75,7 +79,7 @@ class FakeTutor:
             profile_updates=self.profile_updates,
         )
 
-    async def greet(self, learner_notes: str) -> str:
+    async def greet(self, learner_notes: str, *, session_id: str) -> str:
         self.greet_notes = learner_notes
         if self.error:
             raise self.error

@@ -87,7 +87,10 @@ async def take_turn(
     signals = rate_turn(transcript)
     note = coaching_note([*store.learner_signals(session_id), signals], store.focus_patterns())
     turn = await tutor.respond(
-        conversation_for_tutor(history, transcript), store.learner_notes(), note
+        conversation_for_tutor(history, transcript),
+        store.learner_notes(),
+        note,
+        session_id=session_id,
     )
     corrections = turn.corrections[:MAX_CORRECTIONS]
     tutor_turn_id = store.add_exchange(

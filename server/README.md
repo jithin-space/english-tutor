@@ -38,6 +38,29 @@ curl -s -H "$H" -F audio=@turn.wav localhost:8000/sessions/$SID/turns | jq 'del(
 curl -s -X POST -H "$H" localhost:8000/sessions/$SID/end | jq
 ```
 
+## API cost and prompt caching
+
+Every Claude call writes one log line with its token counts and time, but never the
+learner's words:
+
+```
+claude_usage call=turn session=3f2a... model=claude-opus-5-5 input=212 cache_write=180 cache_read=1043 output=96 ms=1840
+```
+
+Turns are laid out so each one reads the cache the previous turn wrote: the system
+prompt and learner notes come first and stay fixed for the session, the coaching note
+for the turn comes last, and breakpoints sit on the system prompt and on the
+learner's latest words (`app/tutor.py`, `ClaudeTutor.respond`). From the second or
+third turn on, `cache_read` should cover most of the input. To check a session:
+
+```bash
+docker compose logs api | grep claude_usage
+```
+
+A prefix shorter than the model's minimum (512 tokens on the current Claude models)
+is not cached, so the first turn of a session often shows `cache_write=0`. The
+summary and greeting calls are one-offs and are not cached.
+
 ## Develop
 
 ```sh
