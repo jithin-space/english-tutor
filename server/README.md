@@ -94,6 +94,15 @@ third turn on, `cache_read` should cover most of the input. To check a session:
 docker compose logs api | grep claude_usage
 ```
 
+Each turn also logs where its time went, in milliseconds, again with no learner text:
+
+```
+turn_timing session=3f2a... stt_ms=640 tutor_ms=2580 tts_ms=410 total_ms=3640
+```
+
+`stt_ms` is speech-to-text (about 0 for typed turns), `tutor_ms` the Claude call plus saving
+the turn, and `tts_ms` text-to-speech.
+
 A prefix shorter than the model's minimum (512 tokens on the current Claude models)
 is not cached, so the first turn of a session often shows `cache_write=0`. The
 summary and greeting calls are one-offs and are not cached.
