@@ -3,6 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -38,12 +39,33 @@ class Settings(BaseSettings):
     # Interactive API docs at /docs. Off by default on a public server.
     enable_api_docs: bool = False
 
+    # Daily practice streak: a day counts when a session that day has at least this
+    # many learner turns. Days are calendar days in the learner's time zone.
+    practice_min_turns: int = Field(default=3, ge=1)
+    learner_timezone: str = "Asia/Kolkata"
+
     @field_validator("api_token")
     @classmethod
     def _reject_placeholder_token(cls, value: str) -> str:
         if "change-me" in value.lower() or len(set(value)) < 8:
             raise ValueError("API_TOKEN looks like a placeholder; generate one with openssl")
         return value
+
+    @field_validator("learner_timezone")
+    @classmethod
+    def _known_timezone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ValueError(
+                f"LEARNER_TIMEZONE {value!r} is not a known IANA time zone, "
+                "for example Asia/Kolkata or Europe/Berlin"
+            ) from exc
+        return value
+
+    @property
+    def timezone(self) -> ZoneInfo:
+        return ZoneInfo(self.learner_timezone)
 
 
 @lru_cache

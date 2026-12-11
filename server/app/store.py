@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from .coaching import Clarity, TurnSignals
 from .db import CorrectionRow, ErrorLogRow, LearnerFactRow, SessionRow, TurnRow, utcnow
 from .schemas import Correction, FactUpdate, Message, SessionReview, SessionSummary
+from .stats import SessionActivity
 
 SERVER_DIR = Path(__file__).resolve().parent.parent
 # An error pattern absent for this many sessions in a row counts as fixed.
@@ -160,6 +161,29 @@ class Store:
             ).all()
         totals = {role: int(total) for role, total in rows}
         return totals.get("learner", 0), totals.get("tutor", 0)
+
+    def practice_sessions(self, min_learner_turns: int) -> list[SessionActivity]:
+        """Sessions with at least `min_learner_turns` learner turns, ended or not,
+        with their learner words, fillers and restarts summed in SQL."""
+        learner = TurnRow.role == "learner"
+        query = (
+            select(
+                SessionRow.started_at,
+                func.coalesce(func.sum(TurnRow.word_count), 0),
+                func.coalesce(func.sum(TurnRow.filler_count), 0),
+                func.coalesce(func.sum(TurnRow.restart_count), 0),
+            )
+            .join(TurnRow, (TurnRow.session_id == SessionRow.id) & learner)
+            .group_by(SessionRow.id, SessionRow.started_at)
+            .having(func.count(TurnRow.id) >= min_learner_turns)
+            .order_by(SessionRow.started_at)
+        )
+        with self._db() as db:
+            rows = db.execute(query).all()
+        return [
+            SessionActivity(started, int(words), int(fillers), int(restarts))
+            for started, words, fillers, restarts in rows
+        ]
 
     def focus_patterns(self, limit: int = 2) -> list[str]:
         """The learner's most frequent error patterns, to practise this session."""

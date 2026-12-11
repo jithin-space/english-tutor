@@ -3,8 +3,9 @@
 import base64
 import hmac
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Request, UploadFile, status
@@ -12,7 +13,8 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from . import turns
 from .config import Settings, get_settings
-from .schemas import SessionEndOut, SessionOut, TurnOut
+from .schemas import SessionEndOut, SessionOut, StatsOut, TurnOut
+from .stats import compute_stats
 from .store import Store
 from .stt import FasterWhisperTranscriber, Transcriber
 from .tts import KokoroSpeaker, Speaker
@@ -30,8 +32,11 @@ def create_app(
     transcriber: Transcriber | None = None,
     tutor: Tutor | None = None,
     speaker: Speaker | None = None,
+    clock: Callable[[], datetime] | None = None,
 ) -> FastAPI:
+    """`clock` returns the current time (aware); tests pass a fixed one."""
     settings = settings or get_settings()
+    now = clock or (lambda: datetime.now(UTC))
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -100,6 +105,16 @@ def create_app(
             log.warning("Personal greeting failed, using the default: %s", exc)
             return GREETING
         return greeting.strip() or GREETING
+
+    def practice_stats(store: Store) -> StatsOut:
+        tz = settings.timezone
+        sessions = store.practice_sessions(settings.practice_min_turns)
+        return compute_stats(sessions, now().astimezone(tz).date(), tz)
+
+    @app.get("/stats", dependencies=[Depends(require_token)], response_model=StatsOut)
+    async def stats(request: Request) -> StatsOut:
+        """Daily practice streak and speaking stats, from sessions already stored."""
+        return practice_stats(request.app.state.store)
 
     @app.get("/health")
     async def health() -> dict[str, str]:
@@ -201,7 +216,10 @@ def create_app(
             ) from exc
         store.end_session(session_id, review)
         learner_words, tutor_words = store.word_counts(session_id)
+        progress = practice_stats(store)
         return SessionEndOut(
+            current_streak_days=progress.current_streak_days,
+            practised_today=progress.practised_today,
             session_id=session_id,
             learner_words=learner_words,
             tutor_words=tutor_words,

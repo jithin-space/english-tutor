@@ -27,7 +27,8 @@ Interactive docs are at `/docs` when `ENABLE_API_DOCS=true`.
 |---|---|
 | `POST /sessions` | Starts a session; returns `session_id` and a spoken greeting (personal once the tutor knows the learner) |
 | `POST /sessions/{id}/turns` | Multipart: `audio` (WAV) or `text`. Returns `transcript`, `reply`, `corrections` (≤ 2) and `audio_base64` (MP3). Errors: 413 too long, 415 not WAV, 422 no speech, 502 tutor declined, 503 tutor or speech-to-text unavailable (safe to retry) |
-| `POST /sessions/{id}/end` | Ends the session; returns the summary, strengths, error patterns, next focus and the learner's share of words spoken; updates the error log and the learner profile |
+| `POST /sessions/{id}/end` | Ends the session; returns the summary, strengths, error patterns, next focus and the learner's share of words spoken; updates the error log and the learner profile. Also returns `current_streak_days` and `practised_today` |
+| `GET /stats` | Daily practice streak and speaking stats, see below |
 
 Try it without the app:
 
@@ -37,6 +38,42 @@ SID=$(curl -s -X POST -H "$H" localhost:8000/sessions | jq -r .session_id)
 curl -s -H "$H" -F audio=@turn.wav localhost:8000/sessions/$SID/turns | jq 'del(.audio_base64)'
 curl -s -X POST -H "$H" localhost:8000/sessions/$SID/end | jq
 ```
+
+### Practice streak and stats
+
+`GET /stats` is computed from the stored sessions and turns, so it needs no extra setup.
+
+- A **practice day** is a calendar day, in `LEARNER_TIMEZONE` (default `Asia/Kolkata`), with at
+  least one session that has `PRACTICE_MIN_TURNS` learner turns (default 3). The session does
+  not have to be ended with `/end`.
+- The **current streak** counts consecutive practice days up to today, or up to yesterday if
+  today has no practice yet, so the streak does not show 0 in the morning.
+- Fillers and restarts are per 100 learner words, `null` when no words were spoken. The rates
+  for the last 7 days and the 7 days before make the trend visible.
+
+```json
+{
+  "current_streak_days": 4,
+  "longest_streak_days": 9,
+  "practised_today": true,
+  "practice_days_last_7": 5,
+  "practice_days_last_30": 18,
+  "total_sessions": 21,
+  "total_learner_words": 6240,
+  "last_7_days": [
+    {"date": "2026-12-05", "sessions": 1, "learner_words": 310,
+     "fillers_per_100_words": 4.2, "restarts_per_100_words": 1.0},
+    {"date": "2026-12-06", "sessions": 0, "learner_words": 0,
+     "fillers_per_100_words": null, "restarts_per_100_words": null}
+  ],
+  "rates_last_7_days": {"learner_words": 1500, "fillers_per_100_words": 3.1,
+                        "restarts_per_100_words": 0.8},
+  "rates_previous_7_days": {"learner_words": 1100, "fillers_per_100_words": 4.5,
+                            "restarts_per_100_words": 1.4}
+}
+```
+
+(`last_7_days` has 7 entries, oldest first, ending today; two are shown here.)
 
 ## API cost and prompt caching
 
