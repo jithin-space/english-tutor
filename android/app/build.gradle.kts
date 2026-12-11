@@ -21,7 +21,7 @@ if (System.getenv("REQUIRE_RELEASE_SIGNING") == "true" && releaseKeystore == nul
 
 android {
     namespace = "io.github.jithinspace.englishtutor"
-    compileSdk = 36
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "io.github.jithinspace.englishtutor"
@@ -113,7 +113,6 @@ dependencies {
     implementation(libs.retrofit)
     implementation(libs.retrofit.kotlinx.serialization)
     implementation(libs.okhttp)
-    implementation(libs.pipecat.small.webrtc) // THROWAWAY spike (#7)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
