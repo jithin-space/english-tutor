@@ -209,3 +209,11 @@ def test_usage_is_logged_without_learner_text(caplog):
         assert part in line
     assert "cache_write=0" in line and "cache_read=900" in line and "output=30" in line
     assert "client project" not in line and "developer" not in line
+
+
+def test_prompt_limits_the_spoken_reply_to_about_forty_words():
+    """Voice time grows with reply length, so the length limit is part of the contract."""
+    from app.tutor import SYSTEM_PROMPT
+
+    assert "one to three short sentences" in SYSTEM_PROMPT
+    assert "40 words" in SYSTEM_PROMPT

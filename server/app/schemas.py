@@ -36,7 +36,7 @@ class Correction(BaseModel):
 class TutorTurn(BaseModel):
     """What the tutor returns for one learner turn."""
 
-    reply: str = Field(description="What the tutor says next, spoken aloud")
+    reply: str = Field(description="What the tutor says next, spoken aloud, about 40 words at most")
     corrections: list[Correction] = Field(
         default_factory=list, description="At most two corrections, most useful first"
     )
