@@ -41,11 +41,29 @@ sentences, asks Kokoro for each one in order, and streams the result as it goes.
    index 1, 2 and so on, one per sentence.
 3. `{"type": "done"}`.
 
-If text-to-speech fails part-way, the server sends `{"type": "audio_error"}` and ends
-the stream; the app keeps the text and the sentences it already played, as it does
-today when audio is unavailable. Errors before the first line (no speech, tutor
-down) keep their HTTP status codes (422, 502, 503), because nothing has been sent
-yet. The turn is saved before the first line is sent, as now.
+**Rules for failures and disconnects**
+
+1. Everything that can fail before the first line runs in the route, before the
+   `StreamingResponse` is returned: the token and session checks, the upload
+   limits and format, speech-to-text, the tutor call, and saving the turn. Any
+   error there keeps its current status code (401, 404, 409, 413, 415, 422, 502,
+   503), because nothing has been sent yet. Once the stream starts, FastAPI has
+   already sent `200`, so the generator only does text-to-speech. A test checks
+   that a tutor failure with `?stream=1` returns 503 and not a 200 with an error
+   line.
+2. The turn is saved before the first line is sent, as it is today.
+3. If Kokoro fails for sentence 0, the server sends `{"type": "audio_error"}` right
+   after the `turn` line, which matches today's "text without audio". If it
+   fails for a later sentence, `audio_error` ends the stream. The app keeps the
+   text and plays what it has.
+4. `done` means "the audio is complete". A stream that ends without `done` or
+   `audio_error` (the phone slept, the network changed) is handled by the app
+   like `audio_error`: keep the text, play what arrived, show no error screen.
+5. `index` is strictly increasing from 0. The app ignores a repeated or lower
+   index and never replays a sentence after a gap.
+6. If the app disconnects mid-stream, the turn is already saved, so nothing is
+   lost, and the generator stops calling Kokoro when it is cancelled, so the CPU
+   is not spent on audio nobody hears.
 
 The app queues the sentences and plays them back to back, starting with the first.
 Time to first sound becomes STT + Claude + text-to-speech of one short sentence,
@@ -89,10 +107,29 @@ queued sentences.
   later (ADR 0004), this work is not wasted: sentence splitting and per-sentence
   speech are the same steps in that pipeline.
 
+## To check before streaming is on by default
+
+- **Every hop must flush.** The stream helps only if the first line reaches the
+  phone before the last. Verify it on the real path (phone, `tailscale serve`,
+  container), and on the Caddy profile too. `scripts/smoke.sh` gets a
+  `curl -N` check of `?stream=1` so a regression is caught, and `docs/deploy.md`
+  gets a line if any proxy needs a setting.
+- **Android specifics** (for the Android issue): the Retrofit method needs
+  `@Streaming`, or Retrofit reads the whole body before returning and the gain
+  disappears. The OkHttp read timeout applies to each read, so a stream that
+  sends a line every second is fine, but it must be longer than the slowest
+  single sentence.
+- **`first_audio_ms`** in `turn_timing` is the time until the first audio line is
+  written. It is a server measure: the phone adds network and decoding time.
+- **Splitter tests:** "Mr.", "e.g.", decimals ("3.5"), "...", a reply with no
+  final punctuation, and a one-sentence reply.
+- The logic lives outside the route, in `app/streaming.py`, so the route stays
+  thin.
+
 ## Open questions for review
 
-- Is NDJSON over a normal HTTP response fine for the app's OkHttp and Retrofit
-  setup, or would Server-Sent Events fit better? NDJSON is simpler to parse and test.
-- Is a separate `?stream=1` flag right, or a separate endpoint?
-- Should phase 1 wait for the phase 2 spike, since both change the same code?
-  The proposal is no: phase 1 helps today and does not constrain phase 2.
+- NDJSON or Server-Sent Events? Neha: NDJSON is fine. Kiran to confirm for the app.
+- `?stream=1` or a separate endpoint? A flag, because the work before the stream is
+  shared (Neha agrees); revisit if the route gets hard to read.
+- Phase 1 before the phase 2 spike? Yes: it helps today and does not constrain
+  phase 2 (Neha agrees).
