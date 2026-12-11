@@ -1,5 +1,6 @@
 """Data shapes shared by the API, the tutor and the store."""
 
+import datetime as dt
 import re
 from typing import Literal
 
@@ -117,3 +118,31 @@ class SessionEndOut(SessionSummary):
     learner_word_share: float = Field(
         description="Share of all words spoken by the learner, 0 to 1 (higher is better)"
     )
+    current_streak_days: int = Field(description="Practice days in a row, as in GET /stats")
+    practised_today: bool
+
+
+class SpeakingRates(BaseModel):
+    learner_words: int
+    fillers_per_100_words: float | None = Field(description="Null when no words were spoken")
+    restarts_per_100_words: float | None = Field(description="Null when no words were spoken")
+
+
+class DayStats(SpeakingRates):
+    date: dt.date
+    sessions: int = Field(description="Practice sessions started that day")
+
+
+class StatsOut(BaseModel):
+    current_streak_days: int = Field(
+        description="Practice days in a row up to today, or up to yesterday if not yet today"
+    )
+    longest_streak_days: int
+    practised_today: bool
+    practice_days_last_7: int
+    practice_days_last_30: int
+    total_sessions: int = Field(description="Sessions that count as practice")
+    total_learner_words: int
+    last_7_days: list[DayStats] = Field(description="Oldest first, ending today")
+    rates_last_7_days: SpeakingRates
+    rates_previous_7_days: SpeakingRates = Field(description="The 7 days before those")
