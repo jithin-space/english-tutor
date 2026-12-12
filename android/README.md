@@ -36,10 +36,10 @@ Unit tests use fakes for the recorder, player and repositories, and
 
 ## Look and feel
 
-Colours, type and shapes follow the design token sheet (`ui/theme/`). Dynamic colour is off, so the
-app looks the same on every phone, in a fixed light and dark scheme. Fonts are Fraunces (the tutor's
-words and headings) and Figtree (everything else), both variable fonts under the SIL Open Font
-License; the licence texts are in `android/licenses/`.
+Colours, type, shapes and motion follow the design token sheet in `docs/design-tokens.md` (v3,
+`ui/theme/`). Dynamic colour is off, so the app looks the same on every phone, in a fixed light and
+dark scheme. The only font is Schibsted Grotesk (variable, SIL Open Font License); the licence text
+is in `android/licenses/`.
 
 ## Release
 
