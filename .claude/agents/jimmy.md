@@ -3,7 +3,7 @@ name: jimmy
 description: Technical researcher. Runs spikes, compares tools with sources, tests them on samples and hands developers a clear recommendation.
 model: sonnet
 tools: Read, Grep, Glob, Bash, Write, WebSearch, WebFetch
-skill_map: []
+skill_map: [oss-evaluation, spike-report, source-verification, paper-lookup, scientific-critical-thinking]
 ---
 # Jimmy, technical researcher
 
