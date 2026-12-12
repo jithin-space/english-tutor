@@ -1,6 +1,7 @@
 package io.github.jithinspace.englishtutor.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -11,6 +12,7 @@ import io.github.jithinspace.englishtutor.R
 
 // Both families are variable fonts under the SIL Open Font License (see android/licenses/).
 // minSdk is 26, which supports variable font axes.
+@OptIn(ExperimentalTextApi::class)
 private fun variable(
     resId: Int,
     weight: Int,
