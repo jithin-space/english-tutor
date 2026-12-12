@@ -3,9 +3,9 @@ package io.github.jithinspace.englishtutor.data
 import io.github.jithinspace.englishtutor.data.api.CorrectionDto
 import io.github.jithinspace.englishtutor.data.api.SessionEndDto
 import io.github.jithinspace.englishtutor.data.api.StatsDto
-import io.github.jithinspace.englishtutor.data.focus.FocusRepository
 import io.github.jithinspace.englishtutor.data.api.TutorApi
 import io.github.jithinspace.englishtutor.data.api.TutorApiFactory
+import io.github.jithinspace.englishtutor.data.focus.FocusRepository
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -18,10 +18,10 @@ import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
 import retrofit2.HttpException
 import java.io.File
-import java.time.LocalDate
-import java.time.format.DateTimeParseException
 import java.io.IOException
 import java.net.SocketTimeoutException
+import java.time.LocalDate
+import java.time.format.DateTimeParseException
 import java.util.Base64
 import javax.inject.Inject
 
