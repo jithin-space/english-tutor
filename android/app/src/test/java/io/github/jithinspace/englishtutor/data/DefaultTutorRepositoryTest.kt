@@ -130,7 +130,9 @@ class DefaultTutorRepositoryTest {
         runTest {
             server.enqueue(
                 json(
-                    """{"session_id":"abc","summary":"Good.","errors":[{"pattern":"articles","example":"I went to office","fix":"to the office"}]}""",
+                    """{"session_id":"abc","summary":"Good.",
+                    |"errors":[{"pattern":"articles","example":"I went to office","fix":"to the office"}]}
+                    """.trimMargin(),
                 ),
             )
 

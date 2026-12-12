@@ -67,7 +67,10 @@ class HomeViewModelTest {
                 SessionSummary(
                     "ok",
                     emptyList(),
-                    listOf(ErrorNote("articles", "go to office", "the office"), ErrorNote("past tense", "I goed", "went")),
+                    listOf(
+                        ErrorNote("articles", "go to office", "the office"),
+                        ErrorNote("past tense", "I goed", "went"),
+                    ),
                     emptyList(),
                 ),
             )
