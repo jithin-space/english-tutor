@@ -24,12 +24,7 @@
     <string name="end_session_title">End this session?</string>
     <string name="end_session_message">You will get a summary of how it went.</string>
     <string name="keep_practising">Keep practising</string>
-    <string name="hold_to_talk">Hold to talk</string>
-    <string name="release_to_send">Release to send</string>
-    <string name="tutor_label">Tutor</string>
     <string name="you_label">You</string>
-    <string name="corrections_label">Corrections</string>
-    <string name="correction_line">“%1$s” → “%2$s”</string>
     <string name="replay">Replay</string>
     <string name="playing">Playing…</string>
 
@@ -81,4 +76,16 @@
     <string name="home_focus_fix">Try: %1$s</string>
     <string name="home_expand">Show details</string>
     <string name="home_collapse">Hide details</string>
+
+    <string name="more_options">More options</string>
+    <string name="earlier_title">Earlier in this session</string>
+    <string name="practice_getting_ready">%1$s is getting ready…</string>
+    <string name="correction_label">Correction</string>
+    <string name="say_it_again">Say it again</string>
+    <string name="hold_to_speak">Hold to speak</string>
+    <string name="status_hold">Hold to speak</string>
+    <string name="status_listening">Listening %1$d:%2$02d</string>
+    <string name="status_thinking">Thinking…</string>
+    <string name="status_speaking">%1$s is speaking</string>
+    <string name="status_say_again">Hold and say: “%1$s”</string>
 </resources>
