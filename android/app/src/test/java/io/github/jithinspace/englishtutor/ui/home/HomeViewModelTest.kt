@@ -75,7 +75,8 @@ class HomeViewModelTest {
                 ),
             )
 
-            assertEquals(listOf("articles", "past tense"), model.state.value.focusAreas.map { it.title })
+            val titles = model.state.value.focusAreas.map { it.title }
+            assertEquals(listOf("articles", "past tense"), titles)
 
             model.toggleArea(0)
             model.toggleArea(1)

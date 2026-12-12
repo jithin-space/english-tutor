@@ -38,10 +38,10 @@ class DefaultTutorRepositoryTest {
         val settings = FakeSettingsRepository(url = server.url("/api/").toString(), token = "test-token")
         repository =
             DefaultTutorRepository(
-                    settings,
-                    RetrofitTutorApiFactory(client, Json { ignoreUnknownKeys = true }),
-                    focus,
-                )
+                settings,
+                RetrofitTutorApiFactory(client, Json { ignoreUnknownKeys = true }),
+                focus,
+            )
     }
 
     @After
@@ -162,7 +162,8 @@ class DefaultTutorRepositoryTest {
             assertEquals(3, result.value.currentStreakDays)
             assertTrue(result.value.practisedToday)
             assertEquals(listOf(0, 2), result.value.last7Days.map { it.sessions })
-            assertEquals(LocalDate.of(2026, 12, 12), result.value.last7Days.last().date)
+            val today = result.value.last7Days.last()
+            assertEquals(LocalDate.of(2026, 12, 12), today.date)
             assertEquals("/api/stats", server.takeRequest().path)
         }
 
