@@ -7,73 +7,75 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.jithinspace.englishtutor.R
 
-// Both families are variable fonts under the SIL Open Font License (see android/licenses/).
-// minSdk is 26, which supports variable font axes.
+// Schibsted Grotesk is the only font: a variable font under the SIL Open Font License
+// (android/licenses/). minSdk is 26, which supports variable font axes.
 @OptIn(ExperimentalTextApi::class)
-private fun variable(
-    resId: Int,
-    weight: Int,
-) = Font(
-    resId = resId,
-    weight = FontWeight(weight),
-    variationSettings = FontVariation.Settings(FontVariation.weight(weight)),
-)
-
-/** Body and UI text. */
-val Figtree =
-    FontFamily(
-        variable(R.font.figtree, 400),
-        variable(R.font.figtree, 500),
-        variable(R.font.figtree, 600),
-        variable(R.font.figtree, 700),
+private fun variable(weight: Int) =
+    Font(
+        resId = R.font.schibsted_grotesk,
+        weight = FontWeight(weight),
+        variationSettings = FontVariation.Settings(FontVariation.weight(weight)),
     )
 
-/** Display text and the tutor's words. */
-val Fraunces =
-    FontFamily(
-        variable(R.font.fraunces, 400),
-        variable(R.font.fraunces, 500),
-        variable(R.font.fraunces, 600),
-    )
+val SchibstedGrotesk =
+    FontFamily(variable(400), variable(500), variable(600), variable(700))
 
-private fun figtree(
+private fun grotesk(
     size: Int,
     line: Int,
     weight: FontWeight = FontWeight.Normal,
-) = TextStyle(fontFamily = Figtree, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp)
+    tracking: TextUnit = TextUnit.Unspecified,
+) = TextStyle(
+    fontFamily = SchibstedGrotesk,
+    fontWeight = weight,
+    fontSize = size.sp,
+    lineHeight = line.sp,
+    letterSpacing = tracking,
+)
 
-private fun fraunces(
-    size: Int,
-    line: Int,
-    weight: FontWeight = FontWeight.SemiBold,
-) = TextStyle(fontFamily = Fraunces, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp)
+/** Home title and the summary focus line. */
+val DisplayStyle = grotesk(34, 38, FontWeight.SemiBold, (-0.02).em)
 
-/** The tutor's spoken words: Fraunces 16, one step lighter than the headings so long text stays readable. */
-val TutorTextStyle: TextStyle = fraunces(size = 16, line = 24, weight = FontWeight.Medium)
+/** The tutor's question. */
+val TutorQuestionStyle = grotesk(24, 31, FontWeight.Medium)
 
-/** The learner's own words: Figtree 16. */
-val LearnerTextStyle: TextStyle = figtree(size = 16, line = 24)
+/** The learner's own words. */
+val LearnerWordsStyle = grotesk(18, 27)
 
-// Scale from the token sheet (sp / line height): display 28/34, title 20/26, body 16/24 (the minimum
-// for reading text), label 14/20, caption 12/16.
+/** List row title. */
+val RowTitleStyle = grotesk(17, 22, FontWeight.SemiBold)
+
+/** Secondary text. */
+val SecondaryStyle = grotesk(15, 22)
+
+/** Small caps heading above a section, in terracotta. Apply uppercase to the text itself. */
+val EyebrowStyle = grotesk(13, 16, FontWeight.SemiBold, 0.08.em)
+
+// Kept until the Practice screen is rebuilt (redesign part 3).
+val TutorTextStyle: TextStyle = grotesk(18, 27, FontWeight.Medium)
+val LearnerTextStyle: TextStyle = LearnerWordsStyle
+
+// Scale from the token sheet (sp / line height). Body is never below 16, nothing below 12.
 val TutorTypography =
     Typography(
-        displayLarge = fraunces(28, 34),
-        displayMedium = fraunces(28, 34),
-        displaySmall = fraunces(28, 34),
-        headlineLarge = fraunces(28, 34),
-        headlineMedium = fraunces(28, 34),
-        headlineSmall = fraunces(20, 26),
-        titleLarge = fraunces(20, 26),
-        titleMedium = figtree(16, 24, FontWeight.SemiBold),
-        titleSmall = figtree(14, 20, FontWeight.SemiBold),
-        bodyLarge = figtree(16, 24),
-        bodyMedium = figtree(16, 24),
-        bodySmall = figtree(12, 16),
-        labelLarge = figtree(14, 20, FontWeight.SemiBold),
-        labelMedium = figtree(14, 20, FontWeight.SemiBold),
-        labelSmall = figtree(12, 16),
+        displayLarge = DisplayStyle,
+        displayMedium = DisplayStyle,
+        displaySmall = DisplayStyle,
+        headlineLarge = grotesk(24, 30, FontWeight.SemiBold),
+        headlineMedium = grotesk(24, 30, FontWeight.SemiBold),
+        headlineSmall = grotesk(21, 26, FontWeight.SemiBold),
+        titleLarge = grotesk(24, 30, FontWeight.SemiBold),
+        titleMedium = RowTitleStyle,
+        titleSmall = grotesk(14, 20, FontWeight.SemiBold),
+        bodyLarge = LearnerWordsStyle,
+        bodyMedium = grotesk(16, 24),
+        bodySmall = SecondaryStyle,
+        labelLarge = grotesk(14, 20, FontWeight.SemiBold),
+        labelMedium = grotesk(14, 20, FontWeight.SemiBold),
+        labelSmall = grotesk(12, 16),
     )

@@ -9,18 +9,20 @@ val TutorShapes =
     Shapes(
         extraSmall = RoundedCornerShape(4.dp),
         small = RoundedCornerShape(8.dp),
-        medium = RoundedCornerShape(16.dp), // cards
-        large = RoundedCornerShape(16.dp),
+        medium = RoundedCornerShape(12.dp), // notes and fields
+        large = RoundedCornerShape(12.dp),
         extraLarge = RoundedCornerShape(28.dp), // sheets and dialogs
     )
 
-/** Tutor bubble: 16 dp corners with a 4 dp corner at the top left, where the tutor "speaks" from. */
-val TutorBubbleShape =
-    RoundedCornerShape(topStart = 4.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 16.dp)
+/** Sheet top corners. */
+val SheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 
-/** Learner bubble: the small corner is at the top right. */
-val LearnerBubbleShape =
-    RoundedCornerShape(topStart = 16.dp, topEnd = 4.dp, bottomEnd = 16.dp, bottomStart = 16.dp)
+/** Notes and fields. */
+val NoteShape = RoundedCornerShape(12.dp)
 
-/** Chips and buttons are fully rounded. */
+// Kept until the Practice screen is rebuilt (redesign part 3); the new design has no bubbles.
+val TutorBubbleShape = RoundedCornerShape(12.dp)
+val LearnerBubbleShape = RoundedCornerShape(12.dp)
+
+/** Buttons are pills. */
 val PillShape = CircleShape

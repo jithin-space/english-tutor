@@ -52,13 +52,16 @@ class ContrastTest {
         check("$label primary on background", colors.primary, colors.background, TEXT)
         check("$label learner bubble", colors.onPrimaryContainer, colors.primaryContainer, TEXT)
         check("$label correction chip", colors.onTertiaryContainer, colors.tertiaryContainer, TEXT)
-        check("$label correction mark on chip", colors.tertiary, colors.tertiaryContainer, TEXT)
         check("$label correction mark on surface", colors.tertiary, colors.surface, LARGE)
         check("$label error text", colors.onErrorContainer, colors.errorContainer, TEXT)
         check("$label success on background", extra.success, colors.background, TEXT)
         check("$label recording on background", extra.recording, colors.background, LARGE)
         check("$label mic label", extra.onMicFill, extra.micFill, TEXT)
         check("$label mic label while recording", colors.background, extra.recording, TEXT)
+        check("$label secondary text on fields", colors.onSurfaceVariant, colors.surfaceVariant, TEXT)
+        check("$label white on pressed CTA", colors.onPrimary, extra.primaryPressed, LARGE)
+        check("$label correction on note", colors.tertiary, colors.tertiaryContainer, TEXT)
+        check("$label correction on background", colors.tertiary, colors.background, TEXT)
         check("$label mic label while disabled", colors.onSurfaceVariant, extra.disabled, TEXT)
     }
 
