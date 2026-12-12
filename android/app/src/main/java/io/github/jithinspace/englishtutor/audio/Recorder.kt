@@ -149,17 +149,25 @@ class AudioRecordRecorder
         }
     }
 
-/** Root-mean-square loudness of 16-bit little-endian [bytes] samples, scaled so loud speech is about 1. */
+private const val BYTES_PER_SAMPLE = 2
+private const val BYTE_MASK = 0xFF
+private const val BYTE_BITS = 8
+
+/** Normal speech sits around 1,000 to 6,000 on the 16-bit scale; 6,000 counts as full level. */
+private const val FULL_LEVEL_RMS = 6000.0
+
+/** Root-mean-square loudness of 16-bit little-endian [buffer] samples, scaled so loud speech is about 1. */
 internal fun loudness(
     buffer: ByteArray,
     length: Int,
 ): Float {
-    val samples = length / 2
+    val samples = length / BYTES_PER_SAMPLE
     if (samples == 0) return 0f
     var sum = 0.0
     for (i in 0 until samples) {
-        val value = (buffer[2 * i].toInt() and 0xFF) or (buffer[2 * i + 1].toInt() shl 8)
+        val low = buffer[BYTES_PER_SAMPLE * i].toInt() and BYTE_MASK
+        val value = low or (buffer[BYTES_PER_SAMPLE * i + 1].toInt() shl BYTE_BITS)
         sum += value.toDouble() * value
     }
-    return (kotlin.math.sqrt(sum / samples) / 6000.0).toFloat().coerceIn(0f, 1f)
+    return (kotlin.math.sqrt(sum / samples) / FULL_LEVEL_RMS).toFloat().coerceIn(0f, 1f)
 }

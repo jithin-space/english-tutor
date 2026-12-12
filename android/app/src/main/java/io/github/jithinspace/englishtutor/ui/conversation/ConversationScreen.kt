@@ -95,18 +95,14 @@ fun ConversationScreen(
                     .padding(horizontal = Spacing.page),
             verticalArrangement = Arrangement.spacedBy(Spacing.m),
         ) {
-            state.error?.let { error ->
-                ErrorCard(
-                    error = error,
-                    canRetry = state.retryAction != null,
-                    onRetry = viewModel::retry,
-                    onDismiss = viewModel::dismissError,
-                    onOpenSettings = onOpenSettings,
-                )
-            }
-            state.notice?.let { notice ->
-                NoticeCard(notice = notice, onDismiss = viewModel::dismissNotice, context = context)
-            }
+            Banners(
+                state = state,
+                context = context,
+                onRetry = viewModel::retry,
+                onDismissError = viewModel::dismissError,
+                onDismissNotice = viewModel::dismissNotice,
+                onOpenSettings = onOpenSettings,
+            )
             when (state.phase) {
                 Phase.Idle -> StartPanel(state.isConfigured, viewModel::startSession, onOpenSettings)
                 Phase.Starting, Phase.Active, Phase.Ending ->
@@ -129,6 +125,27 @@ fun ConversationScreen(
             )
         }
     }
+}
+
+@Composable
+private fun Banners(
+    state: ConversationUiState,
+    context: Context,
+    onRetry: () -> Unit,
+    onDismissError: () -> Unit,
+    onDismissNotice: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    state.error?.let { error ->
+        ErrorCard(
+            error = error,
+            canRetry = state.retryAction != null,
+            onRetry = onRetry,
+            onDismiss = onDismissError,
+            onOpenSettings = onOpenSettings,
+        )
+    }
+    state.notice?.let { notice -> NoticeCard(notice = notice, onDismiss = onDismissNotice, context = context) }
 }
 
 @Composable

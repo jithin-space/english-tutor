@@ -29,8 +29,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.jithinspace.englishtutor.ui.theme.rememberReduceMotion
 
-enum class OrbState { Idle, Listening, Thinking, Speaking }
-
 private val RestSize = 138.dp
 private val ListeningSize = 150.dp
 private val RestRing = 30.dp
@@ -132,7 +130,12 @@ private fun DrawScope.drawGlow(
     accent: Color,
 ) {
     drawCircle(
-        brush = Brush.radialGradient(listOf(accent.copy(alpha = 0.19f), Color.Transparent), center, radius * 1.9f),
+        brush =
+            Brush.radialGradient(
+                colors = listOf(accent.copy(alpha = 0.19f), Color.Transparent),
+                center = center,
+                radius = radius * 1.9f,
+            ),
         radius = radius * 1.9f,
         center = center,
     )
