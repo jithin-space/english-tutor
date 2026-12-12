@@ -41,7 +41,7 @@ Terracotta radial gradient. Light: #F7D6C3 → #DE8A5F (30%) → #AE5129 (72%) �
 Entrance on first open: 260 ms ease-out (cubic-bezier(.23,1,.32,1)), opacity + 8 dp rise, 40 ms stagger, most important first. Accordion 220 ms same curve. Press 0.97 scale, 120 ms. No motion on tab switches or topic changes. Everything off with reduce motion.
 
 ## Icons
-One stroke family (Phosphor Regular, MIT, check licence), 24 dp, 1.75 stroke: house, chart-bar, gear-six, microphone, pencil-simple, check, arrow-counter-clockwise, caret-down/up, x, dots-three.
+One stroke family (Phosphor Regular, MIT, licence in android/licenses), 24 dp, 1.75 stroke: house, chart-bar, gear-six, microphone, pencil-simple, check, arrow-counter-clockwise, caret-down/up, x, dots-three.
 
 ## Large text and long content (tested 12 Dec, 200% simulated)
 - Every screen body scrolls between a fixed top bar and a fixed bottom bar (tabs or CTA). Never a fixed-height content area.

@@ -42,13 +42,30 @@ class HomeViewModelTest {
     @Test
     fun `shows the streak once the server answers`() {
         repository.statsResult = Outcome.Success(stats)
+        val model = viewModel()
 
-        assertEquals(stats, viewModel().state.value.stats)
+        model.refresh()
+
+        assertEquals(stats, model.state.value.stats)
+    }
+
+    @Test
+    fun `updates the streak when the screen comes back into view`() {
+        repository.statsResult = Outcome.Success(stats)
+        val model = viewModel()
+        model.refresh()
+
+        repository.statsResult = Outcome.Success(stats.copy(currentStreakDays = 3))
+        model.refresh()
+
+        assertEquals(3, model.state.value.stats?.currentStreakDays)
     }
 
     @Test
     fun `keeps the screen usable without a streak when stats fail`() {
-        val state = viewModel().state.value
+        val model = viewModel()
+        model.refresh()
+        val state = model.state.value
 
         assertNull(state.stats)
         assertEquals(emptyList<Any>(), state.focusAreas)
