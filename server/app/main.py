@@ -15,7 +15,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from . import streaming, turns
 from .config import Settings, get_settings
-from .schemas import SessionEndOut, SessionOut, StatsOut, TurnOut
+from .schemas import SessionEndOut, SessionIn, SessionOut, StatsOut, TurnOut
 from .stats import compute_stats
 from .store import Store
 from .stt import FasterWhisperTranscriber, Transcriber
@@ -25,7 +25,7 @@ from .tutor import ClaudeTutor, Tutor, TutorRefused, TutorUnavailable
 log = logging.getLogger("english_tutor")
 
 MAX_AUDIO_BYTES = 20 * 1024 * 1024  # about 10 minutes of 16 kHz mono WAV
-GREETING = "Hi! It's good to hear from you. What's been happening in your day so far?"
+GREETING = "Hi, I'm {name}! It's good to hear from you. What's been happening in your day so far?"
 
 
 def create_app(
@@ -96,17 +96,20 @@ def create_app(
             return None, None
         return speaker.audio_format, base64.b64encode(audio).decode()
 
-    async def opening_line(request: Request, store: Store, session_id: str) -> str:
+    async def opening_line(request: Request, store: Store, session_id: str, name: str) -> str:
         """A personal greeting once the tutor knows the learner, else a friendly default."""
         notes = store.learner_notes()
+        default = GREETING.format(name=name)
         if not notes:
-            return GREETING
+            return default
         try:
-            greeting: str = await request.app.state.tutor.greet(notes, session_id=session_id)
+            greeting: str = await request.app.state.tutor.greet(
+                notes, session_id=session_id, tutor_name=name
+            )
         except (TutorRefused, TutorUnavailable) as exc:
             log.warning("Personal greeting failed, using the default: %s", exc)
-            return GREETING
-        return greeting.strip() or GREETING
+            return default
+        return greeting.strip() or default
 
     def practice_stats(store: Store) -> StatsOut:
         tz = settings.timezone
@@ -123,10 +126,13 @@ def create_app(
         return {"status": "ok"}
 
     @app.post("/sessions", dependencies=[Depends(require_token)], response_model=SessionOut)
-    async def start_session(request: Request) -> SessionOut:
+    async def start_session(request: Request, body: SessionIn | None = None) -> SessionOut:
+        """Starts a session. The body is optional: {"tutor_name": "Lily"} names the tutor for
+        this session, otherwise TUTOR_NAME from the settings is used."""
         store: Store = request.app.state.store
-        session_id = store.create_session()
-        greeting = await opening_line(request, store, session_id)
+        name = (body.tutor_name if body else None) or settings.tutor_name
+        session_id = store.create_session(tutor_name=name)
+        greeting = await opening_line(request, store, session_id, name)
         store.add_turn(session_id, "tutor", greeting)
         audio_format, audio_b64 = await speak(request, greeting)
         return SessionOut(
@@ -172,6 +178,7 @@ def create_app(
                 session_id=session_id,
                 transcript=transcript,
                 audio_path=audio_path,
+                tutor_name=settings.tutor_name,
             )
         except TutorRefused as exc:
             log.warning("%s", exc)

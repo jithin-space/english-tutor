@@ -8,6 +8,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from .schemas import validate_tutor_name
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
@@ -43,6 +45,8 @@ class Settings(BaseSettings):
     # many learner turns. Days are calendar days in the learner's time zone.
     practice_min_turns: int = Field(default=3, ge=1)
     learner_timezone: str = "Asia/Kolkata"
+    # The tutor's name when the app does not send one. The learner can change it in the app.
+    tutor_name: str = "Lily"
 
     @field_validator("api_token")
     @classmethod
@@ -50,6 +54,11 @@ class Settings(BaseSettings):
         if "change-me" in value.lower() or len(set(value)) < 8:
             raise ValueError("API_TOKEN looks like a placeholder; generate one with openssl")
         return value
+
+    @field_validator("tutor_name")
+    @classmethod
+    def _valid_tutor_name(cls, value: str) -> str:
+        return validate_tutor_name(value)
 
     @field_validator("learner_timezone")
     @classmethod

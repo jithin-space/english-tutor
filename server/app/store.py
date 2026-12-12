@@ -61,11 +61,17 @@ class Store:
     def _db(self) -> Session:
         return self._sessions()
 
-    def create_session(self) -> str:
+    def create_session(self, tutor_name: str | None = None) -> str:
         session_id = uuid.uuid4().hex
         with self._db() as db, db.begin():
-            db.add(SessionRow(id=session_id))
+            db.add(SessionRow(id=session_id, tutor_name=tutor_name))
         return session_id
+
+    def tutor_name(self, session_id: str, default: str) -> str:
+        """This session's tutor name; sessions from before names existed get the default."""
+        with self._db() as db:
+            row = db.get(SessionRow, session_id)
+        return (row.tutor_name if row else None) or default
 
     def session_state(self, session_id: str) -> str | None:
         """Returns 'open', 'ended', or None if the session does not exist."""

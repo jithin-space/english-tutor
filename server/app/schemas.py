@@ -2,6 +2,7 @@
 
 import datetime as dt
 import re
+import unicodedata
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
@@ -93,6 +94,30 @@ class Greeting(BaseModel):
 class Message(BaseModel):
     role: str  # "learner" or "tutor"
     text: str
+
+
+def validate_tutor_name(value: str) -> str:
+    """A tutor name is 1 to 20 letters, with single spaces, apostrophes or hyphens inside.
+
+    Letters include combining marks, so names in Hindi and other scripts work.
+
+    The name goes into the prompt as plain data, so anything that could read as an
+    instruction (punctuation, digits, newlines, long text) is refused.
+    """
+    name = value.strip()
+    allowed = all(unicodedata.category(c)[0] in "LM" or c in " '-" for c in name)
+    if not 1 <= len(name) <= 20 or not allowed or not name[0].isalpha() or "  " in name:
+        raise ValueError("Tutor name must be 1 to 20 letters (spaces, ' and - allowed inside)")
+    return name
+
+
+class SessionIn(BaseModel):
+    tutor_name: str | None = None
+
+    @field_validator("tutor_name")
+    @classmethod
+    def _valid_name(cls, value: str | None) -> str | None:
+        return None if value is None else validate_tutor_name(value)
 
 
 class SessionOut(BaseModel):

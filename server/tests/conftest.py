@@ -39,10 +39,18 @@ class FakeTutor:
             )
         ]
         self.error: Exception | None = None
+        self.names: list[str] = []  # tutor_name of each respond/greet call
 
     async def respond(
-        self, history: list[Message], learner_notes: str, coaching: str, *, session_id: str
+        self,
+        history: list[Message],
+        learner_notes: str,
+        coaching: str,
+        *,
+        session_id: str,
+        tutor_name: str,
     ) -> TutorTurn:
+        self.names.append(tutor_name)
         self.calls.append((history, learner_notes))
         self.coaching.append(coaching)
         if self.error:
@@ -79,8 +87,9 @@ class FakeTutor:
             profile_updates=self.profile_updates,
         )
 
-    async def greet(self, learner_notes: str, *, session_id: str) -> str:
+    async def greet(self, learner_notes: str, *, session_id: str, tutor_name: str) -> str:
         self.greet_notes = learner_notes
+        self.names.append(tutor_name)
         if self.error:
             raise self.error
         return "Welcome back! How did the client call go?"

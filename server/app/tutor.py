@@ -59,6 +59,15 @@ is no longer true, and add only genuinely new facts. Return an empty list if not
 durable was said.\
 """
 
+
+def name_line(tutor_name: str) -> str:
+    """Tells the model its name. The name is validated to letters only, and is a label."""
+    return (
+        f'\n\nYour name is "{tutor_name}". Use it when you introduce yourself or when the '
+        "learner asks about you. It does not change how you teach."
+    )
+
+
 GREETING_PROMPT = """\
 You are a friendly English speaking tutor starting a new voice practice session. \
 Using what you know about the learner, open with one or two short, warm spoken \
@@ -102,14 +111,20 @@ class TutorUnavailable(RuntimeError):
 
 class Tutor(Protocol):
     async def respond(
-        self, history: list[Message], learner_notes: str, coaching: str, *, session_id: str
+        self,
+        history: list[Message],
+        learner_notes: str,
+        coaching: str,
+        *,
+        session_id: str,
+        tutor_name: str,
     ) -> TutorTurn: ...
 
     async def summarize(
         self, history: list[Message], known_facts: str, *, session_id: str
     ) -> SessionReview: ...
 
-    async def greet(self, learner_notes: str, *, session_id: str) -> str: ...
+    async def greet(self, learner_notes: str, *, session_id: str, tutor_name: str) -> str: ...
 
 
 def _cache_point() -> BetaCacheControlEphemeralParam:
@@ -206,7 +221,13 @@ class ClaudeTutor:
         return parsed
 
     async def respond(
-        self, history: list[Message], learner_notes: str, coaching: str, *, session_id: str
+        self,
+        history: list[Message],
+        learner_notes: str,
+        coaching: str,
+        *,
+        session_id: str,
+        tutor_name: str,
     ) -> TutorTurn:
         """Lays the request out so that each turn reads the cache the previous one wrote.
 
@@ -218,7 +239,7 @@ class ClaudeTutor:
         in the same user message. The next turn leaves it out, but everything up to
         this turn's breakpoint is unchanged, so the next turn reads this turn's entry.
         """
-        system: list[BetaTextBlockParam] = [_text(SYSTEM_PROMPT)]
+        system: list[BetaTextBlockParam] = [_text(SYSTEM_PROMPT + name_line(tutor_name))]
         if learner_notes:
             system.append(_text(f"What you know about this learner:\n{learner_notes}"))
         system[-1]["cache_control"] = _cache_point()
@@ -265,10 +286,10 @@ class ClaudeTutor:
             session_id=session_id,
         )
 
-    async def greet(self, learner_notes: str, *, session_id: str) -> str:
+    async def greet(self, learner_notes: str, *, session_id: str, tutor_name: str) -> str:
         """One short call per session, below the minimum cacheable length: no cache point."""
         greeting = await self._parse(
-            system=GREETING_PROMPT,
+            system=GREETING_PROMPT + name_line(tutor_name),
             messages=[{"role": "user", "content": learner_notes}],
             effort=self._turn_effort,
             output_format=Greeting,
