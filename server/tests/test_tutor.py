@@ -56,7 +56,9 @@ def test_respond_builds_request_with_fallbacks():
         Message(role="tutor", text="hi"),
         Message(role="learner", text="how are you"),
     ]
-    turn = asyncio.run(tutor.respond(history, "notes here", "coach note", session_id="s1"))
+    turn = asyncio.run(
+        tutor.respond(history, "notes here", "coach note", session_id="s1", tutor_name="Lily")
+    )
     assert turn.reply == "Hi!"
     kwargs = messages.kwargs
     assert kwargs["model"] == "claude-opus-5-5"
@@ -69,7 +71,11 @@ def test_respond_builds_request_with_fallbacks():
 
 def test_no_fallbacks_for_models_without_support():
     tutor, messages = make_tutor("claude-haiku-5-5", ok_response())
-    asyncio.run(tutor.respond([Message(role="learner", text="hi")], "", "", session_id="s1"))
+    asyncio.run(
+        tutor.respond(
+            [Message(role="learner", text="hi")], "", "", session_id="s1", tutor_name="Lily"
+        )
+    )
     assert messages.kwargs["fallbacks"] is omit
     assert len(messages.kwargs["system"]) == 1
 
@@ -80,7 +86,11 @@ def test_refusal_raises():
     )
     tutor, _ = make_tutor("claude-opus-5-5", refused)
     with pytest.raises(TutorRefused):
-        asyncio.run(tutor.respond([Message(role="learner", text="hi")], "", "", session_id="s1"))
+        asyncio.run(
+            tutor.respond(
+                [Message(role="learner", text="hi")], "", "", session_id="s1", tutor_name="Lily"
+            )
+        )
 
 
 def test_api_error_becomes_tutor_unavailable():
@@ -93,7 +103,11 @@ def test_api_error_becomes_tutor_unavailable():
         client=SimpleNamespace(beta=SimpleNamespace(messages=FailingMessages(None))),
     )
     with pytest.raises(TutorUnavailable):
-        asyncio.run(tutor.respond([Message(role="learner", text="hi")], "", "", session_id="s1"))
+        asyncio.run(
+            tutor.respond(
+                [Message(role="learner", text="hi")], "", "", session_id="s1", tutor_name="Lily"
+            )
+        )
 
 
 def test_prompt_corrects_only_latest_message():
@@ -111,13 +125,17 @@ def test_schema_mismatch_becomes_refusal():
         "claude-opus-5-5", client=SimpleNamespace(beta=SimpleNamespace(messages=BadSchema(None)))
     )
     with pytest.raises(TutorRefused):
-        asyncio.run(tutor.respond([Message(role="learner", text="hi")], "", "", session_id="s1"))
+        asyncio.run(
+            tutor.respond(
+                [Message(role="learner", text="hi")], "", "", session_id="s1", tutor_name="Lily"
+            )
+        )
 
 
 def test_coaching_goes_after_the_breakpoint_on_models_without_system_messages():
     tutor, messages = make_tutor("claude-sonnet-5", ok_response())
     history = [Message(role="learner", text="hi")]
-    asyncio.run(tutor.respond(history, "", "coach note", session_id="s1"))
+    asyncio.run(tutor.respond(history, "", "coach note", session_id="s1", tutor_name="Lily"))
     sent = messages.kwargs["messages"]
     assert [m["role"] for m in sent] == ["user"]
     learner, coaching = sent[0]["content"]
@@ -137,7 +155,11 @@ SESSION = [
 
 def request_for(model: str, history: list[Message], coaching: str) -> dict:
     tutor, messages = make_tutor(model, ok_response())
-    asyncio.run(tutor.respond(history, "Works as a developer.", coaching, session_id="s1"))
+    asyncio.run(
+        tutor.respond(
+            history, "Works as a developer.", coaching, session_id="s1", tutor_name="Lily"
+        )
+    )
     return messages.kwargs
 
 
@@ -183,7 +205,7 @@ def test_turn_uses_two_explicit_breakpoints_and_no_automatic_one(model):
 def test_respond_needs_the_learner_to_speak_last():
     tutor, _ = make_tutor("claude-opus-5-5", ok_response())
     with pytest.raises(ValueError):
-        asyncio.run(tutor.respond(SESSION[:2], "", "", session_id="s1"))
+        asyncio.run(tutor.respond(SESSION[:2], "", "", session_id="s1", tutor_name="Lily"))
 
 
 def test_summary_and_greeting_skip_caching():
@@ -195,14 +217,18 @@ def test_summary_and_greeting_skip_caching():
     assert "cache_control" not in json.dumps(messages.kwargs, default=str)
 
     tutor, messages = make_tutor("claude-opus-5-5", ok_response(Greeting(text="Hello!")))
-    asyncio.run(tutor.greet("Works as a developer.", session_id="s1"))
+    asyncio.run(tutor.greet("Works as a developer.", session_id="s1", tutor_name="Lily"))
     assert "cache_control" not in json.dumps(messages.kwargs, default=str)
 
 
 def test_usage_is_logged_without_learner_text(caplog):
     tutor, _ = make_tutor("claude-opus-5-5", ok_response())
     with caplog.at_level(logging.INFO, logger="app.tutor"):
-        asyncio.run(tutor.respond(SESSION, "Works as a developer.", "", session_id="abc123"))
+        asyncio.run(
+            tutor.respond(
+                SESSION, "Works as a developer.", "", session_id="abc123", tutor_name="Lily"
+            )
+        )
     [record] = [r for r in caplog.records if r.getMessage().startswith("claude_usage")]
     line = record.getMessage()
     for part in ("call=turn", "session=abc123", "model=claude-opus-5-5", "input=40"):
@@ -217,3 +243,13 @@ def test_prompt_limits_the_spoken_reply_to_about_forty_words():
 
     assert "one to three short sentences" in SYSTEM_PROMPT
     assert "40 words" in SYSTEM_PROMPT
+
+
+def test_name_goes_into_the_system_prompt_as_a_label_for_turns_and_greeting():
+    tutor, messages = make_tutor("claude-opus-5-5", ok_response())
+    asyncio.run(tutor.respond(SESSION, "", "", session_id="s1", tutor_name="Maya"))
+    assert 'Your name is "Maya".' in messages.kwargs["system"][0]["text"]
+
+    tutor, messages = make_tutor("claude-opus-5-5", ok_response(Greeting(text="Hello!")))
+    asyncio.run(tutor.greet("Works as a developer.", session_id="s1", tutor_name="Maya"))
+    assert 'Your name is "Maya".' in messages.kwargs["system"]

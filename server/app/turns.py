@@ -80,6 +80,7 @@ async def take_turn(
     session_id: str,
     transcript: str,
     audio_path: Path | None,
+    tutor_name: str,
 ) -> TurnResult:
     """Asks the tutor first, and saves the exchange only once it has answered,
     so a failed turn can be retried without duplicating the learner's words."""
@@ -91,6 +92,7 @@ async def take_turn(
         store.learner_notes(),
         note,
         session_id=session_id,
+        tutor_name=store.tutor_name(session_id, tutor_name),
     )
     corrections = turn.corrections[:MAX_CORRECTIONS]
     tutor_turn_id = store.add_exchange(

@@ -25,7 +25,7 @@ Interactive docs are at `/docs` when `ENABLE_API_DOCS=true`.
 
 | Endpoint | What it does |
 |---|---|
-| `POST /sessions` | Starts a session; returns `session_id` and a spoken greeting (personal once the tutor knows the learner) |
+| `POST /sessions` | Starts a session. Optional JSON body `{"tutor_name": "Maya"}` (1 to 20 letters; otherwise `TUTOR_NAME`, default `Lily`) names the tutor for that session; anything else is a 422. Returns `session_id` and a spoken greeting (personal once the tutor knows the learner) |
 | `POST /sessions/{id}/turns` | Multipart: `audio` (WAV) or `text`. Returns `transcript`, `reply`, `corrections` (≤ 2) and `audio_base64` (MP3). Errors: 413 too long, 415 not WAV, 422 no speech, 502 tutor declined, 503 tutor or speech-to-text unavailable (safe to retry) |
 | `POST /sessions/{id}/turns/stream` | Same inputs and errors as `/turns`, but the reply arrives as `application/x-ndjson`, one JSON object per line: `{"type":"turn","turn_id","transcript","reply","corrections"}`, then one `{"type":"audio","index","format","audio_base64"}` per sentence (the first plays as soon as it is ready), then `{"type":"done"}`. If text-to-speech fails, `{"type":"audio_error"}` ends the stream: the text is already complete. Errors before the first line keep their normal status codes. See [ADR 0005](../docs/adr/0005-speak-the-reply-sentence-by-sentence.md) |
 | `POST /sessions/{id}/end` | Ends the session; returns the summary, strengths, error patterns, next focus and the learner's share of words spoken; updates the error log and the learner profile. Also returns `current_streak_days` and `practised_today` |

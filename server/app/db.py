@@ -21,6 +21,8 @@ class SessionRow(Base):
     started_at: Mapped[datetime] = mapped_column(default=utcnow)
     ended_at: Mapped[datetime | None]
     summary_json: Mapped[str | None] = mapped_column(Text)
+    # The name the tutor used in this session; NULL for sessions before names existed.
+    tutor_name: Mapped[str | None] = mapped_column(String(20))
 
     turns: Mapped[list["TurnRow"]] = relationship(back_populates="session", order_by="TurnRow.id")
 
