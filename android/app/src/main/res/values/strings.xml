@@ -21,6 +21,9 @@
     <string name="start_hint">Ready for some speaking practice?</string>
     <string name="start_session">Start session</string>
     <string name="end_session">End session</string>
+    <string name="end_session_title">End this session?</string>
+    <string name="end_session_message">You will get a summary of how it went.</string>
+    <string name="keep_practising">Keep practising</string>
     <string name="hold_to_talk">Hold to talk</string>
     <string name="release_to_send">Release to send</string>
     <string name="tutor_label">Tutor</string>

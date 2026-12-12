@@ -8,6 +8,7 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -24,13 +26,13 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -49,6 +51,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -58,6 +61,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.SessionSummary
 import io.github.jithinspace.englishtutor.data.TutorError
+import io.github.jithinspace.englishtutor.ui.theme.LearnerBubbleShape
+import io.github.jithinspace.englishtutor.ui.theme.LearnerTextStyle
+import io.github.jithinspace.englishtutor.ui.theme.TutorBubbleShape
+import io.github.jithinspace.englishtutor.ui.theme.TutorTextStyle
+import io.github.jithinspace.englishtutor.ui.theme.TutorTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -75,11 +83,29 @@ fun ConversationScreen(
             viewModel.onMicPermissionResult(granted)
         }
 
+    var confirmEnd by remember { mutableStateOf(false) }
+    if (confirmEnd) {
+        EndSessionDialog(
+            onConfirm = {
+                confirmEnd = false
+                viewModel.endSession()
+            },
+            onDismiss = { confirmEnd = false },
+        )
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
-                actions = { TextButton(onClick = onOpenSettings) { Text(stringResource(R.string.settings_title)) } },
+                actions = {
+                    if (state.phase == Phase.Active) {
+                        TextButton(onClick = { confirmEnd = true }, enabled = state.canTalk && !state.isRecording) {
+                            Text(stringResource(R.string.end_session))
+                        }
+                    }
+                    TextButton(onClick = onOpenSettings) { Text(stringResource(R.string.settings_title)) }
+                },
             )
         },
         bottomBar = {
@@ -90,7 +116,6 @@ fun ConversationScreen(
                     onAskForMic = { askForMic.launch(Manifest.permission.RECORD_AUDIO) },
                     onPress = viewModel::onTalkPressed,
                     onRelease = viewModel::onTalkReleased,
-                    onEnd = viewModel::endSession,
                 )
             }
         },
@@ -197,10 +222,15 @@ private fun TutorBubble(
     playing: Boolean,
     onReplay: () -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth(fraction = 0.9f)) {
+    Card(
+        modifier = Modifier.fillMaxWidth(fraction = 0.9f),
+        shape = TutorBubbleShape,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    ) {
         Column(modifier = Modifier.padding(12.dp)) {
-            Text(stringResource(R.string.tutor_label), fontWeight = FontWeight.Bold)
-            Text(message.text)
+            Text(stringResource(R.string.tutor_label), style = MaterialTheme.typography.labelLarge)
+            Text(message.text, style = TutorTextStyle)
             if (message.audio != null) {
                 TextButton(onClick = onReplay, enabled = !playing) {
                     Text(stringResource(if (playing) R.string.playing else R.string.replay))
@@ -219,24 +249,33 @@ private fun LearnerBubble(message: ChatMessage.Learner) {
     ) {
         Card(
             modifier = Modifier.fillMaxWidth(fraction = 0.9f),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+            shape = LearnerBubbleShape,
+            colors =
+                CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
-                Text(stringResource(R.string.you_label), fontWeight = FontWeight.Bold)
-                Text(message.transcript)
+                Text(stringResource(R.string.you_label), style = MaterialTheme.typography.labelLarge)
+                Text(message.transcript, style = LearnerTextStyle)
             }
         }
         if (message.corrections.isNotEmpty()) {
             Card(
                 modifier = Modifier.fillMaxWidth(fraction = 0.9f),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+                colors =
+                    CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    ),
             ) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.corrections_label), fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.corrections_label), style = MaterialTheme.typography.labelLarge)
                     message.corrections.forEach { correction ->
                         Column {
                             Text(stringResource(R.string.correction_line, correction.original, correction.corrected))
-                            Text(correction.explanation, style = MaterialTheme.typography.bodySmall)
+                            Text(correction.explanation, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
@@ -252,29 +291,57 @@ private fun TalkBar(
     onAskForMic: () -> Unit,
     onPress: () -> Unit,
     onRelease: () -> Unit,
-    onEnd: () -> Unit,
 ) {
-    Column(
-        // The app draws edge to edge, and Scaffold does not pad its bottom bar for the navigation bar.
-        modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        if (hasMic) {
-            HoldToTalkButton(
-                enabled = state.canTalk,
-                recording = state.isRecording,
-                onPress = onPress,
-                onRelease = onRelease,
-            )
-        } else {
-            Text(stringResource(R.string.mic_rationale))
-            Button(onClick = onAskForMic) { Text(stringResource(R.string.mic_allow)) }
-        }
-        OutlinedButton(onClick = onEnd, enabled = state.canTalk && !state.isRecording) {
-            Text(stringResource(R.string.end_session))
+    Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+        Column(
+            // The app draws edge to edge, and Scaffold does not pad its bottom bar for system bars.
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            DockContent(state, hasMic, onAskForMic, onPress, onRelease)
         }
     }
+}
+
+@Composable
+private fun DockContent(
+    state: ConversationUiState,
+    hasMic: Boolean,
+    onAskForMic: () -> Unit,
+    onPress: () -> Unit,
+    onRelease: () -> Unit,
+) {
+    if (hasMic) {
+        HoldToTalkButton(
+            enabled = state.canTalk,
+            recording = state.isRecording,
+            onPress = onPress,
+            onRelease = onRelease,
+        )
+    } else {
+        Text(stringResource(R.string.mic_rationale))
+        Button(onClick = onAskForMic) { Text(stringResource(R.string.mic_allow)) }
+    }
+}
+
+@Composable
+private fun EndSessionDialog(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.end_session_title)) },
+        text = { Text(stringResource(R.string.end_session_message)) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.end_session)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.keep_practising)) } },
+    )
 }
 
 @Composable
@@ -304,17 +371,26 @@ private fun HoldToTalkButton(
         } else {
             Modifier
         }
+    val tutorColors = TutorTheme.colors
     val color =
         when {
-            !enabled -> MaterialTheme.colorScheme.surfaceVariant
-            recording -> MaterialTheme.colorScheme.error
-            else -> MaterialTheme.colorScheme.primary
+            !enabled -> tutorColors.disabled
+            recording -> tutorColors.recording
+            else -> tutorColors.micFill
+        }
+    val labelColor =
+        when {
+            !enabled -> MaterialTheme.colorScheme.onSurfaceVariant
+            recording -> MaterialTheme.colorScheme.background
+            else -> tutorColors.onMicFill
         }
     Surface(shape = CircleShape, color = color, modifier = Modifier.size(120.dp).then(gestures)) {
         Box(contentAlignment = Alignment.Center) {
             Text(
                 text = stringResource(if (recording) R.string.release_to_send else R.string.hold_to_talk),
-                color = MaterialTheme.colorScheme.onPrimary,
+                color = labelColor,
+                style = MaterialTheme.typography.labelLarge,
+                textAlign = TextAlign.Center,
                 modifier = Modifier.padding(12.dp),
             )
         }
