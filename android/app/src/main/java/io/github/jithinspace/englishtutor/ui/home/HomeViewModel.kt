@@ -45,7 +45,10 @@ class HomeViewModel
             }
         }
 
-        /** Reloads the streak (the screen calls this whenever it comes back into view); a failure keeps what is shown, because the streak is nice to have, not essential. */
+        /**
+         * Reloads the streak (the screen calls this whenever it comes back into view). A failure keeps what is
+         * shown, because the streak is nice to have, not essential.
+         */
         fun refresh() {
             viewModelScope.launch {
                 val result = repository.stats()
