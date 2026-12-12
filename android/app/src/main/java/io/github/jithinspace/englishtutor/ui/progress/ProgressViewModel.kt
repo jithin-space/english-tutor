@@ -35,7 +35,7 @@ data class ProgressUiState(
     val stats: PracticeStats? = null,
     val loaded: Boolean = false,
 ) {
-    val isFirstDay: Boolean get() = loaded && (stats?.totalSessions ?: 0) == 0
+    val isFirstDay: Boolean get() = loaded && stats != null && stats.totalSessions == 0
 }
 
 @HiltViewModel
