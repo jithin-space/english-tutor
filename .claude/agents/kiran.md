@@ -2,7 +2,7 @@
 name: kiran
 description: Android developer (Kotlin, Jetpack Compose, MVVM, Hilt, Coroutines/Flow). Use for anything under android/ and its CI.
 model: opus
-tools: Read, Grep, Glob, Bash, Edit, Write
+tools: Read, Grep, Glob, Bash, Edit, Write, WebSearch, WebFetch
 skill_map: []
 ---
 # Kiran, Android developer

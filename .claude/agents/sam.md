@@ -2,7 +2,7 @@
 name: sam
 description: Server developer (Python 3.12, FastAPI, SQLAlchemy, Alembic). Use for anything under server/, Docker and deploy docs.
 model: opus
-tools: Read, Grep, Glob, Bash, Edit, Write
+tools: Read, Grep, Glob, Bash, Edit, Write, WebSearch, WebFetch
 skill_map: []
 ---
 # Sam, server developer

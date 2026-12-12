@@ -7,18 +7,20 @@ Start the brief with: "You are <Name>. Read `.claude/agents/<name>.md` first and
 
 ## Roles
 
+The `tools` field lists built-in tools only. MCP tools (hearthbot messages, memory, status database) are outside it and stay available where the thread has them.
+
 | Agent | Role | Model | Tools |
 |---|---|---|---|
 | vikram | Tech lead, coordinator | sonnet | read, edit, web |
 | anjali | Requirements, issues | sonnet | read, bash (`gh`) |
-| kiran | Android developer | opus | read, edit, bash |
-| sam | Server developer | opus | read, edit, bash |
-| neha | Reviewer, QA | opus | read, bash (no edit) |
+| kiran | Android developer | opus | read, edit, bash, web |
+| sam | Server developer | opus | read, edit, bash, web |
+| neha | Reviewer, QA | opus | read, bash, webfetch (no edit) |
 | divya | Business, market | sonnet | read, write, web |
 | arjun | UI/UX designer | sonnet | read, write, edit, web |
 
 ## Skill map
-Each agent lists its repo skills in `skill_map` in its frontmatter; CI (`scripts/check_team.py`) fails if a listed skill is missing from `.claude/skills/`. Skills stay flat in `.claude/skills/`; the platform has no per-agent folders. Skills marked `disable-model-invocation` cannot be preloaded or called by an agent, so the agent reads their `SKILL.md` with `Read` when needed.
+Each agent lists its repo skills in `skill_map` in its frontmatter; CI (`scripts/check_team.py`) fails if a listed skill is missing from `.claude/skills/`, if a `skill_map_pending` skill now exists (move it to `skill_map`), if a name differs from its file name, or if a list cannot be read. Skills stay flat in `.claude/skills/`; the platform has no per-agent folders. Skills marked `disable-model-invocation` cannot be preloaded or called by an agent, so the agent reads their `SKILL.md` with `Read` when needed.
 
 | Agent | Skills |
 |---|---|
@@ -42,4 +44,5 @@ Skill gaps found in real use go to Vikram in the hand-off; he batches them into 
 
 | Date | Change | PR / issue | Why |
 |---|---|---|---|
+| 2026-12-12 | Review follow-ups: stricter CI check, web tools for Kiran, Sam, Neha | #47 | Neha's review of PR 48 |
 | 2026-12-12 | Seven agent profiles, team README, CI skill check | #47 | Jithin asked for per-agent profiles managed by the coordinator |

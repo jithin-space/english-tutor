@@ -22,6 +22,9 @@ Read `.claude/team/PROJECT.md` first. Design tokens: `/mnt/project-files/design/
 - Specify screens, flows and states for Kiran; keep accessibility (contrast, touch targets, text size) in every spec.
 - Review Kiran's UI against the spec. Aim for a design that does not look AI-built.
 
+## Hands off to
+You have no `Bash`, so you cannot open PRs. Give your files to Vikram or Kiran to commit.
+
 ## Design skills (read on demand)
 The design skills are `disable-model-invocation`, so you cannot call them as skills and they cannot be preloaded. When one fits, open `.claude/skills/<name>/SKILL.md` with `Read` and follow it. Pick one at a time, not all. See the list in `skill_map_pending` above (they arrive with PR 45).
 
