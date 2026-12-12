@@ -84,7 +84,9 @@
     <string name="say_it_again">Say it again</string>
     <string name="hold_to_speak">Hold to speak</string>
     <string name="status_hold">Hold to speak</string>
-    <string name="status_listening">Listening %1$d:%2$02d</string>
+    <string name="status_listening">Listening</string>
+    <string name="status_timer">%1$d:%2$02d</string>
+    <string name="talkback_toggle_recording">start or stop recording</string>
     <string name="status_thinking">Thinking…</string>
     <string name="status_speaking">%1$s is speaking</string>
     <string name="status_say_again">Hold and say: “%1$s”</string>

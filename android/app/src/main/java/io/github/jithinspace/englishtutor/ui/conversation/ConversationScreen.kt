@@ -85,6 +85,17 @@ fun ConversationScreen(
             onEnd = { confirmEnd = true },
             onOpenSettings = onOpenSettings,
         )
+        // Pinned under the top bar, so an error or notice stays visible at large text.
+        Column(modifier = Modifier.padding(horizontal = Spacing.page)) {
+            Banners(
+                state = state,
+                context = context,
+                onRetry = viewModel::retry,
+                onDismissError = viewModel::dismissError,
+                onDismissNotice = viewModel::dismissNotice,
+                onOpenSettings = onOpenSettings,
+            )
+        }
         // The body scrolls between the fixed top bar and the fixed orb zone (200% text).
         Column(
             modifier =
@@ -95,14 +106,6 @@ fun ConversationScreen(
                     .padding(horizontal = Spacing.page),
             verticalArrangement = Arrangement.spacedBy(Spacing.m),
         ) {
-            Banners(
-                state = state,
-                context = context,
-                onRetry = viewModel::retry,
-                onDismissError = viewModel::dismissError,
-                onDismissNotice = viewModel::dismissNotice,
-                onOpenSettings = onOpenSettings,
-            )
             when (state.phase) {
                 Phase.Idle -> StartPanel(state.isConfigured, viewModel::startSession, onOpenSettings)
                 Phase.Starting, Phase.Active, Phase.Ending ->

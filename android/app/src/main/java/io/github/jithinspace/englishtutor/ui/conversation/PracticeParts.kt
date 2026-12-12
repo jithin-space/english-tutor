@@ -42,9 +42,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -334,20 +337,31 @@ private fun StatusLine(
     val tutor = stringResource(R.string.default_tutor_name)
     val text =
         when (orbState) {
-            OrbState.Listening -> stringResource(R.string.status_listening, seconds / 60, seconds % 60)
+            OrbState.Listening -> stringResource(R.string.status_listening)
             OrbState.Thinking -> stringResource(R.string.status_thinking)
             OrbState.Speaking -> stringResource(R.string.status_speaking, tutor)
             OrbState.Idle ->
                 state.sayAgain?.let { stringResource(R.string.status_say_again, it) }
                     ?: stringResource(R.string.status_hold)
         }
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        // Spoken by TalkBack whenever the state changes, so the orb does not need to be watched.
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-    )
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            // Spoken by TalkBack whenever the state changes, so the orb does not need to be watched.
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        if (orbState == OrbState.Listening) {
+            // The timer is for the eyes only: reading it out every second would drown out the learner.
+            Text(
+                text = stringResource(R.string.status_timer, seconds / 60, seconds % 60),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.clearAndSetSemantics {},
+            )
+        }
+    }
 }
 
 @Composable
@@ -361,6 +375,7 @@ private fun HoldToSpeakOrb(
     val currentOnPress by rememberUpdatedState(onPress)
     val currentOnRelease by rememberUpdatedState(onRelease)
     val description = stringResource(R.string.hold_to_speak)
+    val toggleLabel = stringResource(R.string.talkback_toggle_recording)
     val gestures =
         if (enabled) {
             Modifier.pointerInput(Unit) {
@@ -387,6 +402,12 @@ private fun HoldToSpeakOrb(
                 .semantics {
                     contentDescription = description
                     role = Role.Button
+                    if (!enabled) disabled()
+                    // TalkBack cannot hold a press: a double tap starts recording and the next one sends it.
+                    onClick(label = toggleLabel) {
+                        if (orbState == OrbState.Listening) currentOnRelease() else currentOnPress()
+                        true
+                    }
                 }.then(gestures),
     )
 }

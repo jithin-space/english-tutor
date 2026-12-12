@@ -35,7 +35,7 @@ Pills (full round) for buttons, 12 dp for notes and fields, 28 dp sheet top corn
 - Lists scroll inside the screen (200% text); the bottom bar and CTA stay fixed.
 
 ## Orb (the signature element)
-Terracotta radial gradient. Light: #F7D6C3 → #DE8A5F (30%) → #AE5129 (72%) → #6B2F14. Dark: #FAD9C6 → #F0A27A → #C0653B → #7A3518. Highlight at 35%/30%. Glow behind (primary at 18 to 20%), one thin ring centred on the orb (+30 dp at rest, +9 dp while listening). TalkBack label "Hold to speak". States: idle breathes 1 to 1.05 over 4 s; listening follows mic level and shows "Listening m:ss" with a small waveform; thinking uses a slow arc; speaking ripples. Reduce motion: static orb, state in text.
+Terracotta radial gradient. Light: #F7D6C3 → #DE8A5F (30%) → #AE5129 (72%) → #6B2F14. Dark: #FAD9C6 → #F0A27A → #C0653B → #7A3518. Highlight at 35%/30%. Glow behind (primary at 18 to 20%), one thin ring centred on the orb (+30 dp at rest, +9 dp while listening). TalkBack label "Hold to speak". TalkBack cannot hold a press, so for screen reader users a double tap starts recording and the next double tap sends it (added in PR 3, Neha). The listening timer is shown but not read out; only the state text is a live region. States: idle breathes 1 to 1.05 over 4 s; listening follows mic level and shows "Listening m:ss" with a small waveform; thinking uses a slow arc; speaking ripples. Reduce motion: static orb, state in text.
 
 ## Motion
 Entrance on first open: 260 ms ease-out (cubic-bezier(.23,1,.32,1)), opacity + 8 dp rise, 40 ms stagger, most important first. Accordion 220 ms same curve. Press 0.97 scale, 120 ms. No motion on tab switches or topic changes. Everything off with reduce motion.
