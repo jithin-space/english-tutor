@@ -20,9 +20,5 @@ val SheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 /** Notes and fields. */
 val NoteShape = RoundedCornerShape(12.dp)
 
-// Kept until the Practice screen is rebuilt (redesign part 3); the new design has no bubbles.
-val TutorBubbleShape = RoundedCornerShape(12.dp)
-val LearnerBubbleShape = RoundedCornerShape(12.dp)
-
 /** Buttons are pills. */
 val PillShape = CircleShape

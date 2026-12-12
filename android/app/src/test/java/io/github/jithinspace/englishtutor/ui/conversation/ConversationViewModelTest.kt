@@ -236,4 +236,37 @@ class ConversationViewModelTest {
         assertEquals(listOf(greetingAudio, greetingAudio), player.played)
         assertNull(viewModel.state.value.playingMessageId)
     }
+
+    @Test
+    fun `puts the latest exchange in focus and the rest in earlier`() {
+        startActiveSession()
+        repository.turnResults += Outcome.Success(turn)
+        speak()
+        repository.turnResults += Outcome.Success(turn.copy(transcript = "Second", reply = "Third?"))
+        speak()
+
+        val state = viewModel.state.value
+        assertEquals("Third?", state.question?.text)
+        assertEquals("Second", state.yourWords?.transcript)
+        assertEquals(listOf("Hi there!", "I goed to office", "Which office?"), state.earlier.map(::textOf))
+    }
+
+    @Test
+    fun `say it again shows the corrected sentence until the next turn`() {
+        startActiveSession()
+        repository.turnResults += Outcome.Success(turn)
+        speak()
+
+        viewModel.onSayAgain(turn.corrections.first())
+        assertEquals("went", viewModel.state.value.sayAgain)
+
+        viewModel.onTalkPressed()
+        assertNull(viewModel.state.value.sayAgain)
+    }
+
+    private fun textOf(message: ChatMessage) =
+        when (message) {
+            is ChatMessage.Tutor -> message.text
+            is ChatMessage.Learner -> message.transcript
+        }
 }

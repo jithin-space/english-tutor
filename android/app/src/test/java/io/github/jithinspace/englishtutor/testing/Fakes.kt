@@ -56,6 +56,7 @@ class FakeFocusRepository : FocusRepository {
 class FakeRecorder(
     private val directory: File,
 ) : Recorder {
+    override val level = MutableStateFlow(0f)
     var available = true
     var nextDurationMillis = 2_000L
     var isRecording = false

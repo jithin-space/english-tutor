@@ -6,6 +6,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.jithinspace.englishtutor.audio.Player
 import io.github.jithinspace.englishtutor.audio.Recorder
 import io.github.jithinspace.englishtutor.audio.Recording
+import io.github.jithinspace.englishtutor.data.Correction
 import io.github.jithinspace.englishtutor.data.Outcome
 import io.github.jithinspace.englishtutor.data.ReplyAudio
 import io.github.jithinspace.englishtutor.data.TutorError
@@ -31,6 +32,9 @@ class ConversationViewModel
     ) : ViewModel() {
         private val _state = MutableStateFlow(ConversationUiState())
         val state: StateFlow<ConversationUiState> = _state.asStateFlow()
+
+        /** Microphone loudness for the orb. */
+        val micLevel: StateFlow<Float> get() = recorder.level
 
         private var sessionId: String? = null
         private var pendingRecording: Recording? = null
@@ -66,7 +70,9 @@ class ConversationViewModel
             stopPlayback()
             discardPending()
             if (recorder.start()) {
-                _state.update { it.copy(isRecording = true, notice = null, error = null, retryAction = null) }
+                _state.update {
+                    it.copy(isRecording = true, notice = null, error = null, retryAction = null, sayAgain = null)
+                }
             } else {
                 _state.update { it.copy(notice = Notice.MicUnavailable) }
             }
@@ -123,6 +129,11 @@ class ConversationViewModel
         fun dismissError() {
             discardPending()
             _state.update { it.copy(error = null, retryAction = null) }
+        }
+
+        /** "Say it again": the learner will repeat the corrected sentence; the status line shows it. */
+        fun onSayAgain(correction: Correction) {
+            _state.update { it.copy(sayAgain = correction.corrected) }
         }
 
         fun dismissNotice() {

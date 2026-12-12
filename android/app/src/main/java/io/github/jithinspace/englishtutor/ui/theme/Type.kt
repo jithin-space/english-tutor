@@ -56,10 +56,6 @@ val SecondaryStyle = grotesk(15, 22)
 /** Small caps heading above a section, in terracotta. Apply uppercase to the text itself. */
 val EyebrowStyle = grotesk(13, 16, FontWeight.SemiBold, 0.08.em)
 
-// Kept until the Practice screen is rebuilt (redesign part 3).
-val TutorTextStyle: TextStyle = grotesk(18, 27, FontWeight.Medium)
-val LearnerTextStyle: TextStyle = LearnerWordsStyle
-
 // Scale from the token sheet (sp / line height). Body is never below 16, nothing below 12.
 val TutorTypography =
     Typography(
