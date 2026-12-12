@@ -24,7 +24,7 @@ Each agent lists its repo skills in `skill_map` in its frontmatter; CI (`scripts
 
 | Agent | Skills |
 |---|---|
-| arjun | apple-design, emil-design-eng, animation-vocabulary, improve-animations, review-animations, learn-taste, prototype, break-ui (pending PR 45) |
+| arjun | animate, animation-vocabulary, apple-design, break-ui, choreograph, emil-design-eng, find-animation-opportunities, gestures, improve-animations, interrupt-ui, learn-taste, prototype, remove-animations, review-animations |
 | others | none yet |
 
 ## Team change process
@@ -44,5 +44,6 @@ Skill gaps found in real use go to Vikram in the hand-off; he batches them into 
 
 | Date | Change | PR / issue | Why |
 |---|---|---|---|
+| 2026-12-12 | Arjun's 14 design skills moved from pending to `skill_map` after PR 45 merged | #47 | Keeps the CI skill check covering them |
 | 2026-12-12 | Review follow-ups: stricter CI check, web tools for Kiran, Sam, Neha | #47 | Neha's review of PR 48 |
 | 2026-12-12 | Seven agent profiles, team README, CI skill check | #47 | Jithin asked for per-agent profiles managed by the coordinator |
