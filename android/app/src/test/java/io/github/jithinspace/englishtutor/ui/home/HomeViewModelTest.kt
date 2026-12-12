@@ -58,7 +58,8 @@ class HomeViewModelTest {
         repository.statsResult = Outcome.Success(stats.copy(currentStreakDays = 3))
         model.refresh()
 
-        assertEquals(3, model.state.value.stats?.currentStreakDays)
+        val streak = model.state.value.stats
+        assertEquals(3, streak?.currentStreakDays)
     }
 
     @Test
