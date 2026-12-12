@@ -201,7 +201,6 @@ private fun DayDot(
         modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = description },
     ) {
         Box(
-            contentAlignment = Alignment.Center,
             modifier =
                 Modifier
                     .size(32.dp)
