@@ -10,9 +10,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Request, UploadFile, status
+from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from . import turns
+from . import streaming, turns
 from .config import Settings, get_settings
 from .schemas import SessionEndOut, SessionOut, StatsOut, TurnOut
 from .stats import compute_stats
@@ -135,18 +136,12 @@ def create_app(
             audio_base64=audio_b64,
         )
 
-    @app.post(
-        "/sessions/{session_id}/turns",
-        dependencies=[Depends(require_token)],
-        response_model=TurnOut,
-    )
-    async def take_turn(
-        request: Request,
-        session_id: str = Depends(open_session),
-        audio: UploadFile | None = None,
-        text: str | None = Form(default=None),
-    ) -> TurnOut:
-        """Send one spoken turn as a WAV file (field "audio"), or typed text (field "text")."""
+    async def prepare_turn(
+        request: Request, session_id: str, audio: UploadFile | None, text: str | None
+    ) -> tuple[turns.TurnResult, float, float, float]:
+        """Everything that can fail with an HTTP status: the upload, speech-to-text, the
+        tutor, and saving the turn. Returns the result, the start time and the STT and tutor
+        times in ms."""
         state = request.app.state
         audio_path: Path | None = None
         started = time.monotonic()
@@ -186,17 +181,31 @@ def create_app(
             raise HTTPException(
                 status.HTTP_503_SERVICE_UNAVAILABLE, "The tutor is unavailable. Try again."
             ) from exc
-
         answered = time.monotonic()
+        return result, started, (heard - started) * 1000, (answered - heard) * 1000
+
+    @app.post(
+        "/sessions/{session_id}/turns",
+        dependencies=[Depends(require_token)],
+        response_model=TurnOut,
+    )
+    async def take_turn(
+        request: Request,
+        session_id: str = Depends(open_session),
+        audio: UploadFile | None = None,
+        text: str | None = Form(default=None),
+    ) -> TurnOut:
+        """Send one spoken turn as a WAV file (field "audio"), or typed text (field "text")."""
+        result, started, stt_ms, tutor_ms = await prepare_turn(request, session_id, audio, text)
         audio_format, audio_b64 = await speak(request, result.reply)
         spoken = time.monotonic()
         # Where one turn's time goes, to find the slow stage. No learner text.
         log.info(
             "turn_timing session=%s stt_ms=%d tutor_ms=%d tts_ms=%d total_ms=%d",
             session_id,
-            (heard - started) * 1000,
-            (answered - heard) * 1000,
-            (spoken - answered) * 1000,
+            stt_ms,
+            tutor_ms,
+            (spoken - started) * 1000 - stt_ms - tutor_ms,
             (spoken - started) * 1000,
         )
         return TurnOut(
@@ -206,6 +215,35 @@ def create_app(
             corrections=result.corrections,
             audio_format=audio_format,
             audio_base64=audio_b64,
+        )
+
+    @app.post(
+        "/sessions/{session_id}/turns/stream",
+        dependencies=[Depends(require_token)],
+        response_class=StreamingResponse,
+        responses={200: {"content": {"application/x-ndjson": {}}}},
+    )
+    async def take_turn_streamed(
+        request: Request,
+        session_id: str = Depends(open_session),
+        audio: UploadFile | None = None,
+        text: str | None = Form(default=None),
+    ) -> StreamingResponse:
+        """Like /turns, but the reply is spoken sentence by sentence as NDJSON lines:
+        `turn`, then one `audio` line per sentence, then `done` (or `audio_error`)."""
+        result, started, stt_ms, tutor_ms = await prepare_turn(request, session_id, audio, text)
+        return StreamingResponse(
+            streaming.stream_turn(
+                result,
+                request.app.state.speaker,
+                session_id=session_id,
+                started=started,
+                stt_ms=stt_ms,
+                tutor_ms=tutor_ms,
+            ),
+            media_type="application/x-ndjson",
+            # Ask proxies to pass each line on as it is written.
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
 
     @app.post(

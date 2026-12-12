@@ -8,7 +8,10 @@
 		max_size 25MB
 	}
 
-	reverse_proxy api:8000
+	# Pass streamed replies (/turns/stream) on line by line instead of buffering them.
+	reverse_proxy api:8000 {
+		flush_interval -1
+	}
 
 	header {
 		Strict-Transport-Security "max-age=31536000"
