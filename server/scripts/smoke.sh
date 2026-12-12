@@ -50,7 +50,8 @@ stream_types=$(curl -fsSN -F "text=Yesterday I go to office again." \
   -H @<(printf 'Authorization: Bearer %s\n' "$API_TOKEN") "$BASE_URL/sessions/$sid/turns/stream" |
   jq -r .type | paste -sd, -)
 echo "stream   $stream_types" >&2
-[[ "$stream_types" == turn,audio*,done ]] || { echo "stream   FAILED: unexpected lines" >&2; exit 1; }
+# turn,audio_error is allowed: the plain turn above also tolerates a speech engine that is down.
+[[ "$stream_types" == turn,audio*,done || "$stream_types" == turn,audio_error ]] || { echo "stream   FAILED: unexpected lines" >&2; exit 1; }
 
 summary=$(call end -X POST "$BASE_URL/sessions/$sid/end")
 jq '{summary, errors, focus_next}' <<<"$summary"

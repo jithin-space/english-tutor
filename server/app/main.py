@@ -140,7 +140,8 @@ def create_app(
         request: Request, session_id: str, audio: UploadFile | None, text: str | None
     ) -> tuple[turns.TurnResult, float, float, float]:
         """Everything that can fail with an HTTP status: the upload, speech-to-text, the
-        tutor, and saving the turn. Returns the result and (started, stt_ms, tutor_ms)."""
+        tutor, and saving the turn. Returns the result, the start time and the STT and tutor
+        times in ms."""
         state = request.app.state
         audio_path: Path | None = None
         started = time.monotonic()
