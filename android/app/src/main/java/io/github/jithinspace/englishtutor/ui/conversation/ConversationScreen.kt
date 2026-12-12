@@ -56,9 +56,7 @@ fun ConversationScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val level = viewModel.micLevel.collectAsStateWithLifecycle()
     // Coming from Home's "Start session" button: no second tap needed once the server is set up.
-    LaunchedEffect(startOnOpen, state.isConfigured) {
-        if (startOnOpen && state.isConfigured) viewModel.startSession()
-    }
+    StartOnOpen(startOnOpen && state.isConfigured, viewModel::startSession)
     val context = LocalContext.current
     var hasMic by remember { mutableStateOf(context.hasMicPermission()) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { hasMic = context.hasMicPermission() }
@@ -134,6 +132,14 @@ fun ConversationScreen(
             )
         }
     }
+}
+
+@Composable
+private fun StartOnOpen(
+    start: Boolean,
+    onStart: () -> Unit,
+) {
+    LaunchedEffect(start) { if (start) onStart() }
 }
 
 @Composable
