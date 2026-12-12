@@ -75,7 +75,8 @@ class HomeViewModelTest {
                 ),
             )
 
-            val titles = model.state.value.focusAreas.map { it.title }
+            val areas = model.state.value.focusAreas
+            val titles = areas.map { it.title }
             assertEquals(listOf("articles", "past tense"), titles)
 
             model.toggleArea(0)
