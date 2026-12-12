@@ -25,6 +25,27 @@ data class TurnResult(
     val audio: ReplyAudio?,
 )
 
+/** One practice day from GET /stats; [sessions] counts practice sessions started that day. */
+data class PracticeDay(
+    val date: java.time.LocalDate,
+    val sessions: Int,
+)
+
+data class PracticeStats(
+    val currentStreakDays: Int,
+    val practisedToday: Boolean,
+    val practiceDaysLast7: Int,
+    /** Oldest first, ending today. */
+    val last7Days: List<PracticeDay>,
+)
+
+/** Something to work on, kept from the last finished session. [example] and [fix] may be empty. */
+data class FocusArea(
+    val title: String,
+    val example: String = "",
+    val fix: String = "",
+)
+
 data class ErrorNote(
     val pattern: String,
     val example: String,
