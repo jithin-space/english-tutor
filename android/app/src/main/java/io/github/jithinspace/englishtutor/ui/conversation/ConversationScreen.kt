@@ -200,7 +200,7 @@ private fun SummaryPanel(
             summary.errors.map { stringResource(R.string.summary_error_line, it.example, it.fix) },
         )
         SummarySection(stringResource(R.string.summary_focus), summary.focusNext)
-        Button(onClick = onNewSession) { Text(stringResource(R.string.start_session)) }
+        PrimaryButton(stringResource(R.string.start_session), onClick = onNewSession)
     }
 }
 
