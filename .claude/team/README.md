@@ -26,6 +26,7 @@ Each agent lists its repo skills in `skill_map` in its frontmatter; CI (`scripts
 | Agent | Skills |
 |---|---|
 | arjun | animate, animation-vocabulary, apple-design, break-ui, choreograph, emil-design-eng, find-animation-opportunities, gestures, improve-animations, interrupt-ui, learn-taste, prototype, remove-animations, review-animations |
+| jimmy | oss-evaluation, spike-report, source-verification, paper-lookup, scientific-critical-thinking |
 | others | none yet |
 
 ## Team change process
@@ -45,6 +46,7 @@ Skill gaps found in real use go to Vikram in the hand-off; he batches them into 
 
 | Date | Change | PR / issue | Why |
 |---|---|---|---|
+| 2026-12-12 | Jimmy's 5 research skills added (2 ours, 3 MIT third party), all explicit-call | this PR | Jithin approved the picks in Vikram's research note |
 | 2026-12-12 | Added Jimmy, technical researcher (Sonnet) | - | Jithin approved the role for spikes such as pronunciation scoring |
 | 2026-12-12 | Arjun's 14 design skills moved from pending to `skill_map` after PR 45 merged | #47 | Keeps the CI skill check covering them |
 | 2026-12-12 | Review follow-ups: stricter CI check, web tools for Kiran, Sam, Neha | #47 | Neha's review of PR 48 |
