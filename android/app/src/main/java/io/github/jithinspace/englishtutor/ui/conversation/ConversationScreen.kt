@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -104,7 +105,10 @@ fun ConversationScreen(
                     .weight(1f)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = Spacing.page),
+                    // The orb zone keeps clear of the system bars while in a session; the start and summary
+                    // screens have no orb zone, so the body does it, or the buttons end up under the nav bar.
+                    .then(if (inSession) Modifier else Modifier.navigationBarsPadding())
+                    .padding(start = Spacing.page, end = Spacing.page, bottom = Spacing.l),
             verticalArrangement = Arrangement.spacedBy(Spacing.m),
         ) {
             when (state.phase) {
