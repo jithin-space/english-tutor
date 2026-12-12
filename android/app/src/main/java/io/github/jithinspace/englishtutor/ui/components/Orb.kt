@@ -119,7 +119,9 @@ fun Orb(
             drawRing(center, radius + ringGap.toPx(), accent)
             if (!reduceMotion && state == OrbState.Speaking) drawRipples(center, radius, accent, ripple)
             drawBody(center, radius, palette)
-            if (!reduceMotion && state == OrbState.Thinking) drawThinkingArc(center, radius + ringGap.toPx(), accent, arc)
+            if (!reduceMotion && state == OrbState.Thinking) {
+                drawThinkingArc(center, radius + ringGap.toPx(), accent, arc)
+            }
         }
     }
 }
