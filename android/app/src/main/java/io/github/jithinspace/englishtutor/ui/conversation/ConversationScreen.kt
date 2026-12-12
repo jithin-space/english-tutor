@@ -48,6 +48,7 @@ import io.github.jithinspace.englishtutor.ui.theme.Spacing
 @Composable
 fun ConversationScreen(
     onOpenSettings: () -> Unit,
+    onHome: () -> Unit,
     startOnOpen: Boolean = false,
     viewModel: ConversationViewModel = hiltViewModel(),
 ) {
@@ -114,7 +115,8 @@ fun ConversationScreen(
                         onReplay = viewModel::replay,
                         onSayAgain = viewModel::onSayAgain,
                     )
-                Phase.Ended -> state.summary?.let { SummaryPanel(it, onNewSession = viewModel::startSession) }
+                Phase.Ended ->
+                    state.summary?.let { SummaryPanel(it, onNewSession = viewModel::startSession, onHome = onHome) }
             }
         }
         if (inSession) {
@@ -184,39 +186,6 @@ private fun EndSessionDialog(
         confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.end_session)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.keep_practising)) } },
     )
-}
-
-@Composable
-private fun SummaryPanel(
-    summary: SessionSummary,
-    onNewSession: () -> Unit,
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(stringResource(R.string.summary_title), style = MaterialTheme.typography.titleLarge)
-        Text(summary.summary)
-        SummarySection(stringResource(R.string.summary_strengths), summary.strengths)
-        SummarySection(
-            stringResource(R.string.summary_errors),
-            summary.errors.map { stringResource(R.string.summary_error_line, it.example, it.fix) },
-        )
-        SummarySection(stringResource(R.string.summary_focus), summary.focusNext)
-        PrimaryButton(stringResource(R.string.start_session), onClick = onNewSession)
-    }
-}
-
-@Composable
-private fun SummarySection(
-    title: String,
-    lines: List<String>,
-) {
-    if (lines.isEmpty()) return
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, fontWeight = FontWeight.Bold)
-        lines.forEach { Text("• $it") }
-    }
 }
 
 @Composable

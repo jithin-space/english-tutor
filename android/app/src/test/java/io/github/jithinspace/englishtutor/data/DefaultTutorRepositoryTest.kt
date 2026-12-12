@@ -159,6 +159,8 @@ class DefaultTutorRepositoryTest {
 
             val result = repository.stats() as Outcome.Success
 
+            assertEquals(5, result.value.longestStreakDays)
+            assertEquals(12, result.value.totalSessions)
             assertEquals(3, result.value.currentStreakDays)
             assertTrue(result.value.practisedToday)
             assertEquals(listOf(0, 2), result.value.last7Days.map { it.sessions })
