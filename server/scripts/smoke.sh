@@ -44,5 +44,13 @@ else
 fi
 jq '{transcript, reply, corrections, audio_format}' <<<"$turn"
 
+# Streamed turn: checks the line sequence. To see whether a proxy buffers, run the same
+# curl by hand with -N and watch whether the lines appear one by one.
+stream_types=$(curl -fsSN -F "text=Yesterday I go to office again." \
+  -H @<(printf 'Authorization: Bearer %s\n' "$API_TOKEN") "$BASE_URL/sessions/$sid/turns/stream" |
+  jq -r .type | paste -sd, -)
+echo "stream   $stream_types" >&2
+[[ "$stream_types" == turn,audio*,done ]] || { echo "stream   FAILED: unexpected lines" >&2; exit 1; }
+
 summary=$(call end -X POST "$BASE_URL/sessions/$sid/end")
 jq '{summary, errors, focus_next}' <<<"$summary"

@@ -162,14 +162,16 @@ NOW = datetime(2026, 12, 11, 8, 0, tzinfo=UTC)  # 13:30 IST
 
 
 def test_stats_endpoint_and_end_response_agree(tmp_path, fakes):
-    with make_client(tmp_path, fakes, NOW) as client:
+    now = datetime.now(UTC)  # sessions are stamped with the real clock
+    today = now.astimezone(ZoneInfo("Asia/Kolkata")).date().isoformat()
+    with make_client(tmp_path, fakes, now) as client:
         assert client.get("/stats").json()["current_streak_days"] == 0
         session_id = practise(client, turns=3)
         stats_now = client.get("/stats").json()
         assert stats_now["current_streak_days"] == 1
         assert stats_now["practised_today"] is True
         assert stats_now["total_sessions"] == 1
-        assert stats_now["last_7_days"][-1]["date"] == "2026-12-11"
+        assert stats_now["last_7_days"][-1]["date"] == today
         ended = client.post(f"/sessions/{session_id}/end").json()
         assert ended["current_streak_days"] == 1
         assert ended["practised_today"] is True
@@ -183,7 +185,7 @@ def test_a_session_of_two_turns_does_not_count_by_default(tmp_path, fakes):
 
 
 def test_practice_min_turns_is_configurable(tmp_path, fakes):
-    with make_client(tmp_path, fakes, NOW, practice_min_turns=1) as client:
+    with make_client(tmp_path, fakes, datetime.now(UTC), practice_min_turns=1) as client:
         practise(client, turns=1)
         assert client.get("/stats").json()["practised_today"] is True
 
