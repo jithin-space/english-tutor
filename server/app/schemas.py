@@ -97,16 +97,22 @@ class Message(BaseModel):
 
 
 def validate_tutor_name(value: str) -> str:
-    """A tutor name is 1 to 20 letters, with single spaces, apostrophes or hyphens inside.
+    """A tutor name is 1 to 20 letters, with at most one space, apostrophes or hyphens inside.
 
     Letters include combining marks, so names in Hindi and other scripts work.
 
     The name goes into the prompt as plain data, so anything that could read as an
     instruction (punctuation, digits, newlines, long text) is refused.
     """
-    name = value.strip()
+    name = value.strip().replace("\u2019", "'")  # phone keyboards type a curly apostrophe
     allowed = all(unicodedata.category(c)[0] in "LM" or c in " '-" for c in name)
-    if not 1 <= len(name) <= 20 or not allowed or not name[0].isalpha() or "  " in name:
+    if (
+        not 1 <= len(name) <= 20
+        or not allowed
+        or not name[0].isalpha()
+        or "  " in name
+        or name.count(" ") > 1
+    ):
         raise ValueError("Tutor name must be 1 to 20 letters (spaces, ' and - allowed inside)")
     return name
 
