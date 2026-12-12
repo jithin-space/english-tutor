@@ -1,0 +1,45 @@
+# The AI team
+
+Design: [ADR 0006](../../docs/adr/0006-per-agent-team-profiles.md). Project facts: [PROJECT.md](PROJECT.md).
+
+## How a thread becomes a role
+Start the brief with: "You are <Name>. Read `.claude/agents/<name>.md` first and follow it." In cloud project threads `tools` and `model` are advisory (Vikram sets the model per thread). They are enforced with `claude --agent <name>` and when a role runs as a subagent.
+
+## Roles
+
+| Agent | Role | Model | Tools |
+|---|---|---|---|
+| vikram | Tech lead, coordinator | sonnet | read, edit, web |
+| anjali | Requirements, issues | sonnet | read, bash (`gh`) |
+| kiran | Android developer | opus | read, edit, bash |
+| sam | Server developer | opus | read, edit, bash |
+| neha | Reviewer, QA | opus | read, bash (no edit) |
+| divya | Business, market | sonnet | read, write, web |
+| arjun | UI/UX designer | sonnet | read, write, edit, web |
+
+## Skill map
+Each agent lists its repo skills in `skill_map` in its frontmatter; CI (`scripts/check_team.py`) fails if a listed skill is missing from `.claude/skills/`. Skills stay flat in `.claude/skills/`; the platform has no per-agent folders. Skills marked `disable-model-invocation` cannot be preloaded or called by an agent, so the agent reads their `SKILL.md` with `Read` when needed.
+
+| Agent | Skills |
+|---|---|
+| arjun | apple-design, emil-design-eng, animation-vocabulary, improve-animations, review-animations, learn-taste, prototype, break-ui (pending PR 45) |
+| others | none yet |
+
+## Team change process
+Vikram manages it. Every change is a small PR reviewed by Neha, plus a changelog line below.
+
+| Change | Steps | Approval |
+|---|---|---|
+| Edit or add a skill | Edit `.claude/skills/<name>/SKILL.md`; keep `disable-model-invocation` unless small and always needed; update `skill_map` and the table above | Neha. Jithin only for a new licence or a large skill |
+| Move a skill between agents | Edit `skill_map` and the table | Neha |
+| Change model or tools | Edit frontmatter | Neha; Jithin for any move to Opus |
+| Add an agent | Copy `agent-template.md`; add the role to the project instructions; create status card `members/<id>`; add a row here; brief the first thread | **Jithin approves every new role**; Neha reviews the PR |
+| Retire an agent | Move the file to `.claude/agents/_retired/`; remove the status card | Jithin |
+
+Skill gaps found in real use go to Vikram in the hand-off; he batches them into a weekly tune-up PR to save tokens. A change reaches a running thread only at its next brief.
+
+## Changelog (newest first)
+
+| Date | Change | PR / issue | Why |
+|---|---|---|---|
+| 2026-12-12 | Seven agent profiles, team README, CI skill check | #47 | Jithin asked for per-agent profiles managed by the coordinator |

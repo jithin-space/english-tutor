@@ -9,6 +9,7 @@ English Tutor: a self-hosted, speaking-first English coach.
 - `server/`: Python 3.12, FastAPI, SQLAlchemy + Alembic, SQLite (PostgreSQL later).
 - `android/`: Kotlin, Jetpack Compose, MVVM, Hilt, Coroutines + Flow.
 - `docs/adr/`: architecture decision records. Read them before changing architecture.
+- `.claude/agents/` and `.claude/team/`: the AI team profiles, skill map and change process (ADR 0006). A thread starts by reading its own agent file.
 
 ## Rules
 

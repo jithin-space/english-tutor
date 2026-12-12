@@ -1,0 +1,23 @@
+name: team
+
+on:
+  pull_request:
+    paths:
+      - ".claude/**"
+      - "scripts/check_team.py"
+      - ".github/workflows/team.yml"
+  push:
+    branches: [main]
+    paths:
+      - ".claude/**"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check agent files and skill map
+        run: python3 scripts/check_team.py
