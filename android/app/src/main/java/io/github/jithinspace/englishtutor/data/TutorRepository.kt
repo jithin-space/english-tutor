@@ -167,6 +167,11 @@ private fun StatsDto.toModel() =
         currentStreakDays = currentStreakDays,
         practisedToday = practisedToday,
         practiceDaysLast7 = practiceDaysLast7,
+        longestStreakDays = longestStreakDays,
+        practiceDaysLast30 = practiceDaysLast30,
+        totalSessions = totalSessions,
+        thisWeek = SpeakingRates(ratesLast7.fillersPer100, ratesLast7.restartsPer100),
+        lastWeek = SpeakingRates(ratesPrevious7.fillersPer100, ratesPrevious7.restartsPer100),
         last7Days =
             last7Days.mapNotNull { day ->
                 try {

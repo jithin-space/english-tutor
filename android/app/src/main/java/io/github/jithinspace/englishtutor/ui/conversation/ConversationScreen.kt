@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -48,15 +49,14 @@ import io.github.jithinspace.englishtutor.ui.theme.Spacing
 @Composable
 fun ConversationScreen(
     onOpenSettings: () -> Unit,
+    onHome: () -> Unit,
     startOnOpen: Boolean = false,
     viewModel: ConversationViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val level = viewModel.micLevel.collectAsStateWithLifecycle()
     // Coming from Home's "Start session" button: no second tap needed once the server is set up.
-    LaunchedEffect(startOnOpen, state.isConfigured) {
-        if (startOnOpen && state.isConfigured) viewModel.startSession()
-    }
+    StartOnOpen(startOnOpen && state.isConfigured, viewModel::startSession)
     val context = LocalContext.current
     var hasMic by remember { mutableStateOf(context.hasMicPermission()) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { hasMic = context.hasMicPermission() }
@@ -103,7 +103,10 @@ fun ConversationScreen(
                     .weight(1f)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = Spacing.page),
+                    // The orb zone keeps clear of the system bars while in a session; the start and summary
+                    // screens have no orb zone, so the body does it, or the buttons end up under the nav bar.
+                    .then(if (inSession) Modifier else Modifier.navigationBarsPadding())
+                    .padding(start = Spacing.page, end = Spacing.page, bottom = Spacing.l),
             verticalArrangement = Arrangement.spacedBy(Spacing.m),
         ) {
             when (state.phase) {
@@ -114,7 +117,8 @@ fun ConversationScreen(
                         onReplay = viewModel::replay,
                         onSayAgain = viewModel::onSayAgain,
                     )
-                Phase.Ended -> state.summary?.let { SummaryPanel(it, onNewSession = viewModel::startSession) }
+                Phase.Ended ->
+                    state.summary?.let { SummaryPanel(it, onNewSession = viewModel::startSession, onHome = onHome) }
             }
         }
         if (inSession) {
@@ -128,6 +132,14 @@ fun ConversationScreen(
             )
         }
     }
+}
+
+@Composable
+private fun StartOnOpen(
+    start: Boolean,
+    onStart: () -> Unit,
+) {
+    LaunchedEffect(start) { if (start) onStart() }
 }
 
 @Composable
@@ -184,39 +196,6 @@ private fun EndSessionDialog(
         confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.end_session)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.keep_practising)) } },
     )
-}
-
-@Composable
-private fun SummaryPanel(
-    summary: SessionSummary,
-    onNewSession: () -> Unit,
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(stringResource(R.string.summary_title), style = MaterialTheme.typography.titleLarge)
-        Text(summary.summary)
-        SummarySection(stringResource(R.string.summary_strengths), summary.strengths)
-        SummarySection(
-            stringResource(R.string.summary_errors),
-            summary.errors.map { stringResource(R.string.summary_error_line, it.example, it.fix) },
-        )
-        SummarySection(stringResource(R.string.summary_focus), summary.focusNext)
-        PrimaryButton(stringResource(R.string.start_session), onClick = onNewSession)
-    }
-}
-
-@Composable
-private fun SummarySection(
-    title: String,
-    lines: List<String>,
-) {
-    if (lines.isEmpty()) return
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, fontWeight = FontWeight.Bold)
-        lines.forEach { Text("• $it") }
-    }
 }
 
 @Composable

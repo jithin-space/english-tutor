@@ -1,44 +1,223 @@
 package io.github.jithinspace.englishtutor.ui.progress
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
+import io.github.jithinspace.englishtutor.data.PracticeDay
+import io.github.jithinspace.englishtutor.data.PracticeStats
+import io.github.jithinspace.englishtutor.ui.components.entrance
+import io.github.jithinspace.englishtutor.ui.theme.DisplayStyle
+import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
+import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
+import io.github.jithinspace.englishtutor.ui.theme.TutorTheme
+import java.time.format.TextStyle
+import java.util.Locale
 
-/** Placeholder: the real Progress screen arrives in redesign part 4. */
 @Composable
-fun ProgressScreen() {
+fun ProgressScreen(viewModel: ProgressViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
     Column(
         modifier =
             Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(Spacing.page),
-        verticalArrangement = Arrangement.spacedBy(Spacing.m),
+                .padding(horizontal = Spacing.page),
     ) {
+        Spacer(Modifier.height(Spacing.xl))
         Text(
             stringResource(R.string.tab_progress),
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.semantics { heading() },
+            style = DisplayStyle,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.semantics { heading() }.entrance(0),
         )
+        Spacer(Modifier.height(Spacing.l))
+        val stats = state.stats
+        when {
+            stats == null && !state.loaded -> Unit
+            stats == null -> Message(R.string.progress_unavailable)
+            state.isFirstDay -> Message(R.string.progress_first_day)
+            else -> ProgressBody(stats)
+        }
+        Spacer(Modifier.height(Spacing.xl))
+    }
+}
+
+@Composable
+private fun Message(text: Int) {
+    Text(
+        stringResource(text),
+        style = MaterialTheme.typography.headlineSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+private fun ProgressBody(stats: PracticeStats) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xl)) {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.m), modifier = Modifier.entrance(1)) {
+            Eyebrow(stringResource(R.string.progress_this_week))
+            Text(
+                pluralStringResource(R.plurals.progress_days_of_7, stats.practiceDaysLast7, stats.practiceDaysLast7),
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            WeekBars(stats.last7Days)
+        }
+        Column(modifier = Modifier.entrance(2)) {
+            Eyebrow(stringResource(R.string.progress_numbers))
+            Spacer(Modifier.height(Spacing.s))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            StatRow(R.string.progress_streak, stats.currentStreakDays, TutorTheme.colors.success)
+            StatRow(R.string.progress_longest, stats.longestStreakDays)
+            StatRow(R.string.progress_days_30, stats.practiceDaysLast30)
+            StatRow(R.string.progress_sessions, stats.totalSessions)
+        }
+        Column(modifier = Modifier.entrance(3)) {
+            Eyebrow(stringResource(R.string.progress_speaking))
+            Spacer(Modifier.height(Spacing.s))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            TrendRow(R.string.progress_fillers, trendOf(stats.lastWeek.fillersPer100, stats.thisWeek.fillersPer100))
+            TrendRow(R.string.progress_restarts, trendOf(stats.lastWeek.restartsPer100, stats.thisWeek.restartsPer100))
+        }
+    }
+}
+
+@Composable
+private fun Eyebrow(text: String) {
+    Text(
+        text.uppercase(),
+        style = EyebrowStyle,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.semantics { heading() },
+    )
+}
+
+private const val BAR_AREA_DP = 96
+
+/** Sessions per day for the last seven days: muted bars, today in terracotta, day letters under them. */
+@Composable
+private fun WeekBars(days: List<PracticeDay>) {
+    val most = (days.maxOfOrNull { it.sessions } ?: 0).coerceAtLeast(1)
+    val colors = TutorTheme.colors
+    Row(
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Bottom,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        days.forEachIndexed { index, day ->
+            val letter = day.date.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault())
+            val sessions = day.sessions
+            val description = pluralStringResource(R.plurals.progress_bar_description, sessions, letter, sessions)
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(Spacing.s),
+                modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = description },
+            ) {
+                Box(modifier = Modifier.height(BAR_AREA_DP.dp), contentAlignment = Alignment.BottomCenter) {
+                    val share = day.sessions.toFloat() / most
+                    Box(
+                        modifier =
+                            Modifier
+                                .width(24.dp)
+                                .height((4 + (BAR_AREA_DP - 4) * share).dp)
+                                .background(
+                                    if (index == days.lastIndex) MaterialTheme.colorScheme.primary else colors.barMuted,
+                                    RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp),
+                                ),
+                    )
+                }
+                Text(
+                    letter,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.clearAndSetSemantics {},
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatRow(
+    label: Int,
+    value: Int,
+    valueColor: Color = MaterialTheme.colorScheme.onBackground,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.m),
+    ) {
         Text(
-            stringResource(R.string.progress_empty),
+            stringResource(label),
             style = SecondaryStyle,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
         )
+        Text(value.toString(), style = RowTitleStyle, color = valueColor)
     }
+    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+}
+
+/** The trend is always in words, never only a colour or an arrow. */
+@Composable
+private fun TrendRow(
+    label: Int,
+    trend: Trend,
+) {
+    val (text, color) =
+        when (trend) {
+            Trend.Better -> R.string.trend_better to TutorTheme.colors.success
+            Trend.Steady -> R.string.trend_steady to MaterialTheme.colorScheme.onSurfaceVariant
+            Trend.Worse -> R.string.trend_worse to MaterialTheme.colorScheme.onSurfaceVariant
+            Trend.Unknown -> R.string.trend_unknown to MaterialTheme.colorScheme.onSurfaceVariant
+        }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.m),
+    ) {
+        Text(
+            stringResource(label),
+            style = SecondaryStyle,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        Text(stringResource(text), style = RowTitleStyle, color = color)
+    }
+    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
 }

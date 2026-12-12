@@ -52,9 +52,21 @@ data class DayStatsDto(
 )
 
 @Serializable
+data class RatesDto(
+    @SerialName("learner_words") val learnerWords: Int = 0,
+    @SerialName("fillers_per_100_words") val fillersPer100: Double? = null,
+    @SerialName("restarts_per_100_words") val restartsPer100: Double? = null,
+)
+
+@Serializable
 data class StatsDto(
     @SerialName("current_streak_days") val currentStreakDays: Int,
     @SerialName("practised_today") val practisedToday: Boolean,
     @SerialName("practice_days_last_7") val practiceDaysLast7: Int,
     @SerialName("last_7_days") val last7Days: List<DayStatsDto> = emptyList(),
+    @SerialName("longest_streak_days") val longestStreakDays: Int = 0,
+    @SerialName("practice_days_last_30") val practiceDaysLast30: Int = 0,
+    @SerialName("total_sessions") val totalSessions: Int = 0,
+    @SerialName("rates_last_7_days") val ratesLast7: RatesDto = RatesDto(),
+    @SerialName("rates_previous_7_days") val ratesPrevious7: RatesDto = RatesDto(),
 )

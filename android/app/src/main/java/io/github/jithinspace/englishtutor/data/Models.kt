@@ -37,6 +37,17 @@ data class PracticeStats(
     val practiceDaysLast7: Int,
     /** Oldest first, ending today. */
     val last7Days: List<PracticeDay>,
+    val longestStreakDays: Int = 0,
+    val practiceDaysLast30: Int = 0,
+    val totalSessions: Int = 0,
+    val thisWeek: SpeakingRates = SpeakingRates(),
+    val lastWeek: SpeakingRates = SpeakingRates(),
+)
+
+/** Fillers and restarts per 100 spoken words; null when nothing was said in that week. */
+data class SpeakingRates(
+    val fillersPer100: Double? = null,
+    val restartsPer100: Double? = null,
 )
 
 /** Something to work on, kept from the last finished session. [example] and [fix] may be empty. */
