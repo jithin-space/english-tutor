@@ -1,7 +1,9 @@
 package io.github.jithinspace.englishtutor.data
 
 import io.github.jithinspace.englishtutor.data.api.RetrofitTutorApiFactory
+import io.github.jithinspace.englishtutor.testing.FakeFocusRepository
 import io.github.jithinspace.englishtutor.testing.FakeSettingsRepository
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
@@ -17,6 +19,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.time.LocalDate
 import java.util.Base64
 import java.util.concurrent.TimeUnit
 
@@ -25,6 +28,7 @@ class DefaultTutorRepositoryTest {
     val folder = TemporaryFolder()
 
     private val server = MockWebServer()
+    private val focus = FakeFocusRepository()
     private lateinit var repository: DefaultTutorRepository
 
     @Before
@@ -33,7 +37,11 @@ class DefaultTutorRepositoryTest {
         val client = OkHttpClient.Builder().readTimeout(1, TimeUnit.SECONDS).build()
         val settings = FakeSettingsRepository(url = server.url("/api/").toString(), token = "test-token")
         repository =
-            DefaultTutorRepository(settings, RetrofitTutorApiFactory(client, Json { ignoreUnknownKeys = true }))
+            DefaultTutorRepository(
+                    settings,
+                    RetrofitTutorApiFactory(client, Json { ignoreUnknownKeys = true }),
+                    focus,
+                )
     }
 
     @After
@@ -118,6 +126,45 @@ class DefaultTutorRepositoryTest {
         }
 
     @Test
+    fun `keeps the focus areas of a finished session for the home screen`() =
+        runTest {
+            server.enqueue(
+                json(
+                    """{"session_id":"abc","summary":"Good.","errors":[{"pattern":"articles","example":"I went to office","fix":"to the office"}]}""",
+                ),
+            )
+
+            repository.endSession("abc")
+
+            assertEquals(
+                listOf(FocusArea("articles", "I went to office", "to the office")),
+                focus.areas.first(),
+            )
+        }
+
+    @Test
+    fun `reads the streak and the last seven days from stats`() =
+        runTest {
+            server.enqueue(
+                json(
+                    """{"current_streak_days":3,"longest_streak_days":5,"practised_today":true,
+                    |"practice_days_last_7":4,"practice_days_last_30":9,"total_sessions":12,
+                    |"last_7_days":[{"date":"2026-12-11","sessions":0,"learner_words":0},
+                    |{"date":"2026-12-12","sessions":2,"learner_words":80}]}
+                    """.trimMargin(),
+                ),
+            )
+
+            val result = repository.stats() as Outcome.Success
+
+            assertEquals(3, result.value.currentStreakDays)
+            assertTrue(result.value.practisedToday)
+            assertEquals(listOf(0, 2), result.value.last7Days.map { it.sessions })
+            assertEquals(LocalDate.of(2026, 12, 12), result.value.last7Days.last().date)
+            assertEquals("/api/stats", server.takeRequest().path)
+        }
+
+    @Test
     fun `maps HTTP errors to tutor errors`() =
         runTest {
             val cases =
@@ -176,6 +223,7 @@ class DefaultTutorRepositoryTest {
                 DefaultTutorRepository(
                     FakeSettingsRepository(),
                     RetrofitTutorApiFactory(OkHttpClient(), Json),
+                    FakeFocusRepository(),
                 )
 
             assertEquals(Outcome.Failure(TutorError.NotConfigured), unconfigured.startSession())

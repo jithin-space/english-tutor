@@ -2,6 +2,8 @@ package io.github.jithinspace.englishtutor.data
 
 import io.github.jithinspace.englishtutor.data.api.CorrectionDto
 import io.github.jithinspace.englishtutor.data.api.SessionEndDto
+import io.github.jithinspace.englishtutor.data.api.StatsDto
+import io.github.jithinspace.englishtutor.data.focus.FocusRepository
 import io.github.jithinspace.englishtutor.data.api.TutorApi
 import io.github.jithinspace.englishtutor.data.api.TutorApiFactory
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
@@ -16,6 +18,8 @@ import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
 import retrofit2.HttpException
 import java.io.File
+import java.time.LocalDate
+import java.time.format.DateTimeParseException
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.util.Base64
@@ -31,6 +35,8 @@ interface TutorRepository {
     ): Outcome<TurnResult>
 
     suspend fun endSession(sessionId: String): Outcome<SessionSummary>
+
+    suspend fun stats(): Outcome<PracticeStats>
 }
 
 class DefaultTutorRepository
@@ -38,6 +44,7 @@ class DefaultTutorRepository
     constructor(
         private val settings: SettingsRepository,
         private val apiFactory: TutorApiFactory,
+        private val focus: FocusRepository,
     ) : TutorRepository {
         private val errorJson = Json { ignoreUnknownKeys = true }
 
@@ -68,7 +75,11 @@ class DefaultTutorRepository
             }
 
         override suspend fun endSession(sessionId: String): Outcome<SessionSummary> =
-            call { api -> api.endSession(sessionId).toModel() }
+            call { api -> api.endSession(sessionId).toModel() }.also { outcome ->
+                if (outcome is Outcome.Success) focus.replaceWith(outcome.value)
+            }
+
+        override suspend fun stats(): Outcome<PracticeStats> = call { api -> api.stats().toModel() }
 
         private suspend fun <T> call(block: suspend (TutorApi) -> T): Outcome<T> {
             val current = settings.serverSettings() ?: return Outcome.Failure(TutorError.NotConfigured)
@@ -149,4 +160,19 @@ private fun SessionEndDto.toModel() =
         strengths = strengths,
         errors = errors.map { ErrorNote(it.pattern, it.example, it.fix) },
         focusNext = focusNext,
+    )
+
+private fun StatsDto.toModel() =
+    PracticeStats(
+        currentStreakDays = currentStreakDays,
+        practisedToday = practisedToday,
+        practiceDaysLast7 = practiceDaysLast7,
+        last7Days =
+            last7Days.mapNotNull { day ->
+                try {
+                    PracticeDay(LocalDate.parse(day.date), day.sessions)
+                } catch (_: DateTimeParseException) {
+                    null
+                }
+            },
     )

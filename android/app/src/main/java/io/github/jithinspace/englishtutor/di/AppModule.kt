@@ -19,6 +19,8 @@ import io.github.jithinspace.englishtutor.data.DefaultTutorRepository
 import io.github.jithinspace.englishtutor.data.TutorRepository
 import io.github.jithinspace.englishtutor.data.api.RetrofitTutorApiFactory
 import io.github.jithinspace.englishtutor.data.api.TutorApiFactory
+import io.github.jithinspace.englishtutor.data.focus.DataStoreFocusRepository
+import io.github.jithinspace.englishtutor.data.focus.FocusRepository
 import io.github.jithinspace.englishtutor.data.settings.DataStoreSettingsRepository
 import io.github.jithinspace.englishtutor.data.settings.KeystoreTokenCipher
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
@@ -65,6 +67,9 @@ abstract class BindingsModule {
 
     @Binds
     abstract fun settingsRepository(impl: DataStoreSettingsRepository): SettingsRepository
+
+    @Binds
+    abstract fun focusRepository(impl: DataStoreFocusRepository): FocusRepository
 
     @Binds
     abstract fun tokenCipher(impl: KeystoreTokenCipher): TokenCipher

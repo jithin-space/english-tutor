@@ -71,9 +71,14 @@ import io.github.jithinspace.englishtutor.ui.theme.TutorTheme
 @Composable
 fun ConversationScreen(
     onOpenSettings: () -> Unit,
+    startOnOpen: Boolean = false,
     viewModel: ConversationViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // Coming from Home's "Start session" button: no second tap needed once the server is set up.
+    LaunchedEffect(startOnOpen, state.isConfigured) {
+        if (startOnOpen && state.isConfigured) viewModel.startSession()
+    }
     val context = LocalContext.current
     var hasMic by remember { mutableStateOf(context.hasMicPermission()) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { hasMic = context.hasMicPermission() }

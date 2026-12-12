@@ -44,3 +44,17 @@ data class SessionEndDto(
     val errors: List<ErrorPatternDto> = emptyList(),
     @SerialName("focus_next") val focusNext: List<String> = emptyList(),
 )
+
+@Serializable
+data class DayStatsDto(
+    val date: String,
+    val sessions: Int = 0,
+)
+
+@Serializable
+data class StatsDto(
+    @SerialName("current_streak_days") val currentStreakDays: Int,
+    @SerialName("practised_today") val practisedToday: Boolean,
+    @SerialName("practice_days_last_7") val practiceDaysLast7: Int,
+    @SerialName("last_7_days") val last7Days: List<DayStatsDto> = emptyList(),
+)

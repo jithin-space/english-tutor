@@ -55,4 +55,30 @@
     <string name="error_no_speech">The tutor did not hear any speech. Hold the button and try again.</string>
     <string name="error_unavailable">The server is up, but speech-to-text or the tutor is down right now. Tap Retry in a moment. If it keeps happening, check the server logs.</string>
     <string name="error_server">The server had a problem (error %1$d).</string>
+
+    <string name="default_tutor_name">Lily</string>
+    <string name="tab_home">Home</string>
+    <string name="tab_progress">Progress</string>
+    <string name="tab_settings">Settings</string>
+    <string name="progress_empty">Your progress will show here after your first session.</string>
+
+    <string name="home_greeting_morning">Good morning.</string>
+    <string name="home_greeting_afternoon">Good afternoon.</string>
+    <string name="home_greeting_evening">Good evening.</string>
+    <string name="home_streak_unknown">Your streak will show here.</string>
+    <string name="home_streak_none">Start your streak today.</string>
+    <plurals name="home_streak_days">
+        <item quantity="one">%d day in a row</item>
+        <item quantity="other">%d days in a row</item>
+    </plurals>
+    <string name="home_day_practised">%1$s: practised</string>
+    <string name="home_day_not_practised">%1$s: no practice</string>
+    <string name="home_next_step">Your next step</string>
+    <string name="home_next_step_text">Ten minutes of speaking with %1$s.</string>
+    <string name="home_focus_areas">Your focus areas</string>
+    <string name="home_focus_empty">Finish a session and your focus areas will show here.</string>
+    <string name="home_focus_example">You said: %1$s</string>
+    <string name="home_focus_fix">Try: %1$s</string>
+    <string name="home_expand">Show details</string>
+    <string name="home_collapse">Hide details</string>
 </resources>

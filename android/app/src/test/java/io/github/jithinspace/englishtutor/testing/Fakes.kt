@@ -3,12 +3,17 @@ package io.github.jithinspace.englishtutor.testing
 import io.github.jithinspace.englishtutor.audio.Player
 import io.github.jithinspace.englishtutor.audio.Recorder
 import io.github.jithinspace.englishtutor.audio.Recording
+import io.github.jithinspace.englishtutor.data.FocusArea
 import io.github.jithinspace.englishtutor.data.Outcome
+import io.github.jithinspace.englishtutor.data.PracticeStats
 import io.github.jithinspace.englishtutor.data.ReplyAudio
 import io.github.jithinspace.englishtutor.data.SessionStart
 import io.github.jithinspace.englishtutor.data.SessionSummary
 import io.github.jithinspace.englishtutor.data.TurnResult
+import io.github.jithinspace.englishtutor.data.TutorError
 import io.github.jithinspace.englishtutor.data.TutorRepository
+import io.github.jithinspace.englishtutor.data.focus.FocusRepository
+import io.github.jithinspace.englishtutor.data.focus.focusAreasOf
 import io.github.jithinspace.englishtutor.data.settings.ServerSettings
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
 import io.github.jithinspace.englishtutor.data.settings.TokenCipher
@@ -21,6 +26,7 @@ class FakeTutorRepository : TutorRepository {
     val turnResults = ArrayDeque<Outcome<TurnResult>>()
     val endResults = ArrayDeque<Outcome<SessionSummary>>()
     val sentFiles = mutableListOf<File>()
+    var statsResult: Outcome<PracticeStats> = Outcome.Failure(TutorError.Network)
 
     override suspend fun startSession(): Outcome<SessionStart> = startResults.removeFirst()
 
@@ -33,6 +39,18 @@ class FakeTutorRepository : TutorRepository {
     }
 
     override suspend fun endSession(sessionId: String): Outcome<SessionSummary> = endResults.removeFirst()
+
+    override suspend fun stats(): Outcome<PracticeStats> = statsResult
+}
+
+class FakeFocusRepository : FocusRepository {
+    private val saved = MutableStateFlow<List<FocusArea>>(emptyList())
+    override val areas = saved
+
+    override suspend fun replaceWith(summary: SessionSummary) {
+        val next = focusAreasOf(summary)
+        if (next.isNotEmpty()) saved.value = next
+    }
 }
 
 class FakeRecorder(
