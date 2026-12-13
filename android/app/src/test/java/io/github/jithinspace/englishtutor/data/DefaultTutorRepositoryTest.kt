@@ -260,8 +260,9 @@ class DefaultTutorRepositoryTest {
             val unconfigured =
                 DefaultTutorRepository(
                     FakeSettingsRepository(),
-                    RetrofitTutorApiFactory(OkHttpClient(), Json),
+                    RetrofitTutorApiFactory(OkHttpClient(), Json, FixedRequestInfo),
                     FakeFocusRepository(),
+                    FakeAudioCompressor(),
                 )
 
             assertEquals(Outcome.Failure(TutorError.NotConfigured), unconfigured.startSession())
