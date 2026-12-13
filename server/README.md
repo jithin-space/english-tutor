@@ -128,6 +128,16 @@ models that answered, so you can see when that applies, for example after a refu
 The per-session average uses only sessions that reached their summary. Rows older than
 `METRICS_RETENTION_DAYS` are deleted at start-up and then once a day.
 
+### Practice minutes and focus titles
+
+`GET /stats` returns `minutes_last_7` and `minutes` for each day in `last_7_days`: a session's
+minutes run from its start to the learner's last answer, at most 60 per session (an app left
+open does not count as hours). A practice day is a day with a session of at least
+`PRACTICE_MIN_TURNS` (3) learner turns; length is not part of that rule. The end-of-session
+summary has `focus_titles`: one title of at most 3 words for each entry of `focus_next`, same
+order and length. Sessions saved before titles existed get the first 3 words of the text.
+`errors_by_name` only covers failures after the token check.
+
 ### Error codes
 
 Any failed request returns `{"detail": "...", "code": "..."}`. `detail` is plain text a
