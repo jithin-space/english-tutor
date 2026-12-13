@@ -223,6 +223,25 @@ class DefaultTutorRepositoryTest {
         }
 
     @Test
+    fun `maps the server's error codes to specific errors`() =
+        runTest {
+            val cases =
+                listOf(
+                    Triple(422, "audio_unreadable", TutorError.AudioUnreadable),
+                    Triple(503, "stt_failed", TutorError.SpeechRecognitionFailed),
+                    Triple(503, "tutor_timeout", TutorError.TutorTimeout),
+                    Triple(503, "tutor_unreachable", TutorError.TutorUnreachable),
+                    Triple(502, "tutor_refused", TutorError.TutorDeclined),
+                    Triple(503, "tutor_unavailable", TutorError.Unavailable("Oops")),
+                    Triple(422, "no_speech", TutorError.NoSpeech("Oops")),
+                )
+            for ((status, code, expected) in cases) {
+                server.enqueue(json("""{"detail":"Oops","code":"$code"}""", status))
+                assertEquals(code, Outcome.Failure(expected), repository.startSession())
+            }
+        }
+
+    @Test
     fun `ignores FastAPI validation details that are not text`() =
         runTest {
             server.enqueue(json("""{"detail":[{"loc":["body"],"msg":"field required"}]}""", 422))

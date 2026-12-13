@@ -121,12 +121,10 @@ class DefaultTutorRepository
         }
 
         private fun httpError(e: HttpException): TutorError {
-            val detail =
-                e
-                    .response()
-                    ?.errorBody()
-                    ?.string()
-                    ?.let(::parseDetail)
+            val body = e.response()?.errorBody()?.string()
+            val detail = body?.let { parseField(it, "detail") }
+            val code = body?.let { parseField(it, "code") }
+            codedError(code)?.let { return it }
             return when (e.code()) {
                 HTTP_UNAUTHORIZED -> TutorError.Unauthorized
                 HTTP_NOT_FOUND, HTTP_CONFLICT -> TutorError.SessionGone
@@ -138,10 +136,24 @@ class DefaultTutorRepository
             }
         }
 
-        /** FastAPI errors look like {"detail": "..."}; validation errors have a list there instead. */
-        private fun parseDetail(body: String): String? =
+        /** The server's stable `code` for a failed stage (see server/README.md, "Error codes"). */
+        private fun codedError(code: String?): TutorError? =
+            when (code) {
+                "audio_unreadable" -> TutorError.AudioUnreadable
+                "stt_failed" -> TutorError.SpeechRecognitionFailed
+                "tutor_timeout" -> TutorError.TutorTimeout
+                "tutor_unreachable" -> TutorError.TutorUnreachable
+                "tutor_refused" -> TutorError.TutorDeclined
+                else -> null
+            }
+
+        /** FastAPI errors look like {"detail": "...", "code": "..."}; validation errors have a list in detail. */
+        private fun parseField(
+            body: String,
+            field: String,
+        ): String? =
             try {
-                (errorJson.parseToJsonElement(body).jsonObject["detail"] as? JsonPrimitive)
+                (errorJson.parseToJsonElement(body).jsonObject[field] as? JsonPrimitive)
                     ?.takeIf { it.isString }
                     ?.content
             } catch (_: SerializationException) {

@@ -6,6 +6,7 @@ import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -33,6 +34,10 @@ class AacCompressor
                     AacEncoding(wav, out, checkActive).run()
                     // An empty or missing file would be answered with a 422; the WAV is the better upload.
                     if (out.length() > 0) CompressedAudio(out, MEDIA_TYPE) else null.also { out.delete() }
+                } catch (e: CancellationException) {
+                    // A CancellationException is an IllegalStateException: pass it on, do not turn it into a fallback.
+                    out.delete()
+                    throw e
                 } catch (_: IOException) {
                     out.delete()
                     null
