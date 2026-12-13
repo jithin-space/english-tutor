@@ -40,14 +40,23 @@ Forces:
   only as a SHA-256 hash. Tokens: 256 random bits, stored only as a SHA-256 hash in
   `user_tokens` (user, device name, created, last used, revoked). A fast hash is right
   here because the values are random, not chosen by a person. Lookup is by hash.
+  `last_used` is written at most once a minute per token, so a request is not a write.
+- **Redeeming is one atomic step**: `UPDATE invites SET used_at=... WHERE id=? AND
+  used_at IS NULL`, and the row count must be 1, so two phones cannot use one code.
+  `/auth/redeem` is unauthenticated, so it is rate limited per IP, and a wrong code
+  waits a short, fixed delay before it answers. 128 random bits cannot be guessed, but
+  the route can still be flooded.
+- The `englishtutor://` link in the QR is data, not a promise that the app opens: another
+  Android app can claim the scheme. The app reads the QR in its own camera screen.
 - A person can have several phones (one token each). The admin can revoke one token or
   disable a user; a disabled user gets 401 on the next request. `POST /auth/logout`
   revokes the calling token.
-- **Admin** is the operator who holds `API_TOKEN` from `.env` (renamed in the docs to
-  "admin token"; the variable name stays). Admin actions are a small CLI first
-  (`python -m app.admin invite|list|disable|usage`), run in the container; an
-  `/admin/...` API with the same token comes only if the app needs it. No web admin
-  page (out of scope).
+- **Admin is a property of a user, not of a string.** `users.is_admin` (boolean) is set
+  for the owner. `/metrics/*` and the admin CLI check that flag. `API_TOKEN` from `.env`
+  stays as the owner's first token and as the bootstrap for the CLI, which runs inside
+  the container (`python -m app.admin invite|list|disable|usage|make-admin`). A phone
+  paired later by an invite can be made admin by setting the flag. An `/admin/...` API
+  comes only if the app needs it. No web admin page (out of scope).
 - **One seam.** A single FastAPI dependency, `current_user`, replaces `require_token`
   on every route. Nothing else reads credentials. Later, a company that wants its own
   login (Google, Microsoft, Keycloak, Authentik) is an OIDC provider that maps its
@@ -91,8 +100,16 @@ One row per user in `user_profiles`; the fields the tutor can act on come first:
 The profile is sent to Claude as part of the cached system prefix, next to the learned
 facts that exist today (`learner_facts`, written by the tutor from sessions). The
 person edits the profile in the app (`GET/PUT /me`); the learned facts stay the tutor's
-notes, and the person can see and delete each one. Changing a field changes the prefix,
+notes, and the person can see and delete each one (`GET /me/facts`,
+`DELETE /me/facts/{key}`). Changing a field changes the prefix,
 so the next turn of that user writes the cache once; that is acceptable.
+
+The free-text fields (`display_name`, `goals`, `job_domain`, `interests`) are typed by a
+person and then reach Claude. They only affect that person's own sessions, so the risk
+is small, but: each field is limited to 200 characters (`display_name` 50; interests 10
+tags of 30), control characters are stripped on save, and the prompt presents them as
+quoted data under a heading such as "What the learner wrote about themselves", never as
+instructions.
 
 ### 4. Privacy defaults
 
@@ -105,40 +122,55 @@ so the next turn of that user writes the cache once; that is acceptable.
   (what is recorded, that text is sent to Anthropic's API, that audio is deleted, how
   to export or delete) with an "I am 18 or older" confirmation. `POST /me/consent`
   stores the version and time; turns are refused (403 `consent_required`) until then.
-  Beta users are **18+ only**.
+  Beta users are **18+ only**. **Rollout order:** the app's consent screen ships before
+  the server starts enforcing consent, and migration 0009 marks the owner as already
+  consented (version 0, the owner wrote the app), so the app on the owner's phone today
+  does not lock itself out. Enforcement is a setting (`REQUIRE_CONSENT`) turned on after
+  the new app is installed.
 - **Export and erase.** `GET /me/export` returns one JSON file: profile, sessions,
   turns, corrections, learned facts, error log, stats. `DELETE /me` removes the user
   and every row and file that belongs to them in one transaction, and revokes the
-  tokens. Backups age out with the 7-day backup cycle; the notice says so.
+  tokens. **Backups are not touched:** today `docs/deploy.md` describes only a manual
+  `tar` backup with no schedule or retention, so the consent text says "backups are kept
+  until the operator deletes them". A backup schedule with a fixed retention (for
+  example 14 days, encrypted) is a child issue; once it exists the text can name that
+  period.
 - **Logs and metrics hold no transcripts and no tokens.** (True today; a test greps the
   log output of a full session.) Metrics rows carry `user_id` and are deleted with the
   user.
 - **Encryption and transport.** HTTPS only (already so), full-disk encryption on the
   host where the provider offers it, backups encrypted before they leave the machine.
 - **Cost guard.** `USER_DAILY_TURN_LIMIT` (default 200 turns, setting) answers 429
-  `daily_limit` so one person cannot run up the bill. The admin can set it per user.
+  `daily_limit` so one person cannot run up the bill. The day is the learner's own
+  (their time zone, as for the streak), and only completed turns count, so a failed
+  retry does not use up the allowance. The admin can set the limit per user. The app
+  needs a message for `daily_limit`.
 
 ### 5. Migration from today's single user
 
-One Alembic migration, **0009**, which first copies `tutor.db` to
-`tutor.db.before-0009` next to it (SQLite rebuilds tables for the primary-key change, so
-a copy is cheap insurance), and then:
+One Alembic migration, **0009**. It runs while the API is stopped, so it is the only
+process using the file. It first takes a copy with SQLite's online backup API
+(`sqlite3.Connection.backup`, or `VACUUM INTO`), never a plain file copy, because
+recent writes can still sit in the WAL file. The copy has a timestamp in its name
+(`tutor.db.before-0009-<UTC time>`) so a second run never overwrites it. SQLite rebuilds
+tables for the primary-key change, so the copy is cheap insurance. Then:
 
 1. creates `users`, `user_tokens`, `invites`, `user_profiles`;
-2. inserts user 1, the owner, with the tutor name from `TUTOR_NAME`, and gives them
-   the token **`API_TOKEN` as hashed**, so the phone that works today keeps working
-   with no re-pairing; consent for this user is asked on first use;
+2. inserts user 1, the owner, with `is_admin` set and the tutor name from `TUTOR_NAME`,
+   and gives them the token **`API_TOKEN` as hashed**, so the phone that works today
+   keeps working with no re-pairing; the owner is recorded as consented (see rollout
+   order in section 4);
 3. adds `user_id` to the five tables with the owner as the value for existing rows, then
    makes it NOT NULL and rebuilds the two composite primary keys (batch mode).
 
 The migration test starts from a database at revision 0008 with real-looking rows and
-asserts that nothing is lost and the owner sees all of it. `API_TOKEN` keeps its
-second job as the admin credential.
+asserts that nothing is lost and the owner sees all of it and is admin.
 
 ### 6. API changes
 
 New: `POST /auth/redeem`, `POST /auth/logout`, `GET/PUT /me`, `POST /me/consent`,
-`GET /me/export`, `DELETE /me`. Changed: every existing route is the same path and shape
+`GET /me/export`, `DELETE /me`, `GET /me/facts`, `DELETE /me/facts/{key}` (all in the
+cross-user test). Changed: every existing route is the same path and shape
 but scoped to the caller. New error codes (see `server/README.md`): `consent_required`,
 `daily_limit`, `invite_invalid`, `invite_expired`, `user_disabled`. Idempotency keys
 (PR 83) become unique per user and session.
@@ -153,7 +185,9 @@ into Settings. Home reads the profile for the avatar initial and the daily targe
 ### 8. Hosting and scale
 
 SQLite in WAL mode is enough for 10 to 50 light users on one server: writes are short and
-there are few of them. Speech-to-text on CPU is the real limit, so before the beta Jimmy
+there are few of them. **WAL is not on today** (`store.py` only sets
+`foreign_keys=ON`), so enabling it (`journal_mode=WAL`, `busy_timeout`) is part of child
+issue 1; without it a writer blocks readers once there are several users. Speech-to-text on CPU is the real limit, so before the beta Jimmy
 and Sam run a load test of 3 parallel sessions on the chosen server. PostgreSQL stays the
 plan for later; nothing in this design depends on SQLite (no SQLite-only SQL outside the
 migration helpers).
@@ -181,6 +215,10 @@ migration helpers).
   possible; erasure is one call.
 - Harder: every query carries a user; the migration rebuilds two tables; the app gains
   three screens; support questions ("which user was that?") now exist.
+- Order matters: child issues 1, 2 and 3 cannot merge alone, because after `current_user`
+  and the `user_id` columns land, an unscoped query would show the owner's data to
+  everyone. They land together in one PR (or behind a flag) with the cross-user test in
+  the same PR.
 - Risk: a missing user filter leaks data. The enumerating cross-user test is the
   safeguard and must stay green in CI.
 - To revisit: OIDC for company customers; PostgreSQL when SQLite writes become a
@@ -199,10 +237,16 @@ migration helpers).
 
 ## Proposed child issues (for Anjali, after approval)
 
-1. Server: `users`, tokens, invites, `current_user`, `/auth/redeem`, admin CLI.
-2. Server: migration 0009 (owner user, `user_id` columns, composite keys) with test.
+1. Server: `users` (with `is_admin`), tokens, invites, `current_user`, `/auth/redeem`
+   with atomic redeem and rate limit, admin CLI, enable WAL and `busy_timeout`.
+2. Server: migration 0009 (online-backup copy, owner user, `user_id` columns, composite
+   keys) with test.
 3. Server: scope every `Store` method and route by user, with the cross-user test.
+   Issues 1 to 3 land in one PR or behind a flag.
 4. Server: profile table, `GET/PUT /me`, profile in the prompts.
-5. Server: consent, export, delete, audio deletion, daily limit, per-user metrics.
+5. Server: consent, export, delete, learned-facts routes, audio deletion, daily limit,
+   per-user metrics. Today the server saves raw audio under `data/audio/<session>/`;
+   deleting it after transcription and on `DELETE /me` is part of this issue.
+   (5b) Ops: backup schedule with retention and encryption (`docs/deploy.md`).
 6. Android: Connect screen with QR scan, consent screen, profile form.
 7. Load test of 3 parallel sessions (Jimmy and Sam).
