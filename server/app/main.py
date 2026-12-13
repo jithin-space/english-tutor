@@ -7,8 +7,10 @@ import logging
 import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
+from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Request, UploadFile, status
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -18,16 +20,24 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from . import cost, metrics, streaming, turns
 from .config import Settings, get_settings
 from .schemas import (
+    AppFeedbackIn,
     CostOut,
+    FeedbackAck,
+    FeedbackListOut,
+    FeedbackOut,
+    FeedbackSessionStats,
+    MarkReadIn,
+    MarkReadOut,
     PerformanceOut,
     SessionEndOut,
+    SessionFeedbackIn,
     SessionIn,
     SessionOut,
     StatsOut,
     TurnOut,
 )
 from .stats import compute_stats
-from .store import Store
+from .store import FeedbackRecord, Store
 from .stt import FasterWhisperTranscriber, Transcriber
 from .tts import KokoroSpeaker, Speaker
 from .tutor import ClaudeTutor, Tutor, TutorRefused, TutorUnavailable
@@ -240,6 +250,66 @@ def create_app(
         settings; without them only tokens are shown. `?session_id=` looks at one session."""
         records = request.app.state.store.claude_calls(now() - timedelta(days=30), session_id)
         return cost.summarize(records, prices(), settings.claude_model, 30)
+
+    def feedback_fields(body: SessionFeedbackIn | AppFeedbackIn) -> dict[str, Any]:
+        return body.model_dump(exclude={"rating"})
+
+    def feedback_out(store: Store, item: FeedbackRecord) -> FeedbackOut:
+        stats = None
+        if item.session_id:
+            samples = store.metric_samples(datetime.min, item.session_id)
+            if samples:
+                done = [x.total_ms for x in samples if x.error_stage is None and x.total_ms]
+                calls = store.claude_calls(datetime.min, item.session_id)
+                stats = FeedbackSessionStats(
+                    turns=len(samples),
+                    failed_turns=sum(1 for x in samples if x.error_stage is not None),
+                    average_turn_ms=round(sum(done) / len(done)) if done else None,
+                    usd=cost.usd(calls, prices()) if calls else None,
+                )
+        return FeedbackOut(**asdict(item), session=stats)
+
+    @app.post(
+        "/sessions/{session_id}/feedback",
+        dependencies=[Depends(require_token)],
+        response_model=FeedbackAck,
+    )
+    async def session_feedback(
+        request: Request, session_id: str, body: SessionFeedbackIn
+    ) -> FeedbackAck:
+        """The learner's rating and note for a session, also after it has ended. Sending again
+        replaces the first one."""
+        store: Store = request.app.state.store
+        if store.session_state(session_id) is None:
+            raise TurnError(status.HTTP_404_NOT_FOUND, "session_not_found", "Session not found")
+        new_id, replaced = store.save_feedback(
+            session_id, rating=body.rating, **feedback_fields(body)
+        )
+        return FeedbackAck(id=new_id, replaced=replaced)
+
+    @app.post("/feedback", dependencies=[Depends(require_token)], response_model=FeedbackAck)
+    async def app_feedback(request: Request, body: AppFeedbackIn) -> FeedbackAck:
+        """Feedback that is not about one session (a bug, an idea). Needs some text."""
+        new_id, _ = request.app.state.store.save_feedback(
+            None, rating=None, **feedback_fields(body)
+        )
+        return FeedbackAck(id=new_id)
+
+    @app.get("/feedback", dependencies=[Depends(require_token)], response_model=FeedbackListOut)
+    async def list_feedback(request: Request, unread: bool = False) -> FeedbackListOut:
+        """Feedback, newest first, each with how its session went (turn time, failed turns,
+        cost). `?unread=true` lists only what was not marked read. No conversation text."""
+        store: Store = request.app.state.store
+        items = [feedback_out(store, i) for i in store.list_feedback(unread)]
+        return FeedbackListOut(count=len(items), feedback=items)
+
+    @app.post(
+        "/feedback/mark-read", dependencies=[Depends(require_token)], response_model=MarkReadOut
+    )
+    async def mark_feedback_read(request: Request, body: MarkReadIn | None = None) -> MarkReadOut:
+        """Marks feedback as read: the given `ids`, or all unread items without a body."""
+        ids = body.ids if body else None
+        return MarkReadOut(marked=request.app.state.store.mark_feedback_read(ids))
 
     @app.get("/health")
     async def health() -> dict[str, str]:

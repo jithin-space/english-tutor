@@ -176,6 +176,24 @@ attempt saves nothing, so the retry runs normally. Keys are per session. A key s
 with different audio or text still returns the first answer. Turns sent without the header
 behave as before.
 
+### Feedback
+
+`POST /sessions/{id}/feedback` takes `{"rating": 1-5, "text": "...", "kind": "bug|idea|tutor|other",
+"app_version", "device_model", "network"}` (text up to 1000 characters). It also works after
+the session has ended. Sending again for the same session replaces the first item and makes
+it unread again. `POST /feedback` is the same without a rating and needs some text; it is for
+feedback that is not about one session. An unknown session answers 404 `session_not_found`.
+
+`GET /feedback?unread=true` lists feedback, newest first (`GET /feedback` lists all, up to
+100). Each item with a session shows how it went from the session's metrics: `turns` (attempts: a retried turn counts twice),
+`failed_turns`, `average_turn_ms` (server time of successful turns) and `usd` (needs the
+`CLAUDE_PRICE_*` settings). It never returns conversation text. `POST /feedback/mark-read`
+marks everything unread as read, or only the given `{"ids": [...]}`; pass the ids you
+listed so an item that arrived in between stays unread.
+
+The text is what the person typed. It is stored as data, control characters are dropped, and
+nothing sends it to Claude. Unlike the metrics it is not pruned.
+
 ### Performance view
 
 Every turn is also saved in the `turn_metrics` table (no learner text): upload size and

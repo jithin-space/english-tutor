@@ -65,7 +65,8 @@ Forces:
 ### 2. Data belongs to a user
 
 - Add `user_id` (NOT NULL, indexed, foreign key) to `sessions`, `error_log`,
-  `learner_facts`, `turn_metrics` and `claude_calls`. `turns` and `corrections` belong
+  `learner_facts`, `turn_metrics`, `claude_calls` and `feedback` (its free text is personal
+  data: it is in the export and the erase). `turns` and `corrections` belong
   to a session and reach the user through it. `error_log` and `learner_facts` get
   composite primary keys `(user_id, pattern)` and `(user_id, key)`.
 - Every `Store` method takes the user. There is no query without a user filter except
@@ -123,7 +124,7 @@ instructions.
   to export or delete) with an "I am 18 or older" confirmation. `POST /me/consent`
   stores the version and time; turns are refused (403 `consent_required`) until then.
   Beta users are **18+ only**. **Rollout order:** the app's consent screen ships before
-  the server starts enforcing consent, and migration 0009 marks the owner as already
+  the server starts enforcing consent, and the multi-user migration marks the owner as already
   consented (version 0, the owner wrote the app), so the app on the owner's phone today
   does not lock itself out. Enforcement is a setting (`REQUIRE_CONSENT`) turned on after
   the new app is installed.
@@ -148,11 +149,12 @@ instructions.
 
 ### 5. Migration from today's single user
 
-One Alembic migration, **0009**. It runs while the API is stopped, so it is the only
+One Alembic migration, the next one after the feedback table (0010 when this was written;
+numbers shift if another migration lands first). It runs while the API is stopped, so it is the only
 process using the file. It first takes a copy with SQLite's online backup API
 (`sqlite3.Connection.backup`, or `VACUUM INTO`), never a plain file copy, because
 recent writes can still sit in the WAL file. The copy has a timestamp in its name
-(`tutor.db.before-0009-<UTC time>`) so a second run never overwrites it. SQLite rebuilds
+(`tutor.db.before-<revision>-<UTC time>`) so a second run never overwrites it. SQLite rebuilds
 tables for the primary-key change, so the copy is cheap insurance. Then:
 
 1. creates `users`, `user_tokens`, `invites`, `user_profiles`;
@@ -265,7 +267,7 @@ Answered by the meeting: where the beta runs (Railway) and 18+ (see below).
 
 1. Server: `users` (with `is_admin`), tokens, invites, `current_user`, `/auth/redeem`
    with atomic redeem and rate limit, admin CLI, enable WAL and `busy_timeout`.
-2. Server: migration 0009 (online-backup copy, owner user, `user_id` columns, composite
+2. Server: the multi-user migration (online-backup copy, owner user, `user_id` columns, composite
    keys) with test.
 3. Server: scope every `Store` method and route by user, with the cross-user test.
    Issues 1 to 3 land in one PR or behind a flag.
