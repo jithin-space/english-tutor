@@ -65,7 +65,7 @@ Only `api` gets a public domain. `kokoro` stays private.
    used. The Android app needs an `https://` address.
 7. **Health check.** Set the health check path to `/health`.
 8. **Check.** `curl https://<domain>/health` answers `{"status":"ok"}`. Then run
-   `scripts/smoke.sh` against the domain and `API_TOKEN`, then one spoken turn from the
+   `server/scripts/smoke.sh` against the domain and `API_TOKEN`, then one spoken turn from the
    phone. The first spoken turn is slow because it downloads the model.
 9. **Phone.** In the app, Settings: server address `https://<domain>`, token `API_TOKEN`.
 
