@@ -112,6 +112,17 @@ mono test recording: WAV 192 KB, Opus at 24 kbit/s 18 KB (10.5 times smaller), A
 32 kbit/s 25 KB (7.6 times smaller). At 100 kbit/s up, that is about 15 s for WAV and 1.5 s
 for Opus. Speech-to-text decodes all three the same way (PyAV). Other formats get 415. The app should send Ogg-contained Opus (`audio/ogg`) or MP4-contained AAC (`audio/mp4`); WebM is not supported. A damaged or cut-off recording gets 422 ("record it again"), not 503, and the file is deleted.
 
+### Safe retries (Idempotency-Key)
+
+Both turn routes accept an optional `Idempotency-Key` header (8 to 64 letters, digits, `-`
+or `_`; a UUID works). The app makes one key per spoken turn and sends the same key on every
+retry of it. If that turn was already answered, the server returns the saved turn again
+(`/turns` with fresh audio, `/turns/stream` with the `turn` line and the audio): no second
+speech-to-text or Claude call, no second saved turn, and no second metrics row. A failed
+attempt saves nothing, so the retry runs normally. Keys are per session. A key sent again
+with different audio or text still returns the first answer. Turns sent without the header
+behave as before.
+
 ### Performance view
 
 Every turn is also saved in the `turn_metrics` table (no learner text): upload size and
