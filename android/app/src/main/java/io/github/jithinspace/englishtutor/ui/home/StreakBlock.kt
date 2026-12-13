@@ -85,38 +85,8 @@ internal fun StreakBlock(
                     .padding(vertical = Spacing.m)
                     .semantics(mergeDescendants = true) { contentDescription = spoken },
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Spacing.s),
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_calendar_check),
-                    contentDescription = null,
-                    tint = if (newLearner) MaterialTheme.colorScheme.onSurfaceVariant else TutorTheme.colors.success,
-                    modifier = Modifier.size(24.dp),
-                )
-                Text(
-                    text = title,
-                    style = RowTitleStyle,
-                    color = if (newLearner) MaterialTheme.colorScheme.onBackground else TutorTheme.colors.success,
-                    modifier = Modifier.weight(1f),
-                )
-                if (stats != null) {
-                    Text(
-                        text = week,
-                        style = SecondaryStyle,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.End,
-                    )
-                }
-            }
-            if (stats != null) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    stats.last7Days.forEachIndexed { index, day ->
-                        DayCircle(day, today = index == stats.last7Days.lastIndex)
-                    }
-                }
-            }
+            StreakTitleRow(title, week.takeIf { stats != null }, newLearner)
+            if (stats != null) DayStrip(stats.last7Days)
             if (newLearner && stats != null) {
                 Text(
                     stringResource(R.string.home_streak_start_hint),
@@ -133,6 +103,46 @@ internal fun StreakBlock(
             }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+    }
+}
+
+@Composable
+private fun StreakTitleRow(
+    title: String,
+    week: String?,
+    newLearner: Boolean,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_calendar_check),
+            contentDescription = null,
+            tint = if (newLearner) MaterialTheme.colorScheme.onSurfaceVariant else TutorTheme.colors.success,
+            modifier = Modifier.size(24.dp),
+        )
+        Text(
+            text = title,
+            style = RowTitleStyle,
+            color = if (newLearner) MaterialTheme.colorScheme.onBackground else TutorTheme.colors.success,
+            modifier = Modifier.weight(1f),
+        )
+        if (week != null) {
+            Text(
+                text = week,
+                style = SecondaryStyle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.End,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DayStrip(days: List<PracticeDay>) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        days.forEachIndexed { index, day -> DayCircle(day, today = index == days.lastIndex) }
     }
 }
 
