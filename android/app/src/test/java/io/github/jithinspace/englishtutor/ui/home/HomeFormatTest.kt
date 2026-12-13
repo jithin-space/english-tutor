@@ -34,14 +34,13 @@ class HomeFormatTest {
     }
 
     @Test
-    fun `a learner with no sessions yet is new`() {
-        assertTrue(isNewLearner(stats()))
+    fun `a streak of zero shows no streak even after past sessions`() {
+        assertTrue(hasNoStreak(stats()))
+        assertTrue(hasNoStreak(stats(days = 3, total = 9)))
     }
 
     @Test
-    fun `a learner with a streak or past sessions is not new`() {
-        assertFalse(isNewLearner(stats(streak = 2, days = 2, total = 2)))
-        assertFalse(isNewLearner(stats(total = 1)))
-        assertFalse(isNewLearner(stats(days = 1)))
+    fun `a running streak is not shown as none`() {
+        assertFalse(hasNoStreak(stats(streak = 2, days = 2, total = 2)))
     }
 }

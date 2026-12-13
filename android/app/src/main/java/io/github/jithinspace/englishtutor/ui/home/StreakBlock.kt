@@ -55,7 +55,7 @@ internal fun StreakBlock(
     modifier: Modifier = Modifier,
 ) {
     var showHint by rememberSaveable { mutableStateOf(false) }
-    val newLearner = stats == null || isNewLearner(stats)
+    val newLearner = stats == null || hasNoStreak(stats)
     val streak = stats?.currentStreakDays ?: 0
     val minutes = stats?.let(::weekMinutes) ?: 0
     val title =
@@ -65,12 +65,14 @@ internal fun StreakBlock(
             else -> pluralStringResource(R.plurals.home_streak_days, streak, streak)
         }
     val week = pluralStringResource(R.plurals.home_week_minutes, minutes, minutes)
+    val hint = stringResource(R.string.home_streak_hint)
+    val spokenWeek = pluralStringResource(R.plurals.home_week_minutes_spoken, minutes, minutes)
     val spoken =
-        stringResource(
-            R.string.home_streak_spoken,
-            title,
-            pluralStringResource(R.plurals.home_week_minutes_spoken, minutes, minutes),
-        )
+        if (showHint) {
+            stringResource(R.string.home_streak_spoken_hint, title, spokenWeek, hint)
+        } else {
+            stringResource(R.string.home_streak_spoken, title, spokenWeek)
+        }
     val toggleLabel = stringResource(R.string.home_streak_how)
     Column(modifier = modifier.fillMaxWidth()) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outline)
@@ -124,7 +126,7 @@ internal fun StreakBlock(
             }
             if (showHint) {
                 Text(
-                    stringResource(R.string.home_streak_hint),
+                    hint,
                     style = SecondaryStyle,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -167,7 +169,7 @@ private fun DayCircle(
                 Icon(
                     painter = painterResource(R.drawable.ic_check),
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = MaterialTheme.colorScheme.background,
                     modifier = Modifier.size(16.dp),
                 )
             }

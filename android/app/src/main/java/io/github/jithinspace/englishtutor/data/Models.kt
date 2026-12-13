@@ -37,8 +37,6 @@ data class PracticeStats(
     val currentStreakDays: Int,
     val practisedToday: Boolean,
     val practiceDaysLast7: Int,
-    /** Practice minutes in the last 7 days; 0 for an old server. */
-    val minutesLast7: Double = 0.0,
     /** Oldest first, ending today. */
     val last7Days: List<PracticeDay>,
     val longestStreakDays: Int = 0,
@@ -46,6 +44,8 @@ data class PracticeStats(
     val totalSessions: Int = 0,
     val thisWeek: SpeakingRates = SpeakingRates(),
     val lastWeek: SpeakingRates = SpeakingRates(),
+    /** Practice minutes in the last 7 days; 0 for an old server. */
+    val minutesLast7: Double = 0.0,
 )
 
 /** Fillers and restarts per 100 spoken words; null when nothing was said in that week. */
