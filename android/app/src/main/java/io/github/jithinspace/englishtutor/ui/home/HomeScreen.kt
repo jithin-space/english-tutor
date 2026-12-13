@@ -42,7 +42,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -115,45 +114,22 @@ fun HomeScreen(
     }
 }
 
+/**
+ * The greeting. There is no profile circle: until accounts exist the app does not know the learner's name,
+ * and the tutor's initial there was read as the learner's own profile picture (#65).
+ */
 @Composable
 private fun Greeting(modifier: Modifier = Modifier) {
-    val tutor = stringResource(R.string.default_tutor_name)
     // Read the clock again on every resume: the app can stay in memory overnight, and nothing else
     // would make this text recompose, so it would keep last evening's greeting.
     var hour by remember { mutableIntStateOf(LocalTime.now().hour) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { hour = LocalTime.now().hour }
-    Row(
+    Text(
+        text = stringResource(greetingRes(hour)),
+        style = DisplayStyle,
+        color = MaterialTheme.colorScheme.onBackground,
         modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.m),
-    ) {
-        Text(
-            text = stringResource(greetingRes(hour)),
-            style = DisplayStyle,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.weight(1f),
-        )
-        Monogram(tutor)
-    }
-}
-
-/** The tutor's initial in a quiet circle. Decorative: the name is spoken elsewhere. */
-@Composable
-private fun Monogram(name: String) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier =
-            Modifier
-                .size(48.dp)
-                .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
-                .clearAndSetSemantics {},
-    ) {
-        Text(
-            text = name.take(1).uppercase(),
-            style = RowTitleStyle,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-    }
+    )
 }
 
 @Composable
