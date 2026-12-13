@@ -124,6 +124,7 @@ class TurnMetricRow(Base):
     output_tokens: Mapped[int | None]
     error_stage: Mapped[str | None] = mapped_column(String(10))  # upload, stt, tutor or tts
     error_code: Mapped[int | None]  # the HTTP status, or NULL when only audio failed
+    error_name: Mapped[str | None] = mapped_column(String(32))  # e.g. tutor_timeout
     app_version: Mapped[str | None] = mapped_column(String(32))
     network: Mapped[str | None] = mapped_column(String(16))
 

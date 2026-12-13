@@ -1,5 +1,6 @@
 """HTTP API for the English Tutor: one spoken turn at a time."""
 
+import asyncio
 import base64
 import hmac
 import logging
@@ -41,6 +42,8 @@ GREETING = "Hi, I'm {name}! It's good to hear from you. What's been happening in
 UNAVAILABLE_DETAIL = {
     "tutor_timeout": "The tutor took too long to answer. Please try again.",
     "tutor_unreachable": "The server could not reach the tutor service. Please try again.",
+    "tutor_busy": "The tutor is busy right now. Please try again in a minute.",
+    "server_misconfigured": "The tutor service is not set up correctly. Ask whoever runs it.",
     "tutor_unavailable": "The tutor is unavailable. Try again.",
 }
 
@@ -74,6 +77,20 @@ class ReceivedAtMiddleware:
         await self.app(scope, receive, send)
 
 
+PRUNE_EVERY_SECONDS = 24 * 60 * 60
+
+
+async def prune_metrics_daily(store: Store, days: int) -> None:
+    """Deletes metric rows past the retention at start-up and then once a day, so a server
+    that stays up for months does not keep them. A failure is logged and tried again later."""
+    while True:
+        try:
+            await asyncio.to_thread(store.prune_metrics, days)
+        except Exception:  # old metrics are harmless; never stop the server over them
+            log.exception("Could not prune old metrics")
+        await asyncio.sleep(PRUNE_EVERY_SECONDS)
+
+
 def create_app(
     settings: Settings | None = None,
     *,
@@ -90,10 +107,9 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.settings = settings
         app.state.store = Store.for_data_dir(settings.data_dir)
-        try:
-            app.state.store.prune_metrics(settings.metrics_retention_days)
-        except Exception:  # old metrics are harmless; never block the server from starting
-            log.exception("Could not prune old turn metrics")
+        prune_task = asyncio.create_task(
+            prune_metrics_daily(app.state.store, settings.metrics_retention_days)
+        )
         app.state.transcriber = transcriber or FasterWhisperTranscriber(
             settings.whisper_model, settings.whisper_device, settings.whisper_compute_type
         )
@@ -107,6 +123,7 @@ def create_app(
             settings.tts_url, settings.tts_voice, settings.tts_speed
         )
         yield
+        prune_task.cancel()
         if hasattr(app.state.speaker, "aclose"):
             await app.state.speaker.aclose()
 
@@ -128,14 +145,16 @@ def create_app(
     ) -> None:
         expected = request.app.state.settings.api_token
         if creds is None or not hmac.compare_digest(creds.credentials.encode(), expected.encode()):
-            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or missing token")
+            raise TurnError(
+                status.HTTP_401_UNAUTHORIZED, "unauthorized", "Invalid or missing token"
+            )
 
     def open_session(request: Request, session_id: str) -> str:
         state = request.app.state.store.session_state(session_id)
         if state is None:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "Session not found")
+            raise TurnError(status.HTTP_404_NOT_FOUND, "session_not_found", "Session not found")
         if state == "ended":
-            raise HTTPException(status.HTTP_409_CONFLICT, "Session has ended")
+            raise TurnError(status.HTTP_409_CONFLICT, "session_ended", "Session has ended")
         return session_id
 
     async def speak(request: Request, text: str) -> tuple[str | None, str | None]:
@@ -281,7 +300,13 @@ def create_app(
         try:
             return await run_turn(request, session_id, audio, text, recorder, started)
         except HTTPException as exc:
-            recorder.fail(exc.status_code)
+            recorder.fail(exc.status_code, name=getattr(exc, "code", None))
+            recorder.total_ms = metrics.ms_since(started)
+            recorder.save(request.app.state.store)
+            raise
+        except Exception:
+            # A bug or an unexpected failure: it becomes a 500, but the metric still counts it.
+            recorder.fail(status.HTTP_500_INTERNAL_SERVER_ERROR, name="internal_error")
             recorder.total_ms = metrics.ms_since(started)
             recorder.save(request.app.state.store)
             raise
@@ -394,7 +419,7 @@ def create_app(
         recorder.tts_ms = round((spoken - started) * 1000 - stt_ms - tutor_ms)
         recorder.total_ms = metrics.ms_since(started, spoken)
         if audio_format is None:
-            recorder.fail(None, "tts")
+            recorder.fail(None, "tts", name="tts_failed")
         recorder.save(request.app.state.store)
         # Where one turn's time goes, to find the slow stage. No learner text.
         log.info(

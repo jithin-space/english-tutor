@@ -36,6 +36,7 @@ class CallRecord:
     cache_read_tokens: int
     cache_write_tokens: int
     output_tokens: int
+    model: str = ""
 
 
 def usd(records: list[CallRecord], prices: Prices) -> float | None:
@@ -90,12 +91,22 @@ def summarize(records: list[CallRecord], prices: Prices, model: str, days: int) 
         reverse=True,
     )
     total = bucket(records, prices)
-    average = round(total.usd / len(sessions), 4) if total.usd is not None and sessions else None
+    # A session that was started but never ended (a greeting only) would drag the average
+    # down, so the average is over sessions that reached their summary.
+    ended = [s for s in sessions if "summary" in s.by_call]
+    ended_usd = [s.total.usd for s in ended if s.total.usd is not None]
+    average = (
+        round(sum(ended_usd) / len(ended_usd), 4)
+        if ended and len(ended_usd) == len(ended)
+        else None
+    )
     return CostOut(
         model=model,
         days=days,
         prices_set=prices.complete,
         sessions_counted=len(sessions),
+        ended_sessions_counted=len(ended),
+        models=sorted({r.model for r in records if r.model}),
         total=total,
         average_usd_per_session=average,
         by_call=by_call(records, prices),

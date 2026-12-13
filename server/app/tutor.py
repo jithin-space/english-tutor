@@ -102,6 +102,21 @@ T = TypeVar("T", bound=BaseModel)
 Effort = Literal["low", "medium", "high", "xhigh", "max"]
 
 
+def _unavailable_code(exc: anthropic.APIError) -> str:
+    """Why Claude was unavailable, so the app can say whether a retry will help."""
+    if isinstance(exc, anthropic.APITimeoutError):  # a kind of APIConnectionError: test first
+        return "tutor_timeout"
+    if isinstance(exc, anthropic.APIConnectionError):
+        return "tutor_unreachable"
+    if isinstance(exc, anthropic.AuthenticationError | anthropic.PermissionDeniedError):
+        return "server_misconfigured"  # a bad API key: no retry will fix it
+    if isinstance(exc, anthropic.RateLimitError) or (
+        isinstance(exc, anthropic.APIStatusError) and exc.status_code == 529
+    ):
+        return "tutor_busy"  # rate limited or overloaded: worth a retry in a minute
+    return "tutor_unavailable"
+
+
 class TutorRefused(RuntimeError):
     """Claude declined to answer this turn."""
 
@@ -109,7 +124,8 @@ class TutorRefused(RuntimeError):
 class TutorUnavailable(RuntimeError):
     """The Claude API could not be reached or returned an error.
 
-    `code` says why, for the app: tutor_timeout, tutor_unreachable or tutor_unavailable."""
+    `code` says why, for the app: tutor_timeout, tutor_unreachable, tutor_busy,
+    server_misconfigured or tutor_unavailable."""
 
     def __init__(self, message: str, code: str = "tutor_unavailable") -> None:
         super().__init__(message)
@@ -224,15 +240,9 @@ class ClaudeTutor:
                 fallbacks="default" if self._use_fallbacks else omit,
             )
         except anthropic.APIError as exc:
-            # APITimeoutError is a kind of APIConnectionError, so test it first.
-            code = (
-                "tutor_timeout"
-                if isinstance(exc, anthropic.APITimeoutError)
-                else "tutor_unreachable"
-                if isinstance(exc, anthropic.APIConnectionError)
-                else "tutor_unavailable"
-            )
-            raise TutorUnavailable(f"Claude API error: {type(exc).__name__}", code) from exc
+            raise TutorUnavailable(
+                f"Claude API error: {type(exc).__name__}", _unavailable_code(exc)
+            ) from exc
         except pydantic.ValidationError as exc:
             # The reply did not match the schema (e.g. a constraint the API could
             # not enforce): treat it like a declined answer, not a crash.

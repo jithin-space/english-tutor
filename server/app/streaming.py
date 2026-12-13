@@ -92,7 +92,7 @@ async def stream_turn(
     except Exception:  # a cancelled stream raises CancelledError, which passes through
         log.exception("Text-to-speech failed while streaming")
         if recorder:
-            recorder.fail(None, "tts")
+            recorder.fail(None, "tts", name="tts_failed")
         yield ndjson({"type": "audio_error"})
         return
     finally:
