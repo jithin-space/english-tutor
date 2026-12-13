@@ -26,6 +26,7 @@ from .schemas import (
     FeedbackListOut,
     FeedbackOut,
     FeedbackSessionStats,
+    FirstSoundIn,
     MarkReadIn,
     MarkReadOut,
     PerformanceOut,
@@ -251,6 +252,24 @@ def create_app(
         records = request.app.state.store.claude_calls(now() - timedelta(days=30), session_id)
         return cost.summarize(records, prices(), settings.claude_model, 30)
 
+    @app.post(
+        "/sessions/{session_id}/turns/{turn_id}/first-sound",
+        dependencies=[Depends(require_token)],
+        status_code=status.HTTP_204_NO_CONTENT,
+    )
+    async def first_sound(
+        request: Request, session_id: str, turn_id: int, body: FirstSoundIn
+    ) -> None:
+        """The app's own measure of the delay until the tutor's first sound for a turn. Send it
+        after the turn's response has ended; one retry after a second is enough when the answer
+        is 404 `turn_not_found` (a streamed turn's metric is saved when its stream ends). A turn
+        that failed has no such value. Sending again overwrites. The app drops it on any error."""
+        store: Store = request.app.state.store
+        if store.session_state(session_id) is None:
+            raise TurnError(status.HTTP_404_NOT_FOUND, "session_not_found", "Session not found")
+        if not store.set_first_sound(session_id, turn_id, body.first_sound_ms, body.network):
+            raise TurnError(status.HTTP_404_NOT_FOUND, "turn_not_found", "Turn not found")
+
     def feedback_fields(body: SessionFeedbackIn | AppFeedbackIn) -> dict[str, Any]:
         return body.model_dump(exclude={"rating"})
 
@@ -447,6 +466,7 @@ def create_app(
                         tutor_name=settings.tutor_name,
                         idempotency_key=key,
                     )
+                    recorder.turn_id = result.turn_id
                 finally:
                     # Tokens are spent even when the turn then fails.
                     recorder.usage = used

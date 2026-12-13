@@ -462,6 +462,7 @@ class Store:
                     tutor_ms=recorder.tutor_ms,
                     tts_ms=recorder.tts_ms,
                     first_audio_ms=recorder.first_audio_ms,
+                    turn_id=recorder.turn_id,
                     total_ms=recorder.total_ms,
                     model=usage[-1].model if usage else None,
                     input_tokens=sum(u.input_tokens for u in usage) if usage else None,
@@ -475,6 +476,24 @@ class Store:
                     network=recorder.network,
                 )
             )
+
+    def set_first_sound(
+        self, session_id: str, turn_id: int, first_sound_ms: int, network: str | None
+    ) -> bool:
+        """Adds the app-measured delay to the turn's metric. False if there is no such turn
+        metric (yet). Sending again overwrites, so a retry is harmless."""
+        with self._db() as db, db.begin():
+            row = db.scalars(
+                select(TurnMetricRow)
+                .where(TurnMetricRow.session_id == session_id, TurnMetricRow.turn_id == turn_id)
+                .where(TurnMetricRow.error_stage.is_(None))
+            ).first()
+            if row is None:
+                return False
+            row.first_sound_ms = first_sound_ms
+            if network:
+                row.network = network
+            return True
 
     def metric_samples(self, since: datetime, session_id: str | None = None) -> list[Sample]:
         query = select(TurnMetricRow).where(TurnMetricRow.created_at >= since)
@@ -492,6 +511,7 @@ class Store:
                 tutor_ms=r.tutor_ms,
                 tts_ms=r.tts_ms,
                 first_audio_ms=r.first_audio_ms,
+                first_sound_ms=r.first_sound_ms,
                 total_ms=r.total_ms,
                 input_tokens=r.input_tokens,
                 cache_read_tokens=r.cache_read_tokens,

@@ -194,6 +194,18 @@ listed so an item that arrived in between stays unread.
 The text is what the person typed. It is stored as data, control characters are dropped, and
 nothing sends it to Claude. Unlike the metrics it is not pruned.
 
+### First sound (measured by the app)
+
+Only the app knows when the learner hears the tutor. After a turn's response has ended, it
+sends `POST /sessions/{id}/turns/{turn_id}/first-sound` with `{"first_sound_ms": 2400,
+"network": "cellular"}` (0 to 600000; `network` optional). `turn_id` is the one returned by
+the turn. The server adds it to that turn's metric and `GET /metrics/performance` shows it
+as `stages.first_sound_ms` (median and p95) next to the server total. Answers: 204; 404
+`session_not_found` or `turn_not_found`. A streamed turn's metric is saved when its stream
+ends, so retry once after a second on `turn_not_found`. A failed turn has no metric to add
+to, so the app sends nothing for it. Sending again overwrites. The app must never wait for
+this call or show an error for it: on any failure it drops the value.
+
 ### Performance view
 
 Every turn is also saved in the `turn_metrics` table (no learner text): upload size and

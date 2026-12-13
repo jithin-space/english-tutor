@@ -364,5 +364,18 @@ class MarkReadIn(BaseModel):
     ids: list[int] | None = None  # None: every unread item
 
 
+class FirstSoundIn(BaseModel):
+    """What only the app can measure: from the learner letting go of the talk control to the
+    first sound of the tutor's reply. Up to ten minutes; a longer wait is not a measure."""
+
+    first_sound_ms: int = Field(ge=0, le=600_000)
+    network: str | None = Field(default=None, max_length=16)
+
+    @field_validator("network")
+    @classmethod
+    def _clean_network(cls, value: str | None) -> str | None:
+        return _clean_text(value)
+
+
 class MarkReadOut(BaseModel):
     marked: int
