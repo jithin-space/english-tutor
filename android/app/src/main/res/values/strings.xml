@@ -39,7 +39,10 @@
     <string name="start_session">Start session</string>
     <string name="end_session">End session</string>
     <string name="end_session_title">End this session?</string>
-    <string name="end_session_message">You will get a summary of how it went.</string>
+    <string name="end_session_message">You\'ll see your summary next.</string>
+    <string name="end_session_confirm">End and see summary</string>
+    <string name="end_session_wait">Wait for %1$s\'s reply</string>
+    <string name="end_session_cancel_and_end">Cancel and end</string>
     <string name="keep_practising">Keep practising</string>
     <string name="you_label">You</string>
     <string name="replay">Replay</string>

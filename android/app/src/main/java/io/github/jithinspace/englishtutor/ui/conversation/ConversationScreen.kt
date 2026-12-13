@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -65,24 +64,12 @@ fun ConversationScreen(
             hasMic = granted
             viewModel.onMicPermissionResult(granted)
         }
-    var confirmEnd by remember { mutableStateOf(false) }
-    if (confirmEnd) {
-        EndSessionDialog(
-            onConfirm = {
-                confirmEnd = false
-                viewModel.endSession()
-            },
-            onDismiss = { confirmEnd = false },
-        )
-    }
 
     Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
         val inSession = state.phase == Phase.Active || state.phase == Phase.Starting || state.phase == Phase.Ending
         PracticeTopBar(
-            canEnd = state.phase == Phase.Active && state.canTalk && !state.isRecording,
             showEarlierInMenu = inSession && state.messages.size > 2,
             earlier = state.earlier,
-            onEnd = { confirmEnd = true },
             onOpenSettings = onOpenSettings,
         )
         // Pinned under the top bar, so an error or notice stays visible at large text.
@@ -129,6 +116,8 @@ fun ConversationScreen(
                 onAskForMic = { askForMic.launch(Manifest.permission.RECORD_AUDIO) },
                 onPress = viewModel::onTalkPressed,
                 onRelease = viewModel::onTalkReleased,
+                onEnd = viewModel::endSession,
+                onCancelAndEnd = viewModel::cancelTurnAndEnd,
             )
         }
     }
@@ -182,20 +171,6 @@ private fun StartPanel(
             onClick = if (configured) onStart else onOpenSettings,
         )
     }
-}
-
-@Composable
-private fun EndSessionDialog(
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.end_session_title)) },
-        text = { Text(stringResource(R.string.end_session_message)) },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.end_session)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.keep_practising)) } },
-    )
 }
 
 @Composable

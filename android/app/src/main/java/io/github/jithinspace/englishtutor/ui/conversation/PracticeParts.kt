@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -79,10 +80,8 @@ private const val ORB_ZONE_MIN_DP = 262
 
 @Composable
 internal fun PracticeTopBar(
-    canEnd: Boolean,
     showEarlierInMenu: Boolean,
     earlier: List<ChatMessage>,
-    onEnd: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -117,14 +116,6 @@ internal fun PracticeTopBar(
                         },
                     )
                 }
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.end_session)) },
-                    enabled = canEnd,
-                    onClick = {
-                        menuOpen = false
-                        onEnd()
-                    },
-                )
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.settings_title)) },
                     onClick = {
@@ -281,6 +272,8 @@ internal fun OrbZone(
     onAskForMic: () -> Unit,
     onPress: () -> Unit,
     onRelease: () -> Unit,
+    onEnd: () -> Unit,
+    onCancelAndEnd: () -> Unit,
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -318,6 +311,8 @@ internal fun OrbZone(
             onPress = onPress,
             onRelease = onRelease,
         )
+        Spacer(Modifier.height(Spacing.m))
+        EndSessionButton(state, onEnd = onEnd, onCancelAndEnd = onCancelAndEnd)
     }
 }
 
