@@ -27,6 +27,9 @@ interface SettingsRepository {
 
     suspend fun hasToken(): Boolean
 
+    /** The last 4 characters of the saved token, to show "ends in ..."; never the whole token. */
+    suspend fun tokenHint(): String?
+
     /** Saves the URL; a null [token] keeps the token already saved. */
     suspend fun save(
         serverUrl: String,
@@ -62,6 +65,8 @@ class DataStoreSettingsRepository
 
         override suspend fun hasToken(): Boolean = dataStore.data.first()[TOKEN_CIPHERTEXT] != null
 
+        override suspend fun tokenHint(): String? = dataStore.data.first()[TOKEN_HINT]
+
         override suspend fun save(
             serverUrl: String,
             token: String?,
@@ -69,12 +74,17 @@ class DataStoreSettingsRepository
             val ciphertext = token?.let(cipher::encrypt)
             dataStore.edit { prefs ->
                 prefs[SERVER_URL] = serverUrl
-                if (ciphertext != null) prefs[TOKEN_CIPHERTEXT] = ciphertext
+                if (ciphertext != null) {
+                    prefs[TOKEN_CIPHERTEXT] = ciphertext
+                    prefs[TOKEN_HINT] = token.takeLast(HINT_LENGTH)
+                }
             }
         }
 
         private companion object {
             val SERVER_URL = stringPreferencesKey("server_url")
             val TOKEN_CIPHERTEXT = stringPreferencesKey("token_ciphertext")
+            val TOKEN_HINT = stringPreferencesKey("token_hint")
+            const val HINT_LENGTH = 4
         }
     }

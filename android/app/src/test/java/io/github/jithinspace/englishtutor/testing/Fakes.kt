@@ -3,6 +3,8 @@ package io.github.jithinspace.englishtutor.testing
 import io.github.jithinspace.englishtutor.audio.Player
 import io.github.jithinspace.englishtutor.audio.Recorder
 import io.github.jithinspace.englishtutor.audio.Recording
+import io.github.jithinspace.englishtutor.data.ConnectionChecker
+import io.github.jithinspace.englishtutor.data.ConnectionResult
 import io.github.jithinspace.englishtutor.data.FocusArea
 import io.github.jithinspace.englishtutor.data.Outcome
 import io.github.jithinspace.englishtutor.data.PracticeStats
@@ -114,6 +116,8 @@ class FakeSettingsRepository(
 
     override suspend fun hasToken(): Boolean = token.value != null
 
+    override suspend fun tokenHint(): String? = token.value?.takeLast(4)
+
     override suspend fun save(
         serverUrl: String,
         token: String?,
@@ -131,4 +135,15 @@ class FakeTokenCipher : TokenCipher {
     override fun encrypt(plaintext: String): String = "enc:" + plaintext.reversed()
 
     override fun decrypt(ciphertext: String): String? = ciphertext.removePrefix("enc:").reversed()
+}
+
+class FakeConnectionChecker(
+    var result: ConnectionResult = ConnectionResult.Connected,
+) : ConnectionChecker {
+    val checked = mutableListOf<ServerSettings>()
+
+    override suspend fun check(settings: ServerSettings): ConnectionResult {
+        checked += settings
+        return result
+    }
 }
