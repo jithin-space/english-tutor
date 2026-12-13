@@ -95,3 +95,18 @@ def test_short_sessions_do_not_count_towards_fixing(tmp_path):
 def test_fact_keys_are_normalised():
     assert fact("add", "Client-Call ", "x").key == "client_call"
     assert fact("add", "!!!", "x").key == "fact"
+
+
+def test_focus_titles_are_short_and_always_match_the_focus_areas():
+    from app.schemas import SessionSummary
+
+    def summary(**kwargs):
+        return SessionSummary(summary="Good.", strengths=[], errors=[], **kwargs)
+
+    cut = summary(focus_next=["a", "b"], focus_titles=["Past tense in stories every time", "x"])
+    assert cut.focus_titles == ["Past tense in", "x"]
+    # Old summaries saved without titles, or titles for only some areas, are filled in.
+    assert summary(focus_next=["Articles before nouns, please"]).focus_titles == [
+        "Articles before nouns,"
+    ]
+    assert summary(focus_next=["One thing"], focus_titles=["A", "B", "C"]).focus_titles == ["A"]

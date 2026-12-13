@@ -40,6 +40,15 @@ EVIDENCE_MIN_LEARNER_WORDS = 50
 log = logging.getLogger("english_tutor")
 
 
+MAX_SESSION_MINUTES = 60  # an app left open and forgotten must not count as hours of speaking
+
+
+def active_minutes(started: datetime, last_learner_turn: datetime) -> float:
+    """Minutes from the start of a session to the learner's last turn, at most an hour."""
+    seconds = (last_learner_turn - started).total_seconds()
+    return round(min(max(seconds, 0.0) / 60, MAX_SESSION_MINUTES), 1)
+
+
 def _word_count(text: str) -> int:
     return len(re.findall(r"[A-Za-z']+", text))
 
@@ -230,6 +239,7 @@ class Store:
                 func.coalesce(func.sum(TurnRow.word_count), 0),
                 func.coalesce(func.sum(TurnRow.filler_count), 0),
                 func.coalesce(func.sum(TurnRow.restart_count), 0),
+                func.max(TurnRow.created_at),
             )
             .join(TurnRow, (TurnRow.session_id == SessionRow.id) & learner)
             .group_by(SessionRow.id, SessionRow.started_at)
@@ -239,8 +249,14 @@ class Store:
         with self._db() as db:
             rows = db.execute(query).all()
         return [
-            SessionActivity(started, int(words), int(fillers), int(restarts))
-            for started, words, fillers, restarts in rows
+            SessionActivity(
+                started,
+                int(words),
+                int(fillers),
+                int(restarts),
+                minutes=active_minutes(started, last_turn),
+            )
+            for started, words, fillers, restarts, last_turn in rows
         ]
 
     def focus_patterns(self, limit: int = 2) -> list[str]:

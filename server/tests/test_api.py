@@ -579,3 +579,11 @@ def test_token_and_session_errors_have_codes_too(client):
     client.post(f"/sessions/{session_id}/end")
     ended = client.post(f"/sessions/{session_id}/turns", data={"text": "Hi"})
     assert (ended.status_code, ended.json()["code"]) == (409, "session_ended")
+
+
+def test_the_end_response_has_a_title_per_focus_area(client):
+    session_id = start(client)
+    client.post(f"/sessions/{session_id}/turns", data={"text": "Hi"})
+    body = client.post(f"/sessions/{session_id}/end").json()
+    assert body["focus_next"] == ["Past tense in stories"]
+    assert body["focus_titles"] == ["Past tense in"]

@@ -5,7 +5,7 @@ import re
 import unicodedata
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 # A fixed list keeps the error log's counts meaningful across sessions.
 ErrorPatternName = Literal[
@@ -54,6 +54,21 @@ class SessionSummary(BaseModel):
     strengths: list[str]
     errors: list[ErrorPattern] = Field(description="Recurring error patterns this session")
     focus_next: list[str] = Field(description="One or two focus areas for next time")
+    focus_titles: list[str] = Field(
+        default_factory=list,
+        description="A title of at most 3 words for each focus area, in the same order, "
+        "for example 'Past tense in stories'",
+    )
+
+    @model_validator(mode="after")
+    def _titles_match_focus_areas(self) -> "SessionSummary":
+        """One short title per focus area: cut long ones to 3 words and fill in missing ones
+        (and those of sessions saved before titles existed) from the start of the focus text."""
+        titles = [" ".join(t.split()[:3]) for t in self.focus_titles]
+        for text in self.focus_next[len(titles) :]:
+            titles.append(" ".join(text.split()[:3]))
+        self.focus_titles = titles[: len(self.focus_next)]
+        return self
 
 
 FactCategory = Literal[
@@ -162,6 +177,9 @@ class SpeakingRates(BaseModel):
 class DayStats(SpeakingRates):
     date: dt.date
     sessions: int = Field(description="Practice sessions started that day")
+    minutes: float = Field(
+        default=0.0, description="Minutes spent in those sessions (start to the last answer)"
+    )
 
 
 class StatsOut(BaseModel):
@@ -174,6 +192,9 @@ class StatsOut(BaseModel):
     practice_days_last_30: int
     total_sessions: int = Field(description="Sessions that count as practice")
     total_learner_words: int
+    minutes_last_7: float = Field(
+        default=0.0, description="Practice minutes in the last 7 days, an hour at most a session"
+    )
     last_7_days: list[DayStats] = Field(description="Oldest first, ending today")
     rates_last_7_days: SpeakingRates
     rates_previous_7_days: SpeakingRates = Field(description="The 7 days before those")
