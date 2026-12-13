@@ -118,6 +118,7 @@ private fun UrlField(
         isError = state.urlInvalid,
         supportingText = { if (state.urlInvalid) Text(stringResource(R.string.settings_url_invalid)) },
         singleLine = true,
+        enabled = !state.testing,
         shape = NoteShape,
         colors = fieldColors(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
@@ -150,6 +151,7 @@ private fun TokenField(
             }
         },
         singleLine = true,
+        enabled = !state.testing,
         shape = NoteShape,
         colors = fieldColors(),
         visualTransformation = if (state.tokenVisible) VisualTransformation.None else PasswordVisualTransformation(),

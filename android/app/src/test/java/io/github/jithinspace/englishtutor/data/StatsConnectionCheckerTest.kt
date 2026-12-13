@@ -17,12 +17,13 @@ import java.util.concurrent.TimeUnit
 class StatsConnectionCheckerTest {
     private val server = MockWebServer()
     private lateinit var checker: StatsConnectionChecker
+    private var online = true
 
     @Before
     fun setUp() {
         server.start()
         val client = OkHttpClient.Builder().readTimeout(1, TimeUnit.SECONDS).build()
-        checker = StatsConnectionChecker(RetrofitTutorApiFactory(client, Json { ignoreUnknownKeys = true }))
+        checker = StatsConnectionChecker(RetrofitTutorApiFactory(client, Json { ignoreUnknownKeys = true }), { online })
     }
 
     @After
@@ -80,9 +81,28 @@ class StatsConnectionCheckerTest {
     }
 
     @Test
-    fun `a server that is down means no network`() {
+    fun `a server that is down while the phone is online means wrong address`() {
+        server.shutdown()
+
+        assertEquals(ConnectionResult.WrongAddress, check())
+    }
+
+    @Test
+    fun `a failed connection while the phone is offline means no network`() {
+        online = false
         server.shutdown()
 
         assertEquals(ConnectionResult.NoNetwork, check())
+    }
+
+    @Test
+    fun `a TLS failure while online means wrong address`() {
+        // Plain HTTP answers an HTTPS client with garbage, which fails the TLS handshake.
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
+        val httpsUrl = server.url("/").newBuilder().scheme("https").build().toString()
+
+        val result = runBlocking { checker.check(ServerSettings(httpsUrl, "tok")) }
+
+        assertEquals(ConnectionResult.WrongAddress, result)
     }
 }

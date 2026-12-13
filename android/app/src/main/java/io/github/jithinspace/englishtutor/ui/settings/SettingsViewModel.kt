@@ -46,7 +46,9 @@ data class SettingsUiState(
     val status: ConnectionStatus = ConnectionStatus.Idle,
     /** True once the success message has been shown; the screen then leaves Settings. */
     val saved: Boolean = false,
-)
+) {
+    val testing: Boolean get() = status == ConnectionStatus.Testing
+}
 
 @HiltViewModel
 class SettingsViewModel

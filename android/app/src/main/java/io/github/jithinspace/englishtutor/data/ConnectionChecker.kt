@@ -7,14 +7,13 @@ import kotlinx.coroutines.withTimeout
 import retrofit2.HttpException
 import java.io.IOException
 import java.net.SocketTimeoutException
-import java.net.UnknownHostException
 import javax.inject.Inject
 
 /** What a connection test found, in terms the Settings screen can explain in plain words. */
 sealed interface ConnectionResult {
     data object Connected : ConnectionResult
 
-    /** The host does not exist or does not look like our server (DNS failure, 404). */
+    /** Nothing answers as our server there: unknown host, refused connection, TLS error, 404. */
     data object WrongAddress : ConnectionResult
 
     /** The server answered but refused the token (401 or 403). */
@@ -42,6 +41,7 @@ class StatsConnectionChecker
     @Inject
     constructor(
         private val apiFactory: TutorApiFactory,
+        private val network: NetworkState,
     ) : ConnectionChecker {
         override suspend fun check(settings: ServerSettings): ConnectionResult =
             try {
@@ -57,10 +57,10 @@ class StatsConnectionChecker
                 ConnectionResult.Timeout
             } catch (_: SocketTimeoutException) {
                 ConnectionResult.Timeout
-            } catch (_: UnknownHostException) {
-                ConnectionResult.WrongAddress
             } catch (_: IOException) {
-                ConnectionResult.NoNetwork
+                // DNS failure, refused connection, TLS error: all look like "no server there" unless the phone
+                // itself is offline. Only then is "check your internet" the right advice.
+                if (network.isOnline()) ConnectionResult.WrongAddress else ConnectionResult.NoNetwork
             } catch (_: kotlinx.serialization.SerializationException) {
                 // A 200 that is not our JSON: most likely some other web server lives at this address.
                 ConnectionResult.WrongAddress
