@@ -33,7 +33,7 @@ if TYPE_CHECKING:
 log = logging.getLogger("english_tutor")
 
 Stage = Literal["upload", "stt", "tutor", "tts"]
-STAGES = ("upload_ms", "stt_ms", "tutor_ms", "tts_ms", "first_audio_ms")
+STAGES = ("upload_ms", "stt_ms", "tutor_ms", "tts_ms", "first_audio_ms", "first_sound_ms")
 SLOWEST_SESSIONS = 20
 MAX_HEADER_LENGTH = 32
 
@@ -97,6 +97,7 @@ class TurnRecorder:
     tts_ms: int | None = None
     first_audio_ms: int | None = None
     total_ms: int | None = None
+    turn_id: int | None = None
     error_stage: Stage | None = None
     error_code: int | None = None
     error_name: str | None = None  # the stable code the app sees, e.g. tutor_timeout
@@ -131,6 +132,7 @@ class Sample:
     tutor_ms: int | None
     tts_ms: int | None
     first_audio_ms: int | None
+    first_sound_ms: int | None
     total_ms: int | None
     input_tokens: int | None
     cache_read_tokens: int | None

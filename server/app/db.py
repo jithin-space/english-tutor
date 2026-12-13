@@ -116,6 +116,8 @@ class TurnMetricRow(Base):
     tutor_ms: Mapped[int | None]
     tts_ms: Mapped[int | None]  # all sentences when streamed
     first_audio_ms: Mapped[int | None]  # streamed turns only, from the end of the upload
+    turn_id: Mapped[int | None] = mapped_column(index=True)  # the learner turn, once it exists
+    first_sound_ms: Mapped[int | None]  # app-reported: button release to first sound played
     total_ms: Mapped[int | None]  # server time, from the end of the upload
     model: Mapped[str | None] = mapped_column(String(64))
     input_tokens: Mapped[int | None]

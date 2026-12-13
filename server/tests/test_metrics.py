@@ -155,6 +155,7 @@ def sample(days_ago=0, total=1000, session="s", error=None, upload=100):
         tutor_ms=500,
         tts_ms=300,
         first_audio_ms=None,
+        first_sound_ms=None,
         total_ms=total,
         input_tokens=10,
         cache_read_tokens=0,
