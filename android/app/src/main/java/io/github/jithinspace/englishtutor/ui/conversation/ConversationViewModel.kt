@@ -164,9 +164,13 @@ class ConversationViewModel
                     delay(SLOW_HINT_MILLIS)
                     _state.update { it.copy(slowNetwork = true) }
                 }
-            val result = repository.sendTurn(id, recording.file, pendingKey)
-            slowHint.cancel()
-            _state.update { it.copy(slowNetwork = false) }
+            val result =
+                try {
+                    repository.sendTurn(id, recording.file, pendingKey)
+                } finally {
+                    slowHint.cancel()
+                    _state.update { it.copy(slowNetwork = false) }
+                }
             when (result) {
                 is Outcome.Success -> {
                     discardPending()

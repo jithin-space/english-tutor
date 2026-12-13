@@ -27,7 +27,10 @@ class AndroidRequestInfo
 
         override fun networkType(): String {
             val manager = context.getSystemService(ConnectivityManager::class.java) ?: return "other"
-            val capabilities = manager.getNetworkCapabilities(manager.activeNetwork) ?: return "none"
+            val active = manager.getNetworkCapabilities(manager.activeNetwork) ?: return "none"
+            // Behind a VPN (Tailscale, NetBird) the active network is the VPN: report the network under it.
+            val capabilities =
+                if (active.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) underlying(manager) ?: active else active
             return when {
                 capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
                 capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "cellular"
@@ -35,6 +38,14 @@ class AndroidRequestInfo
                 else -> "other"
             }
         }
+
+        private fun underlying(manager: ConnectivityManager): NetworkCapabilities? =
+            manager.allNetworks
+                .mapNotNull(manager::getNetworkCapabilities)
+                .firstOrNull {
+                    it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                        !it.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+                }
 
         private companion object {
             const val MAX_HEADER = 32
