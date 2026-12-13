@@ -2,18 +2,27 @@
 
 import re
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import create_engine, event, func, select
-from sqlalchemy.engine import Engine
+from sqlalchemy import create_engine, delete, event, func, select
+from sqlalchemy.engine import CursorResult, Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from .coaching import Clarity, TurnSignals
-from .db import CorrectionRow, ErrorLogRow, LearnerFactRow, SessionRow, TurnRow, utcnow
+from .db import (
+    CorrectionRow,
+    ErrorLogRow,
+    LearnerFactRow,
+    SessionRow,
+    TurnMetricRow,
+    TurnRow,
+    utcnow,
+)
+from .metrics import Sample, TurnRecorder
 from .schemas import Correction, FactUpdate, Message, SessionReview, SessionSummary
 from .stats import SessionActivity
 
@@ -347,3 +356,66 @@ class Store:
     def known_facts_text(self) -> str:
         """The current profile in key form, so Claude can update facts by key."""
         return "\n".join(f"{f.key} [{f.category}]: {f.fact}" for f in self.learner_facts())
+
+    def add_turn_metric(self, recorder: TurnRecorder) -> None:
+        usage = recorder.usage
+        with self._db() as db, db.begin():
+            db.add(
+                TurnMetricRow(
+                    session_id=recorder.session_id,
+                    input_kind=recorder.input_kind,
+                    streamed=recorder.streamed,
+                    upload_bytes=recorder.upload_bytes,
+                    upload_ms=recorder.upload_ms,
+                    stt_ms=recorder.stt_ms,
+                    tutor_ms=recorder.tutor_ms,
+                    tts_ms=recorder.tts_ms,
+                    first_audio_ms=recorder.first_audio_ms,
+                    total_ms=recorder.total_ms,
+                    model=usage[-1].model if usage else None,
+                    input_tokens=sum(u.input_tokens for u in usage) if usage else None,
+                    cache_read_tokens=sum(u.cache_read_tokens for u in usage) if usage else None,
+                    cache_write_tokens=sum(u.cache_write_tokens for u in usage) if usage else None,
+                    output_tokens=sum(u.output_tokens for u in usage) if usage else None,
+                    error_stage=recorder.error_stage,
+                    error_code=recorder.error_code,
+                    app_version=recorder.app_version,
+                    network=recorder.network,
+                )
+            )
+
+    def metric_samples(self, since: datetime, session_id: str | None = None) -> list[Sample]:
+        query = select(TurnMetricRow).where(TurnMetricRow.created_at >= since)
+        if session_id:
+            query = query.where(TurnMetricRow.session_id == session_id)
+        with self._db() as db:
+            rows = db.scalars(query.order_by(TurnMetricRow.id)).all()
+        return [
+            Sample(
+                created_at=r.created_at,
+                session_id=r.session_id,
+                upload_bytes=r.upload_bytes,
+                upload_ms=r.upload_ms,
+                stt_ms=r.stt_ms,
+                tutor_ms=r.tutor_ms,
+                tts_ms=r.tts_ms,
+                first_audio_ms=r.first_audio_ms,
+                total_ms=r.total_ms,
+                input_tokens=r.input_tokens,
+                cache_read_tokens=r.cache_read_tokens,
+                output_tokens=r.output_tokens,
+                error_stage=r.error_stage,
+                app_version=r.app_version,
+                network=r.network,
+            )
+            for r in rows
+        ]
+
+    def prune_metrics(self, older_than_days: int) -> int:
+        cutoff = utcnow() - timedelta(days=older_than_days)
+        with self._db() as db, db.begin():
+            result = cast(
+                CursorResult[Any],
+                db.execute(delete(TurnMetricRow).where(TurnMetricRow.created_at < cutoff)),
+            )
+            return result.rowcount

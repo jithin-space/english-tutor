@@ -89,3 +89,34 @@ class LearnerFactRow(Base):
     source_session_id: Mapped[str] = mapped_column(ForeignKey("sessions.id"))
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class TurnMetricRow(Base):
+    """How one learner turn went: timings, tokens and any error. Never learner text.
+
+    Rows are kept METRICS_RETENTION_DAYS days (see docs/deploy.md). `session_id` is a plain
+    column, not a foreign key: a metric must be saved even when the turn itself failed."""
+
+    __tablename__ = "turn_metrics"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow, index=True)
+    session_id: Mapped[str] = mapped_column(String(32), index=True)
+    input_kind: Mapped[str] = mapped_column(String(5))  # "audio" or "text"
+    streamed: Mapped[bool]
+    upload_bytes: Mapped[int | None]
+    upload_ms: Mapped[int | None]  # first byte of the request until the whole upload arrived
+    stt_ms: Mapped[int | None]
+    tutor_ms: Mapped[int | None]
+    tts_ms: Mapped[int | None]  # all sentences when streamed
+    first_audio_ms: Mapped[int | None]  # streamed turns only, from the end of the upload
+    total_ms: Mapped[int | None]  # server time, from the end of the upload
+    model: Mapped[str | None] = mapped_column(String(64))
+    input_tokens: Mapped[int | None]
+    cache_read_tokens: Mapped[int | None]
+    cache_write_tokens: Mapped[int | None]
+    output_tokens: Mapped[int | None]
+    error_stage: Mapped[str | None] = mapped_column(String(10))  # upload, stt, tutor or tts
+    error_code: Mapped[int | None]  # the HTTP status, or NULL when only audio failed
+    app_version: Mapped[str | None] = mapped_column(String(32))
+    network: Mapped[str | None] = mapped_column(String(16))

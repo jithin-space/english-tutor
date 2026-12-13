@@ -6,16 +6,17 @@ import logging
 import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Request, UploadFile, status
 from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from starlette.types import ASGIApp, Receive, Scope, Send
 
-from . import streaming, turns
+from . import metrics, streaming, turns
 from .config import Settings, get_settings
-from .schemas import SessionEndOut, SessionIn, SessionOut, StatsOut, TurnOut
+from .schemas import PerformanceOut, SessionEndOut, SessionIn, SessionOut, StatsOut, TurnOut
 from .stats import compute_stats
 from .store import Store
 from .stt import FasterWhisperTranscriber, Transcriber
@@ -26,6 +27,19 @@ log = logging.getLogger("english_tutor")
 
 MAX_AUDIO_BYTES = 20 * 1024 * 1024  # about 10 minutes of 16 kHz mono WAV
 GREETING = "Hi, I'm {name}! It's good to hear from you. What's been happening in your day so far?"
+
+
+class ReceivedAtMiddleware:
+    """Notes when a request reached the app, so a turn can tell how long its upload took:
+    the route only runs once the whole body has arrived."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http":
+            scope.setdefault("state", {})["received_at"] = time.monotonic()
+        await self.app(scope, receive, send)
 
 
 def create_app(
@@ -44,6 +58,10 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.settings = settings
         app.state.store = Store.for_data_dir(settings.data_dir)
+        try:
+            app.state.store.prune_metrics(settings.metrics_retention_days)
+        except Exception:  # old metrics are harmless; never block the server from starting
+            log.exception("Could not prune old turn metrics")
         app.state.transcriber = transcriber or FasterWhisperTranscriber(
             settings.whisper_model, settings.whisper_device, settings.whisper_compute_type
         )
@@ -69,6 +87,7 @@ def create_app(
         redoc_url=None,
         openapi_url="/openapi.json" if docs else None,
     )
+    app.add_middleware(ReceivedAtMiddleware)
     bearer = HTTPBearer(auto_error=False)
 
     def require_token(
@@ -121,6 +140,16 @@ def create_app(
         """Daily practice streak and speaking stats, from sessions already stored."""
         return practice_stats(request.app.state.store)
 
+    @app.get(
+        "/metrics/performance", dependencies=[Depends(require_token)], response_model=PerformanceOut
+    )
+    async def performance(request: Request, session_id: str | None = None) -> PerformanceOut:
+        """Turns per day, median and p95 time per stage, errors and tokens for the last 7 and
+        30 days, plus the slowest sessions. `?session_id=` looks at one session."""
+        moment = now()
+        samples = request.app.state.store.metric_samples(moment - timedelta(days=30), session_id)
+        return metrics.summarize(samples, moment, settings.timezone)
+
     @app.get("/health")
     async def health() -> dict[str, str]:
         return {"status": "ok"}
@@ -142,20 +171,56 @@ def create_app(
             audio_base64=audio_b64,
         )
 
+    def start_recorder(
+        request: Request, session_id: str, *, streamed: bool
+    ) -> metrics.TurnRecorder:
+        return metrics.TurnRecorder(
+            session_id=session_id,
+            streamed=streamed,
+            app_version=metrics.clean_header(request.headers.get("x-app-version")),
+            network=metrics.clean_header(request.headers.get("x-network-type")),
+        )
+
     async def prepare_turn(
-        request: Request, session_id: str, audio: UploadFile | None, text: str | None
+        request: Request,
+        session_id: str,
+        audio: UploadFile | None,
+        text: str | None,
+        recorder: metrics.TurnRecorder,
     ) -> tuple[turns.TurnResult, float, float, float]:
         """Everything that can fail with an HTTP status: the upload, speech-to-text, the
         tutor, and saving the turn. Returns the result, the start time and the STT and tutor
-        times in ms."""
+        times in ms. A failure is recorded before the error goes on to the app."""
+        started = time.monotonic()
+        received_at = getattr(request.state, "received_at", None)
+        if received_at is not None:
+            recorder.upload_ms = metrics.ms_since(received_at, started)
+        try:
+            return await run_turn(request, session_id, audio, text, recorder, started)
+        except HTTPException as exc:
+            recorder.fail(exc.status_code)
+            recorder.total_ms = metrics.ms_since(started)
+            recorder.save(request.app.state.store)
+            raise
+
+    async def run_turn(
+        request: Request,
+        session_id: str,
+        audio: UploadFile | None,
+        text: str | None,
+        recorder: metrics.TurnRecorder,
+        started: float,
+    ) -> tuple[turns.TurnResult, float, float, float]:
         state = request.app.state
         audio_path: Path | None = None
-        started = time.monotonic()
 
         if audio is not None:
+            recorder.input_kind = "audio"
             data = await audio.read(MAX_AUDIO_BYTES + 1)
+            recorder.upload_bytes = len(data)
             if len(data) > MAX_AUDIO_BYTES:
                 raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Recording is too long")
+            recorder.stage = "stt"
             try:
                 audio_path = turns.save_audio(state.settings.data_dir, session_id, data)
                 transcript = await turns.transcribe(state.transcriber, audio_path)
@@ -170,16 +235,20 @@ def create_app(
         else:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Send audio or text")
         heard = time.monotonic()
+        recorder.stt_ms = metrics.ms_since(started, heard)
+        recorder.stage = "tutor"
 
         try:
-            result = await turns.take_turn(
-                store=state.store,
-                tutor=state.tutor,
-                session_id=session_id,
-                transcript=transcript,
-                audio_path=audio_path,
-                tutor_name=settings.tutor_name,
-            )
+            with metrics.usage_scope() as used:
+                result = await turns.take_turn(
+                    store=state.store,
+                    tutor=state.tutor,
+                    session_id=session_id,
+                    transcript=transcript,
+                    audio_path=audio_path,
+                    tutor_name=settings.tutor_name,
+                )
+            recorder.usage = used
         except TutorRefused as exc:
             log.warning("%s", exc)
             raise HTTPException(status.HTTP_502_BAD_GATEWAY, "The tutor could not answer") from exc
@@ -189,6 +258,8 @@ def create_app(
                 status.HTTP_503_SERVICE_UNAVAILABLE, "The tutor is unavailable. Try again."
             ) from exc
         answered = time.monotonic()
+        recorder.tutor_ms = metrics.ms_since(heard, answered)
+        recorder.stage = "tts"
         return result, started, (heard - started) * 1000, (answered - heard) * 1000
 
     @app.post(
@@ -203,9 +274,17 @@ def create_app(
         text: str | None = Form(default=None),
     ) -> TurnOut:
         """Send one spoken turn as a WAV file (field "audio"), or typed text (field "text")."""
-        result, started, stt_ms, tutor_ms = await prepare_turn(request, session_id, audio, text)
+        recorder = start_recorder(request, session_id, streamed=False)
+        result, started, stt_ms, tutor_ms = await prepare_turn(
+            request, session_id, audio, text, recorder
+        )
         audio_format, audio_b64 = await speak(request, result.reply)
         spoken = time.monotonic()
+        recorder.tts_ms = round((spoken - started) * 1000 - stt_ms - tutor_ms)
+        recorder.total_ms = metrics.ms_since(started, spoken)
+        if audio_format is None:
+            recorder.fail(None, "tts")
+        recorder.save(request.app.state.store)
         # Where one turn's time goes, to find the slow stage. No learner text.
         log.info(
             "turn_timing session=%s stt_ms=%d tutor_ms=%d tts_ms=%d total_ms=%d",
@@ -238,7 +317,10 @@ def create_app(
     ) -> StreamingResponse:
         """Like /turns, but the reply is spoken sentence by sentence as NDJSON lines:
         `turn`, then one `audio` line per sentence, then `done` (or `audio_error`)."""
-        result, started, stt_ms, tutor_ms = await prepare_turn(request, session_id, audio, text)
+        recorder = start_recorder(request, session_id, streamed=True)
+        result, started, stt_ms, tutor_ms = await prepare_turn(
+            request, session_id, audio, text, recorder
+        )
         return StreamingResponse(
             streaming.stream_turn(
                 result,
@@ -247,6 +329,8 @@ def create_app(
                 started=started,
                 stt_ms=stt_ms,
                 tutor_ms=tutor_ms,
+                recorder=recorder,
+                store=request.app.state.store,
             ),
             media_type="application/x-ndjson",
             # Ask proxies to pass each line on as it is written.

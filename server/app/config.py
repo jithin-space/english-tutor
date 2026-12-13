@@ -45,6 +45,9 @@ class Settings(BaseSettings):
     # many learner turns. Days are calendar days in the learner's time zone.
     practice_min_turns: int = Field(default=3, ge=1)
     learner_timezone: str = "Asia/Kolkata"
+    # Per-turn performance rows (timings, tokens, errors; no learner text) older than this
+    # many days are deleted when the server starts. 30 is the longest view.
+    metrics_retention_days: int = Field(default=180, ge=30)
     # The tutor's name when the app does not send one. The learner can change it in the app.
     tutor_name: str = "Lily"
 

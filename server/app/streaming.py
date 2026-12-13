@@ -12,6 +12,8 @@ import time
 from collections.abc import AsyncIterator
 from typing import Any
 
+from .metrics import TurnRecorder, ms_since
+from .store import Store
 from .tts import Speaker
 from .turns import TurnResult
 
@@ -55,6 +57,8 @@ async def stream_turn(
     started: float,
     stt_ms: float,
     tutor_ms: float,
+    recorder: TurnRecorder | None = None,
+    store: Store | None = None,
 ) -> AsyncIterator[bytes]:
     """The text and corrections first, then one audio line per sentence, then `done`.
 
@@ -87,9 +91,18 @@ async def stream_turn(
             )
     except Exception:  # a cancelled stream raises CancelledError, which passes through
         log.exception("Text-to-speech failed while streaming")
+        if recorder:
+            recorder.fail(None, "tts")
         yield ndjson({"type": "audio_error"})
         return
     finally:
+        if recorder and store:
+            # Also runs when the app disconnects: a cut-off turn still tells us how far it got.
+            now = time.monotonic()
+            recorder.first_audio_ms = None if first_audio_ms is None else round(first_audio_ms)
+            recorder.tts_ms = round((now - started) * 1000 - stt_ms - tutor_ms)
+            recorder.total_ms = ms_since(started, now)
+            recorder.save(store)
         # Where the turn's time went. No learner text. first_audio_ms is a server measure:
         # the phone adds network and decoding time.
         log.info(
