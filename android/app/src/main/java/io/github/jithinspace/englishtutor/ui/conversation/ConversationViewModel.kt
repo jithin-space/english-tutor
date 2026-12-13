@@ -42,6 +42,7 @@ class ConversationViewModel
         private var pendingRecording: Recording? = null
         private var pendingKey = newKey()
         private var playJob: Job? = null
+        private var turnJob: Job? = null
         private var nextMessageId = 0L
 
         init {
@@ -85,17 +86,18 @@ class ConversationViewModel
             if (!_state.value.isRecording) return
             // Busy until the file is finished, so a quick second press cannot start a new recording.
             _state.update { it.copy(isRecording = false, isSending = true) }
-            viewModelScope.launch {
-                val recording = recorder.stop()
-                if (recording == null) {
-                    _state.update { it.copy(isSending = false) }
-                } else if (recording.durationMillis < MIN_TURN_MILLIS) {
-                    recording.file.delete()
-                    _state.update { it.copy(isSending = false, notice = Notice.TooShort) }
-                } else {
-                    sendTurn(recording)
+            turnJob =
+                viewModelScope.launch {
+                    val recording = recorder.stop()
+                    if (recording == null) {
+                        _state.update { it.copy(isSending = false) }
+                    } else if (recording.durationMillis < MIN_TURN_MILLIS) {
+                        recording.file.delete()
+                        _state.update { it.copy(isSending = false, notice = Notice.TooShort) }
+                    } else {
+                        sendTurn(recording)
+                    }
                 }
-            }
         }
 
         fun onMicPermissionResult(granted: Boolean) {
@@ -117,12 +119,21 @@ class ConversationViewModel
             }
         }
 
+        /** Gives up on a reply that is taking too long and ends the session (the "Cancel and end" path). */
+        fun cancelTurnAndEnd() {
+            turnJob?.cancel()
+            turnJob = null
+            discardPending()
+            _state.update { it.copy(isSending = false, slowNetwork = false) }
+            endSession()
+        }
+
         fun retry() {
             when (_state.value.retryAction) {
                 RetryAction.StartSession -> startSession()
                 RetryAction.SendTurn ->
                     pendingRecording?.let { recording ->
-                        viewModelScope.launch { sendTurn(recording) }
+                        turnJob = viewModelScope.launch { sendTurn(recording) }
                     }
                 RetryAction.EndSession -> endSession()
                 null -> Unit

@@ -12,6 +12,7 @@ import io.github.jithinspace.englishtutor.testing.FakeRecorder
 import io.github.jithinspace.englishtutor.testing.FakeSettingsRepository
 import io.github.jithinspace.englishtutor.testing.FakeTutorRepository
 import io.github.jithinspace.englishtutor.testing.MainDispatcherRule
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -112,6 +113,26 @@ class ConversationViewModelTest {
         assertEquals("Which office?", (state.messages[2] as ChatMessage.Tutor).text)
         assertEquals(listOf(greetingAudio, replyAudio), player.played)
         assertFalse("the sent recording is deleted", repository.sentFiles.single().exists())
+    }
+
+    @Test
+    fun `cancel and end gives up on a pending reply and ends the session`() {
+        startActiveSession()
+        repository.turnGate = CompletableDeferred()
+        repository.turnResults += Outcome.Success(turn)
+        speak()
+        assertTrue(viewModel.state.value.isSending)
+        viewModel.endSession()
+        assertEquals("a plain end is ignored while a reply is pending", Phase.Active, viewModel.state.value.phase)
+
+        repository.endResults += Outcome.Success(summary)
+        viewModel.cancelTurnAndEnd()
+        repository.turnGate?.complete(Unit)
+
+        val state = viewModel.state.value
+        assertEquals(Phase.Ended, state.phase)
+        assertFalse(state.isSending)
+        assertEquals("the late reply is not added", 1, state.messages.size)
     }
 
     @Test

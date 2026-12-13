@@ -22,6 +22,7 @@ import io.github.jithinspace.englishtutor.data.focus.focusAreasOf
 import io.github.jithinspace.englishtutor.data.settings.ServerSettings
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
 import io.github.jithinspace.englishtutor.data.settings.TokenCipher
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import java.io.File
@@ -32,6 +33,9 @@ class FakeTutorRepository : TutorRepository {
     val endResults = ArrayDeque<Outcome<SessionSummary>>()
     val sentFiles = mutableListOf<File>()
     val sentKeys = mutableListOf<String>()
+
+    /** When set, [sendTurn] waits for it, so a test can end the session while a reply is pending. */
+    var turnGate: CompletableDeferred<Unit>? = null
     var statsResult: Outcome<PracticeStats> = Outcome.Failure(TutorError.Network)
 
     override suspend fun startSession(): Outcome<SessionStart> = startResults.removeFirst()
@@ -43,6 +47,7 @@ class FakeTutorRepository : TutorRepository {
     ): Outcome<TurnResult> {
         sentFiles += recording
         sentKeys += idempotencyKey
+        turnGate?.await()
         return turnResults.removeFirst()
     }
 
