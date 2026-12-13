@@ -68,6 +68,7 @@ fun ConversationScreen(
     Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
         val inSession = state.phase == Phase.Active || state.phase == Phase.Starting || state.phase == Phase.Ending
         PracticeTopBar(
+            state = state,
             showEarlierInMenu = inSession && state.messages.size > 2,
             earlier = state.earlier,
             onOpenSettings = onOpenSettings,

@@ -49,11 +49,12 @@ internal fun EndSessionButton(
     onCancelAndEnd: () -> Unit,
 ) {
     var sheetOpen by remember { mutableStateOf(false) }
-    var stuck by remember { mutableStateOf(false) }
-    LaunchedEffect(state.isSending) {
-        stuck = false
-        if (state.isSending) {
-            delay(STUCK_AFTER_MILLIS)
+    // Derived from when the wait began (kept in the view model), so turning the phone does not restart the 20 s.
+    val since = state.sendingSinceMillis
+    var stuck by remember(since) { mutableStateOf(since != null && monotonicMillis() - since >= STUCK_AFTER_MILLIS) }
+    LaunchedEffect(since) {
+        if (since != null && !stuck) {
+            delay(maxOf(0L, STUCK_AFTER_MILLIS - (monotonicMillis() - since)))
             stuck = true
         }
     }

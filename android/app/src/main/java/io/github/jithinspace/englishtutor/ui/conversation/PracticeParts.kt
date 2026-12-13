@@ -80,6 +80,7 @@ private const val ORB_ZONE_MIN_DP = 262
 
 @Composable
 internal fun PracticeTopBar(
+    state: ConversationUiState,
     showEarlierInMenu: Boolean,
     earlier: List<ChatMessage>,
     onOpenSettings: () -> Unit,
@@ -98,6 +99,7 @@ internal fun PracticeTopBar(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).semantics { heading() },
         )
+        SessionTimer(state)
         Box {
             TextButton(onClick = { menuOpen = true }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Icon(
