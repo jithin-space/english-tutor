@@ -31,6 +31,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -104,26 +107,20 @@ fun HomeScreen(
     }
 }
 
-private fun greetingRes(now: LocalTime): Int =
-    when (now.hour) {
-        in MORNING -> R.string.home_greeting_morning
-        in AFTERNOON -> R.string.home_greeting_afternoon
-        else -> R.string.home_greeting_evening
-    }
-
-private val MORNING = 4..11
-private val AFTERNOON = 12..16
-
 @Composable
 private fun Greeting(modifier: Modifier = Modifier) {
     val tutor = stringResource(R.string.default_tutor_name)
+    // Read the clock again on every resume: the app can stay in memory overnight, and nothing else
+    // would make this text recompose, so it would keep last evening's greeting.
+    var hour by remember { mutableIntStateOf(LocalTime.now().hour) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { hour = LocalTime.now().hour }
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(Spacing.m),
     ) {
         Text(
-            text = stringResource(greetingRes(LocalTime.now())),
+            text = stringResource(greetingRes(hour)),
             style = DisplayStyle,
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.weight(1f),
