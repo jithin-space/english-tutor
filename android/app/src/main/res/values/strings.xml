@@ -36,7 +36,7 @@
 
     <string name="not_configured">Add your tutor server in settings to start practising.</string>
     <string name="start_hint">Ready for some speaking practice?</string>
-    <string name="start_session">Start session</string>
+    <string name="start_session">Start a session</string>
     <string name="end_session">End session</string>
     <string name="end_session_title">End this session?</string>
     <string name="end_session_message">You\'ll see your summary next.</string>
@@ -93,15 +93,24 @@
     <string name="home_greeting_afternoon">Good afternoon.</string>
     <string name="home_greeting_evening">Good evening.</string>
     <string name="home_streak_unknown">Your streak will show here.</string>
-    <string name="home_streak_none">Start your streak today.</string>
+    <string name="home_streak_start">Start a new streak</string>
+    <string name="home_streak_start_hint">One short session today starts it.</string>
     <plurals name="home_streak_days">
-        <item quantity="one">%d day in a row</item>
-        <item quantity="other">%d days in a row</item>
+        <item quantity="one">%d-day streak</item>
+        <item quantity="other">%d-day streak</item>
     </plurals>
-    <string name="home_day_practised">%1$s: practised</string>
-    <string name="home_day_not_practised">%1$s: no practice</string>
-    <string name="home_next_step">Your next step</string>
-    <string name="home_next_step_text">Ten minutes of speaking with %1$s.</string>
+    <plurals name="home_week_minutes">
+        <item quantity="one">This week %d min</item>
+        <item quantity="other">This week %d min</item>
+    </plurals>
+    <plurals name="home_week_minutes_spoken">
+        <item quantity="one">%d minute practised this week</item>
+        <item quantity="other">%d minutes practised this week</item>
+    </plurals>
+    <string name="home_streak_spoken">%1$s. %2$s. Double-tap for how it works.</string>
+    <string name="home_streak_spoken_hint">%1$s. %2$s. %3$s</string>
+    <string name="home_streak_how">Show how the streak works</string>
+    <string name="home_streak_hint">A practice day is any day you finish a session with at least 3 of your own answers.</string>
     <string name="home_focus_areas">Your focus areas</string>
     <string name="home_focus_empty">Finish a session and your focus areas will show here.</string>
     <string name="home_focus_example">You said: %1$s</string>

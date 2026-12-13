@@ -219,6 +219,7 @@ private fun StatsDto.toModel() =
         currentStreakDays = currentStreakDays,
         practisedToday = practisedToday,
         practiceDaysLast7 = practiceDaysLast7,
+        minutesLast7 = minutesLast7,
         longestStreakDays = longestStreakDays,
         practiceDaysLast30 = practiceDaysLast30,
         totalSessions = totalSessions,
@@ -227,7 +228,7 @@ private fun StatsDto.toModel() =
         last7Days =
             last7Days.mapNotNull { day ->
                 try {
-                    PracticeDay(LocalDate.parse(day.date), day.sessions)
+                    PracticeDay(LocalDate.parse(day.date), day.sessions, day.minutes)
                 } catch (_: DateTimeParseException) {
                     null
                 }

@@ -29,6 +29,8 @@ data class TurnResult(
 data class PracticeDay(
     val date: java.time.LocalDate,
     val sessions: Int,
+    /** Practice minutes that day (whole sessions, at most 60 each); 0 for an old server. */
+    val minutes: Double = 0.0,
 )
 
 data class PracticeStats(
@@ -42,6 +44,8 @@ data class PracticeStats(
     val totalSessions: Int = 0,
     val thisWeek: SpeakingRates = SpeakingRates(),
     val lastWeek: SpeakingRates = SpeakingRates(),
+    /** Practice minutes in the last 7 days; 0 for an old server. */
+    val minutesLast7: Double = 0.0,
 )
 
 /** Fillers and restarts per 100 spoken words; null when nothing was said in that week. */

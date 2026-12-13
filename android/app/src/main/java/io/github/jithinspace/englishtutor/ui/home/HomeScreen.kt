@@ -6,12 +6,8 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -38,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -54,7 +48,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.FocusArea
-import io.github.jithinspace.englishtutor.data.PracticeStats
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
 import io.github.jithinspace.englishtutor.ui.theme.DisplayStyle
@@ -67,8 +60,6 @@ import io.github.jithinspace.englishtutor.ui.theme.TutorTheme
 import io.github.jithinspace.englishtutor.ui.theme.rememberReduceMotion
 import kotlinx.coroutines.delay
 import java.time.LocalTime
-import java.time.format.TextStyle
-import java.util.Locale
 
 @Composable
 fun HomeScreen(
@@ -95,7 +86,7 @@ fun HomeScreen(
             ConnectedNotice(host, onDismiss = viewModel::dismissNotice)
         }
         Spacer(Modifier.height(Spacing.l))
-        WeekStrip(state.stats, Modifier.entrance(1))
+        StreakBlock(state.stats, Modifier.entrance(1))
         Spacer(Modifier.height(Spacing.xl))
         NextStep(
             configured = state.isConfigured,
@@ -133,72 +124,6 @@ private fun Greeting(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun WeekStrip(
-    stats: PracticeStats?,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
-        val streak = stats?.currentStreakDays ?: 0
-        val summary =
-            if (stats == null) {
-                stringResource(R.string.home_streak_unknown)
-            } else if (streak == 0) {
-                stringResource(R.string.home_streak_none)
-            } else {
-                pluralStringResource(R.plurals.home_streak_days, streak, streak)
-            }
-        Text(
-            text = summary,
-            style = RowTitleStyle,
-            color = if (streak > 0) TutorTheme.colors.success else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (stats != null) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                stats.last7Days.forEachIndexed { index, day ->
-                    DayDot(
-                        letter = day.date.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
-                        practised = day.sessions > 0,
-                        today = index == stats.last7Days.lastIndex,
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** Filled green when practised, an outline for today, otherwise a plain track. State is also in the text. */
-@Composable
-private fun DayDot(
-    letter: String,
-    practised: Boolean,
-    today: Boolean,
-) {
-    val colors = TutorTheme.colors
-    val description =
-        stringResource(if (practised) R.string.home_day_practised else R.string.home_day_not_practised, letter)
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(Spacing.s),
-        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = description },
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .size(32.dp)
-                    .background(if (practised) colors.success else colors.track, CircleShape)
-                    .then(
-                        if (today) {
-                            Modifier.border(BorderStroke(2.dp, MaterialTheme.colorScheme.onSurface), CircleShape)
-                        } else {
-                            Modifier
-                        },
-                    ),
-        )
-        Text(letter, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
 private fun NextStep(
     configured: Boolean,
     onStart: () -> Unit,
@@ -206,16 +131,13 @@ private fun NextStep(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
-        Eyebrow(stringResource(R.string.home_next_step))
-        Text(
-            text =
-                stringResource(
-                    if (configured) R.string.home_next_step_text else R.string.not_configured,
-                    stringResource(R.string.default_tutor_name),
-                ),
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
+        if (!configured) {
+            Text(
+                text = stringResource(R.string.not_configured),
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+        }
         PrimaryButton(
             text = stringResource(if (configured) R.string.start_session else R.string.open_settings),
             onClick = if (configured) onStart else onOpenSettings,

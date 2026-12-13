@@ -49,6 +49,7 @@ data class SessionEndDto(
 data class DayStatsDto(
     val date: String,
     val sessions: Int = 0,
+    val minutes: Double = 0.0,
 )
 
 @Serializable
@@ -63,6 +64,7 @@ data class StatsDto(
     @SerialName("current_streak_days") val currentStreakDays: Int,
     @SerialName("practised_today") val practisedToday: Boolean,
     @SerialName("practice_days_last_7") val practiceDaysLast7: Int,
+    @SerialName("minutes_last_7") val minutesLast7: Double = 0.0,
     @SerialName("last_7_days") val last7Days: List<DayStatsDto> = emptyList(),
     @SerialName("longest_streak_days") val longestStreakDays: Int = 0,
     @SerialName("practice_days_last_30") val practiceDaysLast30: Int = 0,
