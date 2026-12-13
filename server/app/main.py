@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Request, UploadFile, status
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -27,6 +27,30 @@ log = logging.getLogger("english_tutor")
 
 MAX_AUDIO_BYTES = 20 * 1024 * 1024  # about 10 minutes of 16 kHz mono WAV
 GREETING = "Hi, I'm {name}! It's good to hear from you. What's been happening in your day so far?"
+
+
+# What the learner reads for each reason the tutor (Claude) was unavailable. No log hints.
+UNAVAILABLE_DETAIL = {
+    "tutor_timeout": "The tutor took too long to answer. Please try again.",
+    "tutor_unreachable": "The server could not reach the tutor service. Please try again.",
+    "tutor_unavailable": "The tutor is unavailable. Try again.",
+}
+
+
+class TurnError(HTTPException):
+    """An HTTP error with a stable `code` the app can turn into a clear message, so it can
+    say which part failed (the recording, speech recognition or the tutor)."""
+
+    def __init__(self, status_code: int, code: str, detail: str) -> None:
+        super().__init__(status_code, detail)
+        self.code = code
+
+
+async def turn_error_handler(_request: Request, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, TurnError)
+    return JSONResponse(
+        {"detail": exc.detail, "code": exc.code}, status_code=exc.status_code, headers=exc.headers
+    )
 
 
 class ReceivedAtMiddleware:
@@ -87,6 +111,7 @@ def create_app(
         redoc_url=None,
         openapi_url="/openapi.json" if docs else None,
     )
+    app.add_exception_handler(TurnError, turn_error_handler)
     app.add_middleware(ReceivedAtMiddleware)
     bearer = HTTPBearer(auto_error=False)
 
@@ -237,23 +262,33 @@ def create_app(
             data = await audio.read(MAX_AUDIO_BYTES + 1)
             recorder.upload_bytes = len(data)
             if len(data) > MAX_AUDIO_BYTES:
-                raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Recording is too long")
+                raise TurnError(
+                    status.HTTP_413_CONTENT_TOO_LARGE, "audio_too_long", "Recording is too long"
+                )
             recorder.stage = "stt"
             try:
                 audio_path = turns.save_audio(state.settings.data_dir, session_id, data)
                 transcript = await turns.transcribe(state.transcriber, audio_path)
             except turns.InvalidAudio as exc:
-                raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, str(exc)) from exc
+                raise TurnError(
+                    status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "audio_unsupported", str(exc)
+                ) from exc
             except turns.UnreadableRecording as exc:
-                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+                raise TurnError(
+                    status.HTTP_422_UNPROCESSABLE_CONTENT, "audio_unreadable", str(exc)
+                ) from exc
             except turns.NoSpeech as exc:
-                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+                raise TurnError(
+                    status.HTTP_422_UNPROCESSABLE_CONTENT, "no_speech", str(exc)
+                ) from exc
             except turns.TranscriptionFailed as exc:
-                raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
+                raise TurnError(
+                    status.HTTP_503_SERVICE_UNAVAILABLE, "stt_failed", str(exc)
+                ) from exc
         elif text and text.strip():
             transcript = text.strip()
         else:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Send audio or text")
+            raise TurnError(status.HTTP_422_UNPROCESSABLE_CONTENT, "no_input", "Send audio or text")
         heard = time.monotonic()
         recorder.stt_ms = metrics.ms_since(started, heard)
         recorder.stage = "tutor"
@@ -272,11 +307,15 @@ def create_app(
             recorder.usage = used
         except TutorRefused as exc:
             log.warning("%s", exc)
-            raise HTTPException(status.HTTP_502_BAD_GATEWAY, "The tutor could not answer") from exc
+            raise TurnError(
+                status.HTTP_502_BAD_GATEWAY, "tutor_refused", "The tutor could not answer"
+            ) from exc
         except TutorUnavailable as exc:
             log.warning("%s", exc)
-            raise HTTPException(
-                status.HTTP_503_SERVICE_UNAVAILABLE, "The tutor is unavailable. Try again."
+            raise TurnError(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                exc.code,
+                UNAVAILABLE_DETAIL.get(exc.code, UNAVAILABLE_DETAIL["tutor_unavailable"]),
             ) from exc
         answered = time.monotonic()
         recorder.tutor_ms = metrics.ms_since(heard, answered)
@@ -372,11 +411,15 @@ def create_app(
                 store.history(session_id), store.known_facts_text(), session_id=session_id
             )
         except TutorRefused as exc:
-            raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Could not summarise") from exc
+            raise TurnError(
+                status.HTTP_502_BAD_GATEWAY, "tutor_refused", "Could not summarise"
+            ) from exc
         except TutorUnavailable as exc:
             log.warning("%s", exc)
-            raise HTTPException(
-                status.HTTP_503_SERVICE_UNAVAILABLE, "The tutor is unavailable. Try again."
+            raise TurnError(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                exc.code,
+                UNAVAILABLE_DETAIL.get(exc.code, UNAVAILABLE_DETAIL["tutor_unavailable"]),
             ) from exc
         store.end_session(session_id, review)
         learner_words, tutor_words = store.word_counts(session_id)

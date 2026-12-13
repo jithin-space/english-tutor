@@ -253,3 +253,39 @@ def test_name_goes_into_the_system_prompt_as_a_label_for_turns_and_greeting():
     tutor, messages = make_tutor("claude-opus-5-5", ok_response(Greeting(text="Hello!")))
     asyncio.run(tutor.greet("Works as a developer.", session_id="s1", tutor_name="Maya"))
     assert 'Your name is "Maya".' in messages.kwargs["system"]
+
+
+@pytest.mark.parametrize(
+    ("error", "code"),
+    [
+        (anthropic.APITimeoutError(request=httpx.Request("POST", "https://x")), "tutor_timeout"),
+        (
+            anthropic.APIConnectionError(request=httpx.Request("POST", "https://x")),
+            "tutor_unreachable",
+        ),
+        (
+            anthropic.InternalServerError(
+                "boom",
+                response=httpx.Response(500, request=httpx.Request("POST", "https://x")),
+                body=None,
+            ),
+            "tutor_unavailable",
+        ),
+    ],
+)
+def test_tutor_unavailable_says_why(error, code):
+    class FailingMessages(FakeMessages):
+        async def parse(self, **kwargs):
+            raise error
+
+    tutor = ClaudeTutor(
+        "claude-opus-5-5",
+        client=SimpleNamespace(beta=SimpleNamespace(messages=FailingMessages(None))),
+    )
+    with pytest.raises(TutorUnavailable) as caught:
+        asyncio.run(
+            tutor.respond(
+                [Message(role="learner", text="hi")], "", "", session_id="s1", tutor_name="Lily"
+            )
+        )
+    assert caught.value.code == code
