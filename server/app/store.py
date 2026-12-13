@@ -14,9 +14,10 @@ from sqlalchemy.engine import CursorResult, Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from .coaching import Clarity, TurnSignals
+from .cost import CallRecord
 from .db import (
-    CorrectionRow,
     ClaudeCallRow,
+    CorrectionRow,
     ErrorLogRow,
     LearnerFactRow,
     SessionRow,
@@ -24,7 +25,6 @@ from .db import (
     TurnRow,
     utcnow,
 )
-from .cost import CallRecord
 from .metrics import Sample, TokenUsage, TurnRecorder
 from .schemas import Correction, FactUpdate, Message, SessionReview, SessionSummary
 from .stats import SessionActivity

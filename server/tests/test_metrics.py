@@ -138,7 +138,7 @@ def test_old_metrics_are_pruned_when_the_server_starts(tmp_path):
             )
         )
         db.add(TurnMetricRow(session_id="new", input_kind="text", streamed=False))
-    assert store.prune_metrics(30) == 1
+    assert store.prune_metrics(30) == 1  # the old turn row (no Claude call rows here)
     assert [s.session_id for s in store.metric_samples(datetime(2000, 1, 1))] == ["new"]
 
 

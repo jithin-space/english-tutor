@@ -112,6 +112,18 @@ mono test recording: WAV 192 KB, Opus at 24 kbit/s 18 KB (10.5 times smaller), A
 32 kbit/s 25 KB (7.6 times smaller). At 100 kbit/s up, that is about 15 s for WAV and 1.5 s
 for Opus. Speech-to-text decodes all three the same way (PyAV). Other formats get 415. The app should send Ogg-contained Opus (`audio/ogg`) or MP4-contained AAC (`audio/mp4`); WebM is not supported. A damaged or cut-off recording gets 422 ("record it again"), not 503, and the file is deleted.
 
+### Cost report
+
+Every Claude call (each turn, the greeting, the summary) saves its token counts in
+`claude_calls` (no learner text). `GET /metrics/cost` (bearer token) shows the last 30
+days: tokens and estimated USD per call type, the average per session, and the 20 latest
+sessions; `?session_id=` looks at one. At `/end` the server also logs one line:
+`session_cost session=... calls=3 input=... cache_read=... output=... usd=0.0114`.
+Dollars need the four `CLAUDE_PRICE_*` settings (USD per million tokens, for `CLAUDE_MODEL`,
+see `.env.example`); without them the report shows tokens only. A retried turn that is
+replayed from the saved copy makes no Claude call, so it costs nothing and is not counted.
+Rows older than `METRICS_RETENTION_DAYS` are deleted at start-up.
+
 ### Error codes
 
 A failed turn (or `/end`) returns `{"detail": "...", "code": "..."}`. `detail` is plain text a

@@ -71,9 +71,7 @@ def by_call(records: list[CallRecord], prices: Prices) -> dict[str, CostBucket]:
     return {call: bucket(items, prices) for call, items in sorted(grouped.items())}
 
 
-def session_cost(
-    session_id: str, records: list[CallRecord], prices: Prices
-) -> CostSession:
+def session_cost(session_id: str, records: list[CallRecord], prices: Prices) -> CostSession:
     return CostSession(
         session_id=session_id,
         started_at=min(r.created_at for r in records),
