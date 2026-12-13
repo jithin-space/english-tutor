@@ -160,6 +160,7 @@ def sample(days_ago=0, total=1000, session="s", error=None, upload=100):
         cache_read_tokens=0,
         output_tokens=5,
         error_stage=error,
+        error_name=None,
         app_version=None,
         network=None,
     )
@@ -191,3 +192,55 @@ def test_slow_sessions_come_first():
 def test_no_turns_gives_empty_numbers_not_errors():
     week, _ = summarize([], UTC_NOW, TZ).windows
     assert week.turns == 0 and week.error_rate is None and week.total.median_ms is None
+
+
+def test_unexpected_exceptions_are_recorded_as_500s(tmp_path, fakes):
+    transcriber, tutor, speaker = fakes
+    settings = Settings(api_token=TOKEN, data_dir=tmp_path)
+    app = create_app(settings, transcriber=transcriber, tutor=tutor, speaker=speaker)
+    headers = {"Authorization": f"Bearer {TOKEN}"}
+    with TestClient(app, headers=headers, raise_server_exceptions=False) as client:
+        sid = client.post("/sessions").json()["session_id"]
+        tutor.error = ZeroDivisionError("a bug")
+        assert client.post(f"/sessions/{sid}/turns", data={"text": "Hi"}).status_code == 500
+        [row] = client.app.state.store.metric_samples(datetime(2000, 1, 1))
+        body = client.get("/metrics/performance").json()
+    assert (row.error_stage, row.error_name) == ("tutor", "internal_error")
+    assert body["windows"][0]["errors_by_name"] == {"internal_error": 1}
+
+
+def test_failures_are_counted_by_the_code_the_app_sees(client, fakes):
+    _, tutor, _ = fakes
+    sid = new_session(client)
+    tutor.error = TutorUnavailable("slow", "tutor_timeout")
+    for _ in range(2):
+        client.post(f"/sessions/{sid}/turns", data={"text": "Hi"})
+    tutor.error = None
+    client.post(f"/sessions/{sid}/turns", data={"text": "Hi"})
+    week = performance(client)["windows"][0]
+    assert week["errors_by_name"] == {"tutor_timeout": 2}
+    assert week["turns"] == 3 and week["error_rate"] == 0.667  # attempts, not distinct turns
+
+
+def test_old_metrics_are_pruned_every_day_not_only_at_start(tmp_path, monkeypatch):
+    import asyncio
+
+    from app import main as main_module
+    from app.store import Store
+
+    store = Store.for_data_dir(tmp_path)
+    pruned: list[int] = []
+    monkeypatch.setattr(store, "prune_metrics", lambda days: pruned.append(days) or 0)
+    sleeps: list[float] = []
+
+    async def fake_sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+        if len(sleeps) == 2:
+            raise asyncio.CancelledError
+
+    monkeypatch.setattr(main_module.asyncio, "sleep", fake_sleep)
+    try:
+        asyncio.run(main_module.prune_metrics_daily(store, 30))
+    except asyncio.CancelledError:
+        pass
+    assert pruned == [30, 30] and sleeps == [86400, 86400]

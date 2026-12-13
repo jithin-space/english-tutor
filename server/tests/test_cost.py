@@ -13,8 +13,8 @@ PRICES = Prices(input=2.0, cache_read=0.1, cache_write=2.5, output=10.0)
 NOW = datetime(2026, 12, 13, tzinfo=UTC)
 
 
-def record(call="turn", session="s1", i=1000, cr=0, cw=0, o=100):
-    return CallRecord(NOW, session, call, i, cr, cw, o)
+def record(call="turn", session="s1", i=1000, cr=0, cw=0, o=100, model="m1"):
+    return CallRecord(NOW, session, call, i, cr, cw, o, model)
 
 
 def test_usd_adds_the_four_token_kinds_at_their_own_price():
@@ -38,7 +38,10 @@ def test_summary_splits_by_call_type_and_session():
     assert out.by_call["summary"].usd == 0.01  # 3000*2 + 400*10 = 10000 per million
     first = next(s for s in out.sessions if s.session_id == "s1")
     assert set(first.by_call) == {"turn", "summary"}
-    assert out.total.usd == round(out.average_usd_per_session * 2, 4)
+    # Only s1 reached its summary, so the average is s1's cost, not the mean over both.
+    assert out.ended_sessions_counted == 1
+    assert out.average_usd_per_session == first.total.usd
+    assert out.models == ["m1"]
 
 
 def priced_client(tmp_path, fakes):

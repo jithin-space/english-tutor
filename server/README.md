@@ -122,11 +122,15 @@ sessions; `?session_id=` looks at one. At `/end` the server also logs one line:
 Dollars need the four `CLAUDE_PRICE_*` settings (USD per million tokens, for `CLAUDE_MODEL`,
 see `.env.example`); without them the report shows tokens only. A retried turn that is
 replayed from the saved copy makes no Claude call, so it costs nothing and is not counted.
-Rows older than `METRICS_RETENTION_DAYS` are deleted at start-up.
+Prices are for the model in `CLAUDE_MODEL`: every row is priced with the current settings,
+so after changing the model the older rows are repriced (the response lists `models`, the
+models that answered, so you can see when that applies, for example after a refusal fallback).
+The per-session average uses only sessions that reached their summary. Rows older than
+`METRICS_RETENTION_DAYS` are deleted at start-up and then once a day.
 
 ### Error codes
 
-A failed turn (or `/end`) returns `{"detail": "...", "code": "..."}`. `detail` is plain text a
+Any failed request returns `{"detail": "...", "code": "..."}`. `detail` is plain text a
 learner can read; the app can choose its own wording from `code`:
 
 | code | status | meaning |
@@ -140,7 +144,12 @@ learner can read; the app can choose its own wording from `code`:
 | `tutor_refused` | 502 | Claude declined this turn |
 | `tutor_timeout` | 503 | Claude took too long |
 | `tutor_unreachable` | 503 | the server could not reach Claude (DNS or network) |
-| `tutor_unavailable` | 503 | Claude returned an error |
+| `tutor_busy` | 503 | Claude is rate limited or overloaded (429/529): retry in a minute |
+| `server_misconfigured` | 503 | Claude refused our API key (401/403): retrying will not help, the person running the server must fix it |
+| `tutor_unavailable` | 503 | Claude returned another error |
+| `unauthorized` | 401 | wrong or missing API token (any route) |
+| `session_not_found` | 404 | no such session |
+| `session_ended` | 409 | the session was already ended |
 
 Text-to-speech failing is not an error: the turn succeeds without audio (`audio_format` is
 null, or the stream sends `audio_error`). Safe to retry any of them with the same
@@ -172,8 +181,12 @@ curl -H "Authorization: Bearer $API_TOKEN" "https://your-host/metrics/performanc
 
 It returns the last 7 and 30 days (turns per day, error rate, median and p95 total and per
 stage, average tokens) and the 20 slowest sessions, so a bad-network session stands out.
-Saving a metric never fails a turn. Rows older than `METRICS_RETENTION_DAYS` (default 180)
-are deleted when the server starts.
+The error rate is failed attempts divided by attempts: a retried turn counts once for its failed
+attempt and once for its success, and `errors_by_name` splits the failures by the code the app
+saw (an unexpected crash shows as `internal_error`, HTTP 500). Requests refused for a bad token
+or session, and uploads cut off before they reach the server, are not counted. Saving a metric
+never fails a turn. Rows older than `METRICS_RETENTION_DAYS` (default 180)
+are deleted when the server starts and then once a day.
 
 A prefix shorter than the model's minimum (512 tokens on the current Claude models)
 is not cached, so the first turn of a session often shows `cache_write=0`. The

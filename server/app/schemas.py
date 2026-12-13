@@ -204,7 +204,8 @@ class PerformanceWindow(BaseModel):
     days: int
     turns: int
     errors: int
-    error_rate: float | None
+    error_rate: float | None  # failed attempts / attempts: a retry counts as its own attempt
+    errors_by_name: dict[str, int]  # e.g. {"tutor_timeout": 2, "audio_unreadable": 1}
     total: Spread
     stages: dict[str, Spread]
     tokens: TokenAverages
@@ -250,6 +251,8 @@ class CostOut(BaseModel):
     days: int
     prices_set: bool
     sessions_counted: int
+    ended_sessions_counted: int  # sessions with a summary call: the ones the average uses
+    models: list[str]  # every model that answered; prices only fit the configured one
     total: CostBucket
     average_usd_per_session: float | None
     by_call: dict[str, CostBucket]

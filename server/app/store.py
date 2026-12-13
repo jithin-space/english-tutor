@@ -422,6 +422,7 @@ class Store:
                     output_tokens=sum(u.output_tokens for u in usage) if usage else None,
                     error_stage=recorder.error_stage,
                     error_code=recorder.error_code,
+                    error_name=recorder.error_name,
                     app_version=recorder.app_version,
                     network=recorder.network,
                 )
@@ -448,6 +449,7 @@ class Store:
                 cache_read_tokens=r.cache_read_tokens,
                 output_tokens=r.output_tokens,
                 error_stage=r.error_stage,
+                error_name=r.error_name,
                 app_version=r.app_version,
                 network=r.network,
             )
@@ -491,6 +493,7 @@ class Store:
                 cache_read_tokens=r.cache_read_tokens,
                 cache_write_tokens=r.cache_write_tokens,
                 output_tokens=r.output_tokens,
+                model=r.model,
             )
             for r in rows
         ]

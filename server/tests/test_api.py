@@ -543,7 +543,13 @@ def test_every_turn_failure_has_a_code_the_app_can_name(client, fakes):
     transcriber.unreadable = False
     tutor.error = TutorRefused("declined")
     assert error_of(client.post(url, data={"text": "Hi"})) == (502, "tutor_refused")
-    for code in ("tutor_timeout", "tutor_unreachable", "tutor_unavailable"):
+    for code in (
+        "tutor_timeout",
+        "tutor_unreachable",
+        "tutor_busy",
+        "server_misconfigured",
+        "tutor_unavailable",
+    ):
         tutor.error = TutorUnavailable("down", code)
         response = client.post(url, data={"text": "Hi"})
         assert error_of(response) == (503, code)
@@ -561,3 +567,15 @@ def test_the_streamed_route_uses_the_same_codes(client, fakes):
     fakes[1].error = TutorUnavailable("slow", "tutor_timeout")
     response = client.post(f"/sessions/{session_id}/turns/stream", data={"text": "Hi"})
     assert (response.status_code, response.json()["code"]) == (503, "tutor_timeout")
+
+
+def test_token_and_session_errors_have_codes_too(client):
+    bad = client.post("/sessions", headers={"Authorization": "Bearer nope"})
+    assert (bad.status_code, bad.json()["code"]) == (401, "unauthorized")
+    missing = client.post("/sessions/nope/turns", data={"text": "Hi"})
+    assert (missing.status_code, missing.json()["code"]) == (404, "session_not_found")
+    session_id = start(client)
+    client.post(f"/sessions/{session_id}/turns", data={"text": "Hi"})
+    client.post(f"/sessions/{session_id}/end")
+    ended = client.post(f"/sessions/{session_id}/turns", data={"text": "Hi"})
+    assert (ended.status_code, ended.json()["code"]) == (409, "session_ended")

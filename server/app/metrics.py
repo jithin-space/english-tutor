@@ -9,7 +9,7 @@ import logging
 import math
 import statistics
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -99,12 +99,14 @@ class TurnRecorder:
     total_ms: int | None = None
     error_stage: Stage | None = None
     error_code: int | None = None
+    error_name: str | None = None  # the stable code the app sees, e.g. tutor_timeout
     usage: list[TokenUsage] = field(default_factory=list)
     saved: bool = False
 
-    def fail(self, code: int | None, stage: Stage | None = None) -> None:
+    def fail(self, code: int | None, stage: Stage | None = None, name: str | None = None) -> None:
         self.error_stage = stage or self.stage
         self.error_code = code
+        self.error_name = name
 
     def save(self, store: "Store") -> None:
         """Stores the metric once. Never raises: a metric is not worth failing a turn."""
@@ -134,6 +136,7 @@ class Sample:
     cache_read_tokens: int | None
     output_tokens: int | None
     error_stage: str | None
+    error_name: str | None
     app_version: str | None
     network: str | None
 
@@ -191,6 +194,13 @@ def _window(samples: list[Sample], days: int, today: date, tz: ZoneInfo) -> Perf
         turns=len(inside),
         errors=len(inside) - len(ok),
         error_rate=round((len(inside) - len(ok)) / len(inside), 3) if inside else None,
+        errors_by_name=dict(
+            sorted(
+                Counter(
+                    s.error_name or s.error_stage or "unknown" for s in inside if s.failed
+                ).items()
+            )
+        ),
         total=spread(_present(ok, "total_ms")),
         stages={name: spread(_present(ok, name)) for name in STAGES},
         tokens=TokenAverages(
