@@ -1,6 +1,6 @@
 # 0007. Accounts, invite codes and per-user data
 
-- Status: proposed (needs Jithin's approval before any code)
+- Status: accepted by Jithin on 2026-12-13 (planning meeting and PR 91 merge card)
 - Date: 2026-12-13
 
 ## Context
