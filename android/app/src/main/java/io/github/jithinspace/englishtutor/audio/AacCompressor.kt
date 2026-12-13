@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.nio.ByteBuffer
 import javax.inject.Inject
 
@@ -64,16 +65,18 @@ private class AacEncoding(
         try {
             codec.configure(audioFormat(), null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             codec.start()
-            wav.inputStream().buffered().use { input ->
-                input.skip(WavWriter.HEADER_BYTES.toLong())
-                val chunk = ByteArray(CHUNK_BYTES)
-                while (!outputDone) {
-                    if (!inputDone) feed(input.read(chunk), chunk)
-                    drain()
-                }
-            }
+            wav.inputStream().buffered().use(::encode)
         } finally {
             release()
+        }
+    }
+
+    private fun encode(input: InputStream) {
+        input.skip(WavWriter.HEADER_BYTES.toLong())
+        val chunk = ByteArray(CHUNK_BYTES)
+        while (!outputDone) {
+            if (!inputDone) feed(input.read(chunk), chunk)
+            drain()
         }
     }
 
