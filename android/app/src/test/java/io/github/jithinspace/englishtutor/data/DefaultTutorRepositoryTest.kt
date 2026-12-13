@@ -207,9 +207,9 @@ class DefaultTutorRepositoryTest {
             server.enqueue(
                 json(
                     """{"current_streak_days":3,"longest_streak_days":5,"practised_today":true,
-                    |"practice_days_last_7":4,"practice_days_last_30":9,"total_sessions":12,
+                    |"practice_days_last_7":4,"minutes_last_7":37.6,"practice_days_last_30":9,"total_sessions":12,
                     |"last_7_days":[{"date":"2026-12-11","sessions":0,"learner_words":0},
-                    |{"date":"2026-12-12","sessions":2,"learner_words":80}]}
+                    |{"date":"2026-12-12","sessions":2,"learner_words":80,"minutes":12.5}]}
                     """.trimMargin(),
                 ),
             )
@@ -221,6 +221,8 @@ class DefaultTutorRepositoryTest {
             assertEquals(3, result.value.currentStreakDays)
             assertTrue(result.value.practisedToday)
             assertEquals(listOf(0, 2), result.value.last7Days.map { it.sessions })
+            assertEquals(37.6, result.value.minutesLast7, 0.001)
+            assertEquals(listOf(0.0, 12.5), result.value.last7Days.map { it.minutes })
             val today = result.value.last7Days.last()
             assertEquals(LocalDate.of(2026, 12, 12), today.date)
             assertEquals("/api/stats", server.takeRequest().path)

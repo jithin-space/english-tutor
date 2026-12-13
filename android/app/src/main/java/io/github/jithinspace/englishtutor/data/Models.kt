@@ -29,12 +29,16 @@ data class TurnResult(
 data class PracticeDay(
     val date: java.time.LocalDate,
     val sessions: Int,
+    /** Practice minutes that day (whole sessions, at most 60 each); 0 for an old server. */
+    val minutes: Double = 0.0,
 )
 
 data class PracticeStats(
     val currentStreakDays: Int,
     val practisedToday: Boolean,
     val practiceDaysLast7: Int,
+    /** Practice minutes in the last 7 days; 0 for an old server. */
+    val minutesLast7: Double = 0.0,
     /** Oldest first, ending today. */
     val last7Days: List<PracticeDay>,
     val longestStreakDays: Int = 0,
