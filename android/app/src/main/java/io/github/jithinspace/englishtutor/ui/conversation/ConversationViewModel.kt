@@ -183,12 +183,14 @@ class ConversationViewModel
             // One key per spoken turn: a retry of the same recording reuses it, a new recording gets a new one.
             if (pendingRecording !== recording) pendingKey = newKey()
             pendingRecording = recording
-            _state.update { it.copy(
+            _state.update {
+                it.copy(
                     sendingSinceMillis = it.sendingSinceMillis ?: monotonicMillis(),
                     error = null,
                     retryAction = null,
                     slowNetwork = false,
-                ) }
+                )
+            }
             val slowHint =
                 viewModelScope.launch {
                     delay(SLOW_HINT_MILLIS)
