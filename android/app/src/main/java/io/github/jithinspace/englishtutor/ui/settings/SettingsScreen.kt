@@ -1,5 +1,8 @@
 package io.github.jithinspace.englishtutor.ui.settings
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -24,6 +27,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -59,7 +63,11 @@ fun SettingsScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val testing = state.status == ConnectionStatus.Testing
     // Leaving the screen (tab switch or after saving) stops a pending success delay and clears the banner.
-    DisposableEffect(Unit) { onDispose { viewModel.onLeft() } }
+    // Rotation or a font change also disposes this, but the screen comes straight back: keep the test running.
+    val activity = LocalContext.current.findActivity()
+    DisposableEffect(Unit) {
+        onDispose { if (activity?.isChangingConfigurations != true) viewModel.onLeft() }
+    }
     LaunchedEffect(state.saved) {
         if (state.saved) onSaved()
     }
@@ -227,4 +235,11 @@ private fun failureRes(result: ConnectionResult): Int =
         ConnectionResult.Timeout -> R.string.settings_error_timeout
         is ConnectionResult.ServerError -> R.string.settings_error_server
         ConnectionResult.Connected -> R.string.settings_status_ok
+    }
+
+private tailrec fun Context.findActivity(): Activity? =
+    when (this) {
+        is Activity -> this
+        is ContextWrapper -> baseContext.findActivity()
+        else -> null
     }
