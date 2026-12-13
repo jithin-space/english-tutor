@@ -1,5 +1,6 @@
 package io.github.jithinspace.englishtutor.ui.home
 
+import io.github.jithinspace.englishtutor.data.ConnectionNotice
 import io.github.jithinspace.englishtutor.data.ErrorNote
 import io.github.jithinspace.englishtutor.data.Outcome
 import io.github.jithinspace.englishtutor.data.PracticeDay
@@ -32,11 +33,14 @@ class HomeViewModelTest {
             last7Days = listOf(PracticeDay(LocalDate.of(2026, 12, 12), 1)),
         )
 
+    private val notice = ConnectionNotice()
+
     private fun viewModel(configured: Boolean = true) =
         HomeViewModel(
             repository,
             focus,
             if (configured) FakeSettingsRepository("https://tutor.example.org/", "token") else FakeSettingsRepository(),
+            notice,
         )
 
     @Test
@@ -103,4 +107,15 @@ class HomeViewModelTest {
             model.toggleArea(1)
             assertNull(model.state.value.openArea)
         }
+
+    @Test
+    fun `shows the connected host once and clears it when dismissed`() {
+        val model = viewModel()
+
+        notice.post("tutor.example.org")
+        assertEquals("tutor.example.org", model.state.value.connectedHost)
+
+        model.dismissNotice()
+        assertNull(model.state.value.connectedHost)
+    }
 }

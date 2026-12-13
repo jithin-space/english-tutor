@@ -12,15 +12,19 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -36,24 +40,28 @@ import io.github.jithinspace.englishtutor.data.ConnectionResult
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
 import io.github.jithinspace.englishtutor.ui.theme.DisplayStyle
+import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.NoteShape
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 import io.github.jithinspace.englishtutor.ui.theme.TutorTheme
 
-/** A tab: the heading and fields scroll, the tab bar stays below. */
+/**
+ * The Settings tab, or with [firstRun] the full-screen "Connect" page shown until a server is saved.
+ * The heading and fields scroll.
+ */
 @Composable
 fun SettingsScreen(
     onSaved: () -> Unit,
+    firstRun: Boolean = false,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val testing = state.status == ConnectionStatus.Testing
+    // Leaving the screen (tab switch or after saving) stops a pending success delay and clears the banner.
+    DisposableEffect(Unit) { onDispose { viewModel.onLeft() } }
     LaunchedEffect(state.saved) {
-        if (state.saved) {
-            onSaved()
-            viewModel.onLeft()
-        }
+        if (state.saved) onSaved()
     }
     Column(
         modifier =
@@ -65,15 +73,23 @@ fun SettingsScreen(
                 .padding(horizontal = Spacing.page),
     ) {
         Spacer(Modifier.height(Spacing.xl))
+        if (firstRun) {
+            Text(
+                stringResource(R.string.connect_eyebrow),
+                style = EyebrowStyle,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(Modifier.height(Spacing.s))
+        }
         Text(
-            stringResource(R.string.settings_title),
+            stringResource(if (firstRun) R.string.connect_title else R.string.settings_title),
             style = DisplayStyle,
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.semantics { heading() }.entrance(0),
         )
         Spacer(Modifier.height(Spacing.s))
         Text(
-            stringResource(R.string.settings_intro),
+            stringResource(if (firstRun) R.string.connect_intro else R.string.settings_intro),
             style = SecondaryStyle,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.entrance(1),
@@ -84,12 +100,21 @@ fun SettingsScreen(
             TokenField(state, viewModel)
             ConnectionBanner(state.status)
             PrimaryButton(
-                text = stringResource(if (testing) R.string.settings_checking else R.string.settings_save_test),
+                text =
+                    stringResource(
+                        when {
+                            testing -> R.string.settings_checking
+                            firstRun -> R.string.connect_button
+                            else -> R.string.settings_save_test
+                        },
+                    ),
                 onClick = viewModel::save,
                 enabled = !state.loading && !testing,
             )
-            TextButton(onClick = viewModel::testOnly, enabled = !testing) {
-                Text(stringResource(R.string.settings_test_only))
+            if (!firstRun) {
+                TextButton(onClick = viewModel::testOnly, enabled = !testing) {
+                    Text(stringResource(R.string.settings_test_only))
+                }
             }
         }
         Spacer(Modifier.height(Spacing.xl))
@@ -156,9 +181,18 @@ private fun TokenField(
         colors = fieldColors(),
         visualTransformation = if (state.tokenVisible) VisualTransformation.None else PasswordVisualTransformation(),
         trailingIcon = {
-            TextButton(onClick = viewModel::toggleTokenVisible, enabled = state.tokenInput.isNotEmpty()) {
-                val label = if (state.tokenVisible) R.string.settings_hide_token else R.string.settings_show_token
-                Text(stringResource(label))
+            val canShow = state.tokenInput.isNotEmpty()
+            val description =
+                when {
+                    !canShow -> R.string.settings_token_cannot_show
+                    state.tokenVisible -> R.string.settings_hide_token
+                    else -> R.string.settings_show_token
+                }
+            IconButton(onClick = viewModel::toggleTokenVisible, enabled = canShow) {
+                Icon(
+                    painterResource(if (state.tokenVisible) R.drawable.ic_eye_slash else R.drawable.ic_eye),
+                    contentDescription = stringResource(description),
+                )
             }
         },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),

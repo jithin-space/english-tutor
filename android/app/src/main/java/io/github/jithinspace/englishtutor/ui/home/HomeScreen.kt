@@ -30,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -39,10 +40,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -63,6 +66,7 @@ import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 import io.github.jithinspace.englishtutor.ui.theme.TutorTheme
 import io.github.jithinspace.englishtutor.ui.theme.rememberReduceMotion
+import kotlinx.coroutines.delay
 import java.time.LocalTime
 import java.time.format.TextStyle
 import java.util.Locale
@@ -87,6 +91,10 @@ fun HomeScreen(
     ) {
         Spacer(Modifier.height(Spacing.xl))
         Greeting(Modifier.entrance(0))
+        state.connectedHost?.let { host ->
+            Spacer(Modifier.height(Spacing.s))
+            ConnectedNotice(host, onDismiss = viewModel::dismissNotice)
+        }
         Spacer(Modifier.height(Spacing.l))
         WeekStrip(state.stats, Modifier.entrance(1))
         Spacer(Modifier.height(Spacing.xl))
@@ -349,3 +357,27 @@ private fun FocusRow(
         }
     }
 }
+
+/** "Connected to host", shown for 3 seconds after Settings saved a working connection. Tap to dismiss. */
+@Composable
+private fun ConnectedNotice(
+    host: String,
+    onDismiss: () -> Unit,
+) {
+    LaunchedEffect(host) {
+        delay(NOTICE_SHOWN_MS)
+        onDismiss()
+    }
+    Text(
+        text = stringResource(R.string.home_connected_to, host),
+        style = SecondaryStyle,
+        color = TutorTheme.colors.success,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onDismiss)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+    )
+}
+
+private const val NOTICE_SHOWN_MS = 3_000L

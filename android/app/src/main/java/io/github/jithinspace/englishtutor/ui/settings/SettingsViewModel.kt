@@ -4,16 +4,19 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.jithinspace.englishtutor.data.ConnectionChecker
+import io.github.jithinspace.englishtutor.data.ConnectionNotice
 import io.github.jithinspace.englishtutor.data.ConnectionResult
 import io.github.jithinspace.englishtutor.data.settings.ServerSettings
 import io.github.jithinspace.englishtutor.data.settings.ServerUrl
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import javax.inject.Inject
 
 /** Where the connection test stands; shown as a banner above the Save button. */
@@ -56,7 +59,9 @@ class SettingsViewModel
     constructor(
         private val settings: SettingsRepository,
         private val checker: ConnectionChecker,
+        private val notice: ConnectionNotice,
     ) : ViewModel() {
+        private var job: Job? = null
         private val _state = MutableStateFlow(SettingsUiState())
         val state: StateFlow<SettingsUiState> = _state.asStateFlow()
 
@@ -101,39 +106,51 @@ class SettingsViewModel
                 return
             }
             _state.update { it.copy(status = ConnectionStatus.Testing) }
-            viewModelScope.launch {
-                val token = typed ?: settings.serverSettings()?.token
-                val result =
-                    if (token == null) {
-                        ConnectionResult.WrongToken
-                    } else {
-                        checker.check(ServerSettings(url, token))
+            job =
+                viewModelScope.launch {
+                    val token = typed ?: settings.serverSettings()?.token
+                    val result =
+                        if (token == null) {
+                            ConnectionResult.WrongToken
+                        } else {
+                            checker.check(ServerSettings(url, token))
+                        }
+                    when {
+                        result != ConnectionResult.Connected ->
+                            _state.update { it.copy(status = ConnectionStatus.Failed(result)) }
+                        saveOnSuccess -> saveAndLeave(url, typed)
+                        else -> _state.update { it.copy(status = ConnectionStatus.Connected(saved = false)) }
                     }
-                if (result != ConnectionResult.Connected) {
-                    _state.update { it.copy(status = ConnectionStatus.Failed(result)) }
-                } else if (saveOnSuccess) {
-                    settings.save(url, typed)
-                    _state.update {
-                        it.copy(
-                            serverUrl = url,
-                            tokenInput = "",
-                            tokenVisible = false,
-                            hasSavedToken = true,
-                            tokenHint = settings.tokenHint(),
-                            status = ConnectionStatus.Connected(saved = true),
-                        )
-                    }
-                    delay(SUCCESS_SHOWN_MS)
-                    _state.update { it.copy(saved = true) }
-                } else {
-                    _state.update { it.copy(status = ConnectionStatus.Connected(saved = false)) }
                 }
-            }
         }
 
-        /** Called after the screen has left Settings, so coming back does not leave again. */
+        private suspend fun saveAndLeave(
+            url: String,
+            token: String?,
+        ) {
+            settings.save(url, token)
+            _state.update {
+                it.copy(
+                    serverUrl = url,
+                    tokenInput = "",
+                    tokenVisible = false,
+                    hasSavedToken = true,
+                    tokenHint = settings.tokenHint(),
+                    status = ConnectionStatus.Connected(saved = true),
+                )
+            }
+            delay(SUCCESS_SHOWN_MS)
+            url.toHttpUrlOrNull()?.host?.let(notice::post)
+            _state.update { it.copy(saved = true) }
+        }
+
+        /**
+         * Called when the screen is left (after a save, or by switching tab). Stops a pending success delay, so
+         * coming back does not jump to Home, and clears a stale banner.
+         */
         fun onLeft() {
-            _state.update { it.copy(saved = false, status = ConnectionStatus.Idle) }
+            job?.cancel()
+            _state.update { it.copy(saved = false, status = ConnectionStatus.Idle, tokenVisible = false) }
         }
 
         private companion object {

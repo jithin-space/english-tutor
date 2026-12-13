@@ -16,8 +16,14 @@
     <string name="settings_save_test">Save and test</string>
     <string name="settings_checking">Checking…</string>
     <string name="settings_test_only">Test only</string>
-    <string name="settings_show_token">Show</string>
-    <string name="settings_hide_token">Hide</string>
+    <string name="settings_show_token">Show token</string>
+    <string name="settings_hide_token">Hide token</string>
+    <string name="settings_token_cannot_show">Saved token cannot be shown</string>
+    <string name="connect_eyebrow">FIRST TIME HERE</string>
+    <string name="connect_title">Connect to your tutor</string>
+    <string name="connect_intro">The tutor runs on your own server. Enter its address and your access token once. Both are on the server, in your .env file and the setup guide.</string>
+    <string name="connect_button">Connect</string>
+    <string name="home_connected_to">Connected to %1$s</string>
     <string name="settings_token_saved_ends">Saved, ends in ••••%1$s</string>
     <string name="settings_status_testing">Checking your server…</string>
     <string name="settings_status_saved">Connected. Saved.</string>

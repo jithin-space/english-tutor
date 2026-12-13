@@ -1,5 +1,6 @@
 package io.github.jithinspace.englishtutor.ui.settings
 
+import io.github.jithinspace.englishtutor.data.ConnectionNotice
 import io.github.jithinspace.englishtutor.data.ConnectionResult
 import io.github.jithinspace.englishtutor.data.settings.ServerSettings
 import io.github.jithinspace.englishtutor.testing.FakeConnectionChecker
@@ -19,9 +20,10 @@ class SettingsViewModelTest {
     val mainDispatcher = MainDispatcherRule()
 
     private val checker = FakeConnectionChecker()
+    private val notice = ConnectionNotice()
 
     private fun viewModel(repository: FakeSettingsRepository = FakeSettingsRepository()) =
-        SettingsViewModel(repository, checker)
+        SettingsViewModel(repository, checker, notice)
 
     @Test
     fun `first launch has nothing saved`() {
@@ -62,6 +64,7 @@ class SettingsViewModelTest {
 
             advanceTimeBy(801)
             assertTrue(viewModel.state.value.saved)
+            assertEquals("tutor.example.org", notice.host.value)
         }
 
     @Test
@@ -130,4 +133,20 @@ class SettingsViewModelTest {
         viewModel.toggleTokenVisible()
         assertFalse(viewModel.state.value.tokenVisible)
     }
+
+    @Test
+    fun `leaving during the success message cancels the jump to Home`() =
+        runTest {
+            val viewModel = viewModel()
+            viewModel.onServerUrlChange("https://tutor.example.org")
+            viewModel.onTokenChange("secret-token")
+            viewModel.save()
+
+            viewModel.onLeft()
+            advanceTimeBy(2_000)
+
+            assertFalse(viewModel.state.value.saved)
+            assertEquals(ConnectionStatus.Idle, viewModel.state.value.status)
+            assertNull(notice.host.value)
+        }
 }

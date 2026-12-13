@@ -11,7 +11,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -41,9 +43,13 @@ class MainActivity : ComponentActivity() {
 }
 
 private const val ROUTE_PRACTICE = "practice"
+private const val ROUTE_CONNECT = "connect"
 
 @Composable
-private fun TutorNavigation() {
+private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
+    // Checked once at launch: the Connect page is the start until a server is saved, so Home is never first.
+    val configured by produceState<Boolean?>(initialValue = null) { value = root.isConfigured() }
+    val startsConfigured = configured ?: return
     val navController = rememberNavController()
     val route by navController.currentBackStackEntryAsState()
     val tab = Tab.entries.find { it.route == route?.destination?.route }
@@ -55,7 +61,7 @@ private fun TutorNavigation() {
     ) { padding ->
         NavHost(
             navController = navController,
-            startDestination = Tab.Home.route,
+            startDestination = if (startsConfigured) Tab.Home.route else ROUTE_CONNECT,
             modifier = Modifier.padding(padding).consumeWindowInsets(padding),
         ) {
             composable(Tab.Home.route) {
@@ -66,6 +72,15 @@ private fun TutorNavigation() {
             }
             composable(Tab.Progress.route) { ProgressScreen() }
             composable(Tab.Settings.route) { SettingsScreen(onSaved = { navController.openTab(Tab.Home) }) }
+            composable(ROUTE_CONNECT) {
+                SettingsScreen(
+                    firstRun = true,
+                    onSaved = {
+                        // Leave Connect for good: Back from Home exits the app instead of returning here.
+                        navController.navigate(Tab.Home.route) { popUpTo(ROUTE_CONNECT) { inclusive = true } }
+                    },
+                )
+            }
             composable(ROUTE_PRACTICE) {
                 ConversationScreen(
                     onOpenSettings = { navController.openTab(Tab.Settings) },
