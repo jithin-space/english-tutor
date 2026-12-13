@@ -6,7 +6,7 @@ from datetime import datetime
 
 import pytest
 
-from app.tutor import TutorUnavailable
+from app.tutor import TutorRefused, TutorUnavailable
 
 from .conftest import make_wav
 
@@ -128,7 +128,6 @@ import anthropic  # noqa: E402
 import httpx  # noqa: E402
 
 from app.main import MAX_AUDIO_BYTES  # noqa: E402
-from app.tutor import TutorRefused  # noqa: E402
 
 
 @pytest.mark.parametrize("path", ["/sessions/x/turns", "/sessions/x/end"])
@@ -518,3 +517,47 @@ def test_two_copies_of_one_request_save_one_turn(client):
     one, two = asyncio.run(both())
     assert one.turn_id == two.turn_id
     assert store.word_counts(session_id)[0] == 2
+
+
+def error_of(response):
+    return response.status_code, response.json()["code"]
+
+
+def test_every_turn_failure_has_a_code_the_app_can_name(client, fakes):
+    transcriber, tutor, _ = fakes
+    session_id = start(client)
+    url = f"/sessions/{session_id}/turns"
+    wav = {"audio": ("t.wav", make_wav(), "audio/wav")}
+
+    assert error_of(client.post(url)) == (422, "no_input")
+    bad = {"audio": ("x.mp3", b"ID3...", "audio/mpeg")}
+    assert error_of(client.post(url, files=bad)) == (415, "audio_unsupported")
+    transcriber.fail = True
+    assert error_of(client.post(url, files=wav)) == (503, "stt_failed")
+    transcriber.fail = False
+    transcriber.text = "  "
+    assert error_of(client.post(url, files=wav)) == (422, "no_speech")
+    transcriber.text = "hello"
+    transcriber.unreadable = True
+    assert error_of(client.post(url, files=wav)) == (422, "audio_unreadable")
+    transcriber.unreadable = False
+    tutor.error = TutorRefused("declined")
+    assert error_of(client.post(url, data={"text": "Hi"})) == (502, "tutor_refused")
+    for code in ("tutor_timeout", "tutor_unreachable", "tutor_unavailable"):
+        tutor.error = TutorUnavailable("down", code)
+        response = client.post(url, data={"text": "Hi"})
+        assert error_of(response) == (503, code)
+        assert "log" not in response.json()["detail"].lower()
+    tutor.error = None
+    big = make_wav(seconds=700)
+    assert error_of(client.post(url, files={"audio": ("t.wav", big, "audio/wav")})) == (
+        413,
+        "audio_too_long",
+    )
+
+
+def test_the_streamed_route_uses_the_same_codes(client, fakes):
+    session_id = start(client)
+    fakes[1].error = TutorUnavailable("slow", "tutor_timeout")
+    response = client.post(f"/sessions/{session_id}/turns/stream", data={"text": "Hi"})
+    assert (response.status_code, response.json()["code"]) == (503, "tutor_timeout")

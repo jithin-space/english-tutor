@@ -112,6 +112,28 @@ mono test recording: WAV 192 KB, Opus at 24 kbit/s 18 KB (10.5 times smaller), A
 32 kbit/s 25 KB (7.6 times smaller). At 100 kbit/s up, that is about 15 s for WAV and 1.5 s
 for Opus. Speech-to-text decodes all three the same way (PyAV). Other formats get 415. The app should send Ogg-contained Opus (`audio/ogg`) or MP4-contained AAC (`audio/mp4`); WebM is not supported. A damaged or cut-off recording gets 422 ("record it again"), not 503, and the file is deleted.
 
+### Error codes
+
+A failed turn (or `/end`) returns `{"detail": "...", "code": "..."}`. `detail` is plain text a
+learner can read; the app can choose its own wording from `code`:
+
+| code | status | meaning |
+|---|---|---|
+| `no_input` | 422 | no audio and no text sent |
+| `audio_too_long` | 413 | over 20 MB |
+| `audio_unsupported` | 415 | not WAV, Ogg (Opus) or M4A (AAC) |
+| `audio_unreadable` | 422 | damaged or cut-off recording (the network): record again |
+| `no_speech` | 422 | nothing recognisable was said |
+| `stt_failed` | 503 | speech recognition failed on the server |
+| `tutor_refused` | 502 | Claude declined this turn |
+| `tutor_timeout` | 503 | Claude took too long |
+| `tutor_unreachable` | 503 | the server could not reach Claude (DNS or network) |
+| `tutor_unavailable` | 503 | Claude returned an error |
+
+Text-to-speech failing is not an error: the turn succeeds without audio (`audio_format` is
+null, or the stream sends `audio_error`). Safe to retry any of them with the same
+`Idempotency-Key`; a failed attempt saves nothing.
+
 ### Safe retries (Idempotency-Key)
 
 Both turn routes accept an optional `Idempotency-Key` header (8 to 64 letters, digits, `-`

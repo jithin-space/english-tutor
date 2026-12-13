@@ -107,7 +107,13 @@ class TutorRefused(RuntimeError):
 
 
 class TutorUnavailable(RuntimeError):
-    """The Claude API could not be reached or returned an error."""
+    """The Claude API could not be reached or returned an error.
+
+    `code` says why, for the app: tutor_timeout, tutor_unreachable or tutor_unavailable."""
+
+    def __init__(self, message: str, code: str = "tutor_unavailable") -> None:
+        super().__init__(message)
+        self.code = code
 
 
 class Tutor(Protocol):
@@ -216,7 +222,15 @@ class ClaudeTutor:
                 fallbacks="default" if self._use_fallbacks else omit,
             )
         except anthropic.APIError as exc:
-            raise TutorUnavailable(f"Claude API error: {type(exc).__name__}") from exc
+            # APITimeoutError is a kind of APIConnectionError, so test it first.
+            code = (
+                "tutor_timeout"
+                if isinstance(exc, anthropic.APITimeoutError)
+                else "tutor_unreachable"
+                if isinstance(exc, anthropic.APIConnectionError)
+                else "tutor_unavailable"
+            )
+            raise TutorUnavailable(f"Claude API error: {type(exc).__name__}", code) from exc
         except pydantic.ValidationError as exc:
             # The reply did not match the schema (e.g. a constraint the API could
             # not enforce): treat it like a declined answer, not a crash.
