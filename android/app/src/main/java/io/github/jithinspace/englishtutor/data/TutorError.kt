@@ -42,7 +42,7 @@ sealed interface TutorError {
     /** Code tutor_refused (502): the tutor declined to answer this turn. */
     data object TutorDeclined : TutorError
 
-    /** HTTP 503 without a more specific code: speech-to-text or the tutor is down; the same request can be sent again. */
+    /** HTTP 503 without a more specific code: speech-to-text or the tutor is down; the same request can be resent. */
     data class Unavailable(
         val detail: String?,
     ) : TutorError
