@@ -16,7 +16,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -26,9 +28,11 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
+import io.github.jithinspace.englishtutor.data.ConnectionResult
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
 import io.github.jithinspace.englishtutor.ui.theme.DisplayStyle
@@ -39,8 +43,18 @@ import io.github.jithinspace.englishtutor.ui.theme.TutorTheme
 
 /** A tab: the heading and fields scroll, the tab bar stays below. */
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(
+    onSaved: () -> Unit,
+    viewModel: SettingsViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val testing = state.status == ConnectionStatus.Testing
+    LaunchedEffect(state.saved) {
+        if (state.saved) {
+            onSaved()
+            viewModel.onLeft()
+        }
+    }
     Column(
         modifier =
             Modifier
@@ -68,14 +82,14 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.l), modifier = Modifier.entrance(2)) {
             UrlField(state, viewModel)
             TokenField(state, viewModel)
-            PrimaryButton(stringResource(R.string.save), onClick = viewModel::save, enabled = !state.loading)
-            if (state.saved) {
-                Text(
-                    stringResource(R.string.settings_saved),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = TutorTheme.colors.success,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
+            ConnectionBanner(state.status)
+            PrimaryButton(
+                text = stringResource(if (testing) R.string.settings_checking else R.string.settings_save_test),
+                onClick = viewModel::save,
+                enabled = !state.loading && !testing,
+            )
+            TextButton(onClick = viewModel::testOnly, enabled = !testing) {
+                Text(stringResource(R.string.settings_test_only))
             }
         }
         Spacer(Modifier.height(Spacing.xl))
@@ -104,6 +118,7 @@ private fun UrlField(
         isError = state.urlInvalid,
         supportingText = { if (state.urlInvalid) Text(stringResource(R.string.settings_url_invalid)) },
         singleLine = true,
+        enabled = !state.testing,
         shape = NoteShape,
         colors = fieldColors(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
@@ -120,7 +135,14 @@ private fun TokenField(
         value = state.tokenInput,
         onValueChange = viewModel::onTokenChange,
         label = { Text(stringResource(R.string.settings_token)) },
-        placeholder = { if (state.hasSavedToken) Text(stringResource(R.string.settings_token_saved)) },
+        placeholder = {
+            if (state.hasSavedToken) {
+                Text(
+                    state.tokenHint?.let { stringResource(R.string.settings_token_saved_ends, it) }
+                        ?: stringResource(R.string.settings_token_saved),
+                )
+            }
+        },
         isError = state.tokenMissing,
         supportingText = {
             when {
@@ -129,10 +151,46 @@ private fun TokenField(
             }
         },
         singleLine = true,
+        enabled = !state.testing,
         shape = NoteShape,
         colors = fieldColors(),
-        visualTransformation = PasswordVisualTransformation(),
+        visualTransformation = if (state.tokenVisible) VisualTransformation.None else PasswordVisualTransformation(),
+        trailingIcon = {
+            TextButton(onClick = viewModel::toggleTokenVisible, enabled = state.tokenInput.isNotEmpty()) {
+                val label = if (state.tokenVisible) R.string.settings_hide_token else R.string.settings_show_token
+                Text(stringResource(label))
+            }
+        },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         modifier = Modifier.fillMaxWidth(),
     )
 }
+
+@Composable
+private fun ConnectionBanner(status: ConnectionStatus) {
+    val text =
+        when (status) {
+            ConnectionStatus.Idle -> return
+            ConnectionStatus.Testing -> stringResource(R.string.settings_status_testing)
+            is ConnectionStatus.Connected ->
+                stringResource(if (status.saved) R.string.settings_status_saved else R.string.settings_status_ok)
+            is ConnectionStatus.Failed -> stringResource(failureRes(status.result))
+        }
+    val isError = status is ConnectionStatus.Failed
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        color = if (isError) MaterialTheme.colorScheme.error else TutorTheme.colors.success,
+        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+    )
+}
+
+private fun failureRes(result: ConnectionResult): Int =
+    when (result) {
+        ConnectionResult.WrongAddress -> R.string.settings_error_address
+        ConnectionResult.WrongToken -> R.string.settings_error_token
+        ConnectionResult.NoNetwork -> R.string.settings_error_network
+        ConnectionResult.Timeout -> R.string.settings_error_timeout
+        is ConnectionResult.ServerError -> R.string.settings_error_server
+        ConnectionResult.Connected -> R.string.settings_status_ok
+    }

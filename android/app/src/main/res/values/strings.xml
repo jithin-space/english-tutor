@@ -2,7 +2,6 @@
 <resources>
     <string name="app_name">English Tutor</string>
     <string name="settings_title">Settings</string>
-    <string name="save">Save</string>
     <string name="retry">Retry</string>
     <string name="dismiss">Dismiss</string>
     <string name="open_settings">Open settings</string>
@@ -14,7 +13,20 @@
     <string name="settings_token_saved">A token is saved</string>
     <string name="settings_token_keep">Leave empty to keep the saved token.</string>
     <string name="settings_token_missing">Enter the API token from your server\'s .env file.</string>
-    <string name="settings_saved">Saved.</string>
+    <string name="settings_save_test">Save and test</string>
+    <string name="settings_checking">Checking…</string>
+    <string name="settings_test_only">Test only</string>
+    <string name="settings_show_token">Show</string>
+    <string name="settings_hide_token">Hide</string>
+    <string name="settings_token_saved_ends">Saved, ends in ••••%1$s</string>
+    <string name="settings_status_testing">Checking your server…</string>
+    <string name="settings_status_saved">Connected. Saved.</string>
+    <string name="settings_status_ok">Connected. Nothing was saved.</string>
+    <string name="settings_error_address">Can\'t find a server at that address. Check the address and that the server is running.</string>
+    <string name="settings_error_token">The server refused the token. Check you copied all of it, with no spaces.</string>
+    <string name="settings_error_network">No internet connection. Connect to Wi-Fi or data and try again.</string>
+    <string name="settings_error_timeout">The server did not answer in time. Is it running? If you use Tailscale, check it is on.</string>
+    <string name="settings_error_server">The server answered with an error. Try again in a minute.</string>
 
     <string name="not_configured">Add your tutor server in settings to start practising.</string>
     <string name="start_hint">Ready for some speaking practice?</string>

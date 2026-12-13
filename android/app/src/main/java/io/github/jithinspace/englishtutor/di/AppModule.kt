@@ -15,7 +15,11 @@ import io.github.jithinspace.englishtutor.audio.AudioRecordRecorder
 import io.github.jithinspace.englishtutor.audio.MediaPlayerPlayer
 import io.github.jithinspace.englishtutor.audio.Player
 import io.github.jithinspace.englishtutor.audio.Recorder
+import io.github.jithinspace.englishtutor.data.AndroidNetworkState
+import io.github.jithinspace.englishtutor.data.ConnectionChecker
 import io.github.jithinspace.englishtutor.data.DefaultTutorRepository
+import io.github.jithinspace.englishtutor.data.NetworkState
+import io.github.jithinspace.englishtutor.data.StatsConnectionChecker
 import io.github.jithinspace.englishtutor.data.TutorRepository
 import io.github.jithinspace.englishtutor.data.api.RetrofitTutorApiFactory
 import io.github.jithinspace.englishtutor.data.api.TutorApiFactory
@@ -73,6 +77,12 @@ abstract class BindingsModule {
 
     @Binds
     abstract fun tokenCipher(impl: KeystoreTokenCipher): TokenCipher
+
+    @Binds
+    abstract fun networkState(impl: AndroidNetworkState): NetworkState
+
+    @Binds
+    abstract fun connectionChecker(impl: StatsConnectionChecker): ConnectionChecker
 
     @Binds
     abstract fun tutorApiFactory(impl: RetrofitTutorApiFactory): TutorApiFactory

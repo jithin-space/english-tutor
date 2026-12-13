@@ -65,7 +65,7 @@ private fun TutorNavigation() {
                 )
             }
             composable(Tab.Progress.route) { ProgressScreen() }
-            composable(Tab.Settings.route) { SettingsScreen() }
+            composable(Tab.Settings.route) { SettingsScreen(onSaved = { navController.openTab(Tab.Home) }) }
             composable(ROUTE_PRACTICE) {
                 ConversationScreen(
                     onOpenSettings = { navController.openTab(Tab.Settings) },
