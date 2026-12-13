@@ -3,6 +3,7 @@ package io.github.jithinspace.englishtutor.ui.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.jithinspace.englishtutor.data.ConnectionNotice
 import io.github.jithinspace.englishtutor.data.FocusArea
 import io.github.jithinspace.englishtutor.data.Outcome
 import io.github.jithinspace.englishtutor.data.PracticeStats
@@ -23,6 +24,8 @@ data class HomeUiState(
     val focusAreas: List<FocusArea> = emptyList(),
     /** Index of the one open focus row, or null. */
     val openArea: Int? = null,
+    /** Server host to show "Connected to ..." for, right after Settings saved a working connection. */
+    val connectedHost: String? = null,
 )
 
 @HiltViewModel
@@ -32,6 +35,7 @@ class HomeViewModel
         private val repository: TutorRepository,
         focus: FocusRepository,
         settings: SettingsRepository,
+        private val notice: ConnectionNotice,
     ) : ViewModel() {
         private val _state = MutableStateFlow(HomeUiState())
         val state: StateFlow<HomeUiState> = _state.asStateFlow()
@@ -39,6 +43,9 @@ class HomeViewModel
         init {
             viewModelScope.launch {
                 settings.isConfigured.collect { configured -> _state.update { it.copy(isConfigured = configured) } }
+            }
+            viewModelScope.launch {
+                notice.host.collect { host -> _state.update { it.copy(connectedHost = host) } }
             }
             viewModelScope.launch {
                 focus.areas.collect { areas -> _state.update { it.copy(focusAreas = areas, openArea = null) } }
@@ -55,6 +62,8 @@ class HomeViewModel
                 if (result is Outcome.Success) _state.update { it.copy(stats = result.value) }
             }
         }
+
+        fun dismissNotice() = notice.clear()
 
         /** Opens the row, or closes it when it is already open: only one is open at a time. */
         fun toggleArea(index: Int) {
