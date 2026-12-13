@@ -155,8 +155,8 @@ class ConversationViewModelTest {
         repository.turnGate = CompletableDeferred()
         repository.turnResults += Outcome.Success(turn)
         speak()
-        val since = viewModel.state.value.sendingSinceMillis
-        assertNotNull(since)
+        assertNotNull(viewModel.state.value.sendingSinceMillis)
+        assertTrue(viewModel.state.value.isSending)
 
         repository.turnGate?.complete(Unit)
 
