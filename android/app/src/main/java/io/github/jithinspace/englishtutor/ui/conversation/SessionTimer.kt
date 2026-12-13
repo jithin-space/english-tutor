@@ -1,0 +1,51 @@
+package io.github.jithinspace.englishtutor.ui.conversation
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
+import io.github.jithinspace.englishtutor.R
+import kotlinx.coroutines.delay
+
+private const val TICK_MILLIS = 1_000L
+private const val SECONDS_PER_MINUTE = 60L
+
+/**
+ * Elapsed session time, like 4:12, counted from the tutor's first greeting. It stops when the session is ending.
+ * TalkBack does not read it every second: the spoken description is only there when the learner focuses it.
+ */
+@Composable
+internal fun SessionTimer(
+    state: ConversationUiState,
+    modifier: Modifier = Modifier,
+) {
+    val start = state.timerStartMillis ?: return
+    val frozen = state.frozenElapsedMillis
+    var now by remember(start) { mutableLongStateOf(monotonicMillis()) }
+    LaunchedEffect(start, frozen) {
+        while (frozen == null) {
+            now = monotonicMillis()
+            delay(TICK_MILLIS)
+        }
+    }
+    val seconds = ((frozen ?: (now - start)) / TICK_MILLIS).coerceAtLeast(0L)
+    val minutes = seconds / SECONDS_PER_MINUTE
+    val rest = seconds % SECONDS_PER_MINUTE
+    val spoken = stringResource(R.string.session_time_spoken, minutes.toInt(), rest.toInt())
+    Text(
+        text = stringResource(R.string.session_time, minutes.toInt(), rest.toInt()),
+        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.clearAndSetSemantics { contentDescription = spoken },
+    )
+}

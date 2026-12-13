@@ -15,6 +15,7 @@ import io.github.jithinspace.englishtutor.testing.MainDispatcherRule
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -133,6 +134,33 @@ class ConversationViewModelTest {
         assertEquals(Phase.Ended, state.phase)
         assertFalse(state.isSending)
         assertEquals("the late reply is not added", 1, state.messages.size)
+    }
+
+    @Test
+    fun `the session timer starts with the greeting and stops when the session ends`() {
+        assertNull(viewModel.state.value.timerStartMillis)
+        startActiveSession()
+        assertNotNull(viewModel.state.value.timerStartMillis)
+        assertNull(viewModel.state.value.frozenElapsedMillis)
+
+        repository.endResults += Outcome.Success(summary)
+        viewModel.endSession()
+
+        assertNotNull(viewModel.state.value.frozenElapsedMillis)
+    }
+
+    @Test
+    fun `the wait for a reply is timed from when it began and cleared when it ends`() {
+        startActiveSession()
+        repository.turnGate = CompletableDeferred()
+        repository.turnResults += Outcome.Success(turn)
+        speak()
+        val since = viewModel.state.value.sendingSinceMillis
+        assertNotNull(since)
+
+        repository.turnGate?.complete(Unit)
+
+        assertNull(viewModel.state.value.sendingSinceMillis)
     }
 
     @Test

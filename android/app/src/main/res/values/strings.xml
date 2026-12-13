@@ -40,6 +40,8 @@
     <string name="end_session">End session</string>
     <string name="end_session_title">End this session?</string>
     <string name="end_session_message">You\'ll see your summary next.</string>
+    <string name="session_time">%1$d:%2$02d</string>
+    <string name="session_time_spoken">Session time %1$d minutes %2$d seconds</string>
     <string name="end_session_confirm">End and see summary</string>
     <string name="end_session_wait">Wait for %1$s\'s reply</string>
     <string name="end_session_cancel_and_end">Cancel and end</string>

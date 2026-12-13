@@ -61,7 +61,13 @@ class ConversationViewModel
                     is Outcome.Success -> {
                         sessionId = result.value.sessionId
                         val greeting = ChatMessage.Tutor(newId(), result.value.greeting, result.value.audio)
-                        _state.update { it.copy(phase = Phase.Active, messages = listOf(greeting)) }
+                        _state.update {
+                            it.copy(
+                                phase = Phase.Active,
+                                messages = listOf(greeting),
+                                timerStartMillis = monotonicMillis(),
+                            )
+                        }
                         play(greeting)
                     }
                     is Outcome.Failure -> fail(result.error, RetryAction.StartSession, Phase.Idle)
@@ -85,15 +91,15 @@ class ConversationViewModel
         fun onTalkReleased() {
             if (!_state.value.isRecording) return
             // Busy until the file is finished, so a quick second press cannot start a new recording.
-            _state.update { it.copy(isRecording = false, isSending = true) }
+            _state.update { it.copy(isRecording = false, sendingSinceMillis = monotonicMillis()) }
             turnJob =
                 viewModelScope.launch {
                     val recording = recorder.stop()
                     if (recording == null) {
-                        _state.update { it.copy(isSending = false) }
+                        _state.update { it.copy(sendingSinceMillis = null) }
                     } else if (recording.durationMillis < MIN_TURN_MILLIS) {
                         recording.file.delete()
-                        _state.update { it.copy(isSending = false, notice = Notice.TooShort) }
+                        _state.update { it.copy(sendingSinceMillis = null, notice = Notice.TooShort) }
                     } else {
                         sendTurn(recording)
                     }
@@ -110,7 +116,15 @@ class ConversationViewModel
             if (_state.value.isRecording) recorder.cancel()
             stopPlayback()
             discardPending()
-            _state.update { it.copy(phase = Phase.Ending, isRecording = false, error = null, retryAction = null) }
+            _state.update {
+                it.copy(
+                    phase = Phase.Ending,
+                    isRecording = false,
+                    error = null,
+                    retryAction = null,
+                    frozenElapsedMillis = it.timerStartMillis?.let { start -> monotonicMillis() - start },
+                )
+            }
             viewModelScope.launch {
                 when (val result = repository.endSession(id)) {
                     is Outcome.Success -> _state.update { it.copy(phase = Phase.Ended, summary = result.value) }
@@ -124,7 +138,7 @@ class ConversationViewModel
             turnJob?.cancel()
             turnJob = null
             discardPending()
-            _state.update { it.copy(isSending = false, slowNetwork = false) }
+            _state.update { it.copy(sendingSinceMillis = null, slowNetwork = false) }
             endSession()
         }
 
@@ -169,7 +183,12 @@ class ConversationViewModel
             // One key per spoken turn: a retry of the same recording reuses it, a new recording gets a new one.
             if (pendingRecording !== recording) pendingKey = newKey()
             pendingRecording = recording
-            _state.update { it.copy(isSending = true, error = null, retryAction = null, slowNetwork = false) }
+            _state.update { it.copy(
+                    sendingSinceMillis = it.sendingSinceMillis ?: monotonicMillis(),
+                    error = null,
+                    retryAction = null,
+                    slowNetwork = false,
+                ) }
             val slowHint =
                 viewModelScope.launch {
                     delay(SLOW_HINT_MILLIS)
@@ -188,13 +207,13 @@ class ConversationViewModel
                     val turn = result.value
                     val learner = ChatMessage.Learner(newId(), turn.transcript, turn.corrections)
                     val tutor = ChatMessage.Tutor(newId(), turn.reply, turn.audio)
-                    _state.update { it.copy(isSending = false, messages = it.messages + learner + tutor) }
+                    _state.update { it.copy(sendingSinceMillis = null, messages = it.messages + learner + tutor) }
                     play(tutor)
                 }
                 is Outcome.Failure -> {
                     if (!result.error.isRetryable) discardPending()
                     val phase = if (result.error == TutorError.SessionGone) Phase.Idle else Phase.Active
-                    _state.update { it.copy(isSending = false) }
+                    _state.update { it.copy(sendingSinceMillis = null) }
                     fail(result.error, RetryAction.SendTurn, phase)
                 }
             }
@@ -210,6 +229,8 @@ class ConversationViewModel
                     phase = phase,
                     error = error,
                     retryAction = action.takeIf { error.isRetryable },
+                    // A session that is open again keeps counting.
+                    frozenElapsedMillis = if (phase == Phase.Active) null else it.frozenElapsedMillis,
                 )
             }
         }
