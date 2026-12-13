@@ -245,10 +245,18 @@ class SessionPerformance(BaseModel):
     network: str | None
 
 
+class UserPerformance(BaseModel):
+    user_id: int
+    turns: int
+    errors: int
+    total: Spread
+
+
 class PerformanceOut(BaseModel):
     generated_at: dt.datetime
     windows: list[PerformanceWindow]
     sessions: list[SessionPerformance]
+    users: list[UserPerformance] = []  # per person, slowest first
 
 
 class CostBucket(BaseModel):
@@ -277,6 +285,7 @@ class CostOut(BaseModel):
     total: CostBucket
     average_usd_per_session: float | None
     by_call: dict[str, CostBucket]
+    by_user: dict[str, CostBucket] = {}  # keyed by user id
     sessions: list[CostSession]
 
 
@@ -379,3 +388,20 @@ class FirstSoundIn(BaseModel):
 
 class MarkReadOut(BaseModel):
     marked: int
+
+
+class RedeemIn(BaseModel):
+    code: str = Field(max_length=64)
+    device_name: str = Field(default="phone", max_length=64)
+
+    @field_validator("device_name")
+    @classmethod
+    def _clean_device(cls, value: str) -> str:
+        return _clean_text(value) or "phone"
+
+
+class RedeemOut(BaseModel):
+    token: str
+    user_id: int
+    display_name: str
+    tutor_name: str | None = None

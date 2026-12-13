@@ -25,7 +25,7 @@ def performance(client, **params):
 
 
 def samples(client):
-    return client.app.state.store.metric_samples(datetime(2000, 1, 1))
+    return client.app.state.store.for_user(1).metric_samples(datetime(2000, 1, 1))
 
 
 def audio_turn(client, session_id, **headers):
@@ -125,19 +125,20 @@ def test_the_endpoint_summarises_and_splits_by_session(client):
 def test_old_metrics_are_pruned_when_the_server_starts(tmp_path):
     settings = Settings(api_token=TOKEN, data_dir=tmp_path, metrics_retention_days=30)
     with TestClient(create_app(settings), headers={"Authorization": f"Bearer {TOKEN}"}) as c:
-        store = c.app.state.store
+        store = c.app.state.store.for_user(1)
     from app.db import TurnMetricRow, utcnow
 
     with store._db() as db, db.begin():
         db.add(
             TurnMetricRow(
+                user_id=1,
                 session_id="old",
                 input_kind="text",
                 streamed=False,
                 created_at=utcnow() - timedelta(days=31),
             )
         )
-        db.add(TurnMetricRow(session_id="new", input_kind="text", streamed=False))
+        db.add(TurnMetricRow(user_id=1, session_id="new", input_kind="text", streamed=False))
     assert store.prune_metrics(30) == 1  # the old turn row (no Claude call rows here)
     assert [s.session_id for s in store.metric_samples(datetime(2000, 1, 1))] == ["new"]
 
@@ -204,7 +205,7 @@ def test_unexpected_exceptions_are_recorded_as_500s(tmp_path, fakes):
         sid = client.post("/sessions").json()["session_id"]
         tutor.error = ZeroDivisionError("a bug")
         assert client.post(f"/sessions/{sid}/turns", data={"text": "Hi"}).status_code == 500
-        [row] = client.app.state.store.metric_samples(datetime(2000, 1, 1))
+        [row] = client.app.state.store.for_user(1).metric_samples(datetime(2000, 1, 1))
         body = client.get("/metrics/performance").json()
     assert (row.error_stage, row.error_name) == ("tutor", "internal_error")
     assert body["windows"][0]["errors_by_name"] == {"internal_error": 1}
@@ -229,7 +230,7 @@ def test_old_metrics_are_pruned_every_day_not_only_at_start(tmp_path, monkeypatc
     from app import main as main_module
     from app.store import Store
 
-    store = Store.for_data_dir(tmp_path)
+    store = Store.for_data_dir(tmp_path).for_user(1)
     pruned: list[int] = []
     monkeypatch.setattr(store, "prune_metrics", lambda days: pruned.append(days) or 0)
     sleeps: list[float] = []

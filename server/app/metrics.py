@@ -25,6 +25,7 @@ from .schemas import (
     SessionPerformance,
     Spread,
     TokenAverages,
+    UserPerformance,
 )
 
 if TYPE_CHECKING:
@@ -141,6 +142,7 @@ class Sample:
     error_name: str | None
     app_version: str | None
     network: str | None
+    user_id: int = 0
 
     @property
     def failed(self) -> bool:
@@ -240,6 +242,23 @@ def _sessions(samples: list[Sample]) -> list[SessionPerformance]:
     return rows[:SLOWEST_SESSIONS]
 
 
+def _users(samples: list[Sample]) -> list[UserPerformance]:
+    grouped: dict[int, list[Sample]] = defaultdict(list)
+    for sample in samples:
+        grouped[sample.user_id].append(sample)
+    rows = [
+        UserPerformance(
+            user_id=user_id,
+            turns=len(items),
+            errors=sum(s.failed for s in items),
+            total=spread(_present([s for s in items if not s.failed], "total_ms")),
+        )
+        for user_id, items in grouped.items()
+    ]
+    rows.sort(key=lambda r: -(r.total.p95_ms or -1))
+    return rows
+
+
 def summarize(samples: list[Sample], now: datetime, tz: ZoneInfo) -> PerformanceOut:
     """`samples` are the last 30 days (or fewer); the 7-day window is cut from them."""
     today = now.astimezone(tz).date()
@@ -247,4 +266,5 @@ def summarize(samples: list[Sample], now: datetime, tz: ZoneInfo) -> Performance
         generated_at=now,
         windows=[_window(samples, 7, today, tz), _window(samples, 30, today, tz)],
         sessions=_sessions(samples),
+        users=_users(samples),
     )

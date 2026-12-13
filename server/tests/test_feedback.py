@@ -217,7 +217,7 @@ def test_emoji_joiners_stay_but_bidi_overrides_go(client):
 
 def test_a_simultaneous_second_send_replaces_instead_of_failing(client, monkeypatch):
     sid = new_session(client)
-    store = client.app.state.store
+    store = client.app.state.store.for_user(1)
     real = store._save_feedback
     calls = []
 

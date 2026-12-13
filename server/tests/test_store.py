@@ -21,7 +21,7 @@ def run_session(store: Store, review: SessionReview, learner_turns: int = 3) -> 
 
 
 def test_error_log_counts_sessions_per_pattern(tmp_path):
-    store = Store.for_data_dir(tmp_path)
+    store = Store.for_data_dir(tmp_path).for_user(1)
     for patterns in (["articles", "past_tense"], ["articles"]):
         session_id = store.create_session()
         store.add_turn(session_id, "learner", "hello")
@@ -34,8 +34,8 @@ def test_error_log_counts_sessions_per_pattern(tmp_path):
 
 
 def test_migrations_are_idempotent(tmp_path):
-    Store.for_data_dir(tmp_path)
-    store = Store.for_data_dir(tmp_path)  # second start-up must not fail
+    Store.for_data_dir(tmp_path).for_user(1)
+    store = Store.for_data_dir(tmp_path).for_user(1)  # second start-up must not fail
     assert store.session_state("missing") is None
 
 
@@ -44,7 +44,7 @@ def fact(action, key, text, category="work"):
 
 
 def test_facts_are_added_updated_and_removed_without_duplicates(tmp_path):
-    store = Store.for_data_dir(tmp_path)
+    store = Store.for_data_dir(tmp_path).for_user(1)
     run_session(store, summary(updates=[fact("add", "job", "Runs a small startup.")]))
     # "add" with a known key updates instead of duplicating.
     run_session(store, summary(updates=[fact("add", "job", "Runs a FOSS services startup.")]))
@@ -56,7 +56,7 @@ def test_facts_are_added_updated_and_removed_without_duplicates(tmp_path):
 
 
 def test_profile_and_last_summary_are_in_learner_notes(tmp_path):
-    store = Store.for_data_dir(tmp_path)
+    store = Store.for_data_dir(tmp_path).for_user(1)
     run_session(
         store,
         summary(updates=[fact("add", "client_call", "Client call on Friday.", "upcoming_events")]),
@@ -68,7 +68,7 @@ def test_profile_and_last_summary_are_in_learner_notes(tmp_path):
 
 
 def test_pattern_is_fixed_after_three_absent_sessions_and_resurfaces(tmp_path):
-    store = Store.for_data_dir(tmp_path)
+    store = Store.for_data_dir(tmp_path).for_user(1)
     run_session(store, summary("articles"))
     for _ in range(2):
         run_session(store, summary())
@@ -85,7 +85,7 @@ def test_pattern_is_fixed_after_three_absent_sessions_and_resurfaces(tmp_path):
 
 
 def test_short_sessions_do_not_count_towards_fixing(tmp_path):
-    store = Store.for_data_dir(tmp_path)
+    store = Store.for_data_dir(tmp_path).for_user(1)
     run_session(store, summary("articles"))
     for _ in range(5):
         run_session(store, summary(), learner_turns=1)  # too little speech

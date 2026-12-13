@@ -60,6 +60,10 @@ class Settings(BaseSettings):
     # ADMIN_COOKIE_SECURE=false only for plain http on a LAN.
     admin_enabled: bool = False
     admin_cookie_secure: bool | None = None
+    # How long a new invite code works, and the address printed in its QR code (the CLI can
+    # also be given --server).
+    invite_days: int = Field(default=7, ge=1, le=60)
+    public_url: str | None = None
     # The tutor's name when the app does not send one. The learner can change it in the app.
     tutor_name: str = "Lily"
 

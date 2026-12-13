@@ -25,7 +25,7 @@ def turn(client, sid, text="I goes to office"):
 
 
 def rows(client):
-    return client.app.state.store.metric_samples(datetime(2000, 1, 1))
+    return client.app.state.store.for_user(1).metric_samples(datetime(2000, 1, 1))
 
 
 def test_first_sound_needs_the_token(client):

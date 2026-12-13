@@ -157,13 +157,38 @@ learner can read; the app can choose its own wording from `code`:
 | `tutor_busy` | 503 | Claude is rate limited or overloaded (429/529): retry in a minute |
 | `server_misconfigured` | 503 | Claude refused our API key (401/403): retrying will not help, the person running the server must fix it |
 | `tutor_unavailable` | 503 | Claude returned another error |
-| `unauthorized` | 401 | wrong or missing API token (any route) |
+| `unauthorized` | 401 | wrong, revoked or missing token (any route): pair the phone again |
+| `user_disabled` | 401 | this person's account was turned off (also 403 when redeeming a code) |
+| `forbidden` | 403 | the route is for admins (`/metrics/*`) |
+| `invite_invalid` | 404 | the invite code is wrong or was already used |
+| `invite_expired` | 410 | the invite code is older than `INVITE_DAYS` |
+| `too_many_attempts` | 429 | too many wrong codes: wait a few minutes |
 | `session_not_found` | 404 | no such session |
 | `session_ended` | 409 | the session was already ended |
 
 Text-to-speech failing is not an error: the turn succeeds without audio (`audio_format` is
 null, or the stream sends `audio_error`). Safe to retry any of them with the same
 `Idempotency-Key`; a failed attempt saves nothing.
+
+### People, phones and tokens
+
+Every person has their own data (sessions, learner notes, stats, feedback); a token belongs
+to one phone of one person, and a session id of another person answers 404, the same as an
+id that never existed. `API_TOKEN` is the owner's token (and the admin's), so the app that
+worked before accounts keeps working.
+
+- `POST /auth/redeem {"code": "ABCD-EFGH-...", "device_name": "Pixel"}` (no token needed) turns
+  a one-time invite code into that phone's own token:
+  `{"token", "user_id", "display_name", "tutor_name"}`. Codes work once, for `INVITE_DAYS`
+  (default 7). A wrong code waits a second before it answers and counts towards a limit
+  (10 per address and 100 in all, per 10 minutes, then 429 `too_many_attempts`).
+- `POST /auth/logout` ends the calling phone's token only (204).
+- Tokens and codes are stored only as SHA-256 hashes, and never logged.
+- `/metrics/performance` and `/metrics/cost` are admin only (403 `forbidden` otherwise) and
+  take `?user_id=`; the answers also show a line per person (`users`, `by_user`).
+
+People are managed from the command line inside the container (see `docs/deploy.md`):
+`python -m app.admin invite|list|disable|make-admin|usage`.
 
 ### Safe retries (Idempotency-Key)
 

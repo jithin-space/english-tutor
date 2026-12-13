@@ -301,7 +301,7 @@ def test_range_switch_and_bad_values(browser):
 
 def test_one_failing_section_does_not_break_the_page(api, browser, app, monkeypatch):
     api.post("/feedback", json={"text": "still here"})
-    monkeypatch.setattr(app.state.store, "metric_samples", lambda *a, **k: 1 / 0)
+    monkeypatch.setattr(app.state.store, "admin_metric_samples", lambda *a, **k: 1 / 0)
     sign_in(browser)
     page = browser.get("/admin")
     assert page.status_code == 200

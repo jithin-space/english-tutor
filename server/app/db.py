@@ -14,10 +14,83 @@ class Base(DeclarativeBase):
     pass
 
 
+OWNER_ID = 1  # the person who ran the server before accounts existed
+
+
+class UserRow(Base):
+    """A person who practises. `is_admin` is set for the owner; admin routes check it."""
+
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    display_name: Mapped[str] = mapped_column(String(50))
+    is_admin: Mapped[bool] = mapped_column(default=False, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    disabled_at: Mapped[datetime | None]
+    # Cost guard (ADR 0007); NULL means the server-wide default.
+    daily_turn_limit: Mapped[int | None]
+
+
+class UserTokenRow(Base):
+    """One token per phone. Only the SHA-256 of the token is stored. `source` is "env" for the
+    token that comes from API_TOKEN: it is replaced when API_TOKEN changes."""
+
+    __tablename__ = "user_tokens"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    device_name: Mapped[str] = mapped_column(String(64))
+    source: Mapped[str] = mapped_column(String(10), default="invite", server_default="invite")
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    last_used_at: Mapped[datetime | None]
+    revoked_at: Mapped[datetime | None]
+
+
+class InviteRow(Base):
+    """A one-time code that pairs a phone with a user. Only its SHA-256 is stored."""
+
+    __tablename__ = "invites"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    code_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    expires_at: Mapped[datetime]
+    used_at: Mapped[datetime | None]
+
+
+class UserProfileRow(Base):
+    """What the tutor can act on, and the consent record (ADR 0007, section 3). The profile
+    routes come with a later issue; the consent columns exist from the start so the owner can
+    be recorded as consented."""
+
+    __tablename__ = "user_profiles"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    tutor_name: Mapped[str | None] = mapped_column(String(20))
+    level: Mapped[str | None] = mapped_column(String(12))
+    strictness: Mapped[str | None] = mapped_column(String(8))
+    goals: Mapped[str | None] = mapped_column(Text)
+    job_domain: Mapped[str | None] = mapped_column(Text)
+    native_language: Mapped[str | None] = mapped_column(String(50))
+    interests: Mapped[str | None] = mapped_column(Text)
+    daily_target_minutes: Mapped[int | None]
+    consent_version: Mapped[int | None]
+    consent_at: Mapped[datetime | None]
+    adult_confirmed_at: Mapped[datetime | None]
+
+
+def user_fk() -> Mapped[int]:
+    """The `user_id` column every table that holds a person's data has."""
+    return mapped_column(ForeignKey("users.id"), index=True)
+
+
 class SessionRow(Base):
     __tablename__ = "sessions"
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    user_id: Mapped[int] = user_fk()
     started_at: Mapped[datetime] = mapped_column(default=utcnow)
     ended_at: Mapped[datetime | None]
     summary_json: Mapped[str | None] = mapped_column(Text)
@@ -74,6 +147,7 @@ class ErrorLogRow(Base):
 
     __tablename__ = "error_log"
 
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
     pattern: Mapped[str] = mapped_column(String(64), primary_key=True)
     count: Mapped[int]
     status: Mapped[str] = mapped_column(String(10), default="active", server_default="active")
@@ -89,6 +163,7 @@ class LearnerFactRow(Base):
 
     __tablename__ = "learner_facts"
 
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
     category: Mapped[str] = mapped_column(String(20))
     fact: Mapped[str] = mapped_column(Text)
@@ -107,6 +182,7 @@ class TurnMetricRow(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     created_at: Mapped[datetime] = mapped_column(default=utcnow, index=True)
+    user_id: Mapped[int] = user_fk()
     session_id: Mapped[str] = mapped_column(String(32), index=True)
     input_kind: Mapped[str] = mapped_column(String(5))  # "audio" or "text"
     streamed: Mapped[bool]
@@ -139,6 +215,7 @@ class ClaudeCallRow(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     created_at: Mapped[datetime] = mapped_column(default=utcnow, index=True)
+    user_id: Mapped[int] = user_fk()
     session_id: Mapped[str] = mapped_column(String(32), index=True)
     call: Mapped[str] = mapped_column(String(10))
     model: Mapped[str] = mapped_column(String(64))
@@ -159,6 +236,7 @@ class FeedbackRow(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     created_at: Mapped[datetime] = mapped_column(default=utcnow, index=True)
+    user_id: Mapped[int] = user_fk()
     session_id: Mapped[str | None] = mapped_column(String(32), unique=True)
     kind: Mapped[str] = mapped_column(String(8))  # bug, idea, tutor or other
     rating: Mapped[int | None]  # 1 to 5, session feedback only
