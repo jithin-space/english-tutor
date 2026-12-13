@@ -306,6 +306,7 @@ The same steps work for a new `ANTHROPIC_API_KEY`.
 |---|---|
 | API exits at start with "API_TOKEN looks like a placeholder" | Set a real token in `.env` |
 | 503 "The tutor is unavailable" | `ANTHROPIC_API_KEY`, account credit, `docker compose logs api` |
+| 503 and the log shows `Claude API error: APIConnectionError` while the host has internet | The container cannot resolve names (a VPN such as NetBird rewrote the host's DNS). Set `API_DNS_1` / `API_DNS_2` in `.env`, then `docker compose up -d --force-recreate api` |
 | Replies have no audio | `docker compose logs kokoro` |
 | No HTTPS certificate | DNS points at the VPS; ports 80/443 open; `docker compose logs caddy` |
 | Slow turns | Try `WHISPER_MODEL=base.en`, or a GPU host with `WHISPER_DEVICE=cuda` |
