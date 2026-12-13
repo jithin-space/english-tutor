@@ -66,7 +66,10 @@ data class ConversationUiState(
         get() = phase == Phase.Active && !isSending
 }
 
-/** A clock that only moves forward, in milliseconds. Not related to the time of day. */
+/**
+ * A clock that only moves forward, in milliseconds. Not related to the time of day. It does not advance while the
+ * phone is in deep sleep, so a session left in the background shows less time than really passed.
+ */
 internal fun monotonicMillis(): Long = System.nanoTime() / NANOS_PER_MILLI
 
 private const val NANOS_PER_MILLI = 1_000_000L

@@ -76,7 +76,7 @@ import kotlinx.coroutines.delay
 
 /** Above this system font scale, "Earlier in this session" moves into the overflow menu (token sheet). */
 private const val LARGE_TEXT_SCALE = 1.3f
-private const val ORB_ZONE_MIN_DP = 262
+private const val ORB_ZONE_MIN_DP = 200
 
 @Composable
 internal fun PracticeTopBar(
@@ -306,10 +306,10 @@ internal fun OrbZone(
                 else -> OrbState.Idle
             }
         StatusLine(orbState, state)
+        WaveStrip(listening = orbState == OrbState.Listening, level = level)
         HoldToSpeakOrb(
             orbState = orbState,
             enabled = state.canTalk,
-            level = level,
             onPress = onPress,
             onRelease = onRelease,
         )
@@ -366,7 +366,6 @@ private fun StatusLine(
 private fun HoldToSpeakOrb(
     orbState: OrbState,
     enabled: Boolean,
-    level: State<Float>,
     onPress: () -> Unit,
     onRelease: () -> Unit,
 ) {
@@ -394,7 +393,6 @@ private fun HoldToSpeakOrb(
         }
     Orb(
         state = orbState,
-        level = level,
         modifier =
             Modifier
                 .semantics {
