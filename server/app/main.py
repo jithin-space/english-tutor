@@ -171,6 +171,17 @@ def create_app(
             audio_base64=audio_b64,
         )
 
+    def idempotency_key(request: Request) -> str | None:
+        key = request.headers.get("idempotency-key")
+        if key is None:
+            return None
+        if not turns.valid_idempotency_key(key):
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "Idempotency-Key must be 8 to 64 letters, digits, - or _",
+            )
+        return key
+
     def start_recorder(
         request: Request, session_id: str, *, streamed: bool
     ) -> metrics.TurnRecorder:
@@ -214,6 +225,13 @@ def create_app(
         state = request.app.state
         audio_path: Path | None = None
 
+        key = idempotency_key(request)
+        if key and (stored := turns.stored_turn(state.store, session_id, key)):
+            # A retry of a turn we already answered: send it again, with no new STT or Claude
+            # call, no second saved turn, and no second metrics row.
+            recorder.saved = True
+            return stored, started, 0.0, 0.0
+
         if audio is not None:
             recorder.input_kind = "audio"
             data = await audio.read(MAX_AUDIO_BYTES + 1)
@@ -249,6 +267,7 @@ def create_app(
                     transcript=transcript,
                     audio_path=audio_path,
                     tutor_name=settings.tutor_name,
+                    idempotency_key=key,
                 )
             recorder.usage = used
         except TutorRefused as exc:

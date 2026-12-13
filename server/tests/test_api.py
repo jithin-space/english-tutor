@@ -1,5 +1,12 @@
 import base64
+import json
 import logging
+import uuid
+from datetime import datetime
+
+import pytest
+
+from app.tutor import TutorUnavailable
 
 from .conftest import make_wav
 
@@ -119,10 +126,9 @@ def test_cached_prefix_is_stable_within_a_session(client, fakes):
 
 import anthropic  # noqa: E402
 import httpx  # noqa: E402
-import pytest  # noqa: E402
 
 from app.main import MAX_AUDIO_BYTES  # noqa: E402
-from app.tutor import TutorRefused, TutorUnavailable  # noqa: E402
+from app.tutor import TutorRefused  # noqa: E402
 
 
 @pytest.mark.parametrize("path", ["/sessions/x/turns", "/sessions/x/end"])
@@ -396,3 +402,119 @@ def test_mp4_files_that_are_not_audio_are_rejected(client):
             files={"audio": ("t.mov", b"\x00\x00\x00\x1cftyp" + brand + bytes(40), "video/mp4")},
         )
         assert response.status_code == 415
+
+
+def test_a_retry_with_the_same_key_returns_the_saved_turn(client, fakes):
+    _, tutor, _ = fakes
+    session_id = start(client)
+    headers = {"Idempotency-Key": "retry-0123456789"}
+    first = client.post(
+        f"/sessions/{session_id}/turns", data={"text": "I go office"}, headers=headers
+    )
+    again = client.post(
+        f"/sessions/{session_id}/turns", data={"text": "I go office"}, headers=headers
+    )
+    assert again.status_code == 200
+    for field in ("turn_id", "transcript", "reply", "corrections"):
+        assert again.json()[field] == first.json()[field]
+    assert len(tutor.calls) == 1  # Claude was asked once
+    # The greeting and one exchange: the learner's words were saved once.
+    assert client.app.state.store.word_counts(session_id)[0] == 3
+    # The streamed route replays it too, sentence audio included.
+    streamed = client.post(
+        f"/sessions/{session_id}/turns/stream", data={"text": "I go office"}, headers=headers
+    )
+    lines = [json.loads(line) for line in streamed.text.splitlines()]
+    assert lines[0]["turn_id"] == first.json()["turn_id"]
+    assert lines[-1]["type"] == "done"
+    assert len(tutor.calls) == 1
+
+
+def test_a_retry_after_a_failed_attempt_runs_the_turn_once(client, fakes):
+    _, tutor, _ = fakes
+    session_id = start(client)
+    headers = {"Idempotency-Key": "retry-0123456789"}
+    tutor.error = TutorUnavailable("down")
+    assert (
+        client.post(
+            f"/sessions/{session_id}/turns", data={"text": "Hello"}, headers=headers
+        ).status_code
+        == 503
+    )
+    tutor.error = None
+    assert (
+        client.post(
+            f"/sessions/{session_id}/turns", data={"text": "Hello"}, headers=headers
+        ).status_code
+        == 200
+    )
+    assert client.app.state.store.word_counts(session_id)[0] == 1
+
+
+def test_different_keys_and_sessions_are_separate_turns(client, fakes):
+    _, tutor, _ = fakes
+    first, second = start(client), start(client)
+    for session_id, key in (
+        (first, "key-aaaaaaaa"),
+        (first, "key-bbbbbbbb"),
+        (second, "key-aaaaaaaa"),
+    ):
+        client.post(
+            f"/sessions/{session_id}/turns", data={"text": "Hi"}, headers={"Idempotency-Key": key}
+        )
+    assert len(tutor.calls) == 3
+
+
+@pytest.mark.parametrize("key", ["short", "has spaces in it", "x" * 65, "bad/chars/here"])
+def test_a_bad_idempotency_key_is_422(client, key):
+    session_id = start(client)
+    response = client.post(
+        f"/sessions/{session_id}/turns", data={"text": "Hi"}, headers={"Idempotency-Key": key}
+    )
+    assert response.status_code == 422
+
+
+def test_a_replayed_turn_adds_no_metrics_row(client):
+    session_id = start(client)
+    headers = {"Idempotency-Key": "retry-0123456789"}
+    for _ in range(2):
+        client.post(f"/sessions/{session_id}/turns", data={"text": "Hi"}, headers=headers)
+    assert len(client.app.state.store.metric_samples(datetime(2000, 1, 1))) == 1
+
+
+def test_two_copies_of_one_request_save_one_turn(client):
+    """The second copy loses the race at save time and gets the first copy's answer."""
+    import asyncio
+
+    from app.schemas import TutorTurn
+    from app.turns import take_turn
+
+    store = client.app.state.store
+    session_id = start(client)
+
+    class SlowTutor:
+        async def respond(self, *args, **kwargs):
+            await asyncio.sleep(0.05)
+            return TutorTurn(reply="Hello!", corrections=[])
+
+    retry_key = uuid.uuid4().hex  # random, so secret scanners see no fixed token
+
+    async def both():
+        return await asyncio.gather(
+            *(
+                take_turn(
+                    store=store,
+                    tutor=SlowTutor(),
+                    session_id=session_id,
+                    transcript="Hi there",
+                    audio_path=None,
+                    tutor_name="Lily",
+                    idempotency_key=retry_key,
+                )
+                for _ in range(2)
+            )
+        )
+
+    one, two = asyncio.run(both())
+    assert one.turn_id == two.turn_id
+    assert store.word_counts(session_id)[0] == 2

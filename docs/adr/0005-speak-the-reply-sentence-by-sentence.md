@@ -61,7 +61,8 @@ from an older server. Both routes share the code that runs before the stream.
    the `turn` line has the same duplicate-turn risk as today's `/turns`. An
    `Idempotency-Key` header (a retry returns the stored turn) would fix it for
    both routes. It needs a stored key per turn and a migration, so it is a
-   separate issue after phase 1, not part of it.
+   separate issue after phase 1, not part of it. (Server side done in #64: see
+   `server/README.md`, "Safe retries". The app still has to send the header.)
 3. If Kokoro fails for sentence 0, the server sends `{"type": "audio_error"}` right
    after the `turn` line, which matches today's "text without audio". If it
    fails for a later sentence, `audio_error` ends the stream. The app keeps the

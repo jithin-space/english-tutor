@@ -1,9 +1,12 @@
 """One learner turn: transcribe, ask the tutor, then save the whole exchange."""
 
 import logging
+import re
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
+
+from sqlalchemy.exc import IntegrityError
 
 from .coaching import coaching_note, rate_turn
 from .schemas import Correction, Message
@@ -98,6 +101,22 @@ def conversation_for_tutor(history: list[Message], learner_text: str) -> list[Me
     return messages
 
 
+_KEY = re.compile(r"[A-Za-z0-9_-]{8,64}")
+
+
+def valid_idempotency_key(key: str) -> bool:
+    return _KEY.fullmatch(key) is not None
+
+
+def stored_turn(store: Store, session_id: str, key: str) -> TurnResult | None:
+    """The answer already saved for this Idempotency-Key, if any."""
+    found = store.find_exchange(session_id, key)
+    if found is None:
+        return None
+    transcript, reply, corrections, turn_id = found
+    return TurnResult(turn_id, transcript, reply, corrections)
+
+
 async def take_turn(
     *,
     store: Store,
@@ -106,6 +125,7 @@ async def take_turn(
     transcript: str,
     audio_path: Path | None,
     tutor_name: str,
+    idempotency_key: str | None = None,
 ) -> TurnResult:
     """Asks the tutor first, and saves the exchange only once it has answered,
     so a failed turn can be retried without duplicating the learner's words."""
@@ -120,12 +140,19 @@ async def take_turn(
         tutor_name=store.tutor_name(session_id, tutor_name),
     )
     corrections = turn.corrections[:MAX_CORRECTIONS]
-    tutor_turn_id = store.add_exchange(
-        session_id,
-        learner_text=transcript,
-        audio_path=str(audio_path) if audio_path else None,
-        corrections=corrections,
-        tutor_reply=turn.reply,
-        signals=signals,
-    )
+    try:
+        tutor_turn_id = store.add_exchange(
+            session_id,
+            learner_text=transcript,
+            audio_path=str(audio_path) if audio_path else None,
+            corrections=corrections,
+            tutor_reply=turn.reply,
+            signals=signals,
+            idempotency_key=idempotency_key,
+        )
+    except IntegrityError:
+        # Two copies of the same request ran at once and the other saved first.
+        if idempotency_key and (stored := stored_turn(store, session_id, idempotency_key)):
+            return stored
+        raise
     return TurnResult(tutor_turn_id, transcript, turn.reply, corrections)

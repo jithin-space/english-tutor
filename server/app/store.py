@@ -112,6 +112,7 @@ class Store:
         corrections: list[Correction],
         tutor_reply: str,
         signals: TurnSignals | None = None,
+        idempotency_key: str | None = None,
     ) -> int:
         """Saves a learner turn, its corrections and the tutor's reply in one
         transaction. Returns the tutor turn's id."""
@@ -125,6 +126,7 @@ class Store:
                 filler_count=signals.filler_count if signals else None,
                 restart_count=signals.restart_count if signals else None,
                 clarity=signals.clarity if signals else None,
+                idempotency_key=idempotency_key,
             )
             learner.corrections = [CorrectionRow(**c.model_dump()) for c in corrections]
             tutor = TurnRow(
@@ -136,6 +138,42 @@ class Store:
             db.add_all([learner, tutor])
             db.flush()
             return tutor.id
+
+    def find_exchange(
+        self, session_id: str, idempotency_key: str
+    ) -> tuple[str, str, list[Correction], int] | None:
+        """The turn already saved for this key: (learner text, tutor reply, corrections,
+        tutor turn id), or None."""
+        with self._db() as db:
+            learner = db.scalars(
+                select(TurnRow).where(
+                    TurnRow.session_id == session_id,
+                    TurnRow.idempotency_key == idempotency_key,
+                )
+            ).first()
+            if learner is None:
+                return None
+            tutor = db.scalars(
+                select(TurnRow)
+                .where(
+                    TurnRow.session_id == session_id,
+                    TurnRow.role == "tutor",
+                    TurnRow.id > learner.id,
+                )
+                .order_by(TurnRow.id)
+            ).first()
+            if tutor is None:  # cannot happen: both rows are saved in one transaction
+                return None
+            corrections = [
+                Correction(
+                    original=c.original,
+                    corrected=c.corrected,
+                    explanation=c.explanation,
+                    pattern=c.pattern,
+                )
+                for c in learner.corrections
+            ]
+            return learner.text, tutor.text, corrections, tutor.id
 
     def history(self, session_id: str) -> list[Message]:
         with self._db() as db:

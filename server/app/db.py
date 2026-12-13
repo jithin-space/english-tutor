@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from sqlalchemy import CheckConstraint, ForeignKey, String, Text
+from sqlalchemy import CheckConstraint, ForeignKey, Index, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -29,7 +29,11 @@ class SessionRow(Base):
 
 class TurnRow(Base):
     __tablename__ = "turns"
-    __table_args__ = (CheckConstraint("role IN ('learner', 'tutor')", name="ck_turns_role"),)
+    __table_args__ = (
+        CheckConstraint("role IN ('learner', 'tutor')", name="ck_turns_role"),
+        # A retry of the same request (same key) must not save the learner's turn twice.
+        Index("ux_turns_session_idempotency_key", "session_id", "idempotency_key", unique=True),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     session_id: Mapped[str] = mapped_column(ForeignKey("sessions.id"), index=True)
@@ -42,6 +46,8 @@ class TurnRow(Base):
     filler_count: Mapped[int | None]
     restart_count: Mapped[int | None]
     clarity: Mapped[str | None] = mapped_column(String(10))
+    # The app's Idempotency-Key for this request; only on the learner's turn.
+    idempotency_key: Mapped[str | None] = mapped_column(String(64))
 
     session: Mapped[SessionRow] = relationship(back_populates="turns")
     corrections: Mapped[list["CorrectionRow"]] = relationship(back_populates="turn")
