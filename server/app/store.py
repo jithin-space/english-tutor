@@ -1,5 +1,6 @@
 """Persistence for sessions, turns, corrections and the learner's error log."""
 
+import logging
 import re
 import uuid
 from datetime import datetime, timedelta
@@ -15,6 +16,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from .coaching import Clarity, TurnSignals
 from .db import (
     CorrectionRow,
+    ClaudeCallRow,
     ErrorLogRow,
     LearnerFactRow,
     SessionRow,
@@ -22,7 +24,8 @@ from .db import (
     TurnRow,
     utcnow,
 )
-from .metrics import Sample, TurnRecorder
+from .cost import CallRecord
+from .metrics import Sample, TokenUsage, TurnRecorder
 from .schemas import Correction, FactUpdate, Message, SessionReview, SessionSummary
 from .stats import SessionActivity
 
@@ -33,6 +36,8 @@ FIXED_AFTER_SESSIONS = 3
 # at least this much in it.
 EVIDENCE_MIN_LEARNER_TURNS = 3
 EVIDENCE_MIN_LEARNER_WORDS = 50
+
+log = logging.getLogger("english_tutor")
 
 
 def _word_count(text: str) -> int:
@@ -449,11 +454,55 @@ class Store:
             for r in rows
         ]
 
+    def add_claude_calls(self, session_id: str, usage: list[TokenUsage]) -> None:
+        """Saves the tokens of each Claude call. Never raises: cost data must not fail a turn."""
+        if not usage:
+            return
+        try:
+            with self._db() as db, db.begin():
+                db.add_all(
+                    ClaudeCallRow(
+                        session_id=session_id,
+                        call=u.call,
+                        model=u.model,
+                        input_tokens=u.input_tokens,
+                        cache_read_tokens=u.cache_read_tokens,
+                        cache_write_tokens=u.cache_write_tokens,
+                        output_tokens=u.output_tokens,
+                        ms=u.ms,
+                    )
+                    for u in usage
+                )
+        except Exception:
+            log.exception("Could not save Claude token usage")
+
+    def claude_calls(self, since: datetime, session_id: str | None = None) -> list[CallRecord]:
+        query = select(ClaudeCallRow).where(ClaudeCallRow.created_at >= since)
+        if session_id:
+            query = query.where(ClaudeCallRow.session_id == session_id)
+        with self._db() as db:
+            rows = db.scalars(query.order_by(ClaudeCallRow.id)).all()
+        return [
+            CallRecord(
+                created_at=r.created_at,
+                session_id=r.session_id,
+                call=r.call,
+                input_tokens=r.input_tokens,
+                cache_read_tokens=r.cache_read_tokens,
+                cache_write_tokens=r.cache_write_tokens,
+                output_tokens=r.output_tokens,
+            )
+            for r in rows
+        ]
+
     def prune_metrics(self, older_than_days: int) -> int:
         cutoff = utcnow() - timedelta(days=older_than_days)
+        removed = 0
         with self._db() as db, db.begin():
-            result = cast(
-                CursorResult[Any],
-                db.execute(delete(TurnMetricRow).where(TurnMetricRow.created_at < cutoff)),
-            )
-            return result.rowcount
+            for table in (TurnMetricRow, ClaudeCallRow):
+                result = cast(
+                    CursorResult[Any],
+                    db.execute(delete(table).where(table.created_at < cutoff)),
+                )
+                removed += result.rowcount
+        return removed

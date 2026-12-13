@@ -45,6 +45,8 @@ class TokenUsage:
     cache_read_tokens: int
     cache_write_tokens: int
     output_tokens: int
+    call: str = "turn"  # turn, greeting or summary
+    ms: int | None = None
 
 
 _usage: ContextVar[list[TokenUsage] | None] = ContextVar("turn_token_usage", default=None)
