@@ -224,16 +224,42 @@ migration helpers).
 - To revisit: OIDC for company customers; PostgreSQL when SQLite writes become a
   bottleneck; whether pronunciation needs recordings kept longer; a web admin page.
 
-## Open questions for Jithin
+## Decided at the planning meeting (13 Dec 2026)
 
-1. **Where does the beta run** (laptop with Tailscale, or a VPS)? It decides backups and
-   the load test.
-2. **Consent text and a one-hour legal check** before people who are not friends join.
-   Also check Anthropic's current data-retention terms before the notice makes any claim
-   about them; they are not verified here.
-3. **Audio default:** delete at once (recommended), or keep a few days for debugging?
-4. **Invite lifetime** 7 days and the **daily limit** 200 turns: acceptable defaults?
-5. **18+ only** for the beta: confirmed?
+Notes: `research/Planning meeting decisions - 13 Dec 2026.md`.
+
+- Jithin uses the app alone first. There is no friends stage. After that comes a quiet
+  public beta of about 20 strangers, with a feedback form.
+- **Accounts: this ADR's approach** (invite codes with QR, a profile per user, `user_id`
+  on all data, hashed tokens, export and delete). It is built before the beta and is not
+  needed for personal use, so child issues 1 to 6 are not on the v0.1.0 path.
+- **Hosting: Railway, Singapore region.** Move to a Google Cloud Mumbai VM only if
+  measured reply delay is too slow (the per-turn timings from PR 80 provide the data).
+  Section 8 applies: one SQLite file on one volume, so one API instance (no horizontal
+  scaling), and the migration in section 5 runs on a stopped service. The deploy steps
+  are in `docs/deploy-railway.md`.
+- **Legal check:** a paid one-hour review of the consent notice before any outside user
+  joins. Divya drafts the notice.
+- Pre-checks that remain open are below. The company offer is parked until after the beta.
+
+## Open questions
+
+Answered by the meeting: where the beta runs (Railway) and 18+ (see below).
+
+1. **Consent text:** what it says about Anthropic's data retention is unverified; check
+   Anthropic's current terms before the notice makes any claim (Divya, then the lawyer).
+2. **Audio default:** delete at once (recommended) or keep a few days for debugging?
+   Needs Jithin's answer before child issue 5.
+3. **Invite lifetime** 7 days and **daily limit** 200 turns: acceptable defaults? With
+   about 20 beta users, 200 turns a day is generous; Jithin may want a lower cap.
+4. **18+ only** for the beta: assumed (strangers, no age check beyond the confirmation);
+   the lawyer may want a different wording.
+5. **Thresholds** for "comfortable" and "too slow" (Jithin with Divya). Not an ADR
+   matter, but the hosting move depends on the second one. Sam proposal: median time to
+   first sound under 4 s and 95th percentile under 8 s on the phone, from
+   `/metrics/performance`.
+6. **Backup schedule** on Railway (volume backups or a nightly export): decided in child
+   issue 5b once the host is running.
 
 ## Proposed child issues (for Anjali, after approval)
 
