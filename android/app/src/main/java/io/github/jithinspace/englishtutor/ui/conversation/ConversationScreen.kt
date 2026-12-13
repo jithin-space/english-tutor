@@ -252,16 +252,34 @@ private fun NoticeCard(
 @Composable
 private fun errorText(error: TutorError): String =
     when (error) {
-        TutorError.NotConfigured -> stringResource(R.string.error_not_configured)
-        TutorError.Unauthorized -> stringResource(R.string.error_unauthorized)
-        TutorError.Timeout -> stringResource(R.string.error_timeout)
-        TutorError.Network -> stringResource(R.string.error_network)
-        TutorError.SessionGone -> stringResource(R.string.error_session_gone)
-        TutorError.RecordingTooLong -> stringResource(R.string.error_too_long)
-        TutorError.InvalidAudio -> stringResource(R.string.error_invalid_audio)
-        is TutorError.NoSpeech -> stringResource(R.string.error_no_speech)
-        is TutorError.Unavailable -> stringResource(R.string.error_unavailable)
         is TutorError.Server -> stringResource(R.string.error_server, error.code)
+        else -> stringResource(errorRes(error))
+    }
+
+private fun errorRes(error: TutorError): Int =
+    when (error) {
+        TutorError.NotConfigured -> R.string.error_not_configured
+        TutorError.Unauthorized -> R.string.error_unauthorized
+        TutorError.Timeout -> R.string.error_timeout
+        TutorError.Network -> R.string.error_network
+        TutorError.SessionGone -> R.string.error_session_gone
+        TutorError.RecordingTooLong -> R.string.error_too_long
+        TutorError.InvalidAudio -> R.string.error_invalid_audio
+        is TutorError.NoSpeech -> R.string.error_no_speech
+        else -> stageErrorRes(error)
+    }
+
+/** The failures the server names with a `code`, by the stage that failed. */
+private fun stageErrorRes(error: TutorError): Int =
+    when (error) {
+        TutorError.AudioUnreadable -> R.string.error_audio_unreadable
+        TutorError.SpeechRecognitionFailed -> R.string.error_stt_failed
+        TutorError.TutorTimeout -> R.string.error_tutor_timeout
+        TutorError.TutorUnreachable -> R.string.error_tutor_unreachable
+        TutorError.TutorDeclined -> R.string.error_tutor_declined
+        TutorError.TutorBusy -> R.string.error_tutor_busy
+        TutorError.ServerMisconfigured -> R.string.error_server_misconfigured
+        else -> R.string.error_unavailable
     }
 
 private fun Context.hasMicPermission(): Boolean =

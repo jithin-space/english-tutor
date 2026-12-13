@@ -27,7 +27,28 @@ sealed interface TutorError {
         val detail: String?,
     ) : TutorError
 
-    /** HTTP 503: speech-to-text or the tutor is down; the same request can be sent again. */
+    /** Code audio_unreadable (422): the recording arrived damaged or cut off. It must be recorded again. */
+    data object AudioUnreadable : TutorError
+
+    /** Code stt_failed (503): the server could not turn the speech into text. */
+    data object SpeechRecognitionFailed : TutorError
+
+    /** Code tutor_timeout (503): the tutor took too long. */
+    data object TutorTimeout : TutorError
+
+    /** Code tutor_unreachable (503): the server could not reach the tutor service. */
+    data object TutorUnreachable : TutorError
+
+    /** Code tutor_busy (503): the tutor service is rate limited or overloaded; try again in a minute. */
+    data object TutorBusy : TutorError
+
+    /** Code server_misconfigured (503): the server's own tutor key is wrong. Retrying cannot help. */
+    data object ServerMisconfigured : TutorError
+
+    /** Code tutor_refused (502): the tutor declined to answer this turn. */
+    data object TutorDeclined : TutorError
+
+    /** HTTP 503 without a more specific code: speech-to-text or the tutor is down; the same request can be resent. */
     data class Unavailable(
         val detail: String?,
     ) : TutorError
@@ -43,12 +64,23 @@ sealed interface TutorError {
 val TutorError.isRetryable: Boolean
     get() =
         when (this) {
-            TutorError.Timeout, TutorError.Network, is TutorError.Unavailable, is TutorError.Server -> true
+            TutorError.Timeout,
+            TutorError.Network,
+            TutorError.SpeechRecognitionFailed,
+            TutorError.TutorTimeout,
+            TutorError.TutorUnreachable,
+            TutorError.TutorDeclined,
+            TutorError.TutorBusy,
+            is TutorError.Unavailable,
+            is TutorError.Server,
+            -> true
             TutorError.Unauthorized -> true // after the learner fixes the token in settings
             TutorError.NotConfigured,
             TutorError.SessionGone,
             TutorError.RecordingTooLong,
             TutorError.InvalidAudio,
+            TutorError.AudioUnreadable,
+            TutorError.ServerMisconfigured,
             is TutorError.NoSpeech,
             -> false
         }

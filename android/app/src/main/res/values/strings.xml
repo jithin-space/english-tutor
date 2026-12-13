@@ -69,7 +69,14 @@
     <string name="error_too_long">That recording was too long. Try a shorter turn.</string>
     <string name="error_invalid_audio">The server could not read the recording. Please try again.</string>
     <string name="error_no_speech">The tutor did not hear any speech. Hold the button and try again.</string>
-    <string name="error_unavailable">The server is up, but speech-to-text or the tutor is down right now. Tap Retry in a moment. If it keeps happening, check the server logs.</string>
+    <string name="error_unavailable">The tutor is not available right now. Tap Retry in a moment.</string>
+    <string name="error_audio_unreadable">Your recording was damaged on the way, probably by a weak connection. Please record it again.</string>
+    <string name="error_stt_failed">The server could not make out the recording. Tap Retry, or record it again.</string>
+    <string name="error_tutor_timeout">The tutor took too long to answer. Tap Retry.</string>
+    <string name="error_tutor_unreachable">The server cannot reach the tutor service right now. Tap Retry in a minute.</string>
+    <string name="error_tutor_busy">The tutor is busy right now. Tap Retry in a minute.</string>
+    <string name="error_server_misconfigured">The server is not set up correctly. Ask whoever runs it to check its tutor API key.</string>
+    <string name="error_tutor_declined">The tutor could not answer that one. Tap Retry, or say it a different way.</string>
     <string name="error_server">The server had a problem (error %1$d).</string>
 
     <string name="default_tutor_name">Lily</string>

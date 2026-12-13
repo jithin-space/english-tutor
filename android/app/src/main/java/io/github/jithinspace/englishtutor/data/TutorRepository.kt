@@ -70,19 +70,33 @@ class DefaultTutorRepository
             // A smaller upload is much faster on a slow network. If compressing fails, the WAV is sent as before.
             val compressed = compressor.compress(recording)
             try {
-                return call { api ->
-                    val dto = api.takeTurn(sessionId, idempotencyKey, audioPart(recording, compressed))
-                    TurnResult(
-                        transcript = dto.transcript,
-                        reply = dto.reply,
-                        corrections = dto.corrections.map(CorrectionDto::toModel),
-                        audio = decodeAudio(dto.audioBase64, dto.audioFormat),
-                    )
+                val first = attempt(sessionId, idempotencyKey, audioPart(recording, compressed))
+                // Safety net: if the server cannot read the compressed file, send the WAV once before giving up.
+                val unreadable = first is Outcome.Failure && first.error == TutorError.AudioUnreadable
+                return if (unreadable && compressed != null) {
+                    attempt(sessionId, idempotencyKey, audioPart(recording, null))
+                } else {
+                    first
                 }
             } finally {
                 compressed?.file?.delete()
             }
         }
+
+        private suspend fun attempt(
+            sessionId: String,
+            idempotencyKey: String,
+            audio: MultipartBody.Part,
+        ): Outcome<TurnResult> =
+            call { api ->
+                val dto = api.takeTurn(sessionId, idempotencyKey, audio)
+                TurnResult(
+                    transcript = dto.transcript,
+                    reply = dto.reply,
+                    corrections = dto.corrections.map(CorrectionDto::toModel),
+                    audio = decodeAudio(dto.audioBase64, dto.audioFormat),
+                )
+            }
 
         private fun audioPart(
             wav: File,
@@ -121,12 +135,10 @@ class DefaultTutorRepository
         }
 
         private fun httpError(e: HttpException): TutorError {
-            val detail =
-                e
-                    .response()
-                    ?.errorBody()
-                    ?.string()
-                    ?.let(::parseDetail)
+            val body = e.response()?.errorBody()?.string()
+            val detail = body?.let { parseField(it, "detail") }
+            val code = body?.let { parseField(it, "code") }
+            codedError(code)?.let { return it }
             return when (e.code()) {
                 HTTP_UNAUTHORIZED -> TutorError.Unauthorized
                 HTTP_NOT_FOUND, HTTP_CONFLICT -> TutorError.SessionGone
@@ -138,10 +150,26 @@ class DefaultTutorRepository
             }
         }
 
-        /** FastAPI errors look like {"detail": "..."}; validation errors have a list there instead. */
-        private fun parseDetail(body: String): String? =
+        /** The server's stable `code` for a failed stage (see server/README.md, "Error codes"). */
+        private fun codedError(code: String?): TutorError? =
+            when (code) {
+                "audio_unreadable" -> TutorError.AudioUnreadable
+                "stt_failed" -> TutorError.SpeechRecognitionFailed
+                "tutor_timeout" -> TutorError.TutorTimeout
+                "tutor_unreachable" -> TutorError.TutorUnreachable
+                "tutor_refused" -> TutorError.TutorDeclined
+                "tutor_busy" -> TutorError.TutorBusy
+                "server_misconfigured" -> TutorError.ServerMisconfigured
+                else -> null
+            }
+
+        /** FastAPI errors look like {"detail": "...", "code": "..."}; validation errors have a list in detail. */
+        private fun parseField(
+            body: String,
+            field: String,
+        ): String? =
             try {
-                (errorJson.parseToJsonElement(body).jsonObject["detail"] as? JsonPrimitive)
+                (errorJson.parseToJsonElement(body).jsonObject[field] as? JsonPrimitive)
                     ?.takeIf { it.isString }
                     ?.content
             } catch (_: SerializationException) {
