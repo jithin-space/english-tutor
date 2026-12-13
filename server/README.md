@@ -110,7 +110,7 @@ the turn, and `tts_ms` text-to-speech.
 first bytes, so the app can upload far less on a slow network. Measured on a 6-second 16 kHz
 mono test recording: WAV 192 KB, Opus at 24 kbit/s 18 KB (10.5 times smaller), AAC at
 32 kbit/s 25 KB (7.6 times smaller). At 100 kbit/s up, that is about 15 s for WAV and 1.5 s
-for Opus. Speech-to-text decodes all three the same way (PyAV). Other formats get 415.
+for Opus. Speech-to-text decodes all three the same way (PyAV). Other formats get 415. The app should send Ogg-contained Opus (`audio/ogg`) or MP4-contained AAC (`audio/mp4`); WebM is not supported. A damaged or cut-off recording gets 422 ("record it again"), not 503, and the file is deleted.
 
 ### Performance view
 

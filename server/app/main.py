@@ -226,6 +226,8 @@ def create_app(
                 transcript = await turns.transcribe(state.transcriber, audio_path)
             except turns.InvalidAudio as exc:
                 raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, str(exc)) from exc
+            except turns.UnreadableRecording as exc:
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
             except turns.NoSpeech as exc:
                 raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
             except turns.TranscriptionFailed as exc:

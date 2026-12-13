@@ -54,3 +54,17 @@ def test_decode_audio_reads_compressed_uploads(
     samples = audio.decode_audio(str(path))
     # AAC pads its last frame, so allow a little over one second.
     assert 15000 <= samples.shape[0] <= 18000
+
+
+@pytest.mark.parametrize("data", [b"OggS" + bytes(40), b"\x00\x00\x00\x1cftypisom" + bytes(40)])
+def test_a_damaged_recording_raises_unreadable_audio(tmp_path: Path, data: bytes) -> None:
+    """The real decoder, not a fake: a cut-off upload must not look like a server failure."""
+    pytest.importorskip("av")
+    import asyncio
+
+    from app.stt import FasterWhisperTranscriber, UnreadableAudio
+
+    path = tmp_path / "bad.bin"
+    path.write_bytes(data)
+    with pytest.raises(UnreadableAudio):
+        asyncio.run(FasterWhisperTranscriber("tiny", "cpu", "int8").transcribe(path))
