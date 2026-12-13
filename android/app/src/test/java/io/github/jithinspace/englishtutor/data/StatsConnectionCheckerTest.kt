@@ -99,7 +99,13 @@ class StatsConnectionCheckerTest {
     fun `a TLS failure while online means wrong address`() {
         // Plain HTTP answers an HTTPS client with garbage, which fails the TLS handshake.
         server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
-        val httpsUrl = server.url("/").newBuilder().scheme("https").build().toString()
+        val httpsUrl =
+            server
+                .url("/")
+                .newBuilder()
+                .scheme("https")
+                .build()
+                .toString()
 
         val result = runBlocking { checker.check(ServerSettings(httpsUrl, "tok")) }
 
