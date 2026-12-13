@@ -12,6 +12,7 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, delete, event, func, select
 from sqlalchemy.engine import CursorResult, Engine
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from .coaching import Clarity, TurnSignals
@@ -558,6 +559,27 @@ class Store:
     ) -> tuple[int, bool]:
         """Saves feedback. A session keeps one item: sending again replaces it and makes it
         unread again. Returns (id, replaced)."""
+        for attempt in (1, 2):
+            try:
+                return self._save_feedback(
+                    session_id, kind, rating, text, app_version, device_model, network
+                )
+            except IntegrityError:
+                # Two sends for one session at once: the second finds the first and replaces it.
+                if attempt == 2 or session_id is None:
+                    raise
+        raise AssertionError("unreachable")
+
+    def _save_feedback(
+        self,
+        session_id: str | None,
+        kind: str,
+        rating: int | None,
+        text: str | None,
+        app_version: str | None,
+        device_model: str | None,
+        network: str | None,
+    ) -> tuple[int, bool]:
         with self._db() as db, db.begin():
             row = (
                 db.scalars(select(FeedbackRow).where(FeedbackRow.session_id == session_id)).first()

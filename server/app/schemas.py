@@ -284,13 +284,20 @@ FeedbackKind = Literal["bug", "idea", "tutor", "other"]
 FEEDBACK_TEXT_MAX = 1000
 
 
+# Bidi override and isolate controls can disguise text. Other format characters, such as the
+# zero-width joiner, stay because emoji sequences and some scripts need them.
+BIDI_CONTROLS = frozenset("\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
+
+
 def _clean_text(value: str | None) -> str | None:
     """Trims the text and drops control characters. It stays plain data: nothing reads it
     as an instruction."""
     if value is None:
         return None
     cleaned = "".join(
-        ch for ch in value if ch in "\n\t" or unicodedata.category(ch)[0] != "C"
+        ch
+        for ch in value
+        if ch in "\n\t" or (unicodedata.category(ch) != "Cc" and ch not in BIDI_CONTROLS)
     ).strip()
     return cleaned or None
 

@@ -185,7 +185,7 @@ it unread again. `POST /feedback` is the same without a rating and needs some te
 feedback that is not about one session. An unknown session answers 404 `session_not_found`.
 
 `GET /feedback?unread=true` lists feedback, newest first (`GET /feedback` lists all, up to
-100). Each item with a session shows how it went from the session's metrics: `turns`,
+100). Each item with a session shows how it went from the session's metrics: `turns` (attempts: a retried turn counts twice),
 `failed_turns`, `average_turn_ms` (server time of successful turns) and `usd` (needs the
 `CLAUDE_PRICE_*` settings). It never returns conversation text. `POST /feedback/mark-read`
 marks everything unread as read, or only the given `{"ids": [...]}`; pass the ids you

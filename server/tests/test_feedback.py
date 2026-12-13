@@ -206,3 +206,31 @@ def test_migration_keeps_existing_rows(tmp_path):
     assert db.execute("SELECT id FROM sessions").fetchall() == [("old",)]
     assert db.execute("SELECT count(*) FROM feedback").fetchone() == (0,)
     db.close()
+
+
+def test_emoji_joiners_stay_but_bidi_overrides_go(client):
+    sid = new_session(client)
+    family = "\U0001f468‍\U0001f469‍\U0001f467"
+    send(client, sid, text=f"great {family}‮")
+    assert client.get("/feedback").json()["feedback"][0]["text"] == f"great {family}"
+
+
+def test_a_simultaneous_second_send_replaces_instead_of_failing(client, monkeypatch):
+    sid = new_session(client)
+    store = client.app.state.store
+    real = store._save_feedback
+    calls = []
+
+    def racing(*args, **kwargs):
+        if not calls:
+            calls.append(1)
+            real(*args, **kwargs)  # the other phone wins the race
+            from sqlalchemy.exc import IntegrityError
+
+            raise IntegrityError("insert", {}, Exception("UNIQUE constraint failed"))
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(store, "_save_feedback", racing)
+    assert send(client, sid, text="second").status_code == 200
+    items = client.get("/feedback").json()["feedback"]
+    assert [i["text"] for i in items] == ["second"]
