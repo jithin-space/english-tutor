@@ -1,0 +1,208 @@
+# 0007. Accounts, invite codes and per-user data
+
+- Status: proposed (needs Jithin's approval before any code)
+- Date: 2026-12-13
+
+## Context
+
+Today the server serves one person. There is one shared `API_TOKEN` in `.env`, one
+learner memory, one error log and one practice streak. Jithin wants a beta for 5 to 15
+people (and later more), each with their own sessions, mistakes, stats, memory and
+tutor settings, so that practice can be personalised from stored context (issue #69).
+
+Forces:
+
+- **Native app, no web login.** The phone must get its credential without a person
+  pasting a 64-character token by hand.
+- **Personal data.** Voices and conversations are personal data. India's DPDP Rules
+  (notified 14 Nov 2025, 18-month phase-in) expect clear consent, erasure on request
+  and reasonable security (see `research/Multi-user readiness - Jimmy (Dec 2026).md`).
+  Keeping less is the cheapest compliance. This is not legal advice.
+- **Small team, boring parts.** One server, SQLite today, PostgreSQL later (CLAUDE.md).
+  No extra service that doubles RAM or adds failure modes.
+- **Existing single-user setups must keep working** and keep their data, with no
+  re-pairing of the phone.
+- **Cost.** More users means more Claude spend. The operator needs to see it per user
+  and be able to stop it (the cost report from PR 86 already stores calls).
+
+## Decision
+
+### 1. Built-in accounts, invite codes, one token per phone
+
+- A `users` table. The operator (admin) creates a user and gets a **one-time invite
+  code**, shown as text and as a QR code carrying the server address and the code:
+  `englishtutor://connect?server=https://tutor.example.org&code=<code>`.
+- The app scans the QR code (or the person types the code) and calls
+  `POST /auth/redeem {code, device_name}`. The server answers with the person's own
+  **token** and profile. The app stores the token as it stores the current one.
+  Nobody ever types a token.
+- Invite codes: 128 random bits, single use, expire after 7 days (setting), stored
+  only as a SHA-256 hash. Tokens: 256 random bits, stored only as a SHA-256 hash in
+  `user_tokens` (user, device name, created, last used, revoked). A fast hash is right
+  here because the values are random, not chosen by a person. Lookup is by hash.
+- A person can have several phones (one token each). The admin can revoke one token or
+  disable a user; a disabled user gets 401 on the next request. `POST /auth/logout`
+  revokes the calling token.
+- **Admin** is the operator who holds `API_TOKEN` from `.env` (renamed in the docs to
+  "admin token"; the variable name stays). Admin actions are a small CLI first
+  (`python -m app.admin invite|list|disable|usage`), run in the container; an
+  `/admin/...` API with the same token comes only if the app needs it. No web admin
+  page (out of scope).
+- **One seam.** A single FastAPI dependency, `current_user`, replaces `require_token`
+  on every route. Nothing else reads credentials. Later, a company that wants its own
+  login (Google, Microsoft, Keycloak, Authentik) is an OIDC provider that maps its
+  `sub` claim to a `users` row inside that dependency, with no change anywhere else.
+
+### 2. Data belongs to a user
+
+- Add `user_id` (NOT NULL, indexed, foreign key) to `sessions`, `error_log`,
+  `learner_facts`, `turn_metrics` and `claude_calls`. `turns` and `corrections` belong
+  to a session and reach the user through it. `error_log` and `learner_facts` get
+  composite primary keys `(user_id, pattern)` and `(user_id, key)`.
+- Every `Store` method takes the user. There is no query without a user filter except
+  the admin ones, which are named as such and live in one module.
+- A session id from another user answers **404**, the same as a missing one, so ids
+  leak nothing.
+- **A cross-user test is mandatory** and part of the definition of done: it creates
+  users A and B, then calls every route with B's token and A's ids and ids that never
+  existed, and asserts that nothing of A is readable, writable or countable. It
+  enumerates the routes from the app, so a new route without a case fails the test.
+- `GET /stats`, the streak, focus areas, memory and the summary are per user. The
+  `/metrics/performance` and `/metrics/cost` views become admin-only and gain a
+  `user_id` filter and a per-user breakdown, so a slow or expensive person stands out.
+
+### 3. Profile
+
+One row per user in `user_profiles`; the fields the tutor can act on come first:
+
+| Field | Values | Used for |
+|---|---|---|
+| `display_name` | text | greeting, Home avatar initial |
+| `tutor_name` | 1 to 20 letters (today's rule) | tutor persona |
+| `level` | beginner, intermediate, advanced (self-rated, refined by the tutor later) | difficulty of questions and corrections |
+| `strictness` | gentle, normal, strict | how many corrections per turn (1, 2, 2 with a drill) |
+| `goals` | short text or tags (interview, work calls, travel) | topics, role-plays |
+| `job_domain` | short text | vocabulary and scenarios |
+| `native_language` | text | which mistakes to expect, how to explain |
+| `interests` | up to 10 short tags | small talk topics |
+| `daily_target_minutes` | 5 to 60 | the Home progress ring |
+| `consent_version`, `consent_at`, `adult_confirmed_at` | | consent record |
+
+The profile is sent to Claude as part of the cached system prefix, next to the learned
+facts that exist today (`learner_facts`, written by the tutor from sessions). The
+person edits the profile in the app (`GET/PUT /me`); the learned facts stay the tutor's
+notes, and the person can see and delete each one. Changing a field changes the prefix,
+so the next turn of that user writes the cache once; that is acceptable.
+
+### 4. Privacy defaults
+
+- **Raw audio is not kept.** The recording is deleted as soon as the transcript and the
+  speaking measures are saved (setting `KEEP_AUDIO_DAYS`, default 0, to keep recordings
+  for debugging; if raised, the consent text must say so). Open point: the v0.2
+  pronunciation feature needs the audio of the current session; it may keep the files
+  until `/end` and delete them then. That decision belongs in its own ADR.
+- **Consent first.** Before the first recording the app shows a plain-language notice
+  (what is recorded, that text is sent to Anthropic's API, that audio is deleted, how
+  to export or delete) with an "I am 18 or older" confirmation. `POST /me/consent`
+  stores the version and time; turns are refused (403 `consent_required`) until then.
+  Beta users are **18+ only**.
+- **Export and erase.** `GET /me/export` returns one JSON file: profile, sessions,
+  turns, corrections, learned facts, error log, stats. `DELETE /me` removes the user
+  and every row and file that belongs to them in one transaction, and revokes the
+  tokens. Backups age out with the 7-day backup cycle; the notice says so.
+- **Logs and metrics hold no transcripts and no tokens.** (True today; a test greps the
+  log output of a full session.) Metrics rows carry `user_id` and are deleted with the
+  user.
+- **Encryption and transport.** HTTPS only (already so), full-disk encryption on the
+  host where the provider offers it, backups encrypted before they leave the machine.
+- **Cost guard.** `USER_DAILY_TURN_LIMIT` (default 200 turns, setting) answers 429
+  `daily_limit` so one person cannot run up the bill. The admin can set it per user.
+
+### 5. Migration from today's single user
+
+One Alembic migration, **0009**, which first copies `tutor.db` to
+`tutor.db.before-0009` next to it (SQLite rebuilds tables for the primary-key change, so
+a copy is cheap insurance), and then:
+
+1. creates `users`, `user_tokens`, `invites`, `user_profiles`;
+2. inserts user 1, the owner, with the tutor name from `TUTOR_NAME`, and gives them
+   the token **`API_TOKEN` as hashed**, so the phone that works today keeps working
+   with no re-pairing; consent for this user is asked on first use;
+3. adds `user_id` to the five tables with the owner as the value for existing rows, then
+   makes it NOT NULL and rebuilds the two composite primary keys (batch mode).
+
+The migration test starts from a database at revision 0008 with real-looking rows and
+asserts that nothing is lost and the owner sees all of it. `API_TOKEN` keeps its
+second job as the admin credential.
+
+### 6. API changes
+
+New: `POST /auth/redeem`, `POST /auth/logout`, `GET/PUT /me`, `POST /me/consent`,
+`GET /me/export`, `DELETE /me`. Changed: every existing route is the same path and shape
+but scoped to the caller. New error codes (see `server/README.md`): `consent_required`,
+`daily_limit`, `invite_invalid`, `invite_expired`, `user_disabled`. Idempotency keys
+(PR 83) become unique per user and session.
+
+### 7. Android changes (for Kiran, after approval)
+
+A first-run **Connect** screen: scan a QR code (ML Kit or CameraX, no network) or type
+the code, then the consent screen, then a short profile form (name, level, goals, job).
+The existing "paste token" path stays under Settings for the owner. The profile moves
+into Settings. Home reads the profile for the avatar initial and the daily target.
+
+### 8. Hosting and scale
+
+SQLite in WAL mode is enough for 10 to 50 light users on one server: writes are short and
+there are few of them. Speech-to-text on CPU is the real limit, so before the beta Jimmy
+and Sam run a load test of 3 parallel sessions on the chosen server. PostgreSQL stays the
+plan for later; nothing in this design depends on SQLite (no SQLite-only SQL outside the
+migration helpers).
+
+## Alternatives considered
+
+- **An identity service (Authelia, Authentik, Keycloak).** Authelia protects web apps
+  behind a proxy, which a native app is not. Authentik and Keycloak need about 2 GB
+  of RAM and a second thing to run and secure. Too much for a beta of friends; the
+  `current_user` seam keeps the door open.
+- **JWT access tokens.** Cannot be revoked without a lookup anyway, and add key
+  management. Opaque random tokens with a hash lookup do the job.
+- **One database file per user.** Strong isolation, but admin views (cost, errors), the
+  migrations and backups multiply by the number of users. A user filter plus the
+  cross-user test is cheaper and good enough.
+- **Per-user tokens written by hand in `.env`.** No revoke without a restart, and the
+  typing problem stays.
+- **Phone number or email sign-in.** Needs an SMS or mail provider and an abuse story.
+  Invite codes need neither.
+
+## Consequences
+
+- Easier: adding a tester takes one command and one QR scan; one lost phone is one
+  revoked token; cost and speed are visible per person; personalised prompts become
+  possible; erasure is one call.
+- Harder: every query carries a user; the migration rebuilds two tables; the app gains
+  three screens; support questions ("which user was that?") now exist.
+- Risk: a missing user filter leaks data. The enumerating cross-user test is the
+  safeguard and must stay green in CI.
+- To revisit: OIDC for company customers; PostgreSQL when SQLite writes become a
+  bottleneck; whether pronunciation needs recordings kept longer; a web admin page.
+
+## Open questions for Jithin
+
+1. **Where does the beta run** (laptop with Tailscale, or a VPS)? It decides backups and
+   the load test.
+2. **Consent text and a one-hour legal check** before people who are not friends join.
+   Also check Anthropic's current data-retention terms before the notice makes any claim
+   about them; they are not verified here.
+3. **Audio default:** delete at once (recommended), or keep a few days for debugging?
+4. **Invite lifetime** 7 days and the **daily limit** 200 turns: acceptable defaults?
+5. **18+ only** for the beta: confirmed?
+
+## Proposed child issues (for Anjali, after approval)
+
+1. Server: `users`, tokens, invites, `current_user`, `/auth/redeem`, admin CLI.
+2. Server: migration 0009 (owner user, `user_id` columns, composite keys) with test.
+3. Server: scope every `Store` method and route by user, with the cross-user test.
+4. Server: profile table, `GET/PUT /me`, profile in the prompts.
+5. Server: consent, export, delete, audio deletion, daily limit, per-user metrics.
+6. Android: Connect screen with QR scan, consent screen, profile form.
+7. Load test of 3 parallel sessions (Jimmy and Sam).
