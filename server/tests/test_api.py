@@ -418,7 +418,7 @@ def test_a_retry_with_the_same_key_returns_the_saved_turn(client, fakes):
         assert again.json()[field] == first.json()[field]
     assert len(tutor.calls) == 1  # Claude was asked once
     # The greeting and one exchange: the learner's words were saved once.
-    assert client.app.state.store.word_counts(session_id)[0] == 3
+    assert client.app.state.store.for_user(1).word_counts(session_id)[0] == 3
     # The streamed route replays it too, sentence audio included.
     streamed = client.post(
         f"/sessions/{session_id}/turns/stream", data={"text": "I go office"}, headers=headers
@@ -447,7 +447,7 @@ def test_a_retry_after_a_failed_attempt_runs_the_turn_once(client, fakes):
         ).status_code
         == 200
     )
-    assert client.app.state.store.word_counts(session_id)[0] == 1
+    assert client.app.state.store.for_user(1).word_counts(session_id)[0] == 1
 
 
 def test_different_keys_and_sessions_are_separate_turns(client, fakes):
@@ -478,7 +478,7 @@ def test_a_replayed_turn_adds_no_metrics_row(client):
     headers = {"Idempotency-Key": "retry-0123456789"}
     for _ in range(2):
         client.post(f"/sessions/{session_id}/turns", data={"text": "Hi"}, headers=headers)
-    assert len(client.app.state.store.metric_samples(datetime(2000, 1, 1))) == 1
+    assert len(client.app.state.store.for_user(1).metric_samples(datetime(2000, 1, 1))) == 1
 
 
 def test_two_copies_of_one_request_save_one_turn(client):
@@ -488,7 +488,7 @@ def test_two_copies_of_one_request_save_one_turn(client):
     from app.schemas import TutorTurn
     from app.turns import take_turn
 
-    store = client.app.state.store
+    store = client.app.state.store.for_user(1)
     session_id = start(client)
 
     class SlowTutor:

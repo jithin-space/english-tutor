@@ -1,16 +1,17 @@
 """Persistence for sessions, turns, corrections and the learner's error log."""
 
+import copy
 import logging
 import re
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import create_engine, delete, event, func, select
+from sqlalchemy import create_engine, delete, event, func, select, update
 from sqlalchemy.engine import CursorResult, Engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
@@ -18,14 +19,19 @@ from sqlalchemy.orm import Session, sessionmaker
 from .coaching import Clarity, TurnSignals
 from .cost import CallRecord
 from .db import (
+    OWNER_ID,
     ClaudeCallRow,
     CorrectionRow,
     ErrorLogRow,
     FeedbackRow,
+    InviteRow,
     LearnerFactRow,
     SessionRow,
     TurnMetricRow,
     TurnRow,
+    UserProfileRow,
+    UserRow,
+    UserTokenRow,
     utcnow,
 )
 from .metrics import Sample, TokenUsage, TurnRecorder
@@ -41,6 +47,40 @@ EVIDENCE_MIN_LEARNER_TURNS = 3
 EVIDENCE_MIN_LEARNER_WORDS = 50
 
 log = logging.getLogger("english_tutor")
+
+
+@dataclass(frozen=True)
+class TokenInfo:
+    """Who a token belongs to."""
+
+    token_id: int
+    user_id: int
+    is_admin: bool
+    disabled: bool
+    display_name: str
+
+
+@dataclass(frozen=True)
+class RedeemResult:
+    status: Literal["ok", "invalid", "expired", "user_disabled"]
+    user_id: int | None = None
+    display_name: str | None = None
+    tutor_name: str | None = None
+
+
+@dataclass(frozen=True)
+class UserSummary:
+    id: int
+    display_name: str
+    is_admin: bool
+    disabled: bool
+    created_at: datetime
+    devices: int  # tokens that are not revoked
+
+
+def _naive(moment: datetime) -> datetime:
+    """SQLite gives back naive UTC; compare like with like."""
+    return moment.replace(tzinfo=None) if moment.tzinfo else moment
 
 
 @dataclass(frozen=True)
@@ -94,18 +134,31 @@ def migrate(database_url: str) -> None:
     command.upgrade(config, "head")
 
 
-def _enable_sqlite_foreign_keys(engine: Engine) -> None:
+def _configure_sqlite(engine: Engine) -> None:
+    """Foreign keys on. For a file database also WAL (a writer does not block readers) and a
+    busy timeout (a short wait instead of an immediate "database is locked")."""
+    in_memory = not engine.url.database or engine.url.database == ":memory:"
+
     @event.listens_for(engine, "connect")
     def _on_connect(dbapi_connection, _record):  # type: ignore[no-untyped-def]
         dbapi_connection.execute("PRAGMA foreign_keys = ON")
+        dbapi_connection.execute("PRAGMA busy_timeout = 5000")
+        if not in_memory:
+            dbapi_connection.execute("PRAGMA journal_mode = WAL")
 
 
 class Store:
+    """The database. `Store` itself holds the things that belong to no one person (users,
+    tokens, invites, pruning, admin views). `for_user(id)` gives a Store for one person: every
+    method that touches a person's data works on that person only, and cannot be called on the
+    unscoped Store, so a query without a user filter does not exist."""
+
     def __init__(self, database_url: str) -> None:
+        self._user_id: int | None = None
         migrate(database_url)
         self._engine = create_engine(database_url)
         if self._engine.dialect.name == "sqlite":
-            _enable_sqlite_foreign_keys(self._engine)
+            _configure_sqlite(self._engine)
         self._sessions = sessionmaker(self._engine, expire_on_commit=False)
 
     @classmethod
@@ -116,28 +169,52 @@ class Store:
     def _db(self) -> Session:
         return self._sessions()
 
+    def for_user(self, user_id: int) -> "Store":
+        """A Store that sees only this user's data. It shares the database connection."""
+        scoped = copy.copy(self)
+        scoped._user_id = user_id
+        return scoped
+
+    @property
+    def _uid(self) -> int:
+        if self._user_id is None:
+            raise RuntimeError("This needs a Store for one user: use store.for_user(user_id)")
+        return self._user_id
+
+    def _owned(self, db: Session, session_id: str) -> SessionRow:
+        """This user's session, or KeyError: another person's session is just 'not found'."""
+        row = db.get(SessionRow, session_id)
+        if row is None or row.user_id != self._uid:
+            raise KeyError(session_id)
+        return row
+
+    def _owned_or_none(self, db: Session, session_id: str) -> SessionRow | None:
+        row = db.get(SessionRow, session_id)
+        return row if row is not None and row.user_id == self._uid else None
+
     def create_session(self, tutor_name: str | None = None) -> str:
         session_id = uuid.uuid4().hex
         with self._db() as db, db.begin():
-            db.add(SessionRow(id=session_id, tutor_name=tutor_name))
+            db.add(SessionRow(id=session_id, user_id=self._uid, tutor_name=tutor_name))
         return session_id
 
     def tutor_name(self, session_id: str, default: str) -> str:
         """This session's tutor name; sessions from before names existed get the default."""
         with self._db() as db:
-            row = db.get(SessionRow, session_id)
+            row = self._owned_or_none(db, session_id)
         return (row.tutor_name if row else None) or default
 
     def session_state(self, session_id: str) -> str | None:
         """Returns 'open', 'ended', or None if the session does not exist."""
         with self._db() as db:
-            row = db.get(SessionRow, session_id)
+            row = self._owned_or_none(db, session_id)
         if row is None:
             return None
         return "ended" if row.ended_at else "open"
 
     def add_turn(self, session_id: str, role: str, text: str, audio_path: str | None = None) -> int:
         with self._db() as db, db.begin():
+            self._owned(db, session_id)
             turn = TurnRow(
                 session_id=session_id,
                 role=role,
@@ -163,6 +240,7 @@ class Store:
         """Saves a learner turn, its corrections and the tutor's reply in one
         transaction. Returns the tutor turn's id."""
         with self._db() as db, db.begin():
+            self._owned(db, session_id)
             learner = TurnRow(
                 session_id=session_id,
                 role="learner",
@@ -191,6 +269,8 @@ class Store:
         """The turn already saved for this key: (learner text, tutor reply, corrections,
         tutor turn id), or None."""
         with self._db() as db:
+            if self._owned_or_none(db, session_id) is None:
+                return None
             learner = db.scalars(
                 select(TurnRow).where(
                     TurnRow.session_id == session_id,
@@ -223,6 +303,7 @@ class Store:
 
     def history(self, session_id: str) -> list[Message]:
         with self._db() as db:
+            self._owned(db, session_id)
             rows = db.scalars(
                 select(TurnRow).where(TurnRow.session_id == session_id).order_by(TurnRow.id)
             ).all()
@@ -231,6 +312,7 @@ class Store:
     def learner_signals(self, session_id: str) -> list[TurnSignals]:
         """Rated learner turns of this session, oldest first."""
         with self._db() as db:
+            self._owned(db, session_id)
             rows = db.scalars(
                 select(TurnRow)
                 .where(
@@ -253,6 +335,7 @@ class Store:
     def word_counts(self, session_id: str) -> tuple[int, int]:
         """(learner words, tutor words) spoken in this session."""
         with self._db() as db:
+            self._owned(db, session_id)
             rows = db.execute(
                 select(TurnRow.role, func.coalesce(func.sum(TurnRow.word_count), 0))
                 .where(TurnRow.session_id == session_id)
@@ -263,6 +346,17 @@ class Store:
 
     def practice_sessions(
         self, min_learner_turns: int, since: datetime | None = None
+    ) -> list[SessionActivity]:
+        return self._practice_sessions(self._uid, min_learner_turns, since)
+
+    def admin_practice_sessions(
+        self, min_learner_turns: int, since: datetime | None = None
+    ) -> list[SessionActivity]:
+        """Practice sessions of every user, for the admin dashboard."""
+        return self._practice_sessions(None, min_learner_turns, since)
+
+    def _practice_sessions(
+        self, user_id: int | None, min_learner_turns: int, since: datetime | None
     ) -> list[SessionActivity]:
         """Sessions with at least `min_learner_turns` learner turns, ended or not,
         with their learner words, fillers and restarts summed in SQL. `since` limits them
@@ -283,6 +377,8 @@ class Store:
         )
         if since is not None:
             query = query.where(SessionRow.started_at >= since)
+        if user_id is not None:
+            query = query.where(SessionRow.user_id == user_id)
         with self._db() as db:
             rows = db.execute(query).all()
         return [
@@ -305,13 +401,11 @@ class Store:
         now = utcnow()
         summary = SessionSummary(**review.model_dump(exclude={"profile_updates"}))
         with self._db() as db, db.begin():
-            session = db.get(SessionRow, session_id)
-            if session is None:
-                raise KeyError(session_id)
+            session = self._owned(db, session_id)
             session.ended_at = now
             session.summary_json = summary.model_dump_json()
-            self._update_error_log(db, summary, now, self._is_evidence(db, session_id))
-            self._apply_fact_updates(db, review.profile_updates, session_id, now)
+            self._update_error_log(db, self._uid, summary, now, self._is_evidence(db, session_id))
+            self._apply_fact_updates(db, self._uid, review.profile_updates, session_id, now)
 
     @staticmethod
     def _is_evidence(db: Session, session_id: str) -> bool:
@@ -325,20 +419,21 @@ class Store:
 
     @staticmethod
     def _update_error_log(
-        db: Session, summary: SessionSummary, now: datetime, evidence: bool
+        db: Session, user_id: int, summary: SessionSummary, now: datetime, evidence: bool
     ) -> None:
         seen = {e.pattern: e for e in summary.errors}
-        for row in db.scalars(select(ErrorLogRow)).all():
+        for row in db.scalars(select(ErrorLogRow).where(ErrorLogRow.user_id == user_id)).all():
             if row.pattern in seen or not evidence:
                 continue
             row.sessions_absent += 1
             if row.status == "active" and row.sessions_absent >= FIXED_AFTER_SESSIONS:
                 row.status = "fixed"
         for pattern, error in seen.items():
-            log_row = db.get(ErrorLogRow, pattern)
+            log_row = db.get(ErrorLogRow, (user_id, pattern))
             if log_row is None:
                 db.add(
                     ErrorLogRow(
+                        user_id=user_id,
                         pattern=pattern,
                         count=1,
                         status="active",
@@ -359,27 +454,28 @@ class Store:
 
     @staticmethod
     def _apply_fact_updates(
-        db: Session, updates: list[FactUpdate], session_id: str, now: datetime
+        db: Session, user_id: int, updates: list[FactUpdate], session_id: str, now: datetime
     ) -> None:
-        for update in updates:
-            row = db.get(LearnerFactRow, update.key)
-            if update.action == "remove":
+        for change in updates:
+            row = db.get(LearnerFactRow, (user_id, change.key))
+            if change.action == "remove":
                 if row is not None:
                     db.delete(row)
             elif row is None:
                 db.add(
                     LearnerFactRow(
-                        key=update.key,
-                        category=update.category,
-                        fact=update.fact,
+                        user_id=user_id,
+                        key=change.key,
+                        category=change.category,
+                        fact=change.fact,
                         source_session_id=session_id,
                         created_at=now,
                         updated_at=now,
                     )
                 )
             else:  # "add" for a known key is treated as an update: no duplicates
-                row.category = update.category
-                row.fact = update.fact
+                row.category = change.category
+                row.fact = change.fact
                 row.source_session_id = session_id
                 row.updated_at = now
             db.flush()
@@ -388,9 +484,9 @@ class Store:
         with self._db() as db:
             return list(
                 db.scalars(
-                    select(LearnerFactRow).order_by(
-                        LearnerFactRow.category, LearnerFactRow.updated_at.desc()
-                    )
+                    select(LearnerFactRow)
+                    .where(LearnerFactRow.user_id == self._uid)
+                    .order_by(LearnerFactRow.category, LearnerFactRow.updated_at.desc())
                 ).all()
             )
 
@@ -400,7 +496,7 @@ class Store:
             return list(
                 db.scalars(
                     select(ErrorLogRow)
-                    .where(ErrorLogRow.status == "active")
+                    .where(ErrorLogRow.user_id == self._uid, ErrorLogRow.status == "active")
                     .order_by(ErrorLogRow.count.desc(), ErrorLogRow.last_seen.desc())
                     .limit(limit)
                 ).all()
@@ -409,14 +505,18 @@ class Store:
     def fixed_errors(self) -> list[str]:
         with self._db() as db:
             return list(
-                db.scalars(select(ErrorLogRow.pattern).where(ErrorLogRow.status == "fixed")).all()
+                db.scalars(
+                    select(ErrorLogRow.pattern).where(
+                        ErrorLogRow.user_id == self._uid, ErrorLogRow.status == "fixed"
+                    )
+                ).all()
             )
 
     def last_summary(self) -> SessionSummary | None:
         with self._db() as db:
             summary_json = db.scalar(
                 select(SessionRow.summary_json)
-                .where(SessionRow.summary_json.is_not(None))
+                .where(SessionRow.user_id == self._uid, SessionRow.summary_json.is_not(None))
                 .order_by(SessionRow.ended_at.desc())
                 .limit(1)
             )
@@ -458,6 +558,7 @@ class Store:
         with self._db() as db, db.begin():
             db.add(
                 TurnMetricRow(
+                    user_id=self._uid,
                     session_id=recorder.session_id,
                     input_kind=recorder.input_kind,
                     streamed=recorder.streamed,
@@ -490,7 +591,11 @@ class Store:
         with self._db() as db, db.begin():
             row = db.scalars(
                 select(TurnMetricRow)
-                .where(TurnMetricRow.session_id == session_id, TurnMetricRow.turn_id == turn_id)
+                .where(
+                    TurnMetricRow.user_id == self._uid,
+                    TurnMetricRow.session_id == session_id,
+                    TurnMetricRow.turn_id == turn_id,
+                )
                 .where(TurnMetricRow.error_stage.is_(None))
             ).first()
             if row is None:
@@ -501,7 +606,20 @@ class Store:
             return True
 
     def metric_samples(self, since: datetime, session_id: str | None = None) -> list[Sample]:
+        return self._metric_samples(self._uid, since, session_id)
+
+    def admin_metric_samples(
+        self, since: datetime, session_id: str | None = None, user_id: int | None = None
+    ) -> list[Sample]:
+        """Turn metrics of every user (or one), for admin views."""
+        return self._metric_samples(user_id, since, session_id)
+
+    def _metric_samples(
+        self, user_id: int | None, since: datetime, session_id: str | None
+    ) -> list[Sample]:
         query = select(TurnMetricRow).where(TurnMetricRow.created_at >= since)
+        if user_id is not None:
+            query = query.where(TurnMetricRow.user_id == user_id)
         if session_id:
             query = query.where(TurnMetricRow.session_id == session_id)
         with self._db() as db:
@@ -509,6 +627,7 @@ class Store:
         return [
             Sample(
                 created_at=r.created_at,
+                user_id=r.user_id,
                 session_id=r.session_id,
                 upload_bytes=r.upload_bytes,
                 upload_ms=r.upload_ms,
@@ -537,6 +656,7 @@ class Store:
             with self._db() as db, db.begin():
                 db.add_all(
                     ClaudeCallRow(
+                        user_id=self._uid,
                         session_id=session_id,
                         call=u.call,
                         model=u.model,
@@ -552,7 +672,20 @@ class Store:
             log.exception("Could not save Claude token usage")
 
     def claude_calls(self, since: datetime, session_id: str | None = None) -> list[CallRecord]:
+        return self._claude_calls(self._uid, since, session_id)
+
+    def admin_claude_calls(
+        self, since: datetime, session_id: str | None = None, user_id: int | None = None
+    ) -> list[CallRecord]:
+        """Claude calls of every user (or one), for admin views."""
+        return self._claude_calls(user_id, since, session_id)
+
+    def _claude_calls(
+        self, user_id: int | None, since: datetime, session_id: str | None
+    ) -> list[CallRecord]:
         query = select(ClaudeCallRow).where(ClaudeCallRow.created_at >= since)
+        if user_id is not None:
+            query = query.where(ClaudeCallRow.user_id == user_id)
         if session_id:
             query = query.where(ClaudeCallRow.session_id == session_id)
         with self._db() as db:
@@ -560,6 +693,7 @@ class Store:
         return [
             CallRecord(
                 created_at=r.created_at,
+                user_id=r.user_id,
                 session_id=r.session_id,
                 call=r.call,
                 input_tokens=r.input_tokens,
@@ -607,13 +741,17 @@ class Store:
     ) -> tuple[int, bool]:
         with self._db() as db, db.begin():
             row = (
-                db.scalars(select(FeedbackRow).where(FeedbackRow.session_id == session_id)).first()
+                db.scalars(
+                    select(FeedbackRow).where(
+                        FeedbackRow.user_id == self._uid, FeedbackRow.session_id == session_id
+                    )
+                ).first()
                 if session_id
                 else None
             )
             replaced = row is not None
             if row is None:
-                row = FeedbackRow(session_id=session_id)
+                row = FeedbackRow(user_id=self._uid, session_id=session_id)
                 db.add(row)
             row.created_at = utcnow()
             row.kind = kind
@@ -627,7 +765,18 @@ class Store:
             return row.id, replaced
 
     def list_feedback(self, unread_only: bool, limit: int = 100) -> list[FeedbackRecord]:
+        return self._list_feedback(self._uid, unread_only, limit)
+
+    def admin_list_feedback(self, limit: int = 100) -> list[FeedbackRecord]:
+        """Feedback of every user, for the admin dashboard."""
+        return self._list_feedback(None, False, limit)
+
+    def _list_feedback(
+        self, user_id: int | None, unread_only: bool, limit: int
+    ) -> list[FeedbackRecord]:
         query = select(FeedbackRow).order_by(FeedbackRow.created_at.desc(), FeedbackRow.id.desc())
+        if user_id is not None:
+            query = query.where(FeedbackRow.user_id == user_id)
         if unread_only:
             query = query.where(FeedbackRow.read_at.is_(None))
         with self._db() as db:
@@ -635,7 +784,9 @@ class Store:
 
     def mark_feedback_read(self, ids: list[int] | None) -> int:
         """Marks unread feedback as read: the given ids, or all of it. Returns how many."""
-        query = select(FeedbackRow).where(FeedbackRow.read_at.is_(None))
+        query = select(FeedbackRow).where(
+            FeedbackRow.user_id == self._uid, FeedbackRow.read_at.is_(None)
+        )
         if ids is not None:
             query = query.where(FeedbackRow.id.in_(ids))
         with self._db() as db, db.begin():
@@ -643,6 +794,160 @@ class Store:
             for row in rows:
                 row.read_at = utcnow()
             return len(rows)
+
+    # --- Accounts. These belong to no one person, so they are on the unscoped Store.
+
+    def token_info(self, token_hash: str) -> TokenInfo | None:
+        """The owner of a token that is not revoked, or None."""
+        with self._db() as db:
+            row = db.execute(
+                select(UserTokenRow.id, UserRow)
+                .join(UserRow, UserRow.id == UserTokenRow.user_id)
+                .where(UserTokenRow.token_hash == token_hash, UserTokenRow.revoked_at.is_(None))
+            ).first()
+        if row is None:
+            return None
+        token_id, user = row
+        return TokenInfo(
+            token_id, user.id, bool(user.is_admin), user.disabled_at is not None, user.display_name
+        )
+
+    def touch_token(self, token_id: int, now: datetime) -> None:
+        with self._db() as db, db.begin():
+            db.execute(
+                update(UserTokenRow).where(UserTokenRow.id == token_id).values(last_used_at=now)
+            )
+
+    def revoke_token(self, token_id: int) -> None:
+        with self._db() as db, db.begin():
+            db.execute(
+                update(UserTokenRow)
+                .where(UserTokenRow.id == token_id, UserTokenRow.revoked_at.is_(None))
+                .values(revoked_at=utcnow())
+            )
+
+    def ensure_owner_token(self, token_hash: str, tutor_name: str) -> None:
+        """Makes API_TOKEN the owner's token from the environment. A token from an earlier
+        API_TOKEN is revoked, so changing API_TOKEN really changes the key."""
+        now = utcnow()
+        with self._db() as db, db.begin():
+            for old in db.scalars(
+                select(UserTokenRow).where(
+                    UserTokenRow.user_id == OWNER_ID,
+                    UserTokenRow.source == "env",
+                    UserTokenRow.token_hash != token_hash,
+                    UserTokenRow.revoked_at.is_(None),
+                )
+            ):
+                old.revoked_at = now
+            row = db.scalars(
+                select(UserTokenRow).where(UserTokenRow.token_hash == token_hash)
+            ).first()
+            if row is None:
+                db.add(
+                    UserTokenRow(
+                        user_id=OWNER_ID,
+                        token_hash=token_hash,
+                        device_name="API_TOKEN",
+                        source="env",
+                    )
+                )
+            elif row.revoked_at is not None and row.source == "env":
+                row.revoked_at = None
+            profile = db.get(UserProfileRow, OWNER_ID)
+            if profile is not None and profile.tutor_name is None:
+                profile.tutor_name = tutor_name
+
+    def create_user(self, display_name: str, *, is_admin: bool = False) -> int:
+        with self._db() as db, db.begin():
+            user = UserRow(display_name=display_name, is_admin=is_admin)
+            db.add(user)
+            db.flush()
+            db.add(UserProfileRow(user_id=user.id))
+            return user.id
+
+    def create_invite(self, user_id: int, code_hash: str, expires_at: datetime) -> bool:
+        """False if there is no such user."""
+        with self._db() as db, db.begin():
+            if db.get(UserRow, user_id) is None:
+                return False
+            db.add(InviteRow(user_id=user_id, code_hash=code_hash, expires_at=expires_at))
+            return True
+
+    def redeem_invite(
+        self, code_hash: str, token_hash: str, device_name: str, now: datetime
+    ) -> RedeemResult:
+        """Turns a one-time code into a token, in one transaction. The code is marked used by
+        an UPDATE that only matches while it is unused, so two phones cannot both win."""
+        with self._db() as db, db.begin():
+            invite = db.scalars(select(InviteRow).where(InviteRow.code_hash == code_hash)).first()
+            if invite is None or invite.used_at is not None:
+                return RedeemResult("invalid")
+            if _naive(invite.expires_at) <= _naive(now):
+                return RedeemResult("expired")
+            user = db.get(UserRow, invite.user_id)
+            if user is None or user.disabled_at is not None:
+                return RedeemResult("user_disabled")
+            claimed = cast(
+                CursorResult[Any],
+                db.execute(
+                    update(InviteRow)
+                    .where(InviteRow.id == invite.id, InviteRow.used_at.is_(None))
+                    .values(used_at=now)
+                ),
+            )
+            if claimed.rowcount != 1:
+                return RedeemResult("invalid")
+            db.add(
+                UserTokenRow(
+                    user_id=user.id,
+                    token_hash=token_hash,
+                    device_name=device_name,
+                    last_used_at=now,
+                )
+            )
+            profile = db.get(UserProfileRow, user.id)
+            return RedeemResult(
+                "ok", user.id, user.display_name, profile.tutor_name if profile else None
+            )
+
+    def list_users(self) -> list[UserSummary]:
+        with self._db() as db:
+            users = db.scalars(select(UserRow).order_by(UserRow.id)).all()
+            devices = dict(
+                db.execute(
+                    select(UserTokenRow.user_id, func.count(UserTokenRow.id))
+                    .where(UserTokenRow.revoked_at.is_(None))
+                    .group_by(UserTokenRow.user_id)
+                ).all()
+            )
+        return [
+            UserSummary(
+                u.id,
+                u.display_name,
+                bool(u.is_admin),
+                u.disabled_at is not None,
+                u.created_at,
+                int(devices.get(u.id, 0)),
+            )
+            for u in users
+        ]
+
+    def set_disabled(self, user_id: int, disabled: bool) -> bool:
+        with self._db() as db, db.begin():
+            user = db.get(UserRow, user_id)
+            if user is None:
+                return False
+            user.disabled_at = utcnow() if disabled else None
+            return True
+
+    def set_admin(self, user_id: int, is_admin: bool) -> bool:
+        with self._db() as db, db.begin():
+            user = db.get(UserRow, user_id)
+            if user is None:
+                return False
+            user.is_admin = is_admin
+            return True
 
     def prune_metrics(self, older_than_days: int) -> int:
         cutoff = utcnow() - timedelta(days=older_than_days)

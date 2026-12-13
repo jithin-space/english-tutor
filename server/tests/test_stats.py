@@ -131,7 +131,7 @@ def test_streak_helpers():
 
 
 def test_store_counts_only_sessions_with_enough_learner_turns(tmp_path):
-    store = Store.for_data_dir(tmp_path)
+    store = Store.for_data_dir(tmp_path).for_user(1)
     short, long = store.create_session(), store.create_session()
     for _ in range(2):
         store.add_turn(short, "learner", "one two three")

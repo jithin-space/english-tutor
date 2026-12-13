@@ -12,6 +12,7 @@ import hashlib
 import hmac
 import logging
 import secrets
+import sys
 import time
 from collections import defaultdict, deque
 from collections.abc import Callable
@@ -125,7 +126,9 @@ def _window_start(today: date, days: int, tz: ZoneInfo) -> datetime:
 
 def practice_section(store: Store, settings: Settings, today: date, days: int) -> dict[str, Any]:
     tz = settings.timezone
-    sessions = store.practice_sessions(settings.practice_min_turns, _window_start(today, days, tz))
+    sessions = store.admin_practice_sessions(
+        settings.practice_min_turns, _window_start(today, days, tz)
+    )
     by_day: dict[date, list[Any]] = defaultdict(list)
     for s in sessions:
         by_day[local_day(s.started_at, tz)].append(s)
@@ -156,7 +159,7 @@ def metric_sections(
     store: Store, settings: Settings, now: datetime, today: date, days: int, more: bool
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     tz = settings.timezone
-    samples = store.metric_samples(_window_start(today, days, tz))
+    samples = store.admin_metric_samples(_window_start(today, days, tz))
     ok = [s for s in samples if not s.failed]
 
     def row(name: str, field: str) -> dict[str, Any]:
@@ -213,7 +216,7 @@ def cost_section(store: Store, settings: Settings, today: date, days: int) -> di
         settings.claude_price_cache_write,
         settings.claude_price_output,
     )
-    records = store.claude_calls(_window_start(today, days, tz))
+    records = store.admin_claude_calls(_window_start(today, days, tz))
     by_day: dict[date, list[cost.CallRecord]] = defaultdict(list)
     by_session: dict[str, list[cost.CallRecord]] = defaultdict(list)
     for r in records:
@@ -263,7 +266,7 @@ def cost_section(store: Store, settings: Settings, today: date, days: int) -> di
 def feedback_section(store: Store, settings: Settings, more: bool) -> dict[str, Any]:
     tz = settings.timezone
     limit = MORE_ROWS if more else FEEDBACK_ROWS
-    found = store.list_feedback(False, limit + 1)
+    found = store.admin_list_feedback(limit + 1)
     items = []
     for f in found[:limit]:
         text = f.text or ""
@@ -371,3 +374,9 @@ def build_router(settings: Settings, clock: Callable[[], datetime]) -> APIRouter
         )
 
     return router
+
+
+if __name__ == "__main__":  # python -m app.admin invite|list|disable|make-admin|usage
+    from .admin_cli import main
+
+    raise SystemExit(main(sys.argv[1:]))

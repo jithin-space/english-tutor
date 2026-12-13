@@ -2,7 +2,6 @@
 
 import asyncio
 import base64
-import hmac
 import logging
 import time
 from collections.abc import AsyncIterator, Callable
@@ -17,7 +16,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from . import admin, cost, metrics, streaming, turns
+from . import admin, auth, cost, metrics, streaming, turns
 from .config import Settings, get_settings
 from .schemas import (
     AppFeedbackIn,
@@ -30,6 +29,8 @@ from .schemas import (
     MarkReadIn,
     MarkReadOut,
     PerformanceOut,
+    RedeemIn,
+    RedeemOut,
     SessionEndOut,
     SessionFeedbackIn,
     SessionIn,
@@ -118,6 +119,11 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.settings = settings
         app.state.store = Store.for_data_dir(settings.data_dir)
+        # API_TOKEN is the owner's token (and the admin's): the phone that works today keeps
+        # working. Changing API_TOKEN replaces it.
+        app.state.store.ensure_owner_token(
+            auth.hash_secret(settings.api_token), settings.tutor_name
+        )
         prune_task = asyncio.create_task(
             prune_metrics_daily(app.state.store, settings.metrics_retention_days)
         )
@@ -153,17 +159,39 @@ def create_app(
         app.include_router(admin.build_router(settings, now))
     bearer = HTTPBearer(auto_error=False)
 
-    def require_token(
+    last_used = auth.LastUsed()
+    redeem_limiter = auth.RedeemLimiter()
+
+    def require_user(
         request: Request, creds: HTTPAuthorizationCredentials | None = Depends(bearer)
-    ) -> None:
-        expected = request.app.state.settings.api_token
-        if creds is None or not hmac.compare_digest(creds.credentials.encode(), expected.encode()):
+    ) -> auth.AuthUser:
+        """Who is calling, from the bearer token. Sets `request.state.user` and
+        `request.state.store`, a Store that sees only this person's data. Every route that is
+        not public depends on this, so there is no way to reach data without a user."""
+        root: Store = request.app.state.store
+        info = root.token_info(auth.hash_secret(creds.credentials)) if creds else None
+        if info is None:
             raise TurnError(
                 status.HTTP_401_UNAUTHORIZED, "unauthorized", "Invalid or missing token"
             )
+        if info.disabled:
+            raise TurnError(status.HTTP_401_UNAUTHORIZED, "user_disabled", "This account is off")
+        if last_used.due(info.token_id):
+            root.touch_token(info.token_id, now())
+        user = auth.AuthUser(info.user_id, info.is_admin, info.display_name, info.token_id)
+        request.state.user = user
+        request.state.store = root.for_user(user.id)
+        return user
 
-    def open_session(request: Request, session_id: str) -> str:
-        state = request.app.state.store.session_state(session_id)
+    def require_admin(user: auth.AuthUser = Depends(require_user)) -> auth.AuthUser:
+        if not user.is_admin:
+            raise TurnError(status.HTTP_403_FORBIDDEN, "forbidden", "Admins only")
+        return user
+
+    def open_session(
+        request: Request, session_id: str, _user: auth.AuthUser = Depends(require_user)
+    ) -> str:
+        state = request.state.store.session_state(session_id)
         if state is None:
             raise TurnError(status.HTTP_404_NOT_FOUND, "session_not_found", "Session not found")
         if state == "ended":
@@ -231,32 +259,43 @@ def create_app(
         sessions = store.practice_sessions(settings.practice_min_turns)
         return compute_stats(sessions, now().astimezone(tz).date(), tz)
 
-    @app.get("/stats", dependencies=[Depends(require_token)], response_model=StatsOut)
+    @app.get("/stats", dependencies=[Depends(require_user)], response_model=StatsOut)
     async def stats(request: Request) -> StatsOut:
         """Daily practice streak and speaking stats, from sessions already stored."""
-        return practice_stats(request.app.state.store)
+        return practice_stats(request.state.store)
 
     @app.get(
-        "/metrics/performance", dependencies=[Depends(require_token)], response_model=PerformanceOut
+        "/metrics/performance", dependencies=[Depends(require_admin)], response_model=PerformanceOut
     )
-    async def performance(request: Request, session_id: str | None = None) -> PerformanceOut:
-        """Turns per day, median and p95 time per stage, errors and tokens for the last 7 and
-        30 days, plus the slowest sessions. `?session_id=` looks at one session."""
+    async def performance(
+        request: Request, session_id: str | None = None, user_id: int | None = None
+    ) -> PerformanceOut:
+        """Admin only. Turns per day, median and p95 time per stage, errors and tokens for the
+        last 7 and 30 days, plus the slowest sessions and a line per person.
+        `?session_id=` looks at one session, `?user_id=` at one person."""
         moment = now()
-        samples = request.app.state.store.metric_samples(moment - timedelta(days=30), session_id)
+        samples = request.app.state.store.admin_metric_samples(
+            moment - timedelta(days=30), session_id, user_id
+        )
         return metrics.summarize(samples, moment, settings.timezone)
 
-    @app.get("/metrics/cost", dependencies=[Depends(require_token)], response_model=CostOut)
-    async def claude_cost(request: Request, session_id: str | None = None) -> CostOut:
-        """What Claude calls cost: tokens and estimated USD per call type (turn, greeting,
-        summary) and per session, for the last 30 days. Prices come from the CLAUDE_PRICE_*
-        settings; without them only tokens are shown. `?session_id=` looks at one session."""
-        records = request.app.state.store.claude_calls(now() - timedelta(days=30), session_id)
+    @app.get("/metrics/cost", dependencies=[Depends(require_admin)], response_model=CostOut)
+    async def claude_cost(
+        request: Request, session_id: str | None = None, user_id: int | None = None
+    ) -> CostOut:
+        """Admin only. What Claude calls cost: tokens and estimated USD per call type (turn,
+        greeting, summary) and per session, for the last 30 days. Prices come from
+        the CLAUDE_PRICE_* settings; without them only tokens are shown, and `by_user` says who
+        spent it.
+        `?session_id=` looks at one session, `?user_id=` at one person."""
+        records = request.app.state.store.admin_claude_calls(
+            now() - timedelta(days=30), session_id, user_id
+        )
         return cost.summarize(records, prices(), settings.claude_model, 30)
 
     @app.post(
         "/sessions/{session_id}/turns/{turn_id}/first-sound",
-        dependencies=[Depends(require_token)],
+        dependencies=[Depends(require_user)],
         status_code=status.HTTP_204_NO_CONTENT,
     )
     async def first_sound(
@@ -266,7 +305,7 @@ def create_app(
         after the turn's response has ended; one retry after a second is enough when the answer
         is 404 `turn_not_found` (a streamed turn's metric is saved when its stream ends). A turn
         that failed has no such value. Sending again overwrites. The app drops it on any error."""
-        store: Store = request.app.state.store
+        store: Store = request.state.store
         if store.session_state(session_id) is None:
             raise TurnError(status.HTTP_404_NOT_FOUND, "session_not_found", "Session not found")
         if not store.set_first_sound(session_id, turn_id, body.first_sound_ms, body.network):
@@ -292,7 +331,7 @@ def create_app(
 
     @app.post(
         "/sessions/{session_id}/feedback",
-        dependencies=[Depends(require_token)],
+        dependencies=[Depends(require_user)],
         response_model=FeedbackAck,
     )
     async def session_feedback(
@@ -300,7 +339,7 @@ def create_app(
     ) -> FeedbackAck:
         """The learner's rating and note for a session, also after it has ended. Sending again
         replaces the first one."""
-        store: Store = request.app.state.store
+        store: Store = request.state.store
         if store.session_state(session_id) is None:
             raise TurnError(status.HTTP_404_NOT_FOUND, "session_not_found", "Session not found")
         new_id, replaced = store.save_feedback(
@@ -308,39 +347,74 @@ def create_app(
         )
         return FeedbackAck(id=new_id, replaced=replaced)
 
-    @app.post("/feedback", dependencies=[Depends(require_token)], response_model=FeedbackAck)
+    @app.post("/feedback", dependencies=[Depends(require_user)], response_model=FeedbackAck)
     async def app_feedback(request: Request, body: AppFeedbackIn) -> FeedbackAck:
         """Feedback that is not about one session (a bug, an idea). Needs some text."""
-        new_id, _ = request.app.state.store.save_feedback(
-            None, rating=None, **feedback_fields(body)
-        )
+        new_id, _ = request.state.store.save_feedback(None, rating=None, **feedback_fields(body))
         return FeedbackAck(id=new_id)
 
-    @app.get("/feedback", dependencies=[Depends(require_token)], response_model=FeedbackListOut)
+    @app.get("/feedback", dependencies=[Depends(require_user)], response_model=FeedbackListOut)
     async def list_feedback(request: Request, unread: bool = False) -> FeedbackListOut:
         """Feedback, newest first, each with how its session went (turn time, failed turns,
         cost). `?unread=true` lists only what was not marked read. No conversation text."""
-        store: Store = request.app.state.store
+        store: Store = request.state.store
         items = [feedback_out(store, i) for i in store.list_feedback(unread)]
         return FeedbackListOut(count=len(items), feedback=items)
 
     @app.post(
-        "/feedback/mark-read", dependencies=[Depends(require_token)], response_model=MarkReadOut
+        "/feedback/mark-read", dependencies=[Depends(require_user)], response_model=MarkReadOut
     )
     async def mark_feedback_read(request: Request, body: MarkReadIn | None = None) -> MarkReadOut:
         """Marks feedback as read: the given `ids`, or all unread items without a body."""
         ids = body.ids if body else None
-        return MarkReadOut(marked=request.app.state.store.mark_feedback_read(ids))
+        return MarkReadOut(marked=request.state.store.mark_feedback_read(ids))
+
+    @app.post("/auth/redeem", response_model=RedeemOut)
+    async def redeem_invite(request: Request, body: RedeemIn) -> RedeemOut:
+        """Pairs a phone with a person: a one-time invite code in, that phone's own token out.
+        Public, so it is rate limited, and a wrong code waits a moment before it answers."""
+        ip = request.client.host if request.client else "unknown"
+        if redeem_limiter.blocked(ip):
+            raise TurnError(
+                status.HTTP_429_TOO_MANY_REQUESTS,
+                "too_many_attempts",
+                "Too many tries. Please wait a few minutes.",
+            )
+        token = auth.new_token()
+        result = request.app.state.store.redeem_invite(
+            auth.hash_invite_code(body.code), auth.hash_secret(token), body.device_name, now()
+        )
+        if result.status != "ok":
+            redeem_limiter.failed(ip)
+            await asyncio.sleep(auth.INVALID_CODE_DELAY)
+            code, http = {
+                "invalid": ("invite_invalid", status.HTTP_404_NOT_FOUND),
+                "expired": ("invite_expired", status.HTTP_410_GONE),
+                "user_disabled": ("user_disabled", status.HTTP_403_FORBIDDEN),
+            }[result.status]
+            raise TurnError(http, code, "That invite code does not work")
+        assert result.user_id is not None and result.display_name is not None
+        return RedeemOut(
+            token=token,
+            user_id=result.user_id,
+            display_name=result.display_name,
+            tutor_name=result.tutor_name,
+        )
+
+    @app.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
+    async def logout(request: Request, user: auth.AuthUser = Depends(require_user)) -> None:
+        """Ends this phone's token. Other phones of the same person keep theirs."""
+        request.app.state.store.revoke_token(user.token_id)
 
     @app.get("/health")
     async def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    @app.post("/sessions", dependencies=[Depends(require_token)], response_model=SessionOut)
+    @app.post("/sessions", dependencies=[Depends(require_user)], response_model=SessionOut)
     async def start_session(request: Request, body: SessionIn | None = None) -> SessionOut:
         """Starts a session. The body is optional: {"tutor_name": "Lily"} names the tutor for
         this session, otherwise TUTOR_NAME from the settings is used."""
-        store: Store = request.app.state.store
+        store: Store = request.state.store
         name = (body.tutor_name if body else None) or settings.tutor_name
         session_id = store.create_session(tutor_name=name)
         greeting = await opening_line(request, store, session_id, name)
@@ -393,13 +467,13 @@ def create_app(
         except HTTPException as exc:
             recorder.fail(exc.status_code, name=getattr(exc, "code", None))
             recorder.total_ms = metrics.ms_since(started)
-            recorder.save(request.app.state.store)
+            recorder.save(request.state.store)
             raise
         except Exception:
             # A bug or an unexpected failure: it becomes a 500, but the metric still counts it.
             recorder.fail(status.HTTP_500_INTERNAL_SERVER_ERROR, name="internal_error")
             recorder.total_ms = metrics.ms_since(started)
-            recorder.save(request.app.state.store)
+            recorder.save(request.state.store)
             raise
 
     async def run_turn(
@@ -411,10 +485,11 @@ def create_app(
         started: float,
     ) -> tuple[turns.TurnResult, float, float, float]:
         state = request.app.state
+        store: Store = request.state.store
         audio_path: Path | None = None
 
         key = idempotency_key(request)
-        if key and (stored := turns.stored_turn(state.store, session_id, key)):
+        if key and (stored := turns.stored_turn(store, session_id, key)):
             # A retry of a turn we already answered: send it again, with no new STT or Claude
             # call, no second saved turn, and no second metrics row.
             recorder.saved = True
@@ -460,7 +535,7 @@ def create_app(
             with metrics.usage_scope() as used:
                 try:
                     result = await turns.take_turn(
-                        store=state.store,
+                        store=store,
                         tutor=state.tutor,
                         session_id=session_id,
                         transcript=transcript,
@@ -472,7 +547,7 @@ def create_app(
                 finally:
                     # Tokens are spent even when the turn then fails.
                     recorder.usage = used
-                    state.store.add_claude_calls(session_id, used)
+                    store.add_claude_calls(session_id, used)
         except TutorRefused as exc:
             log.warning("%s", exc)
             raise TurnError(
@@ -492,7 +567,7 @@ def create_app(
 
     @app.post(
         "/sessions/{session_id}/turns",
-        dependencies=[Depends(require_token)],
+        dependencies=[Depends(require_user)],
         response_model=TurnOut,
     )
     async def take_turn(
@@ -512,7 +587,7 @@ def create_app(
         recorder.total_ms = metrics.ms_since(started, spoken)
         if audio_format is None:
             recorder.fail(None, "tts", name="tts_failed")
-        recorder.save(request.app.state.store)
+        recorder.save(request.state.store)
         # Where one turn's time goes, to find the slow stage. No learner text.
         log.info(
             "turn_timing session=%s stt_ms=%d tutor_ms=%d tts_ms=%d total_ms=%d",
@@ -533,7 +608,7 @@ def create_app(
 
     @app.post(
         "/sessions/{session_id}/turns/stream",
-        dependencies=[Depends(require_token)],
+        dependencies=[Depends(require_user)],
         response_class=StreamingResponse,
         responses={200: {"content": {"application/x-ndjson": {}}}},
     )
@@ -558,7 +633,7 @@ def create_app(
                 stt_ms=stt_ms,
                 tutor_ms=tutor_ms,
                 recorder=recorder,
-                store=request.app.state.store,
+                store=request.state.store,
             ),
             media_type="application/x-ndjson",
             # Ask proxies to pass each line on as it is written.
@@ -567,13 +642,13 @@ def create_app(
 
     @app.post(
         "/sessions/{session_id}/end",
-        dependencies=[Depends(require_token)],
+        dependencies=[Depends(require_user)],
         response_model=SessionEndOut,
     )
     async def end_session(
         request: Request, session_id: str = Depends(open_session)
     ) -> SessionEndOut:
-        store: Store = request.app.state.store
+        store: Store = request.state.store
         try:
             with metrics.usage_scope() as used:
                 try:

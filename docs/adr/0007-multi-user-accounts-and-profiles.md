@@ -210,6 +210,18 @@ migration helpers).
 - **Phone number or email sign-in.** Needs an SMS or mail provider and an abuse story.
   Invite codes need neither.
 
+## As built (issues 108 to 110)
+
+- The owner's `API_TOKEN` is added to `user_tokens` when the server starts (flagged
+  `source=env`; a token from an earlier `API_TOKEN` is revoked), not inside the migration,
+  because a migration should not read the environment. The effect is the same: the phone
+  that works today keeps working, and rotating `API_TOKEN` works as before.
+- `Store.for_user(id)` returns a Store that sees one person; methods that touch a person's
+  data cannot be called on the unscoped Store. The admin dashboard and `/metrics/*` use
+  separate `admin_*` methods.
+- `user_profiles` exists with the owner marked as consented (version 0); its routes come with
+  the profile and consent issues. The owner's tutor name is filled from `TUTOR_NAME`.
+
 ## Consequences
 
 - Easier: adding a tester takes one command and one QR scan; one lost phone is one

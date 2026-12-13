@@ -37,6 +37,7 @@ class CallRecord:
     cache_write_tokens: int
     output_tokens: int
     model: str = ""
+    user_id: int = 0
 
 
 def usd(records: list[CallRecord], prices: Prices) -> float | None:
@@ -110,5 +111,9 @@ def summarize(records: list[CallRecord], prices: Prices, model: str, days: int) 
         total=total,
         average_usd_per_session=average,
         by_call=by_call(records, prices),
+        by_user={
+            str(uid): bucket([r for r in records if r.user_id == uid], prices)
+            for uid in sorted({r.user_id for r in records})
+        },
         sessions=sessions[:SESSIONS_SHOWN],
     )
