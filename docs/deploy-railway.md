@@ -1,6 +1,6 @@
 # Deploying on Railway (Singapore)
 
-Decided at the planning meeting on 13 Dec 2026 (ADR 0007): the server runs on Railway in
+Jithin decided at the planning meeting on 13 Dec 2026 (recorded in ADR 0007, accepted): the server runs on Railway in
 the **Southeast Asia (Singapore)** region. Move to a Google Cloud Mumbai VM
 (`docs/deploy.md`) only if measured reply delay is too slow.
 
@@ -52,12 +52,12 @@ Only `api` gets a public domain. `kokoro` stays private.
    |---|---|
    | `API_TOKEN` | `openssl rand -hex 32` (becomes the owner's token) |
    | `ANTHROPIC_API_KEY` | your key (set as a Railway secret) |
-   | `CLAUDE_MODEL` | `claude-sonnet-5-5` (what the laptop runs; see `.env.example`) |
+   | `CLAUDE_MODEL` | `claude-sonnet-5-5` (what the laptop runs). `.env.example` defaults to `claude-opus-5-5`; do not copy that by accident |
    | `TTS_URL` | `http://kokoro.railway.internal:8880` |
    | `PORT` | `8000` (the image listens on 8000) |
    | `LEARNER_TIMEZONE` | `Asia/Kolkata` |
    | `WHISPER_MODEL`, `WHISPER_DEVICE`, `WHISPER_COMPUTE_TYPE` | `small.en`, `cpu`, `int8` |
-   | `CLAUDE_PRICE_INPUT`, `_CACHE_READ`, `_CACHE_WRITE`, `_OUTPUT` | values from `server/.env.example`, for `/metrics/cost` |
+   | `CLAUDE_PRICE_INPUT`, `_CACHE_READ`, `_CACHE_WRITE`, `_OUTPUT` | `2.00`, `0.10`, `2.50`, `10.00`: these are **Sonnet 5.5's** prices (the values in `.env.example`). They must match `CLAUDE_MODEL`, or `/metrics/cost` is wrong |
 
    `DATA_DIR` stays the default (`data`, which is `/app/data` in the image).
 6. **Public domain for `api`.** Generate a Railway domain (Settings, Networking) or add
@@ -65,24 +65,46 @@ Only `api` gets a public domain. `kokoro` stays private.
    used. The Android app needs an `https://` address.
 7. **Health check.** Set the health check path to `/health`.
 8. **Check.** `curl https://<domain>/health` answers `{"status":"ok"}`. Then run
-   `server/scripts/smoke.sh` against the domain and `API_TOKEN`, then one spoken turn from the
-   phone. The first spoken turn is slow because it downloads the model.
-9. **Phone.** In the app, Settings: server address `https://<domain>`, token `API_TOKEN`.
+   `cd server && API_TOKEN=<token> scripts/smoke.sh https://<domain>`, then one spoken
+   turn from the phone. The first spoken turn is slow because it downloads the model.
+9. **Streaming check.** A turn streams line by line (`POST /sessions/{id}/turns/stream`).
+   Confirm the lines arrive as they are produced through Railway's proxy and not as one
+   block at the end (for example `curl -N` and watch the timestamps). Caddy needed
+   `flush_interval -1` for this; Railway's edge is untested. If it buffers, tell Sam.
+10. **Phone.** In the app, Settings: server address `https://<domain>`, token `API_TOKEN`.
+
+## To verify on the first deploy
+
+- **Private networking and IPv6.** Railway's private network was IPv6-only before
+  October 2025 and is dual-stack in newer environments, but some environments (for
+  example PR previews) have still come up IPv6-only. Kokoro-FastAPI listens on IPv4 by
+  default, so `kokoro.railway.internal:8880` may refuse connections. If it does, set
+  Kokoro's host to `::`. See [private networking](https://docs.railway.com/private-networking)
+  and [how it works](https://docs.railway.com/networking/private-networking/how-it-works).
+- **`RAILWAY_RUN_UID=0` runs the app as root.** It works but is weaker than the image's
+  non-root user. A better fix is a small entrypoint that fixes the volume's owner and
+  then drops to uid 1000; this is a follow-up issue, not part of this guide.
+- **Privacy.** Hosting voice-derived text and learning history at Railway in Singapore,
+  plus the Anthropic API, belongs in the consent text (ADR 0007, open question 1).
 
 ## Migrating the laptop's data (optional)
 
 The laptop's learner data (`tutor-data` volume) holds Jithin's profile and history. To keep
 it, stop the laptop stack, copy `tutor.db` with SQLite's online backup (`sqlite3 tutor.db
 ".backup copy.db"`), and place it as `/app/data/tutor.db` on the Railway volume before the
-first start. Otherwise start fresh; the app works either way.
+first start. Copy only `tutor.db`: delete any `-wal` and `-shm` files. Railway volumes
+have no upload button, so how to get the file there (a one-off `railway ssh` session, or
+a temporary service with the volume attached) is to be worked out at the first deploy.
+Otherwise start fresh; the app works either way.
 
 ## Measuring reply delay
 
 PR 80 already logs timings for every turn (upload, speech-to-text, Claude, speech, total)
 and `GET /metrics/performance` shows medians and 95th percentiles for 7 and 30 days, with
 the slowest sessions. Open `/metrics/performance` with the token after a few days of
-practice. Proposed thresholds for "too slow" are in ADR 0007 (open question 5); they are
-for Jithin to set.
+practice. What counts as "too slow" is for Jithin to set (with Divya); Sam's proposal is
+a median time to first sound under 4 s and a 95th percentile under 8 s (ADR 0007, open
+question 5).
 
 ## Operations
 
