@@ -94,7 +94,8 @@ class AdminSessions:
             return False
         session_id, _, rest = cookie.partition(".")
         expires, _, signature = rest.partition(".")
-        if not hmac.compare_digest(signature, self._sign(f"{session_id}.{expires}")):
+        expected = self._sign(f"{session_id}.{expires}").encode()
+        if not hmac.compare_digest(signature.encode("utf-8", "replace"), expected):
             return False
         until = self._sessions.get(session_id)
         return until is not None and until > self._clock()
@@ -318,10 +319,8 @@ def build_router(settings: Settings, clock: Callable[[], datetime]) -> APIRouter
 
     @router.post("/login")
     async def login(request: Request, token: str = Form(default="")) -> Response:
-        if sessions.locked():
-            log.warning("Admin login refused: too many failed attempts")
-            return page("login", 429, error="Too many attempts. Try again in a few minutes.")
         if hmac.compare_digest(token.encode(), settings.api_token.encode()):
+            # The right token always gets in, so wrong tries cannot lock the admin out.
             response = go("/admin")
             response.set_cookie(
                 COOKIE,
@@ -333,6 +332,9 @@ def build_router(settings: Settings, clock: Callable[[], datetime]) -> APIRouter
                 secure=secure(request),
             )
             return response
+        if sessions.locked():
+            log.warning("Admin login refused: too many failed attempts")
+            return page("login", 429, error="Too many attempts. Try again in a few minutes.")
         sessions.failed()
         log.warning("Admin login failed")  # never the attempted token
         await asyncio.sleep(WRONG_TOKEN_DELAY)
@@ -346,15 +348,17 @@ def build_router(settings: Settings, clock: Callable[[], datetime]) -> APIRouter
         return response
 
     @router.get("")
-    async def dashboard(request: Request, range: int = 7, more: int = 0) -> Response:
+    async def dashboard(request: Request, range: str = "7", more: str = "") -> Response:
         if not signed_in(request):
             return go("/admin/login")
-        days = 30 if range == 30 else 7
+        days = 30 if range == "30" else 7
         store: Store = request.app.state.store
         now = clock()
         tz = settings.timezone
         today = now.astimezone(tz).date()
-        both = safe("speed", lambda: metric_sections(store, settings, now, today, days, bool(more)))
+        both = safe(
+            "speed", lambda: metric_sections(store, settings, now, today, days, more == "1")
+        )
         return page(
             "dashboard",
             days=days,
@@ -363,7 +367,7 @@ def build_router(settings: Settings, clock: Callable[[], datetime]) -> APIRouter
             speed=both[0] if both else None,
             failures=both[1] if both else None,
             costs=safe("cost", lambda: cost_section(store, settings, today, days)),
-            feedback=safe("feedback", lambda: feedback_section(store, settings, bool(more))),
+            feedback=safe("feedback", lambda: feedback_section(store, settings, more == "1")),
         )
 
     return router

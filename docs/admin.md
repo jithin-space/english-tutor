@@ -21,8 +21,9 @@ http on another address set `ADMIN_COOKIE_SECURE=false`.
   `/admin`.
 - The valid session ids are kept in memory. `Sign out` removes the id, so a copied cookie
   stops working at once. A server restart signs everyone out.
-- After 20 failed logins in 10 minutes, from anywhere, login answers 429 until the window
-  passes. A wrong token also waits one second. Failures are logged without the token.
+- After 20 failed logins in 10 minutes, from anywhere, wrong tries get 429 until the window
+  passes; the right token still gets in, so wrong tries cannot lock the admin out. A wrong
+  token also waits one second. Failures are logged without the token.
 - Every `/admin` response carries `Cache-Control: no-store`, `X-Frame-Options: DENY`,
   `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and a Content Security
   Policy that allows no script, only inline styles. There is no JavaScript on the pages.

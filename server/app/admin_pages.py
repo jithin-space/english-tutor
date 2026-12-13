@@ -124,7 +124,7 @@ style="{% if d.height %}height:{{ d.height }}px{% endif %}"></div>{% endfor %}</
 <div class="nums"><div class="num"><b>{{ costs.today }}</b><span>Cost today</span></div>
 <div class="num"><b>{{ costs.period }}</b><span>Cost this period</span></div>
 <div class="num"><b>{{ costs.average }}</b><span>Average per session</span></div></div>
-<div class="scroll"><table><caption>Per day</caption>
+<div class="scroll"><table><caption>Per day (the last 14 days with calls)</caption>
 <tr><th scope="col">Day</th><th scope="col">Sessions</th><th scope="col">Input tokens</th>
 <th scope="col">Output tokens</th><th scope="col">Cached</th><th scope="col">Cost</th></tr>
 {% for d in costs.days %}<tr><th scope="row">{{ d.date }}</th><td>{{ d.sessions }}</td>

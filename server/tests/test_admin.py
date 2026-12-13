@@ -128,12 +128,27 @@ def test_an_expired_session_is_refused(app):
     assert not sessions.valid(cookie)
 
 
-def test_too_many_failed_logins_lock_everyone_out_for_a_while(browser, monkeypatch):
+def test_too_many_failed_logins_refuse_more_wrong_tries(browser):
     for _ in range(admin.FAILED_LOGIN_CAP):
         assert browser.post("/admin/login", data={"token": "wrong-wrong-wrong"}).status_code == 401
-    locked = browser.post("/admin/login", data={"token": TOKEN})
+    locked = browser.post("/admin/login", data={"token": "wrong-wrong-wrong"})
     assert locked.status_code == 429
     assert "Too many attempts" in locked.text
+
+
+def test_a_cookie_with_odd_bytes_is_a_redirect_not_a_crash(browser):
+    for raw in (b"abc.123.\xe9\xe9", b"\xff\xfe", b"a.b.c.d.\xc3\xa9"):
+        response = browser.get("/admin", headers=[(b"cookie", b"admin_session=" + raw)])
+        assert response.status_code == 303, raw
+    sessions = admin.AdminSessions(TOKEN)
+    assert sessions.valid("abc.123.\u00e9\u00e9") is False
+
+
+def test_the_right_token_still_gets_in_while_locked(browser):
+    for _ in range(admin.FAILED_LOGIN_CAP):
+        browser.post("/admin/login", data={"token": "wrong-wrong-wrong"})
+    assert browser.post("/admin/login", data={"token": "wrong-wrong-wrong"}).status_code == 429
+    assert browser.post("/admin/login", data={"token": TOKEN}).status_code == 303
 
 
 def test_the_failed_login_window_expires():
@@ -277,7 +292,11 @@ def test_range_switch_and_bad_values(browser):
     assert 'aria-current="page"' in seven and "30 days" in seven
     assert thirty.count('aria-current="page"') == 1
     assert browser.get("/admin?range=999").status_code == 200
-    assert browser.get("/admin?range=abc").status_code == 422
+    for odd in ("abc", "1&more=x", "-5"):
+        response = browser.get(f"/admin?range={odd}")
+        assert response.status_code == 200
+        assert response.headers["content-security-policy"]
+    assert browser.get("/admin?range=30&more=abc").status_code == 200
 
 
 def test_one_failing_section_does_not_break_the_page(api, browser, app, monkeypatch):
