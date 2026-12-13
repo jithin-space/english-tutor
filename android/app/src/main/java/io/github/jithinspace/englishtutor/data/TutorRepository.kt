@@ -3,6 +3,7 @@ package io.github.jithinspace.englishtutor.data
 import io.github.jithinspace.englishtutor.audio.AudioCompressor
 import io.github.jithinspace.englishtutor.audio.CompressedAudio
 import io.github.jithinspace.englishtutor.data.api.CorrectionDto
+import io.github.jithinspace.englishtutor.data.api.FirstSoundDto
 import io.github.jithinspace.englishtutor.data.api.SessionEndDto
 import io.github.jithinspace.englishtutor.data.api.StatsDto
 import io.github.jithinspace.englishtutor.data.api.TutorApi
@@ -10,6 +11,7 @@ import io.github.jithinspace.englishtutor.data.api.TutorApiFactory
 import io.github.jithinspace.englishtutor.data.focus.FocusRepository
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -40,6 +42,16 @@ interface TutorRepository {
         recording: File,
         idempotencyKey: String,
     ): Outcome<TurnResult>
+
+    /**
+     * Tells the server how long the learner waited for the first sound of a reply (README, "First sound").
+     * Never fails and never throws: a value that cannot be sent is dropped.
+     */
+    suspend fun reportFirstSound(
+        sessionId: String,
+        turnId: Int,
+        millis: Long,
+    )
 
     suspend fun endSession(sessionId: String): Outcome<SessionSummary>
 
@@ -83,6 +95,20 @@ class DefaultTutorRepository
             }
         }
 
+        override suspend fun reportFirstSound(
+            sessionId: String,
+            turnId: Int,
+            millis: Long,
+        ) {
+            val body = FirstSoundDto(millis)
+            val first = call { api -> api.firstSound(sessionId, turnId, body) }
+            // A streamed turn's metric is saved when its stream ends, so the first try can come too early.
+            if (first is Outcome.Failure && first.error == TutorError.SessionGone) {
+                delay(FIRST_SOUND_RETRY_MS)
+                call { api -> api.firstSound(sessionId, turnId, body) }
+            }
+        }
+
         private suspend fun attempt(
             sessionId: String,
             idempotencyKey: String,
@@ -95,6 +121,7 @@ class DefaultTutorRepository
                     reply = dto.reply,
                     corrections = dto.corrections.map(CorrectionDto::toModel),
                     audio = decodeAudio(dto.audioBase64, dto.audioFormat),
+                    turnId = dto.turnId,
                 )
             }
 
@@ -234,3 +261,5 @@ private fun StatsDto.toModel() =
                 }
             },
     )
+
+private const val FIRST_SOUND_RETRY_MS = 1_000L

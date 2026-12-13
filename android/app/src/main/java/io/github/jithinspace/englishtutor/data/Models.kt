@@ -10,6 +10,8 @@ data class SessionStart(
     val sessionId: String,
     val greeting: String,
     val audio: ReplyAudio?,
+    /** The server's id of this turn; the first-sound report names it. */
+    val turnId: Int = 0,
 )
 
 data class Correction(

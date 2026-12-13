@@ -229,6 +229,40 @@ class DefaultTutorRepositoryTest {
         }
 
     @Test
+    fun `reports the first sound as a small JSON body to the turn's own path`() =
+        runTest {
+            server.enqueue(MockResponse().setResponseCode(204))
+
+            repository.reportFirstSound("abc", 4, 2400)
+
+            val request = server.takeRequest()
+            assertEquals("/api/sessions/abc/turns/4/first-sound", request.path)
+            assertEquals("""{"first_sound_ms":2400}""", request.body.readUtf8())
+        }
+
+    @Test
+    fun `retries the first sound once when the turn is not saved yet`() =
+        runTest {
+            server.enqueue(json("""{"detail":"no turn","code":"turn_not_found"}""", 404))
+            server.enqueue(MockResponse().setResponseCode(204))
+
+            repository.reportFirstSound("abc", 4, 2400)
+
+            assertEquals(2, server.requestCount)
+        }
+
+    @Test
+    fun `drops the first sound without throwing when the server keeps failing`() =
+        runTest {
+            server.enqueue(json("""{"detail":"no turn","code":"turn_not_found"}""", 404))
+            server.enqueue(json("""{"detail":"no turn","code":"turn_not_found"}""", 404))
+
+            repository.reportFirstSound("abc", 4, 2400)
+
+            assertEquals(2, server.requestCount)
+        }
+
+    @Test
     fun `maps HTTP errors to tutor errors`() =
         runTest {
             val cases =

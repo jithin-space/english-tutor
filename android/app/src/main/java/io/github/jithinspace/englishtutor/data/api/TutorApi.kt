@@ -1,6 +1,7 @@
 package io.github.jithinspace.englishtutor.data.api
 
 import okhttp3.MultipartBody
+import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.Multipart
@@ -23,6 +24,14 @@ interface TutorApi {
         @Header("Idempotency-Key") idempotencyKey: String,
         @Part audio: MultipartBody.Part,
     ): TurnDto
+
+    /** Answers 204 with no body; 404 `turn_not_found` can mean the turn's metric is not saved yet. */
+    @POST("sessions/{sessionId}/turns/{turnId}/first-sound")
+    suspend fun firstSound(
+        @Path("sessionId") sessionId: String,
+        @Path("turnId") turnId: Int,
+        @Body body: FirstSoundDto,
+    )
 
     @POST("sessions/{sessionId}/end")
     suspend fun endSession(
