@@ -1,5 +1,6 @@
 package io.github.jithinspace.englishtutor.data.api
 
+import io.github.jithinspace.englishtutor.data.RequestInfo
 import io.github.jithinspace.englishtutor.data.settings.ServerSettings
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
@@ -20,6 +21,7 @@ class RetrofitTutorApiFactory
     constructor(
         private val client: OkHttpClient,
         private val json: Json,
+        private val info: RequestInfo,
     ) : TutorApiFactory {
         private var cached: Pair<ServerSettings, TutorApi>? = null
 
@@ -35,6 +37,8 @@ class RetrofitTutorApiFactory
                                 .request()
                                 .newBuilder()
                                 .header("Authorization", "Bearer ${settings.token}")
+                                .header("X-App-Version", info.appVersion())
+                                .header("X-Network-Type", info.networkType())
                                 .build(),
                         )
                     }.build()

@@ -1,5 +1,7 @@
 package io.github.jithinspace.englishtutor.testing
 
+import io.github.jithinspace.englishtutor.audio.AudioCompressor
+import io.github.jithinspace.englishtutor.audio.CompressedAudio
 import io.github.jithinspace.englishtutor.audio.Player
 import io.github.jithinspace.englishtutor.audio.Recorder
 import io.github.jithinspace.englishtutor.audio.Recording
@@ -9,6 +11,7 @@ import io.github.jithinspace.englishtutor.data.FocusArea
 import io.github.jithinspace.englishtutor.data.Outcome
 import io.github.jithinspace.englishtutor.data.PracticeStats
 import io.github.jithinspace.englishtutor.data.ReplyAudio
+import io.github.jithinspace.englishtutor.data.RequestInfo
 import io.github.jithinspace.englishtutor.data.SessionStart
 import io.github.jithinspace.englishtutor.data.SessionSummary
 import io.github.jithinspace.englishtutor.data.TurnResult
@@ -28,6 +31,7 @@ class FakeTutorRepository : TutorRepository {
     val turnResults = ArrayDeque<Outcome<TurnResult>>()
     val endResults = ArrayDeque<Outcome<SessionSummary>>()
     val sentFiles = mutableListOf<File>()
+    val sentKeys = mutableListOf<String>()
     var statsResult: Outcome<PracticeStats> = Outcome.Failure(TutorError.Network)
 
     override suspend fun startSession(): Outcome<SessionStart> = startResults.removeFirst()
@@ -35,8 +39,10 @@ class FakeTutorRepository : TutorRepository {
     override suspend fun sendTurn(
         sessionId: String,
         recording: File,
+        idempotencyKey: String,
     ): Outcome<TurnResult> {
         sentFiles += recording
+        sentKeys += idempotencyKey
         return turnResults.removeFirst()
     }
 
@@ -146,4 +152,17 @@ class FakeConnectionChecker(
         checked += settings
         return result
     }
+}
+
+/** Compresses nothing by default, so repository tests send the WAV; set [result] to test the upload. */
+class FakeAudioCompressor(
+    var result: CompressedAudio? = null,
+) : AudioCompressor {
+    override suspend fun compress(wav: File): CompressedAudio? = result
+}
+
+object FixedRequestInfo : RequestInfo {
+    override fun appVersion() = "1.2.3"
+
+    override fun networkType() = "wifi"
 }

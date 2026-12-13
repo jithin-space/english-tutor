@@ -1,5 +1,7 @@
 package io.github.jithinspace.englishtutor.data
 
+import io.github.jithinspace.englishtutor.audio.AudioCompressor
+import io.github.jithinspace.englishtutor.audio.CompressedAudio
 import io.github.jithinspace.englishtutor.data.api.CorrectionDto
 import io.github.jithinspace.englishtutor.data.api.SessionEndDto
 import io.github.jithinspace.englishtutor.data.api.StatsDto
@@ -28,10 +30,15 @@ import javax.inject.Inject
 interface TutorRepository {
     suspend fun startSession(): Outcome<SessionStart>
 
-    /** Sends one recorded turn, a 16 kHz mono WAV file. */
+    /**
+     * Sends one recorded turn, a 16 kHz mono WAV file (compressed first when that works). Use the same
+     * [idempotencyKey] for every retry of one spoken turn, and a new one for the next turn: the server
+     * then answers a repeated request from its saved turn instead of doing the work twice.
+     */
     suspend fun sendTurn(
         sessionId: String,
         recording: File,
+        idempotencyKey: String,
     ): Outcome<TurnResult>
 
     suspend fun endSession(sessionId: String): Outcome<SessionSummary>
@@ -45,6 +52,7 @@ class DefaultTutorRepository
         private val settings: SettingsRepository,
         private val apiFactory: TutorApiFactory,
         private val focus: FocusRepository,
+        private val compressor: AudioCompressor,
     ) : TutorRepository {
         private val errorJson = Json { ignoreUnknownKeys = true }
 
@@ -57,21 +65,37 @@ class DefaultTutorRepository
         override suspend fun sendTurn(
             sessionId: String,
             recording: File,
-        ): Outcome<TurnResult> =
-            call { api ->
-                val part =
-                    MultipartBody.Part.createFormData(
-                        "audio",
-                        "turn.wav",
-                        recording.asRequestBody(WAV_MEDIA_TYPE),
+            idempotencyKey: String,
+        ): Outcome<TurnResult> {
+            // A smaller upload is much faster on a slow network. If compressing fails, the WAV is sent as before.
+            val compressed = compressor.compress(recording)
+            try {
+                return call { api ->
+                    val dto = api.takeTurn(sessionId, idempotencyKey, audioPart(recording, compressed))
+                    TurnResult(
+                        transcript = dto.transcript,
+                        reply = dto.reply,
+                        corrections = dto.corrections.map(CorrectionDto::toModel),
+                        audio = decodeAudio(dto.audioBase64, dto.audioFormat),
                     )
-                val dto = api.takeTurn(sessionId, part)
-                TurnResult(
-                    transcript = dto.transcript,
-                    reply = dto.reply,
-                    corrections = dto.corrections.map(CorrectionDto::toModel),
-                    audio = decodeAudio(dto.audioBase64, dto.audioFormat),
+                }
+            } finally {
+                compressed?.file?.delete()
+            }
+        }
+
+        private fun audioPart(
+            wav: File,
+            compressed: CompressedAudio?,
+        ): MultipartBody.Part =
+            if (compressed != null) {
+                MultipartBody.Part.createFormData(
+                    "audio",
+                    "turn.m4a",
+                    compressed.file.asRequestBody(compressed.mediaType.toMediaType()),
                 )
+            } else {
+                MultipartBody.Part.createFormData("audio", "turn.wav", wav.asRequestBody(WAV_MEDIA_TYPE))
             }
 
         override suspend fun endSession(sessionId: String): Outcome<SessionSummary> =

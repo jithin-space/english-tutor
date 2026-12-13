@@ -338,7 +338,8 @@ private fun StatusLine(
     val text =
         when (orbState) {
             OrbState.Listening -> stringResource(R.string.status_listening)
-            OrbState.Thinking -> stringResource(R.string.status_thinking)
+            OrbState.Thinking ->
+                stringResource(if (state.slowNetwork) R.string.status_slow else R.string.status_thinking)
             OrbState.Speaking -> stringResource(R.string.status_speaking, tutor)
             OrbState.Idle ->
                 state.sayAgain?.let { stringResource(R.string.status_say_again, it) }
