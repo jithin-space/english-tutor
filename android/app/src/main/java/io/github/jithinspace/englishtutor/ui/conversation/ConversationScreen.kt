@@ -277,6 +277,8 @@ private fun stageErrorRes(error: TutorError): Int =
         TutorError.TutorTimeout -> R.string.error_tutor_timeout
         TutorError.TutorUnreachable -> R.string.error_tutor_unreachable
         TutorError.TutorDeclined -> R.string.error_tutor_declined
+        TutorError.TutorBusy -> R.string.error_tutor_busy
+        TutorError.ServerMisconfigured -> R.string.error_server_misconfigured
         else -> R.string.error_unavailable
     }
 

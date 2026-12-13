@@ -70,19 +70,33 @@ class DefaultTutorRepository
             // A smaller upload is much faster on a slow network. If compressing fails, the WAV is sent as before.
             val compressed = compressor.compress(recording)
             try {
-                return call { api ->
-                    val dto = api.takeTurn(sessionId, idempotencyKey, audioPart(recording, compressed))
-                    TurnResult(
-                        transcript = dto.transcript,
-                        reply = dto.reply,
-                        corrections = dto.corrections.map(CorrectionDto::toModel),
-                        audio = decodeAudio(dto.audioBase64, dto.audioFormat),
-                    )
+                val first = attempt(sessionId, idempotencyKey, audioPart(recording, compressed))
+                // Safety net: if the server cannot read the compressed file, send the WAV once before giving up.
+                val unreadable = first is Outcome.Failure && first.error == TutorError.AudioUnreadable
+                return if (unreadable && compressed != null) {
+                    attempt(sessionId, idempotencyKey, audioPart(recording, null))
+                } else {
+                    first
                 }
             } finally {
                 compressed?.file?.delete()
             }
         }
+
+        private suspend fun attempt(
+            sessionId: String,
+            idempotencyKey: String,
+            audio: MultipartBody.Part,
+        ): Outcome<TurnResult> =
+            call { api ->
+                val dto = api.takeTurn(sessionId, idempotencyKey, audio)
+                TurnResult(
+                    transcript = dto.transcript,
+                    reply = dto.reply,
+                    corrections = dto.corrections.map(CorrectionDto::toModel),
+                    audio = decodeAudio(dto.audioBase64, dto.audioFormat),
+                )
+            }
 
         private fun audioPart(
             wav: File,
@@ -144,6 +158,8 @@ class DefaultTutorRepository
                 "tutor_timeout" -> TutorError.TutorTimeout
                 "tutor_unreachable" -> TutorError.TutorUnreachable
                 "tutor_refused" -> TutorError.TutorDeclined
+                "tutor_busy" -> TutorError.TutorBusy
+                "server_misconfigured" -> TutorError.ServerMisconfigured
                 else -> null
             }
 

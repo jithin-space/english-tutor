@@ -39,6 +39,12 @@ sealed interface TutorError {
     /** Code tutor_unreachable (503): the server could not reach the tutor service. */
     data object TutorUnreachable : TutorError
 
+    /** Code tutor_busy (503): the tutor service is rate limited or overloaded; try again in a minute. */
+    data object TutorBusy : TutorError
+
+    /** Code server_misconfigured (503): the server's own tutor key is wrong. Retrying cannot help. */
+    data object ServerMisconfigured : TutorError
+
     /** Code tutor_refused (502): the tutor declined to answer this turn. */
     data object TutorDeclined : TutorError
 
@@ -64,6 +70,7 @@ val TutorError.isRetryable: Boolean
             TutorError.TutorTimeout,
             TutorError.TutorUnreachable,
             TutorError.TutorDeclined,
+            TutorError.TutorBusy,
             is TutorError.Unavailable,
             is TutorError.Server,
             -> true
@@ -73,6 +80,7 @@ val TutorError.isRetryable: Boolean
             TutorError.RecordingTooLong,
             TutorError.InvalidAudio,
             TutorError.AudioUnreadable,
+            TutorError.ServerMisconfigured,
             is TutorError.NoSpeech,
             -> false
         }

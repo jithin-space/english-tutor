@@ -133,6 +133,30 @@ class DefaultTutorRepositoryTest {
         }
 
     @Test
+    fun `retries once with the WAV when the server cannot read the compressed file`() =
+        runTest {
+            server.enqueue(json("""{"detail":"Damaged","code":"audio_unreadable"}""", 422))
+            server.enqueue(
+                json(
+                    """{"turn_id":1,"transcript":"Hi","reply":"Hello!","audio_format":null,
+                    |"audio_base64":null,"corrections":[]}
+                    """.trimMargin(),
+                ),
+            )
+            val wav = folder.newFile("turn.wav").apply { writeBytes("RIFF-test".toByteArray()) }
+            val m4a = folder.newFile("turn.m4a").apply { writeBytes("m4a-bytes".toByteArray()) }
+            compressor.result = CompressedAudio(m4a, "audio/mp4")
+
+            repository.sendTurn("abc", wav, "key-3") as Outcome.Success
+
+            val first = server.takeRequest()
+            val second = server.takeRequest()
+            assertTrue(first.body.readUtf8().contains("filename=\"turn.m4a\""))
+            assertTrue(second.body.readUtf8().contains("filename=\"turn.wav\""))
+            assertEquals("key-3", second.getHeader("Idempotency-Key"))
+        }
+
+    @Test
     fun `ends a session and maps the summary`() =
         runTest {
             server.enqueue(
@@ -232,6 +256,8 @@ class DefaultTutorRepositoryTest {
                     Triple(503, "tutor_timeout", TutorError.TutorTimeout),
                     Triple(503, "tutor_unreachable", TutorError.TutorUnreachable),
                     Triple(502, "tutor_refused", TutorError.TutorDeclined),
+                    Triple(503, "tutor_busy", TutorError.TutorBusy),
+                    Triple(503, "server_misconfigured", TutorError.ServerMisconfigured),
                     Triple(503, "tutor_unavailable", TutorError.Unavailable("Oops")),
                     Triple(422, "no_speech", TutorError.NoSpeech("Oops")),
                 )

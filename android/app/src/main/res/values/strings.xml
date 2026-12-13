@@ -74,6 +74,8 @@
     <string name="error_stt_failed">The server could not make out the recording. Tap Retry, or record it again.</string>
     <string name="error_tutor_timeout">The tutor took too long to answer. Tap Retry.</string>
     <string name="error_tutor_unreachable">The server cannot reach the tutor service right now. Tap Retry in a minute.</string>
+    <string name="error_tutor_busy">The tutor is busy right now. Tap Retry in a minute.</string>
+    <string name="error_server_misconfigured">The server is not set up correctly. Ask whoever runs it to check its tutor API key.</string>
     <string name="error_tutor_declined">The tutor could not answer that one. Tap Retry, or say it a different way.</string>
     <string name="error_server">The server had a problem (error %1$d).</string>
 
