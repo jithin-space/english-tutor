@@ -15,6 +15,7 @@ from anthropic.types.beta import (
 )
 from pydantic import BaseModel
 
+from .metrics import TokenUsage, report_usage
 from .schemas import Greeting, Message, SessionReview, TutorTurn
 
 SYSTEM_PROMPT = """\
@@ -160,6 +161,15 @@ def _log_usage(call: Call, session_id: str, model: str, usage: BetaUsage, elapse
         usage.cache_read_input_tokens or 0,
         usage.output_tokens,
         round(elapsed * 1000),
+    )
+    report_usage(
+        TokenUsage(
+            model=model,
+            input_tokens=usage.input_tokens,
+            cache_read_tokens=usage.cache_read_input_tokens or 0,
+            cache_write_tokens=usage.cache_creation_input_tokens or 0,
+            output_tokens=usage.output_tokens,
+        )
     )
 
 

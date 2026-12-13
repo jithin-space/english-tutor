@@ -177,3 +177,53 @@ class StatsOut(BaseModel):
     last_7_days: list[DayStats] = Field(description="Oldest first, ending today")
     rates_last_7_days: SpeakingRates
     rates_previous_7_days: SpeakingRates = Field(description="The 7 days before those")
+
+
+class Spread(BaseModel):
+    """Typical and slow-end time in milliseconds over `n` turns (nearest-rank p95)."""
+
+    n: int
+    median_ms: int | None
+    p95_ms: int | None
+
+
+class TokenAverages(BaseModel):
+    input: float | None
+    cache_read: float | None
+    output: float | None
+
+
+class DayPerformance(BaseModel):
+    date: dt.date
+    turns: int
+    errors: int
+    total: Spread
+
+
+class PerformanceWindow(BaseModel):
+    days: int
+    turns: int
+    errors: int
+    error_rate: float | None
+    total: Spread
+    stages: dict[str, Spread]
+    tokens: TokenAverages
+    average_upload_bytes: float | None
+    per_day: list[DayPerformance]
+
+
+class SessionPerformance(BaseModel):
+    session_id: str
+    started_at: dt.datetime
+    turns: int
+    errors: int
+    total: Spread
+    upload: Spread
+    app_version: str | None
+    network: str | None
+
+
+class PerformanceOut(BaseModel):
+    generated_at: dt.datetime
+    windows: list[PerformanceWindow]
+    sessions: list[SessionPerformance]

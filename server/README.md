@@ -104,6 +104,24 @@ turn_timing session=3f2a... stt_ms=640 tutor_ms=2580 tts_ms=410 total_ms=3640
 `stt_ms` is speech-to-text (about 0 for typed turns), `tutor_ms` the Claude call plus saving
 the turn, and `tts_ms` text-to-speech.
 
+### Performance view
+
+Every turn is also saved in the `turn_metrics` table (no learner text): upload size and
+time, speech-to-text, Claude, text-to-speech, total, tokens, and the stage and HTTP status
+of a failure. The app can send `X-App-Version` and `X-Network-Type` headers (max 32
+characters each) to tell sessions apart. Times are server-side from the end of the upload;
+`upload_ms` runs from the request's arrival to its last byte, so it shows a slow network.
+
+```bash
+curl -H "Authorization: Bearer $API_TOKEN" https://your-host/metrics/performance
+curl -H "Authorization: Bearer $API_TOKEN" "https://your-host/metrics/performance?session_id=<id>"
+```
+
+It returns the last 7 and 30 days (turns per day, error rate, median and p95 total and per
+stage, average tokens) and the 20 slowest sessions, so a bad-network session stands out.
+Saving a metric never fails a turn. Rows older than `METRICS_RETENTION_DAYS` (default 180)
+are deleted when the server starts.
+
 A prefix shorter than the model's minimum (512 tokens on the current Claude models)
 is not cached, so the first turn of a session often shows `cache_write=0`. The
 summary and greeting calls are one-offs and are not cached.

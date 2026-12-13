@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.main import create_app
+from app.metrics import TokenUsage, report_usage
 from app.schemas import Correction, ErrorPattern, FactUpdate, Message, SessionReview, TutorTurn
 
 TOKEN = "test-token-0123456789"
@@ -55,6 +56,7 @@ class FakeTutor:
         self.coaching.append(coaching)
         if self.error:
             raise self.error
+        report_usage(TokenUsage("fake-model", 120, 900, 0, 35))
         return TutorTurn(
             reply="Nice! What did you talk about with your manager?",
             corrections=[
