@@ -81,6 +81,7 @@ class FakeTutor:
         self.known_facts = known_facts
         if self.error:
             raise self.error
+        report_usage(TokenUsage("fake-model", 3000, 0, 0, 400, "summary"))
         return SessionReview(
             summary="Good session.",
             strengths=["Clear ideas"],
@@ -98,6 +99,7 @@ class FakeTutor:
         self.names.append(tutor_name)
         if self.error:
             raise self.error
+        report_usage(TokenUsage("fake-model", 500, 0, 0, 30, "greeting"))
         return "Welcome back! How did the client call go?"
 
 

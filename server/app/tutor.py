@@ -175,6 +175,8 @@ def _log_usage(call: Call, session_id: str, model: str, usage: BetaUsage, elapse
             cache_read_tokens=usage.cache_read_input_tokens or 0,
             cache_write_tokens=usage.cache_creation_input_tokens or 0,
             output_tokens=usage.output_tokens,
+            call=call,
+            ms=round(elapsed * 1000),
         )
     )
 

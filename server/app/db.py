@@ -126,3 +126,21 @@ class TurnMetricRow(Base):
     error_code: Mapped[int | None]  # the HTTP status, or NULL when only audio failed
     app_version: Mapped[str | None] = mapped_column(String(32))
     network: Mapped[str | None] = mapped_column(String(16))
+
+
+class ClaudeCallRow(Base):
+    """Tokens of one Claude call (a turn, the greeting or the summary). Never learner text.
+    Kept METRICS_RETENTION_DAYS days, like turn_metrics. `session_id` is a plain column."""
+
+    __tablename__ = "claude_calls"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow, index=True)
+    session_id: Mapped[str] = mapped_column(String(32), index=True)
+    call: Mapped[str] = mapped_column(String(10))
+    model: Mapped[str] = mapped_column(String(64))
+    input_tokens: Mapped[int]
+    cache_read_tokens: Mapped[int]
+    cache_write_tokens: Mapped[int]
+    output_tokens: Mapped[int]
+    ms: Mapped[int | None]

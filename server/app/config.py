@@ -45,6 +45,13 @@ class Settings(BaseSettings):
     # many learner turns. Days are calendar days in the learner's time zone.
     practice_min_turns: int = Field(default=3, ge=1)
     learner_timezone: str = "Asia/Kolkata"
+    # Claude prices in USD per million tokens, for CLAUDE_MODEL (see anthropic.com/pricing).
+    # All four must be set for cost estimates; without them the cost report shows tokens only.
+    claude_price_input: float | None = Field(default=None, ge=0)
+    claude_price_cache_read: float | None = Field(default=None, ge=0)
+    claude_price_cache_write: float | None = Field(default=None, ge=0)
+    claude_price_output: float | None = Field(default=None, ge=0)
+
     # Per-turn performance rows (timings, tokens, errors; no learner text) older than this
     # many days are deleted when the server starts. 30 is the longest view.
     metrics_retention_days: int = Field(default=180, ge=30)

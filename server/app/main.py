@@ -14,9 +14,17 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from . import metrics, streaming, turns
+from . import cost, metrics, streaming, turns
 from .config import Settings, get_settings
-from .schemas import PerformanceOut, SessionEndOut, SessionIn, SessionOut, StatsOut, TurnOut
+from .schemas import (
+    CostOut,
+    PerformanceOut,
+    SessionEndOut,
+    SessionIn,
+    SessionOut,
+    StatsOut,
+    TurnOut,
+)
 from .stats import compute_stats
 from .store import Store
 from .stt import FasterWhisperTranscriber, Transcriber
@@ -147,13 +155,44 @@ def create_app(
         if not notes:
             return default
         try:
-            greeting: str = await request.app.state.tutor.greet(
-                notes, session_id=session_id, tutor_name=name
-            )
+            with metrics.usage_scope() as used:
+                try:
+                    greeting: str = await request.app.state.tutor.greet(
+                        notes, session_id=session_id, tutor_name=name
+                    )
+                finally:
+                    store.add_claude_calls(session_id, used)
         except (TutorRefused, TutorUnavailable) as exc:
             log.warning("Personal greeting failed, using the default: %s", exc)
             return default
         return greeting.strip() or default
+
+    def prices() -> cost.Prices:
+        return cost.Prices(
+            settings.claude_price_input,
+            settings.claude_price_cache_read,
+            settings.claude_price_cache_write,
+            settings.claude_price_output,
+        )
+
+    def log_session_cost(store: Store, session_id: str) -> None:
+        """One line per finished session with what it cost. Tokens and dollars only."""
+        try:
+            records = store.claude_calls(datetime.min, session_id)
+            total = cost.bucket(records, prices())
+            log.info(
+                "session_cost session=%s calls=%d input=%d cache_read=%d cache_write=%d "
+                "output=%d usd=%s",
+                session_id,
+                total.calls,
+                total.input_tokens,
+                total.cache_read_tokens,
+                total.cache_write_tokens,
+                total.output_tokens,
+                "unknown" if total.usd is None else f"{total.usd:.4f}",
+            )
+        except Exception:  # a report must never fail the summary
+            log.exception("Could not report the session cost")
 
     def practice_stats(store: Store) -> StatsOut:
         tz = settings.timezone
@@ -174,6 +213,14 @@ def create_app(
         moment = now()
         samples = request.app.state.store.metric_samples(moment - timedelta(days=30), session_id)
         return metrics.summarize(samples, moment, settings.timezone)
+
+    @app.get("/metrics/cost", dependencies=[Depends(require_token)], response_model=CostOut)
+    async def claude_cost(request: Request, session_id: str | None = None) -> CostOut:
+        """What Claude calls cost: tokens and estimated USD per call type (turn, greeting,
+        summary) and per session, for the last 30 days. Prices come from the CLAUDE_PRICE_*
+        settings; without them only tokens are shown. `?session_id=` looks at one session."""
+        records = request.app.state.store.claude_calls(now() - timedelta(days=30), session_id)
+        return cost.summarize(records, prices(), settings.claude_model, 30)
 
     @app.get("/health")
     async def health() -> dict[str, str]:
@@ -295,16 +342,20 @@ def create_app(
 
         try:
             with metrics.usage_scope() as used:
-                result = await turns.take_turn(
-                    store=state.store,
-                    tutor=state.tutor,
-                    session_id=session_id,
-                    transcript=transcript,
-                    audio_path=audio_path,
-                    tutor_name=settings.tutor_name,
-                    idempotency_key=key,
-                )
-            recorder.usage = used
+                try:
+                    result = await turns.take_turn(
+                        store=state.store,
+                        tutor=state.tutor,
+                        session_id=session_id,
+                        transcript=transcript,
+                        audio_path=audio_path,
+                        tutor_name=settings.tutor_name,
+                        idempotency_key=key,
+                    )
+                finally:
+                    # Tokens are spent even when the turn then fails.
+                    recorder.usage = used
+                    state.store.add_claude_calls(session_id, used)
         except TutorRefused as exc:
             log.warning("%s", exc)
             raise TurnError(
@@ -407,9 +458,13 @@ def create_app(
     ) -> SessionEndOut:
         store: Store = request.app.state.store
         try:
-            review = await request.app.state.tutor.summarize(
-                store.history(session_id), store.known_facts_text(), session_id=session_id
-            )
+            with metrics.usage_scope() as used:
+                try:
+                    review = await request.app.state.tutor.summarize(
+                        store.history(session_id), store.known_facts_text(), session_id=session_id
+                    )
+                finally:
+                    store.add_claude_calls(session_id, used)
         except TutorRefused as exc:
             raise TurnError(
                 status.HTTP_502_BAD_GATEWAY, "tutor_refused", "Could not summarise"
@@ -422,6 +477,7 @@ def create_app(
                 UNAVAILABLE_DETAIL.get(exc.code, UNAVAILABLE_DETAIL["tutor_unavailable"]),
             ) from exc
         store.end_session(session_id, review)
+        log_session_cost(store, session_id)
         learner_words, tutor_words = store.word_counts(session_id)
         # The session is already saved: a stats failure must not turn the summary into
         # a 500 (a retry would get 409), so fall back to "no streak shown".

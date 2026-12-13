@@ -227,3 +227,30 @@ class PerformanceOut(BaseModel):
     generated_at: dt.datetime
     windows: list[PerformanceWindow]
     sessions: list[SessionPerformance]
+
+
+class CostBucket(BaseModel):
+    calls: int
+    input_tokens: int
+    cache_read_tokens: int
+    cache_write_tokens: int
+    output_tokens: int
+    usd: float | None  # null until all four prices are set in the settings
+
+
+class CostSession(BaseModel):
+    session_id: str
+    started_at: dt.datetime
+    total: CostBucket
+    by_call: dict[str, CostBucket]
+
+
+class CostOut(BaseModel):
+    model: str  # the configured CLAUDE_MODEL the prices are meant for
+    days: int
+    prices_set: bool
+    sessions_counted: int
+    total: CostBucket
+    average_usd_per_session: float | None
+    by_call: dict[str, CostBucket]
+    sessions: list[CostSession]
