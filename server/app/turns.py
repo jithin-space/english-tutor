@@ -8,7 +8,7 @@ from pathlib import Path
 from .coaching import coaching_note, rate_turn
 from .schemas import Correction, Message
 from .store import Store
-from .stt import Transcriber
+from .stt import Transcriber, UnreadableAudio
 from .tutor import Tutor
 
 log = logging.getLogger(__name__)
@@ -20,11 +20,15 @@ SESSION_OPENING = Message(role="learner", text="(The learner joins the session.)
 
 
 class InvalidAudio(ValueError):
-    """The upload is not a WAV file."""
+    """The upload is not WAV, Ogg (Opus) or MP4 (AAC) audio."""
 
 
 class NoSpeech(ValueError):
     """The recording held no recognisable speech."""
+
+
+class UnreadableRecording(ValueError):
+    """The recording is damaged or cut off (for example by a bad connection)."""
 
 
 class TranscriptionFailed(RuntimeError):
@@ -39,17 +43,33 @@ class TurnResult:
     corrections: list[Correction]
 
 
-def is_wav(data: bytes) -> bool:
-    return data[:4] == b"RIFF" and data[8:12] == b"WAVE"
+# MP4 brands for audio (and 3GPP). Video, HEIC and QuickTime files are not sent to the decoder.
+_AUDIO_BRANDS = {b"M4A ", b"isom", b"iso2", b"mp41", b"mp42", b"3gp4", b"3gp5", b"3gp6"}
+
+
+def audio_extension(data: bytes) -> str | None:
+    """The file extension for audio we accept, from the file's first bytes, or None.
+
+    WAV is the default. Ogg (Opus) and MP4 (AAC) are 7 to 10 times smaller, which matters on
+    a slow network; faster-whisper decodes all three through PyAV, so no conversion is needed.
+    """
+    if data[:4] == b"RIFF" and data[8:12] == b"WAVE":
+        return "wav"
+    if data[:4] == b"OggS":
+        return "ogg"
+    if data[4:8] == b"ftyp" and data[8:12] in _AUDIO_BRANDS:
+        return "m4a"
+    return None
 
 
 def save_audio(data_dir: Path, session_id: str, data: bytes) -> Path:
     """Stores the raw recording under a unique name for later analysis."""
-    if not is_wav(data):
-        raise InvalidAudio("Send a WAV file")
+    extension = audio_extension(data)
+    if extension is None:
+        raise InvalidAudio("Send a WAV, Ogg (Opus) or M4A (AAC) file")
     audio_dir = data_dir / "audio" / session_id
     audio_dir.mkdir(parents=True, exist_ok=True)
-    path = audio_dir / f"{uuid.uuid4().hex}.wav"
+    path = audio_dir / f"{uuid.uuid4().hex}.{extension}"
     path.write_bytes(data)
     return path
 
@@ -57,6 +77,11 @@ def save_audio(data_dir: Path, session_id: str, data: bytes) -> Path:
 async def transcribe(transcriber: Transcriber, audio_path: Path) -> str:
     try:
         transcript = await transcriber.transcribe(audio_path)
+    except UnreadableAudio as exc:
+        audio_path.unlink(missing_ok=True)  # nothing to analyse later in a damaged file
+        raise UnreadableRecording(
+            "The recording could not be read. Please record it again."
+        ) from exc
     except Exception as exc:
         log.exception("Speech-to-text failed for %s", audio_path.name)
         raise TranscriptionFailed("Speech recognition failed") from exc

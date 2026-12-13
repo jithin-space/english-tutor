@@ -361,3 +361,38 @@ def test_ordinary_names_are_accepted(client, name):
     response = client.post("/sessions", json={"tutor_name": name})
     assert response.status_code == 200
     assert name.strip().replace("\u2019", "'") in response.json()["greeting"]
+
+
+def test_accepts_compressed_audio_and_keeps_its_format(client, tmp_path):
+    session_id = start(client)
+    ogg = b"OggS\x00\x02" + bytes(40)
+    m4a = b"\x00\x00\x00\x1cftypisom" + bytes(40)
+    for name, data in (("t.ogg", ogg), ("t.m4a", m4a)):
+        response = client.post(
+            f"/sessions/{session_id}/turns", files={"audio": (name, data, "audio/ogg")}
+        )
+        assert response.status_code == 200
+    saved = sorted(p.suffix for p in (tmp_path / "audio" / session_id).iterdir())
+    assert saved == [".m4a", ".ogg"]
+
+
+def test_a_damaged_recording_is_422_and_removed(client, fakes, tmp_path):
+    session_id = start(client)
+    fakes[0].unreadable = True
+    response = client.post(
+        f"/sessions/{session_id}/turns",
+        files={"audio": ("t.ogg", b"OggS\x00\x02" + bytes(40), "audio/ogg")},
+    )
+    assert response.status_code == 422
+    assert "record it again" in response.json()["detail"]
+    assert list((tmp_path / "audio" / session_id).iterdir()) == []
+
+
+def test_mp4_files_that_are_not_audio_are_rejected(client):
+    session_id = start(client)
+    for brand in (b"qt  ", b"heic", b"avc1"):
+        response = client.post(
+            f"/sessions/{session_id}/turns",
+            files={"audio": ("t.mov", b"\x00\x00\x00\x1cftyp" + brand + bytes(40), "video/mp4")},
+        )
+        assert response.status_code == 415

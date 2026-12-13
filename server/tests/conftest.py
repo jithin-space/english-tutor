@@ -9,6 +9,7 @@ from app.config import Settings
 from app.main import create_app
 from app.metrics import TokenUsage, report_usage
 from app.schemas import Correction, ErrorPattern, FactUpdate, Message, SessionReview, TutorTurn
+from app.stt import UnreadableAudio
 
 TOKEN = "test-token-0123456789"
 
@@ -17,9 +18,12 @@ class FakeTranscriber:
     def __init__(self) -> None:
         self.text = "yesterday I go to office and meet my manager"
         self.fail = False
+        self.unreadable = False
 
     async def transcribe(self, wav_path: Path) -> str:
         assert wav_path.exists()
+        if self.unreadable:
+            raise UnreadableAudio("cut off")
         if self.fail:
             raise RuntimeError("corrupt audio")
         return self.text
