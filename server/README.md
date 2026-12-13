@@ -206,6 +206,11 @@ ends, so retry once after a second on `turn_not_found`. A failed turn has no met
 to, so the app sends nothing for it. Sending again overwrites. The app must never wait for
 this call or show an error for it: on any failure it drops the value.
 
+### Admin dashboard
+
+A read-only page at `/admin` (set `ADMIN_ENABLED=true`; off by default, 404 when off). See
+`docs/admin.md`.
+
 ### Performance view
 
 Every turn is also saved in the `turn_metrics` table (no learner text): upload size and

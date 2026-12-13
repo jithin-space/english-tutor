@@ -55,6 +55,11 @@ class Settings(BaseSettings):
     # Per-turn performance rows (timings, tokens, errors; no learner text) older than this
     # many days are deleted when the server starts. 30 is the longest view.
     metrics_retention_days: int = Field(default=180, ge=30)
+    # The read-only /admin dashboard (docs/admin.md). Off by default: a public server must not
+    # expose it by accident. The cookie is Secure unless the host is localhost; set
+    # ADMIN_COOKIE_SECURE=false only for plain http on a LAN.
+    admin_enabled: bool = False
+    admin_cookie_secure: bool | None = None
     # The tutor's name when the app does not send one. The learner can change it in the app.
     tutor_name: str = "Lily"
 

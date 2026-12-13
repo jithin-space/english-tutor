@@ -261,9 +261,12 @@ class Store:
         totals = {role: int(total) for role, total in rows}
         return totals.get("learner", 0), totals.get("tutor", 0)
 
-    def practice_sessions(self, min_learner_turns: int) -> list[SessionActivity]:
+    def practice_sessions(
+        self, min_learner_turns: int, since: datetime | None = None
+    ) -> list[SessionActivity]:
         """Sessions with at least `min_learner_turns` learner turns, ended or not,
-        with their learner words, fillers and restarts summed in SQL."""
+        with their learner words, fillers and restarts summed in SQL. `since` limits them
+        to sessions that started then or later."""
         learner = TurnRow.role == "learner"
         query = (
             select(
@@ -278,6 +281,8 @@ class Store:
             .having(func.count(TurnRow.id) >= min_learner_turns)
             .order_by(SessionRow.started_at)
         )
+        if since is not None:
+            query = query.where(SessionRow.started_at >= since)
         with self._db() as db:
             rows = db.execute(query).all()
         return [

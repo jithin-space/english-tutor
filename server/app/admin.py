@@ -1,0 +1,369 @@
+"""The read-only /admin dashboard for the maintainer (issue #103).
+
+Off unless ADMIN_ENABLED is set; then it is a small server-rendered site behind a login form.
+The token goes in the form body and is compared in constant time. A successful login sets a
+signed cookie that holds no token, only a session id and an expiry. The valid ids live in
+memory, so Sign out really ends the session (a restart signs everyone out). Learner
+conversation text is never read here.
+"""
+
+import asyncio
+import hashlib
+import hmac
+import logging
+import secrets
+import time
+from collections import defaultdict, deque
+from collections.abc import Callable
+from datetime import UTC, date, datetime, timedelta
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, Form, Request
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
+
+from . import cost
+from .admin_pages import render
+from .config import Settings
+from .metrics import percentile
+from .stats import local_day
+from .store import Store
+
+log = logging.getLogger("english_tutor")
+
+SESSION_HOURS = 12
+COOKIE = "admin_session"
+FAILED_LOGIN_CAP = 20  # failed logins in the window, whatever the address
+FAILED_LOGIN_WINDOW = 600.0
+WRONG_TOKEN_DELAY = 1.0
+SLOW_P90_MS = 6000
+ROWS = 20
+MORE_ROWS = 100
+FEEDBACK_ROWS = 10
+TEXT_LIMIT = 600
+SECURITY_HEADERS = {
+    "Cache-Control": "no-store",
+    "X-Frame-Options": "DENY",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "Content-Security-Policy": (
+        "default-src 'none'; style-src 'unsafe-inline'; img-src data:; "
+        "form-action 'self'; frame-ancestors 'none'"
+    ),
+}
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+KINDS = {"bug": "Bug", "idea": "Idea", "tutor": "Tutor reply", "other": "Other"}
+STAGES = {"upload": "network", "stt": "speech to text", "tutor": "Claude", "tts": "voice"}
+
+
+class AdminSessions:
+    """Valid sign-ins and the failed-login cap. In memory, one server instance."""
+
+    def __init__(self, token: str, clock: Callable[[], float] = time.time) -> None:
+        # A key of its own, so the cookie signature never exposes or reuses the token itself.
+        self._key = hmac.new(
+            token.encode(), b"english-tutor admin cookie v1", hashlib.sha256
+        ).digest()
+        self._clock = clock
+        self._sessions: dict[str, float] = {}
+        self._failures: deque[float] = deque()
+
+    def locked(self) -> bool:
+        now = self._clock()
+        while self._failures and self._failures[0] < now - FAILED_LOGIN_WINDOW:
+            self._failures.popleft()
+        return len(self._failures) >= FAILED_LOGIN_CAP
+
+    def failed(self) -> None:
+        self._failures.append(self._clock())
+
+    def _sign(self, payload: str) -> str:
+        return hmac.new(self._key, payload.encode(), hashlib.sha256).hexdigest()
+
+    def start(self) -> str:
+        now = self._clock()
+        self._sessions = {k: v for k, v in self._sessions.items() if v > now}
+        session_id = secrets.token_urlsafe(24)
+        expires = now + SESSION_HOURS * 3600
+        self._sessions[session_id] = expires
+        payload = f"{session_id}.{int(expires)}"
+        return f"{payload}.{self._sign(payload)}"
+
+    def valid(self, cookie: str | None) -> bool:
+        if not cookie:
+            return False
+        session_id, _, rest = cookie.partition(".")
+        expires, _, signature = rest.partition(".")
+        if not hmac.compare_digest(signature, self._sign(f"{session_id}.{expires}")):
+            return False
+        until = self._sessions.get(session_id)
+        return until is not None and until > self._clock()
+
+    def end(self, cookie: str | None) -> None:
+        if cookie:
+            self._sessions.pop(cookie.partition(".")[0], None)
+
+
+def _seconds(ms: int | None) -> str:
+    return "—" if ms is None else f"{ms / 1000:.1f} s"
+
+
+def _money(value: float | None) -> str:
+    return "—" if value is None else f"${value:.3f}"
+
+
+def _local_time(moment: datetime, tz: ZoneInfo) -> str:
+    aware = moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+    return aware.astimezone(tz).strftime("%d %b %H:%M")
+
+
+def _window_start(today: date, days: int, tz: ZoneInfo) -> datetime:
+    first = today - timedelta(days=days - 1)
+    return datetime(first.year, first.month, first.day, tzinfo=tz).astimezone(UTC)
+
+
+def practice_section(store: Store, settings: Settings, today: date, days: int) -> dict[str, Any]:
+    tz = settings.timezone
+    sessions = store.practice_sessions(settings.practice_min_turns, _window_start(today, days, tz))
+    by_day: dict[date, list[Any]] = defaultdict(list)
+    for s in sessions:
+        by_day[local_day(s.started_at, tz)].append(s)
+    rows = []
+    for offset in range(days - 1, -1, -1):
+        day = today - timedelta(days=offset)
+        rows.append(
+            {
+                "date": day.isoformat(),
+                "label": str(day.day),
+                "today": day == today,
+                "sessions": len(by_day.get(day, [])),
+                "minutes": round(sum(s.minutes for s in by_day.get(day, [])), 1),
+            }
+        )
+    top = max((r["minutes"] for r in rows), default=0)
+    for r in rows:
+        r["height"] = max(round(r["minutes"] / top * 80), 3) if top and r["minutes"] else 0
+    return {
+        "sessions": len(sessions),
+        "practice_days": len(by_day),
+        "minutes": round(sum(r["minutes"] for r in rows)),
+        "days": rows,
+    }
+
+
+def metric_sections(
+    store: Store, settings: Settings, now: datetime, today: date, days: int, more: bool
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    tz = settings.timezone
+    samples = store.metric_samples(_window_start(today, days, tz))
+    ok = [s for s in samples if not s.failed]
+
+    def row(name: str, field: str) -> dict[str, Any]:
+        values = [v for s in ok if (v := getattr(s, field)) is not None]
+        p90 = percentile(values, 0.9)
+        p50 = percentile(values, 0.5)
+        return {
+            "name": name,
+            "p50": _seconds(p50),
+            "p90": _seconds(p90),
+            "n": len(values),
+            "slow": p90 is not None and p90 > SLOW_P90_MS,
+        }
+
+    stages = [
+        ("Speech to text", "stt_ms"),
+        ("Claude", "tutor_ms"),
+        ("Voice", "tts_ms"),
+        ("Time to first sound", "first_sound_ms"),
+        ("Whole turn", "total_ms"),
+    ]
+    speed = {
+        "turns": len(ok),
+        "rows": [
+            row(name, field)
+            for name, field in stages
+            if field != "first_sound_ms" or any(s.first_sound_ms is not None for s in ok)
+        ],
+    }
+    failed = sorted((s for s in samples if s.failed), key=lambda s: s.created_at, reverse=True)
+    limit = MORE_ROWS if more else ROWS
+    failures = {
+        "count": len(failed),
+        "turns": len(samples),
+        "percent": round(len(failed) * 100 / len(samples), 1) if samples else 0,
+        "more": len(failed) > limit,
+        "rows": [
+            {
+                "when": _local_time(s.created_at, tz),
+                "stage": STAGES.get(s.error_stage or "", s.error_stage or "unknown"),
+                "reason": (s.error_name or "failed").replace("_", " "),
+            }
+            for s in failed[:limit]
+        ],
+    }
+    return speed, failures
+
+
+def cost_section(store: Store, settings: Settings, today: date, days: int) -> dict[str, Any]:
+    tz = settings.timezone
+    prices = cost.Prices(
+        settings.claude_price_input,
+        settings.claude_price_cache_read,
+        settings.claude_price_cache_write,
+        settings.claude_price_output,
+    )
+    records = store.claude_calls(_window_start(today, days, tz))
+    by_day: dict[date, list[cost.CallRecord]] = defaultdict(list)
+    by_session: dict[str, list[cost.CallRecord]] = defaultdict(list)
+    for r in records:
+        by_day[local_day(r.created_at, tz)].append(r)
+        by_session[r.session_id].append(r)
+    day_rows: list[dict[str, Any]] = []
+    for day in sorted(by_day, reverse=True)[:14]:
+        items = by_day[day]
+        day_rows.append(
+            {
+                "date": day.isoformat(),
+                "sessions": len({r.session_id for r in items}),
+                "input": sum(r.input_tokens for r in items),
+                "output": sum(r.output_tokens for r in items),
+                "cached": sum(r.cache_read_tokens for r in items),
+                "usd": cost.usd(items, prices),
+            }
+        )
+    top = max((d["usd"] or 0 for d in day_rows), default=0)
+    for d in day_rows:
+        d["bar"] = round((d["usd"] or 0) / top * 60) if top else 0
+        d["cost"] = _money(d["usd"])
+    recent = sorted(by_session.values(), key=lambda items: min(r.created_at for r in items))[-10:]
+    total = cost.usd(records, prices)
+    return {
+        "sessions": len(by_session),
+        "today": _money(cost.usd(by_day.get(today, []), prices)),
+        "period": _money(total),
+        "average": _money(round(total / len(by_session), 4))
+        if total is not None and by_session
+        else "—",
+        "days": day_rows,
+        "recent": [
+            {
+                "started": _local_time(min(r.created_at for r in items), tz),
+                "tokens": sum(
+                    r.input_tokens + r.cache_read_tokens + r.cache_write_tokens + r.output_tokens
+                    for r in items
+                ),
+                "cost": _money(cost.usd(items, prices)),
+            }
+            for items in reversed(recent)
+        ],
+    }
+
+
+def feedback_section(store: Store, settings: Settings, more: bool) -> dict[str, Any]:
+    tz = settings.timezone
+    limit = MORE_ROWS if more else FEEDBACK_ROWS
+    found = store.list_feedback(False, limit + 1)
+    items = []
+    for f in found[:limit]:
+        text = f.text or ""
+        meta = " · ".join(
+            x for x in (f.app_version and f"App {f.app_version}", f.device_model, f.network) if x
+        )
+        items.append(
+            {
+                "rating": f.rating,
+                "kind": KINDS.get(f.kind, "Other"),
+                "date": _local_time(f.created_at, tz),
+                "text": text if len(text) <= TEXT_LIMIT else text[:TEXT_LIMIT] + "…",
+                "meta": meta,
+            }
+        )
+    return {"entries": items, "more": len(found) > limit}
+
+
+def safe(name: str, build: Callable[[], Any]) -> Any:
+    """One section failing must not take the page down."""
+    try:
+        return build()
+    except Exception:
+        log.exception("Admin section %s failed", name)
+        return None
+
+
+def build_router(settings: Settings, clock: Callable[[], datetime]) -> APIRouter:
+    router = APIRouter(prefix="/admin")
+    sessions = AdminSessions(settings.api_token)
+
+    def reply(response: Response) -> Response:
+        response.headers.update(SECURITY_HEADERS)
+        return response
+
+    def page(name: str, status_code: int = 200, **context: object) -> Response:
+        return reply(HTMLResponse(render(name, **context), status_code=status_code))
+
+    def go(path: str) -> Response:
+        return reply(RedirectResponse(path, status_code=303))
+
+    def secure(request: Request) -> bool:
+        if settings.admin_cookie_secure is not None:
+            return settings.admin_cookie_secure
+        return (request.url.hostname or "") not in LOCAL_HOSTS
+
+    def signed_in(request: Request) -> bool:
+        return sessions.valid(request.cookies.get(COOKIE))
+
+    @router.get("/login")
+    async def login_form(request: Request) -> Response:
+        return go("/admin") if signed_in(request) else page("login", error=None)
+
+    @router.post("/login")
+    async def login(request: Request, token: str = Form(default="")) -> Response:
+        if sessions.locked():
+            log.warning("Admin login refused: too many failed attempts")
+            return page("login", 429, error="Too many attempts. Try again in a few minutes.")
+        if hmac.compare_digest(token.encode(), settings.api_token.encode()):
+            response = go("/admin")
+            response.set_cookie(
+                COOKIE,
+                sessions.start(),
+                max_age=SESSION_HOURS * 3600,
+                path="/admin",
+                httponly=True,
+                samesite="lax",
+                secure=secure(request),
+            )
+            return response
+        sessions.failed()
+        log.warning("Admin login failed")  # never the attempted token
+        await asyncio.sleep(WRONG_TOKEN_DELAY)
+        return page("login", 401, error="That token was not accepted.")
+
+    @router.post("/logout")
+    async def logout(request: Request) -> Response:
+        sessions.end(request.cookies.get(COOKIE))
+        response = go("/admin/login")
+        response.delete_cookie(COOKIE, path="/admin")
+        return response
+
+    @router.get("")
+    async def dashboard(request: Request, range: int = 7, more: int = 0) -> Response:
+        if not signed_in(request):
+            return go("/admin/login")
+        days = 30 if range == 30 else 7
+        store: Store = request.app.state.store
+        now = clock()
+        tz = settings.timezone
+        today = now.astimezone(tz).date()
+        both = safe("speed", lambda: metric_sections(store, settings, now, today, days, bool(more)))
+        return page(
+            "dashboard",
+            days=days,
+            updated=now.astimezone(tz).strftime("%H:%M"),
+            practice=safe("practice", lambda: practice_section(store, settings, today, days)),
+            speed=both[0] if both else None,
+            failures=both[1] if both else None,
+            costs=safe("cost", lambda: cost_section(store, settings, today, days)),
+            feedback=safe("feedback", lambda: feedback_section(store, settings, bool(more))),
+        )
+
+    return router

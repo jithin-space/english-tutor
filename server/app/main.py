@@ -17,7 +17,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from . import cost, metrics, streaming, turns
+from . import admin, cost, metrics, streaming, turns
 from .config import Settings, get_settings
 from .schemas import (
     AppFeedbackIn,
@@ -149,6 +149,8 @@ def create_app(
     )
     app.add_exception_handler(TurnError, turn_error_handler)
     app.add_middleware(ReceivedAtMiddleware)
+    if settings.admin_enabled:
+        app.include_router(admin.build_router(settings, now))
     bearer = HTTPBearer(auto_error=False)
 
     def require_token(

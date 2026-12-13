@@ -1,0 +1,54 @@
+# The /admin dashboard
+
+A small read-only page for the maintainer: practice, speed, failed turns, cost and the latest
+feedback. Design: Arjun's spec (issue #103). It never shows what the learner said.
+
+## Turn it on
+
+Set `ADMIN_ENABLED=true` in `.env` (on Railway, as a variable) and restart. While it is off,
+every `/admin` address answers 404 as if the page did not exist.
+
+Open `https://<your server>/admin` and sign in with the same value as `API_TOKEN`. On the
+laptop use `http://localhost:8000/admin` (the cookie is not `Secure` there); over plain
+http on another address set `ADMIN_COOKIE_SECURE=false`.
+
+## How sign-in works
+
+- The token goes in the login form, never in a URL, and is compared in constant time.
+- A correct token sets a cookie that holds no token: a random session id, an expiry and a
+  signature (key derived from `API_TOKEN` with a label, so changing the token signs everyone
+  out). `HttpOnly`, `SameSite=Lax`, `Secure` unless the host is localhost, 12 hours, path
+  `/admin`.
+- The valid session ids are kept in memory. `Sign out` removes the id, so a copied cookie
+  stops working at once. A server restart signs everyone out.
+- After 20 failed logins in 10 minutes, from anywhere, login answers 429 until the window
+  passes. A wrong token also waits one second. Failures are logged without the token.
+- Every `/admin` response carries `Cache-Control: no-store`, `X-Frame-Options: DENY`,
+  `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and a Content Security
+  Policy that allows no script, only inline styles. There is no JavaScript on the pages.
+- The bearer token for the app's JSON routes does not open `/admin`, and the cookie does not
+  open the JSON routes.
+
+## What it shows
+
+`?range=7` (default) or `?range=30`. Each section is its own query and fails alone with
+"Could not load this section."
+
+1. **Practice:** sessions, practice days and minutes, a bar per day.
+2. **Speed:** p50 and p90 of speech to text, Claude, voice, time to first sound (when the app
+   sends it, see PR 104) and the whole turn. A p90 over 6 s is marked "slow".
+3. **Failed turns:** count, share, and the latest ones with stage and reason.
+4. **Cost and tokens:** needs the four `CLAUDE_PRICE_*` settings for dollars; without them
+   only tokens show. Amounts have three decimals because one session costs a few cents.
+5. **Latest feedback:** rating, kind, text (escaped, cut at 600 characters), app, device and
+   network.
+
+Differences from the spec: no "Show" checkbox on the login field (the Content Security Policy
+allows no script); the per-session table has no minutes column; the "Show more" links raise
+the lists to 100 rows.
+
+## Not included
+
+Per-user views (they come with accounts, ADR 0007), editing, alerts, charts libraries.
+Hosting note: this is a single shared token for one maintainer. On a public server it is as
+strong as `API_TOKEN` (use 32 random bytes).
