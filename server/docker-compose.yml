@@ -10,6 +10,11 @@ services:
   api:
     build: .
     env_file: .env
+    # Public DNS, so the container still resolves api.anthropic.com when a VPN
+    # (for example NetBird) rewrites the host's resolv.conf. Override in .env.
+    dns:
+      - ${API_DNS_1:-1.1.1.1}
+      - ${API_DNS_2:-8.8.8.8}
     environment:
       TTS_URL: http://kokoro:8880
     volumes:
