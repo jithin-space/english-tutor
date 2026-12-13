@@ -278,3 +278,84 @@ class CostOut(BaseModel):
     average_usd_per_session: float | None
     by_call: dict[str, CostBucket]
     sessions: list[CostSession]
+
+
+FeedbackKind = Literal["bug", "idea", "tutor", "other"]
+FEEDBACK_TEXT_MAX = 1000
+
+
+def _clean_text(value: str | None) -> str | None:
+    """Trims the text and drops control characters. It stays plain data: nothing reads it
+    as an instruction."""
+    if value is None:
+        return None
+    cleaned = "".join(
+        ch for ch in value if ch in "\n\t" or unicodedata.category(ch)[0] != "C"
+    ).strip()
+    return cleaned or None
+
+
+class _FeedbackBase(BaseModel):
+    text: str | None = Field(default=None, max_length=FEEDBACK_TEXT_MAX)
+    kind: FeedbackKind = "other"
+    app_version: str | None = Field(default=None, max_length=32)
+    device_model: str | None = Field(default=None, max_length=64)
+    network: str | None = Field(default=None, max_length=16)
+
+    @field_validator("text", "app_version", "device_model", "network")
+    @classmethod
+    def _clean(cls, value: str | None) -> str | None:
+        return _clean_text(value)
+
+
+class SessionFeedbackIn(_FeedbackBase):
+    rating: int = Field(ge=1, le=5)
+
+
+class AppFeedbackIn(_FeedbackBase):
+    @model_validator(mode="after")
+    def _needs_text(self) -> "AppFeedbackIn":
+        if not self.text:
+            raise ValueError("Feedback outside a session needs some text")
+        return self
+
+
+class FeedbackAck(BaseModel):
+    id: int
+    replaced: bool = False
+
+
+class FeedbackSessionStats(BaseModel):
+    """How the session went, from its metrics. Numbers only, no conversation text."""
+
+    turns: int
+    failed_turns: int
+    average_turn_ms: int | None  # server time per successful turn
+    usd: float | None  # None without CLAUDE_PRICE_* settings
+
+
+class FeedbackOut(BaseModel):
+    id: int
+    created_at: dt.datetime
+    session_id: str | None
+    kind: FeedbackKind
+    rating: int | None
+    text: str | None
+    app_version: str | None
+    device_model: str | None
+    network: str | None
+    read: bool
+    session: FeedbackSessionStats | None = None
+
+
+class FeedbackListOut(BaseModel):
+    count: int
+    feedback: list[FeedbackOut]
+
+
+class MarkReadIn(BaseModel):
+    ids: list[int] | None = None  # None: every unread item
+
+
+class MarkReadOut(BaseModel):
+    marked: int

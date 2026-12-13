@@ -145,3 +145,23 @@ class ClaudeCallRow(Base):
     cache_write_tokens: Mapped[int]
     output_tokens: Mapped[int]
     ms: Mapped[int | None]
+
+
+class FeedbackRow(Base):
+    """What the learner said about a session or about the app. Never conversation text; the
+    free text is what the person typed in the feedback form. A session has at most one row:
+    sending again replaces it. `session_id` is a plain column, like in the metrics tables, so
+    feedback outlives pruned metrics."""
+
+    __tablename__ = "feedback"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow, index=True)
+    session_id: Mapped[str | None] = mapped_column(String(32), unique=True)
+    kind: Mapped[str] = mapped_column(String(8))  # bug, idea, tutor or other
+    rating: Mapped[int | None]  # 1 to 5, session feedback only
+    text: Mapped[str | None] = mapped_column(Text)
+    app_version: Mapped[str | None] = mapped_column(String(32))
+    device_model: Mapped[str | None] = mapped_column(String(64))
+    network: Mapped[str | None] = mapped_column(String(16))
+    read_at: Mapped[datetime | None]

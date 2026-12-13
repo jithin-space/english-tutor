@@ -3,6 +3,7 @@
 import logging
 import re
 import uuid
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, cast
@@ -19,6 +20,7 @@ from .db import (
     ClaudeCallRow,
     CorrectionRow,
     ErrorLogRow,
+    FeedbackRow,
     LearnerFactRow,
     SessionRow,
     TurnMetricRow,
@@ -38,6 +40,35 @@ EVIDENCE_MIN_LEARNER_TURNS = 3
 EVIDENCE_MIN_LEARNER_WORDS = 50
 
 log = logging.getLogger("english_tutor")
+
+
+@dataclass(frozen=True)
+class FeedbackRecord:
+    id: int
+    created_at: datetime
+    session_id: str | None
+    kind: str
+    rating: int | None
+    text: str | None
+    app_version: str | None
+    device_model: str | None
+    network: str | None
+    read: bool
+
+
+def _feedback_record(row: FeedbackRow) -> FeedbackRecord:
+    return FeedbackRecord(
+        id=row.id,
+        created_at=row.created_at,
+        session_id=row.session_id,
+        kind=row.kind,
+        rating=row.rating,
+        text=row.text,
+        app_version=row.app_version,
+        device_model=row.device_model,
+        network=row.network,
+        read=row.read_at is not None,
+    )
 
 
 MAX_SESSION_MINUTES = 60  # an app left open and forgotten must not count as hours of speaking
@@ -513,6 +544,58 @@ class Store:
             )
             for r in rows
         ]
+
+    def save_feedback(
+        self,
+        session_id: str | None,
+        *,
+        kind: str,
+        rating: int | None,
+        text: str | None,
+        app_version: str | None,
+        device_model: str | None,
+        network: str | None,
+    ) -> tuple[int, bool]:
+        """Saves feedback. A session keeps one item: sending again replaces it and makes it
+        unread again. Returns (id, replaced)."""
+        with self._db() as db, db.begin():
+            row = (
+                db.scalars(select(FeedbackRow).where(FeedbackRow.session_id == session_id)).first()
+                if session_id
+                else None
+            )
+            replaced = row is not None
+            if row is None:
+                row = FeedbackRow(session_id=session_id)
+                db.add(row)
+            row.created_at = utcnow()
+            row.kind = kind
+            row.rating = rating
+            row.text = text
+            row.app_version = app_version
+            row.device_model = device_model
+            row.network = network
+            row.read_at = None
+            db.flush()
+            return row.id, replaced
+
+    def list_feedback(self, unread_only: bool, limit: int = 100) -> list[FeedbackRecord]:
+        query = select(FeedbackRow).order_by(FeedbackRow.created_at.desc(), FeedbackRow.id.desc())
+        if unread_only:
+            query = query.where(FeedbackRow.read_at.is_(None))
+        with self._db() as db:
+            return [_feedback_record(r) for r in db.scalars(query.limit(limit)).all()]
+
+    def mark_feedback_read(self, ids: list[int] | None) -> int:
+        """Marks unread feedback as read: the given ids, or all of it. Returns how many."""
+        query = select(FeedbackRow).where(FeedbackRow.read_at.is_(None))
+        if ids is not None:
+            query = query.where(FeedbackRow.id.in_(ids))
+        with self._db() as db, db.begin():
+            rows = db.scalars(query).all()
+            for row in rows:
+                row.read_at = utcnow()
+            return len(rows)
 
     def prune_metrics(self, older_than_days: int) -> int:
         cutoff = utcnow() - timedelta(days=older_than_days)
