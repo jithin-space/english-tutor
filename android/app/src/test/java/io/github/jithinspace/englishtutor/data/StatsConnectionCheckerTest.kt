@@ -2,6 +2,7 @@ package io.github.jithinspace.englishtutor.data
 
 import io.github.jithinspace.englishtutor.data.api.RetrofitTutorApiFactory
 import io.github.jithinspace.englishtutor.data.settings.ServerSettings
+import io.github.jithinspace.englishtutor.testing.FixedRequestInfo
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
@@ -23,7 +24,8 @@ class StatsConnectionCheckerTest {
     fun setUp() {
         server.start()
         val client = OkHttpClient.Builder().readTimeout(1, TimeUnit.SECONDS).build()
-        checker = StatsConnectionChecker(RetrofitTutorApiFactory(client, Json { ignoreUnknownKeys = true }), { online })
+        val factory = RetrofitTutorApiFactory(client, Json { ignoreUnknownKeys = true }, FixedRequestInfo)
+        checker = StatsConnectionChecker(factory) { online }
     }
 
     @After

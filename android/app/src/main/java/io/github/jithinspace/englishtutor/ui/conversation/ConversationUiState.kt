@@ -42,6 +42,8 @@ data class ConversationUiState(
     val summary: SessionSummary? = null,
     /** The corrected sentence the learner chose to repeat; shown in the status line until they speak. */
     val sayAgain: String? = null,
+    /** True when a turn has been waiting a long time, so the status line can mention the network. */
+    val slowNetwork: Boolean = false,
 ) {
     /** The tutor's latest words: the question in focus. */
     val question: ChatMessage.Tutor? get() = messages.lastOrNull { it is ChatMessage.Tutor } as? ChatMessage.Tutor

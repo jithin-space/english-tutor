@@ -14,11 +14,13 @@ import io.github.jithinspace.englishtutor.data.TutorRepository
 import io.github.jithinspace.englishtutor.data.isRetryable
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.UUID
 import javax.inject.Inject
 
 @HiltViewModel
@@ -38,6 +40,7 @@ class ConversationViewModel
 
         private var sessionId: String? = null
         private var pendingRecording: Recording? = null
+        private var pendingKey = newKey()
         private var playJob: Job? = null
         private var nextMessageId = 0L
 
@@ -152,9 +155,19 @@ class ConversationViewModel
 
         private suspend fun sendTurn(recording: Recording) {
             val id = sessionId ?: return
+            // One key per spoken turn: a retry of the same recording reuses it, a new recording gets a new one.
+            if (pendingRecording !== recording) pendingKey = newKey()
             pendingRecording = recording
-            _state.update { it.copy(isSending = true, error = null, retryAction = null) }
-            when (val result = repository.sendTurn(id, recording.file)) {
+            _state.update { it.copy(isSending = true, error = null, retryAction = null, slowNetwork = false) }
+            val slowHint =
+                viewModelScope.launch {
+                    delay(SLOW_HINT_MILLIS)
+                    _state.update { it.copy(slowNetwork = true) }
+                }
+            val result = repository.sendTurn(id, recording.file, pendingKey)
+            slowHint.cancel()
+            _state.update { it.copy(slowNetwork = false) }
+            when (result) {
                 is Outcome.Success -> {
                     discardPending()
                     val turn = result.value
@@ -220,7 +233,10 @@ class ConversationViewModel
 
         private fun newId(): Long = nextMessageId++
 
+        private fun newKey(): String = UUID.randomUUID().toString()
+
         private companion object {
             const val MIN_TURN_MILLIS = 400L
+            const val SLOW_HINT_MILLIS = 8_000L
         }
     }

@@ -115,6 +115,19 @@ class ConversationViewModelTest {
     }
 
     @Test
+    fun `each new spoken turn gets its own idempotency key`() {
+        startActiveSession()
+        repository.turnResults += Outcome.Success(turn)
+        repository.turnResults += Outcome.Success(turn)
+
+        speak()
+        speak()
+
+        assertEquals(2, repository.sentKeys.size)
+        assertTrue(repository.sentKeys[0] != repository.sentKeys[1])
+    }
+
+    @Test
     fun `a failed turn keeps the recording so retry sends the same audio`() {
         startActiveSession()
         repository.turnResults += Outcome.Failure(TutorError.Unavailable("Speech-to-text is down"))
@@ -130,6 +143,7 @@ class ConversationViewModelTest {
         viewModel.retry()
 
         assertSame(firstAttempt, repository.sentFiles[1])
+        assertEquals("a retry of the same turn reuses the key", repository.sentKeys[0], repository.sentKeys[1])
         assertEquals(3, viewModel.state.value.messages.size)
         assertNull(viewModel.state.value.error)
     }

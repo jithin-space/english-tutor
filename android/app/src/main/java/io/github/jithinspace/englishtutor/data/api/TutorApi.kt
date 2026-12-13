@@ -2,6 +2,7 @@ package io.github.jithinspace.englishtutor.data.api
 
 import okhttp3.MultipartBody
 import retrofit2.http.GET
+import retrofit2.http.Header
 import retrofit2.http.Multipart
 import retrofit2.http.POST
 import retrofit2.http.Part
@@ -19,6 +20,7 @@ interface TutorApi {
     @POST("sessions/{sessionId}/turns")
     suspend fun takeTurn(
         @Path("sessionId") sessionId: String,
+        @Header("Idempotency-Key") idempotencyKey: String,
         @Part audio: MultipartBody.Part,
     ): TurnDto
 

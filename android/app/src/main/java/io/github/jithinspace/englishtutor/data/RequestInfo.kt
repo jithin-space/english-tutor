@@ -1,0 +1,42 @@
+package io.github.jithinspace.englishtutor.data
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+
+/** Facts sent with every request so the server's performance view can tell sessions apart. */
+interface RequestInfo {
+    fun appVersion(): String
+
+    /** One of wifi, cellular, ethernet, other or none. */
+    fun networkType(): String
+}
+
+class AndroidRequestInfo
+    @Inject
+    constructor(
+        @ApplicationContext private val context: Context,
+    ) : RequestInfo {
+        override fun appVersion(): String =
+            runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
+                .getOrNull()
+                ?.take(MAX_HEADER)
+                ?: "unknown"
+
+        override fun networkType(): String {
+            val manager = context.getSystemService(ConnectivityManager::class.java) ?: return "other"
+            val capabilities = manager.getNetworkCapabilities(manager.activeNetwork) ?: return "none"
+            return when {
+                capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+                capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "cellular"
+                capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
+                else -> "other"
+            }
+        }
+
+        private companion object {
+            const val MAX_HEADER = 32
+        }
+    }

@@ -1,8 +1,11 @@
 package io.github.jithinspace.englishtutor.data
 
+import io.github.jithinspace.englishtutor.audio.CompressedAudio
 import io.github.jithinspace.englishtutor.data.api.RetrofitTutorApiFactory
+import io.github.jithinspace.englishtutor.testing.FakeAudioCompressor
 import io.github.jithinspace.englishtutor.testing.FakeFocusRepository
 import io.github.jithinspace.englishtutor.testing.FakeSettingsRepository
+import io.github.jithinspace.englishtutor.testing.FixedRequestInfo
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -13,6 +16,7 @@ import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -29,6 +33,7 @@ class DefaultTutorRepositoryTest {
 
     private val server = MockWebServer()
     private val focus = FakeFocusRepository()
+    private val compressor = FakeAudioCompressor()
     private lateinit var repository: DefaultTutorRepository
 
     @Before
@@ -39,8 +44,9 @@ class DefaultTutorRepositoryTest {
         repository =
             DefaultTutorRepository(
                 settings,
-                RetrofitTutorApiFactory(client, Json { ignoreUnknownKeys = true }),
+                RetrofitTutorApiFactory(client, Json { ignoreUnknownKeys = true }, FixedRequestInfo),
                 focus,
+                compressor,
             )
     }
 
@@ -86,17 +92,44 @@ class DefaultTutorRepositoryTest {
             )
             val wav = folder.newFile("turn.wav").apply { writeBytes("RIFF-test".toByteArray()) }
 
-            val result = repository.sendTurn("abc", wav) as Outcome.Success
+            val result = repository.sendTurn("abc", wav, "key-1") as Outcome.Success
 
             assertEquals("I goed home", result.value.transcript)
             assertEquals(listOf(Correction("goed", "went", "Irregular past tense.")), result.value.corrections)
             assertNull(result.value.audio)
             val request = server.takeRequest()
             assertEquals("/api/sessions/abc/turns", request.path)
+            assertEquals("key-1", request.getHeader("Idempotency-Key"))
+            assertEquals("1.2.3", request.getHeader("X-App-Version"))
+            assertEquals("wifi", request.getHeader("X-Network-Type"))
             val body = request.body.readUtf8()
             assertTrue(body.contains("name=\"audio\"; filename=\"turn.wav\""))
             assertTrue(body.contains("Content-Type: audio/wav"))
             assertTrue(body.contains("RIFF-test"))
+        }
+
+    @Test
+    fun `uploads the compressed copy when there is one, then deletes it`() =
+        runTest {
+            server.enqueue(
+                json(
+                    """{"turn_id":1,"transcript":"Hi","reply":"Hello!","audio_format":null,
+                    |"audio_base64":null,"corrections":[]}
+                    """.trimMargin(),
+                ),
+            )
+            val wav = folder.newFile("turn.wav").apply { writeBytes("RIFF-test".toByteArray()) }
+            val m4a = folder.newFile("turn.m4a").apply { writeBytes("m4a-bytes".toByteArray()) }
+            compressor.result = CompressedAudio(m4a, "audio/mp4")
+
+            repository.sendTurn("abc", wav, "key-2") as Outcome.Success
+
+            val body = server.takeRequest().body.readUtf8()
+            assertTrue(body.contains("filename=\"turn.m4a\""))
+            assertTrue(body.contains("Content-Type: audio/mp4"))
+            assertTrue(body.contains("m4a-bytes"))
+            assertFalse(m4a.exists())
+            assertTrue("the original WAV stays for retries", wav.exists())
         }
 
     @Test
