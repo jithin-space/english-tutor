@@ -64,6 +64,12 @@ class Settings(BaseSettings):
     # also be given --server).
     invite_days: int = Field(default=7, ge=1, le=60)
     public_url: str | None = None
+    # Nightly encrypted backups (docs/deploy.md). Off until BACKUP_KEY is set; make one with
+    # `python -m app.backup keygen`. Keep a copy of the key away from the server.
+    backup_key: str | None = None
+    backup_dir: Path | None = None
+    backup_keep_days: int = Field(default=14, ge=1, le=365)
+    backup_hour_utc: int = Field(default=21, ge=0, le=23)
     # The tutor's name when the app does not send one. The learner can change it in the app.
     tutor_name: str = "Lily"
 
@@ -72,6 +78,19 @@ class Settings(BaseSettings):
     def _reject_placeholder_token(cls, value: str) -> str:
         if "change-me" in value.lower() or len(set(value)) < 8:
             raise ValueError("API_TOKEN looks like a placeholder; generate one with openssl")
+        return value
+
+    @field_validator("backup_key")
+    @classmethod
+    def _valid_backup_key(cls, value: str | None) -> str | None:
+        if not value:
+            return None
+        from cryptography.fernet import Fernet
+
+        try:
+            Fernet(value.encode())
+        except ValueError as exc:
+            raise ValueError("BACKUP_KEY is not a valid key; make one with keygen") from exc
         return value
 
     @field_validator("tutor_name")
