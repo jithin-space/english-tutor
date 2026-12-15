@@ -182,6 +182,8 @@ class FakeAudioCompressor(
 }
 
 object FixedRequestInfo : RequestInfo {
+    override fun deviceModel() = "Test Phone"
+
     override fun appVersion() = "1.2.3"
 
     override fun networkType() = "wifi"

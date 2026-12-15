@@ -3,6 +3,7 @@ package io.github.jithinspace.englishtutor.data
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.Build
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 
@@ -12,6 +13,9 @@ interface RequestInfo {
 
     /** One of wifi, cellular, ethernet, other or none. */
     fun networkType(): String
+
+    /** Maker and model of the phone, for feedback. */
+    fun deviceModel(): String
 }
 
 class AndroidRequestInfo
@@ -24,6 +28,8 @@ class AndroidRequestInfo
                 .getOrNull()
                 ?.take(MAX_HEADER)
                 ?: "unknown"
+
+        override fun deviceModel(): String = "${Build.MANUFACTURER} ${Build.MODEL}".trim().take(MAX_MODEL)
 
         override fun networkType(): String {
             val manager = context.getSystemService(ConnectivityManager::class.java) ?: return "other"
@@ -49,5 +55,6 @@ class AndroidRequestInfo
 
         private companion object {
             const val MAX_HEADER = 32
+            const val MAX_MODEL = 64
         }
     }
