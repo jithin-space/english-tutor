@@ -211,7 +211,7 @@ class ConversationViewModel
                     val learner = ChatMessage.Learner(newId(), turn.transcript, turn.corrections)
                     val tutor = ChatMessage.Tutor(newId(), turn.reply, turn.audio)
                     _state.update { it.copy(sendingSinceMillis = null, messages = it.messages + learner + tutor) }
-                    play(tutor) { reportFirstSound(id, turn.turnId, sentAtMillis) }
+                    play(tutor) { viewModelScope.reportFirstSound(repository, id, turn.turnId, sentAtMillis) }
                 }
                 is Outcome.Failure -> {
                     if (!result.error.isRetryable) discardPending()
@@ -236,19 +236,6 @@ class ConversationViewModel
                     frozenElapsedMillis = if (phase == Phase.Active) null else it.frozenElapsedMillis,
                 )
             }
-        }
-
-        /**
-         * Tells the server how long the learner waited, from sending the recording to the reply's first sound.
-         * It runs on its own and is dropped if it fails: it must never hold up or break a turn.
-         */
-        private fun reportFirstSound(
-            sessionId: String,
-            turnId: Int,
-            sentAtMillis: Long,
-        ) {
-            val waited = (monotonicMillis() - sentAtMillis).coerceAtLeast(0)
-            viewModelScope.launch { repository.reportFirstSound(sessionId, turnId, waited) }
         }
 
         private fun play(

@@ -10,8 +10,6 @@ data class SessionStart(
     val sessionId: String,
     val greeting: String,
     val audio: ReplyAudio?,
-    /** The server's id of this turn; the first-sound report names it. */
-    val turnId: Int = 0,
 )
 
 data class Correction(
@@ -25,6 +23,8 @@ data class TurnResult(
     val reply: String,
     val corrections: List<Correction>,
     val audio: ReplyAudio?,
+    /** The server's id of this turn; the first-sound report names it. */
+    val turnId: Int = 0,
 )
 
 /** One practice day from GET /stats; [sessions] counts practice sessions started that day. */
