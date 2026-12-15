@@ -48,6 +48,7 @@ data class SessionEndDto(
     val strengths: List<String> = emptyList(),
     val errors: List<ErrorPatternDto> = emptyList(),
     @SerialName("focus_next") val focusNext: List<String> = emptyList(),
+    @SerialName("focus_titles") val focusTitles: List<String> = emptyList(),
 )
 
 @Serializable
