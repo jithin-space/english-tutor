@@ -64,6 +64,14 @@ class Settings(BaseSettings):
     # also be given --server).
     invite_days: int = Field(default=7, ge=1, le=60)
     public_url: str | None = None
+    # Privacy (ADR 0007). REQUIRE_CONSENT makes turns answer 403 consent_required until the person
+    # has accepted the notice (POST /me/consent); keep it off until the app has its consent
+    # screen. A recording is deleted right after it is transcribed unless KEEP_AUDIO_DAYS is
+    # above 0. USER_DAILY_TURN_LIMIT is per person per day in LEARNER_TIMEZONE (0 = no limit);
+    # the admin can set another limit for one person.
+    require_consent: bool = False
+    keep_audio_days: int = Field(default=0, ge=0, le=365)
+    user_daily_turn_limit: int = Field(default=200, ge=0)
     # Nightly encrypted backups (docs/deploy.md). Off until BACKUP_KEY is set; make one with
     # `python -m app.backup keygen`. Keep a copy of the key away from the server.
     backup_key: str | None = None

@@ -34,7 +34,8 @@ def test_start_session_returns_spoken_greeting(client):
     assert base64.b64decode(body["audio_base64"]) == b"ID3fake-mp3"
 
 
-def test_audio_turn_round_trip(client, fakes, tmp_path):
+def test_audio_turn_round_trip(client_keeping_audio, fakes, tmp_path):
+    client = client_keeping_audio
     session_id = start(client)
     response = client.post(
         f"/sessions/{session_id}/turns",
@@ -46,7 +47,7 @@ def test_audio_turn_round_trip(client, fakes, tmp_path):
     assert body["reply"].startswith("Nice!")
     assert len(body["corrections"]) == 2  # capped at two
     assert body["audio_format"] == "mp3"
-    # Raw audio is kept for later pronunciation analysis.
+    # With KEEP_AUDIO_DAYS above 0 the raw audio is kept for later pronunciation analysis.
     assert list((tmp_path / "audio" / session_id).glob("*.wav"))
 
 
@@ -208,7 +209,8 @@ def test_summary_failure_keeps_session_open(client, fakes, error, code):
     assert client.post(f"/sessions/{session_id}/end").status_code == 200
 
 
-def test_recordings_get_unique_names(client, tmp_path):
+def test_recordings_get_unique_names(client_keeping_audio, tmp_path):
+    client = client_keeping_audio
     session_id = start(client)
     for _ in range(2):
         client.post(
@@ -368,7 +370,8 @@ def test_ordinary_names_are_accepted(client, name):
     assert name.strip().replace("\u2019", "'") in response.json()["greeting"]
 
 
-def test_accepts_compressed_audio_and_keeps_its_format(client, tmp_path):
+def test_accepts_compressed_audio_and_keeps_its_format(client_keeping_audio, tmp_path):
+    client = client_keeping_audio
     session_id = start(client)
     ogg = b"OggS\x00\x02" + bytes(40)
     m4a = b"\x00\x00\x00\x1cftypisom" + bytes(40)

@@ -1,0 +1,255 @@
+"""Consent, export, erase, the tutor's notes, recordings and the daily limit (#112)."""
+
+import json
+from datetime import UTC, datetime
+
+from fastapi.testclient import TestClient
+
+from app.config import Settings
+from app.db import LearnerFactRow
+from app.main import create_app
+
+from .conftest import TOKEN, make_wav
+from .test_accounts import signed_in
+
+NOTICE = {"version": 1, "adult_confirmed": True}
+
+
+def make_app(tmp_path, fakes, **settings):
+    transcriber, tutor, speaker = fakes
+    cfg = Settings(api_token=TOKEN, data_dir=tmp_path, **settings)
+    return create_app(cfg, transcriber=transcriber, tutor=tutor, speaker=speaker)
+
+
+def say(client, sid, text="hello", **headers):
+    return client.post(f"/sessions/{sid}/turns", data={"text": text}, headers=headers)
+
+
+def add_fact(app, user_id, sid, key="job"):
+    with app.state.store._db() as db, db.begin():
+        db.add(
+            LearnerFactRow(
+                user_id=user_id, key=key, category="work", fact="a nurse", source_session_id=sid
+            )
+        )
+
+
+def test_consent_gate_off_by_default_and_on_when_asked(tmp_path, fakes):
+    with TestClient(make_app(tmp_path, fakes)) as _:
+        pass
+    off = make_app(tmp_path / "a", fakes)
+    with TestClient(off) as _:
+        _, c, _ = signed_in(off)
+        sid = c.post("/sessions").json()["session_id"]
+        assert say(c, sid).status_code == 200
+    on = make_app(tmp_path / "b", fakes, require_consent=True)
+    with TestClient(on) as _:
+        _, c, _ = signed_in(on)
+        sid = c.post("/sessions").json()["session_id"]
+        refused = say(c, sid)
+        assert refused.status_code == 403 and refused.json()["code"] == "consent_required"
+        assert (
+            c.post("/me/consent", json={"version": 1, "adult_confirmed": False}).status_code == 422
+        )
+        assert c.post("/me/consent", json=NOTICE).status_code == 204
+        assert say(c, sid).status_code == 200
+        me = c.get("/me").json()
+        assert me["consent_version"] == 1 and me["consent_at"] and me["adult_confirmed_at"]
+
+
+def test_the_owner_is_already_consented(tmp_path, fakes):
+    app = make_app(tmp_path, fakes, require_consent=True)
+    with TestClient(app, headers={"Authorization": f"Bearer {TOKEN}"}) as c:
+        sid = c.post("/sessions").json()["session_id"]
+        assert say(c, sid).status_code == 200
+
+
+def test_export_has_the_persons_data_and_nothing_of_anyone_else(tmp_path, fakes):
+    app = make_app(tmp_path, fakes)
+    with TestClient(app) as _:
+        uid, a, _ = signed_in(app, "Asha")
+        _, b, _ = signed_in(app, "Ben")
+        sid = a.post("/sessions").json()["session_id"]
+        say(a, sid, "I goes to office")
+        a.post(f"/sessions/{sid}/end")
+        a.put("/me", json={"goals": "talk at work"})
+        a.post("/feedback", json={"text": "nice app"})
+        add_fact(app, uid, sid)
+        b_sid = b.post("/sessions").json()["session_id"]
+        say(b, b_sid, "Ben's private words")
+        response = a.get("/me/export")
+        assert "attachment" in response.headers["content-disposition"]
+        data = response.json()
+        text = json.dumps(data)
+        assert "Ben" not in text and "private words" not in text
+        assert data["profile"]["goals"] == "talk at work"
+        assert [s["id"] for s in data["sessions"]] == [sid]
+        turns = data["sessions"][0]["turns"]
+        assert any(t["text"] == "I goes to office" for t in turns)
+        assert any(t["corrections"] for t in turns)
+        assert "job" in {f["key"] for f in data["learned_facts"]}
+        assert data["feedback"][0]["text"] == "nice app"
+        assert data["error_log"] and data["sessions"][0]["summary"]
+
+
+def test_erase_leaves_nothing(tmp_path, fakes):
+    app = make_app(tmp_path, fakes, keep_audio_days=3)
+    with TestClient(app) as _:
+        uid, a, token = signed_in(app, "Asha")
+        _, b, _ = signed_in(app, "Ben")
+        sid = a.post("/sessions").json()["session_id"]
+        a.post(f"/sessions/{sid}/turns", files={"audio": ("t.wav", make_wav(), "audio/wav")})
+        a.post(f"/sessions/{sid}/end")
+        a.post("/feedback", json={"text": "bye"})
+        add_fact(app, uid, sid)
+        b_sid = b.post("/sessions").json()["session_id"]
+        say(b, b_sid)
+        assert (tmp_path / "audio" / sid).exists()
+        assert a.delete("/me").status_code == 204
+        assert not (tmp_path / "audio" / sid).exists()
+        assert a.get("/me").status_code == 401  # the token is gone
+        from sqlalchemy import text
+
+        with app.state.store._db() as db:
+            for table in (
+                "sessions",
+                "turns",
+                "learner_facts",
+                "error_log",
+                "turn_metrics",
+                "claude_calls",
+                "feedback",
+                "user_tokens",
+                "user_profiles",
+                "invites",
+            ):
+                column = "user_id"
+                if table == "turns":
+                    query = "select count(*) from turns where session_id = :s"
+                    params = {"s": sid}
+                else:
+                    query = f"select count(*) from {table} where {column} = :u"
+                    params = {"u": uid}
+                assert db.execute(text(query), params).scalar() == 0, table
+            assert (
+                db.execute(text("select count(*) from users where id = :u"), {"u": uid}).scalar()
+                == 0
+            )
+            assert db.execute(text("select count(*) from corrections")).scalar() > 0  # Ben's
+        assert b.get("/me/export").json()["sessions"][0]["id"] == b_sid
+
+
+def test_the_owner_cannot_erase_the_owner_account(tmp_path, fakes):
+    app = make_app(tmp_path, fakes)
+    with TestClient(app, headers={"Authorization": f"Bearer {TOKEN}"}) as c:
+        r = c.delete("/me")
+        assert r.status_code == 409 and r.json()["code"] == "owner_cannot_be_erased"
+        assert c.get("/me").status_code == 200
+
+
+def test_the_person_can_see_and_delete_the_tutors_notes(tmp_path, fakes):
+    app = make_app(tmp_path, fakes)
+    with TestClient(app) as _:
+        uid, a, _ = signed_in(app)
+        sid = a.post("/sessions").json()["session_id"]
+        add_fact(app, uid, sid)
+        notes = a.get("/me/facts").json()
+        assert notes[0]["key"] == "job" and notes[0]["fact"] == "a nurse"
+        assert a.delete("/me/facts/job").status_code == 204
+        assert a.get("/me/facts").json() == []
+        missing = a.delete("/me/facts/job")
+        assert missing.status_code == 404 and missing.json()["code"] == "fact_not_found"
+
+
+def test_a_recording_is_deleted_after_transcription_by_default(client, tmp_path):
+    sid = client.post("/sessions").json()["session_id"]
+    r = client.post(f"/sessions/{sid}/turns", files={"audio": ("t.wav", make_wav(), "audio/wav")})
+    assert r.status_code == 200
+    assert list((tmp_path / "audio" / sid).iterdir()) == []
+    with client.app.state.store._db() as db:
+        from sqlalchemy import text
+
+        assert (
+            db.execute(text("select count(*) from turns where audio_path is not null")).scalar()
+            == 0
+        )
+
+
+def test_old_recordings_are_deleted_when_kept_for_days(client_keeping_audio, tmp_path):
+    c = client_keeping_audio
+    sid = c.post("/sessions").json()["session_id"]
+    c.post(f"/sessions/{sid}/turns", files={"audio": ("t.wav", make_wav(), "audio/wav")})
+    store = c.app.state.store
+    assert store.prune_audio(3, tmp_path) == 0 and list((tmp_path / "audio" / sid).iterdir())
+    assert store.prune_audio(-1, tmp_path) == 1 and list((tmp_path / "audio" / sid).iterdir()) == []
+
+
+def test_the_daily_limit_counts_done_turns_only_and_resets_at_local_midnight(tmp_path, fakes):
+    moment = [datetime(2026, 12, 15, 10, 0, tzinfo=UTC)]  # 15:30 in India
+    transcriber, tutor, speaker = fakes
+    cfg = Settings(api_token=TOKEN, data_dir=tmp_path, user_daily_turn_limit=2)
+    app = create_app(
+        cfg, transcriber=transcriber, tutor=tutor, speaker=speaker, clock=lambda: moment[0]
+    )
+    with TestClient(app) as _:
+        uid, c, _ = signed_in(app)
+        sid = c.post("/sessions").json()["session_id"]
+        tutor.error = None
+        assert say(c, sid, "one", **{"Idempotency-Key": "key-0001"}).status_code == 200
+        from app.tutor import TutorUnavailable
+
+        tutor.error = TutorUnavailable("down", code="tutor_unavailable")
+        assert say(c, sid, "fails").status_code == 503  # a failed turn does not count
+        tutor.error = None
+        assert say(c, sid, "two").status_code == 200
+        refused = say(c, sid, "three")
+        assert refused.status_code == 429 and refused.json()["code"] == "daily_limit"
+        # A retry of an answered turn is still served.
+        assert say(c, sid, "one", **{"Idempotency-Key": "key-0001"}).status_code == 200
+        # Yesterday's turns do not count after local midnight (18:30 UTC is 00:00 in India).
+        moment[0] = datetime(2026, 12, 15, 18, 31, tzinfo=UTC)
+        assert say(c, sid, "next day").status_code == 200
+
+
+def test_a_per_person_limit_and_no_limit(tmp_path, fakes):
+    app = make_app(tmp_path, fakes, user_daily_turn_limit=1)
+    with TestClient(app) as _:
+        uid, c, _ = signed_in(app)
+        sid = c.post("/sessions").json()["session_id"]
+        assert say(c, sid).status_code == 200 and say(c, sid).status_code == 429
+        app.state.store.set_daily_limit(uid, 0)  # no limit
+        assert say(c, sid).status_code == 200 and say(c, sid).status_code == 200
+        app.state.store.set_daily_limit(uid, None)  # back to the default
+        assert say(c, sid).status_code == 429
+        assert not app.state.store.set_daily_limit(999, 5)
+
+
+def test_the_admin_command_sets_a_limit(tmp_path, fakes, capsys):
+    from io import StringIO
+
+    from app import admin_cli
+
+    app = make_app(tmp_path, fakes)
+    with TestClient(app) as _:
+        uid, _, _ = signed_in(app)
+        out = StringIO()
+        assert (
+            admin_cli.main(
+                ["limit", str(uid), "50"], Settings(api_token=TOKEN, data_dir=tmp_path), out
+            )
+            == 0
+        )
+        assert app.state.store.for_user(uid).daily_limit(200) == 50
+        assert (
+            admin_cli.main(
+                ["limit", str(uid), "default"], Settings(api_token=TOKEN, data_dir=tmp_path), out
+            )
+            == 0
+        )
+        assert app.state.store.for_user(uid).daily_limit(200) == 200
+        assert (
+            admin_cli.main(
+                ["limit", str(uid), "lots"], Settings(api_token=TOKEN, data_dir=tmp_path), out
+            )
+            == 2
+        )

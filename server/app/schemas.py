@@ -484,3 +484,22 @@ class ProfileOut(BaseModel):
     consent_version: int | None
     consent_at: str | None
     adult_confirmed_at: str | None
+
+
+class ConsentIn(BaseModel):
+    version: int = Field(ge=1, description="The version number of the notice the app showed")
+    adult_confirmed: bool
+
+    @field_validator("adult_confirmed")
+    @classmethod
+    def _adult(cls, value: bool) -> bool:
+        if not value:
+            raise ValueError("The 18 or older confirmation is required")
+        return value
+
+
+class FactOut(BaseModel):
+    key: str
+    category: str
+    fact: str
+    updated_at: str

@@ -163,6 +163,10 @@ learner can read; the app can choose its own wording from `code`:
 | `invite_invalid` | 404 | the invite code is wrong or was already used |
 | `invite_expired` | 410 | the invite code is older than `INVITE_DAYS` |
 | `too_many_attempts` | 429 | too many wrong codes: wait a few minutes |
+| `consent_required` | 403 | `REQUIRE_CONSENT` is on and the person has not accepted the notice |
+| `daily_limit` | 429 | the person's turns for today are used up (resets at midnight, `LEARNER_TIMEZONE`) |
+| `owner_cannot_be_erased` | 409 | `DELETE /me` on the owner account |
+| `fact_not_found` | 404 | no such note in `DELETE /me/facts/{key}` |
 | `session_not_found` | 404 | no such session |
 | `session_ended` | 409 | the session was already ended |
 
@@ -207,6 +211,25 @@ strict 2 and the tutor asks them to repeat the corrected sentence); `level` sets
 difficulty. `tutor_name` is used for new sessions unless the app sends its own name in
 `POST /sessions`; `TUTOR_NAME` is the last fallback. `display_name` is for the admin's lists
 and is not sent to the tutor.
+
+### Privacy: consent, export, erase, notes, recordings, daily limit
+
+- `POST /me/consent {"version": 1, "adult_confirmed": true}` (204) stores the notice version,
+  the time and the 18+ confirmation. With `REQUIRE_CONSENT=true` the two turn routes answer 403
+  `consent_required` until then (default off; the owner is already recorded as consented).
+- `GET /me/export` is one JSON file: profile (with consent), sessions with turns and
+  corrections and summaries, the tutor's notes, the error log and feedback. Nothing of
+  anyone else.
+- `DELETE /me` (204) deletes the person and every row of theirs in one transaction (also
+  the tokens, so the phone is signed out) and their recordings. The owner account answers 409.
+- `GET /me/facts` lists what the tutor remembers; `DELETE /me/facts/{key}` forgets one note.
+- A recording is deleted right after it has been transcribed (`KEEP_AUDIO_DAYS=0`, Jithin's
+  choice, 15 Dec). With `KEEP_AUDIO_DAYS=N` it is kept N days and deleted by the daily
+  clean-up. The v0.2 pronunciation job needs the audio until `/end`: it will have to raise
+  this setting or keep the file until the session ends.
+- `USER_DAILY_TURN_LIMIT` (default 200; 0 = none) turns per person per day, counted in
+  `LEARNER_TIMEZONE`. Only answered turns count, and a retry with the same `Idempotency-Key`
+  is served. The admin sets one person's limit with `python -m app.admin limit ID N|default`.
 
 ### Safe retries (Idempotency-Key)
 
