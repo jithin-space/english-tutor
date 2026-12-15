@@ -63,7 +63,7 @@ internal fun RatingRow(
             horizontalArrangement = Arrangement.spacedBy(Spacing.s),
             verticalArrangement = Arrangement.spacedBy(Spacing.s),
         ) {
-            (1..RATINGS).forEach { value ->
+            for (value in 1..RATINGS) {
                 RatingTarget(value, selected = rating == value, enabled = enabled, onClick = { onRate(value) })
             }
         }
