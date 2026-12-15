@@ -8,6 +8,7 @@ from pathlib import Path
 
 from sqlalchemy.exc import IntegrityError
 
+from . import profile as learner_profile
 from .coaching import coaching_note, rate_turn
 from .schemas import Correction, Message
 from .store import Store
@@ -16,7 +17,6 @@ from .tutor import Tutor
 
 log = logging.getLogger(__name__)
 
-MAX_CORRECTIONS = 2
 # Claude expects the conversation to start with the learner, so a neutral
 # opening line goes before the tutor's greeting.
 SESSION_OPENING = Message(role="learner", text="(The learner joins the session.)")
@@ -132,14 +132,18 @@ async def take_turn(
     history = store.history(session_id)
     signals = rate_turn(transcript)
     note = coaching_note([*store.learner_signals(session_id), signals], store.focus_patterns())
+    profile = store.get_profile()
+    limit = learner_profile.max_corrections(profile.strictness)
     turn = await tutor.respond(
         conversation_for_tutor(history, transcript),
         store.learner_notes(),
         note,
         session_id=session_id,
         tutor_name=store.tutor_name(session_id, tutor_name),
+        style=learner_profile.style_rules(profile.level, profile.strictness),
+        max_corrections=limit,
     )
-    corrections = turn.corrections[:MAX_CORRECTIONS]
+    corrections = turn.corrections[:limit]
     try:
         tutor_turn_id = store.add_exchange(
             session_id,

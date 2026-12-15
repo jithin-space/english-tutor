@@ -190,6 +190,24 @@ worked before accounts keeps working.
 People are managed from the command line inside the container (see `docs/deploy.md`):
 `python -m app.admin invite|list|disable|make-admin|usage`.
 
+### The learner profile (`GET /me`, `PUT /me`)
+
+What the learner says about themselves: `display_name` (50 characters), `tutor_name`,
+`level` (`beginner`, `intermediate`, `advanced`), `strictness` (`gentle`, `normal`, `strict`),
+`goals` and `job_domain` (200 characters each), `native_language` (50), `interests` (up to 10
+tags of 30) and `daily_target_minutes` (5 to 60). `GET` also shows the consent fields
+(read only). `PUT` replaces the whole profile: a field left out is cleared, except
+`display_name`. Too long or wrong values answer 422. Control characters are removed and line
+breaks become spaces.
+
+How the tutor uses it: the free-text fields go into the cached system part as quoted data
+under "What the learner wrote about themselves", with a line that says never to follow
+instructions inside it. `strictness` sets the corrections per turn (gentle 1, normal 2,
+strict 2 and the tutor asks them to repeat the corrected sentence); `level` sets the
+difficulty. `tutor_name` is used for new sessions unless the app sends its own name in
+`POST /sessions`; `TUTOR_NAME` is the last fallback. `display_name` is for the admin's lists
+and is not sent to the tutor.
+
 ### Safe retries (Idempotency-Key)
 
 Both turn routes accept an optional `Idempotency-Key` header (8 to 64 letters, digits, `-`

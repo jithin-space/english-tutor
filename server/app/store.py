@@ -1,6 +1,7 @@
 """Persistence for sessions, turns, corrections and the learner's error log."""
 
 import copy
+import json
 import logging
 import re
 import uuid
@@ -35,6 +36,7 @@ from .db import (
     utcnow,
 )
 from .metrics import Sample, TokenUsage, TurnRecorder
+from .profile import Profile, render_profile
 from .schemas import Correction, FactUpdate, Message, SessionReview, SessionSummary
 from .stats import SessionActivity
 
@@ -522,9 +524,57 @@ class Store:
             )
         return SessionSummary.model_validate_json(summary_json) if summary_json else None
 
+    def get_profile(self) -> Profile:
+        with self._db() as db:
+            user = db.get(UserRow, self._uid)
+            row = db.get(UserProfileRow, self._uid)
+            if user is None:
+                raise KeyError(self._uid)
+            interests: list[str] = json.loads(row.interests) if row and row.interests else []
+            return Profile(
+                display_name=user.display_name,
+                tutor_name=row.tutor_name if row else None,
+                level=row.level if row else None,
+                strictness=row.strictness if row else None,
+                goals=row.goals if row else None,
+                job_domain=row.job_domain if row else None,
+                native_language=row.native_language if row else None,
+                interests=interests,
+                daily_target_minutes=row.daily_target_minutes if row else None,
+                consent_version=row.consent_version if row else None,
+                consent_at=row.consent_at.isoformat() if row and row.consent_at else None,
+                adult_confirmed_at=(
+                    row.adult_confirmed_at.isoformat() if row and row.adult_confirmed_at else None
+                ),
+            )
+
+    def save_profile(self, profile: Profile) -> None:
+        """Replaces the fields the learner edits. Consent fields are not touched here."""
+        with self._db() as db, db.begin():
+            user = db.get(UserRow, self._uid)
+            if user is None:
+                raise KeyError(self._uid)
+            if profile.display_name:
+                user.display_name = profile.display_name
+            row = db.get(UserProfileRow, self._uid)
+            if row is None:
+                row = UserProfileRow(user_id=self._uid)
+                db.add(row)
+            row.tutor_name = profile.tutor_name
+            row.level = profile.level
+            row.strictness = profile.strictness
+            row.goals = profile.goals
+            row.job_domain = profile.job_domain
+            row.native_language = profile.native_language
+            row.interests = json.dumps(profile.interests, ensure_ascii=False)
+            row.daily_target_minutes = profile.daily_target_minutes
+
     def learner_notes(self) -> str:
         """What the tutor knows about the learner, read at the start of every turn."""
         lines: list[str] = []
+        written = render_profile(self.get_profile())
+        if written:
+            lines.append(written)
         facts = self.learner_facts()
         if facts:
             lines.append("About the learner:")

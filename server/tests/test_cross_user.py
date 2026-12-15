@@ -51,6 +51,7 @@ def world(tmp_path, fakes, monkeypatch):
             users[name] = (code, pair(app, code).json()["token"])
         a = TestClient(app, headers=bearer(users["A"][1]))
         b = TestClient(app, headers=bearer(users["B"][1]))
+        a.put("/me", json={"goals": SECRET})
         session = a.post("/sessions").json()["session_id"]
         turn = a.post(f"/sessions/{session}/turns", data={"text": SECRET}).json()
         a.post(f"/sessions/{session}/turns", data={"text": "and another one"})
@@ -159,6 +160,18 @@ def _(w):
     for params in ({}, {"unread": "true"}):
         body = w.b.get("/feedback", params=params).json()
         assert body == {"count": 0, "feedback": []}, params
+
+
+@case("GET", "/me")
+def _(w):
+    body = w.b.get("/me").json()
+    assert body["goals"] is None and SECRET not in str(body)
+
+
+@case("PUT", "/me")
+def _(w):
+    assert w.b.put("/me", json={"goals": "B's goal"}).status_code == 200
+    assert w.a.get("/me").json()["goals"] != "B's goal"
 
 
 @case("POST", "/feedback/mark-read")

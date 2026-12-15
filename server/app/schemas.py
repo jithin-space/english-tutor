@@ -405,3 +405,82 @@ class RedeemOut(BaseModel):
     user_id: int
     display_name: str
     tutor_name: str | None = None
+
+
+def _one_line(value: str | None, limit: int) -> str | None:
+    """Plain single-line text: control characters and line breaks become spaces, so a
+    field cannot fake a heading or a new instruction line."""
+    if value is None:
+        return None
+    cleaned = " ".join(
+        "".join(
+            " " if ch in "\n\t\r" else ch
+            for ch in value
+            if ch in "\n\t\r" or (unicodedata.category(ch) != "Cc" and ch not in BIDI_CONTROLS)
+        ).split()
+    )
+    if len(cleaned) > limit:
+        raise ValueError(f"At most {limit} characters")
+    return cleaned or None
+
+
+class ProfileIn(BaseModel):
+    """PUT /me replaces the profile: a field left out is cleared (display_name is kept)."""
+
+    display_name: str | None = None
+    tutor_name: str | None = None
+    level: Literal["beginner", "intermediate", "advanced"] | None = None
+    strictness: Literal["gentle", "normal", "strict"] | None = None
+    goals: str | None = None
+    job_domain: str | None = None
+    native_language: str | None = None
+    interests: list[str] = Field(default_factory=list)
+    daily_target_minutes: int | None = Field(default=None, ge=5, le=60)
+
+    @field_validator("display_name")
+    @classmethod
+    def _name(cls, value: str | None) -> str | None:
+        return _one_line(value, 50)
+
+    @field_validator("tutor_name")
+    @classmethod
+    def _tutor(cls, value: str | None) -> str | None:
+        return None if not value else validate_tutor_name(value)
+
+    @field_validator("goals", "job_domain")
+    @classmethod
+    def _text(cls, value: str | None) -> str | None:
+        return _one_line(value, 200)
+
+    @field_validator("native_language")
+    @classmethod
+    def _language(cls, value: str | None) -> str | None:
+        return _one_line(value, 50)
+
+    @field_validator("interests")
+    @classmethod
+    def _interests(cls, value: list[str]) -> list[str]:
+        if len(value) > 10:
+            raise ValueError("At most 10 interests")
+        tags: list[str] = []
+        for raw in value:
+            tag = _one_line(raw, 30)
+            if tag and tag.lower() not in {t.lower() for t in tags}:
+                tags.append(tag)
+        return tags
+
+
+class ProfileOut(BaseModel):
+    user_id: int
+    display_name: str
+    tutor_name: str | None
+    level: str | None
+    strictness: str | None
+    goals: str | None
+    job_domain: str | None
+    native_language: str | None
+    interests: list[str]
+    daily_target_minutes: int | None
+    consent_version: int | None
+    consent_at: str | None
+    adult_confirmed_at: str | None
