@@ -155,7 +155,11 @@ class DataStoreFeedbackRepository
                 else -> Attempt.Drop
             }
 
-        private suspend fun queue(): List<FeedbackItem> = dataStore.data.first()[KEY]?.let(::decode).orEmpty()
+        private suspend fun queue(): List<FeedbackItem> =
+            dataStore.data
+                .first()[KEY]
+                ?.let(::decode)
+                .orEmpty()
 
         private suspend fun enqueue(item: FeedbackItem) {
             dataStore.edit { prefs ->
