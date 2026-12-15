@@ -6,6 +6,7 @@ import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.Multipart
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Part
 import retrofit2.http.Path
 
@@ -45,6 +46,15 @@ interface TutorApi {
     suspend fun feedback(
         @Body body: FeedbackDto,
     )
+
+    @GET("me")
+    suspend fun profile(): ProfileDto
+
+    /** Replaces the whole profile: a field left out is cleared (display_name stays). */
+    @PUT("me")
+    suspend fun saveProfile(
+        @Body body: ProfileDto,
+    ): ProfileDto
 
     @POST("sessions/{sessionId}/end")
     suspend fun endSession(

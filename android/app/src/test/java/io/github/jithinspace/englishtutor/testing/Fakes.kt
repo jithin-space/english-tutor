@@ -22,6 +22,8 @@ import io.github.jithinspace.englishtutor.data.feedback.FeedbackRepository
 import io.github.jithinspace.englishtutor.data.feedback.FeedbackResult
 import io.github.jithinspace.englishtutor.data.focus.FocusRepository
 import io.github.jithinspace.englishtutor.data.focus.focusAreasOf
+import io.github.jithinspace.englishtutor.data.profile.Profile
+import io.github.jithinspace.englishtutor.data.profile.ProfileRepository
 import io.github.jithinspace.englishtutor.data.settings.ServerSettings
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
 import io.github.jithinspace.englishtutor.data.settings.TokenCipher
@@ -92,6 +94,23 @@ class FakeFeedbackRepository : FeedbackRepository {
     override suspend fun flush() {
         flushes++
         waiting.value = 0
+    }
+}
+
+class FakeProfileRepository : ProfileRepository {
+    var loadResult: Outcome<Profile> = Outcome.Success(Profile())
+    var saveError: TutorError? = null
+    val saved = mutableListOf<Profile>()
+    var loads = 0
+
+    override suspend fun load(): Outcome<Profile> {
+        loads++
+        return loadResult
+    }
+
+    override suspend fun save(profile: Profile): Outcome<Profile> {
+        saved += profile
+        return saveError?.let { Outcome.Failure(it) } ?: Outcome.Success(profile)
     }
 }
 
