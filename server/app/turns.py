@@ -142,6 +142,7 @@ async def take_turn(
         tutor_name=store.tutor_name(session_id, tutor_name),
         style=learner_profile.style_rules(profile.level, profile.strictness),
         max_corrections=limit,
+        topic=store.session_topic(session_id),
     )
     corrections = turn.corrections[:limit]
     try:

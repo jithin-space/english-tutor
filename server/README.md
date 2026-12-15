@@ -232,6 +232,20 @@ and is not sent to the tutor.
   `LEARNER_TIMEZONE`. Only answered turns count, and a retry with the same `Idempotency-Key`
   is served. The admin sets one person's limit with `python -m app.admin limit ID N|default`.
 
+### Choosing the session topic
+
+`POST /sessions` takes an optional `{"topic": "my cricket club", "topic_mode": "free"}`
+(`topic_mode` is `free` or `tutor_pick`, the default; `free` needs a topic of 1 to 100
+characters, and `tutor_pick` ignores any topic). The answer has `topic`. With a topic the
+greeting asks about it and the tutor stays on it until the learner changes it. The topic
+goes to Claude as quoted data in the system prompt and never changes the correction rules.
+
+`POST /sessions/{id}/topic {"topic": "my holiday"}` ("Another topic") changes it in a running
+session and answers `{topic, reply, audio_format, audio_base64}`: one short tutor line that
+moves there, saved in the history (nothing is erased). The same topic again is accepted. If
+Claude is down the line is a fixed default, so practice is never blocked. The topic is stored
+with the session (migration 0012), shown in the export and given to the end-of-session summary.
+
 ### Safe retries (Idempotency-Key)
 
 Both turn routes accept an optional `Idempotency-Key` header (8 to 64 letters, digits, `-`

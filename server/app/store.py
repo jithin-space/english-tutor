@@ -208,10 +208,30 @@ class Store:
         row = db.get(SessionRow, session_id)
         return row if row is not None and row.user_id == self._uid else None
 
-    def create_session(self, tutor_name: str | None = None) -> str:
+    def session_topic(self, session_id: str) -> str | None:
+        with self._db() as db:
+            row = self._owned_or_none(db, session_id)
+        return row.topic if row else None
+
+    def set_topic(self, session_id: str, topic: str) -> None:
+        """Changes the topic of a running session. The history stays."""
+        with self._db() as db, db.begin():
+            row = self._owned(db, session_id)
+            row.topic = topic
+            row.topic_mode = "free"
+
+    def create_session(self, tutor_name: str | None = None, topic: str | None = None) -> str:
         session_id = uuid.uuid4().hex
         with self._db() as db, db.begin():
-            db.add(SessionRow(id=session_id, user_id=self._uid, tutor_name=tutor_name))
+            db.add(
+                SessionRow(
+                    id=session_id,
+                    user_id=self._uid,
+                    tutor_name=tutor_name,
+                    topic=topic,
+                    topic_mode="free" if topic else "tutor_pick",
+                )
+            )
         return session_id
 
     def tutor_name(self, session_id: str, default: str) -> str:
@@ -1115,6 +1135,7 @@ class Store:
                         "started_at": iso(row.started_at),
                         "ended_at": iso(row.ended_at),
                         "tutor_name": row.tutor_name,
+                        "topic": row.topic,
                         "summary": json.loads(row.summary_json) if row.summary_json else None,
                         "turns": turns,
                     }

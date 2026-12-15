@@ -45,6 +45,8 @@ class FakeTutor:
         ]
         self.error: Exception | None = None
         self.styles: list[tuple[str, int]] = []
+        self.topics: list[str | None] = []
+        self.greets: list[tuple[str | None, bool]] = []
         self.names: list[str] = []  # tutor_name of each respond/greet call
 
     async def respond(
@@ -57,7 +59,9 @@ class FakeTutor:
         tutor_name: str,
         style: str = "",
         max_corrections: int = 2,
+        topic: str | None = None,
     ) -> TutorTurn:
+        self.topics.append(topic)
         self.styles.append((style, max_corrections))
         self.names.append(tutor_name)
         self.calls.append((history, learner_notes))
@@ -98,7 +102,16 @@ class FakeTutor:
             profile_updates=self.profile_updates,
         )
 
-    async def greet(self, learner_notes: str, *, session_id: str, tutor_name: str) -> str:
+    async def greet(
+        self,
+        learner_notes: str,
+        *,
+        session_id: str,
+        tutor_name: str,
+        topic: str | None = None,
+        switched: bool = False,
+    ) -> str:
+        self.greets.append((topic, switched))
         self.greet_notes = learner_notes
         self.names.append(tutor_name)
         if self.error:

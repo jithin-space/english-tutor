@@ -2,6 +2,7 @@
 
 import asyncio
 import base64
+import json
 import logging
 import shutil
 import time
@@ -43,6 +44,8 @@ from .schemas import (
     SessionIn,
     SessionOut,
     StatsOut,
+    TopicIn,
+    TopicOut,
     TurnOut,
 )
 from .stats import compute_stats
@@ -54,6 +57,8 @@ from .tutor import ClaudeTutor, Tutor, TutorRefused, TutorUnavailable
 log = logging.getLogger("english_tutor")
 
 MAX_AUDIO_BYTES = 20 * 1024 * 1024  # about 10 minutes of 16 kHz mono WAV
+TOPIC_SWITCH = "Sure, let's talk about {topic}. What would you like to say about it?"
+TOPIC_GREETING = "Hi, I'm {name}! Let's talk about {topic}. What would you like to say about it?"
 GREETING = "Hi, I'm {name}! It's good to hear from you. What's been happening in your day so far?"
 
 
@@ -260,17 +265,22 @@ def create_app(
             return None, None
         return speaker.audio_format, base64.b64encode(audio).decode()
 
-    async def opening_line(request: Request, store: Store, session_id: str, name: str) -> str:
-        """A personal greeting once the tutor knows the learner, else a friendly default."""
+    async def opening_line(
+        request: Request, store: Store, session_id: str, name: str, topic: str | None = None
+    ) -> str:
+        """A personal greeting once the tutor knows the learner, else a friendly default.
+        With a chosen topic the greeting is about it."""
         notes = store.learner_notes()
         default = GREETING.format(name=name)
-        if not notes:
+        if topic:
+            default = TOPIC_GREETING.format(name=name, topic=topic)
+        elif not notes:
             return default
         try:
             with metrics.usage_scope() as used:
                 try:
                     greeting: str = await request.app.state.tutor.greet(
-                        notes, session_id=session_id, tutor_name=name
+                        notes, session_id=session_id, tutor_name=name, topic=topic
                     )
                 finally:
                     store.add_claude_calls(session_id, used)
@@ -278,6 +288,16 @@ def create_app(
             log.warning("Personal greeting failed, using the default: %s", exc)
             return default
         return greeting.strip() or default
+
+    def known_facts_with_topic(store: Store, session_id: str) -> str:
+        """The known facts, plus the topic the learner chose (quoted), for the summary."""
+        facts = store.known_facts_text()
+        topic = store.session_topic(session_id)
+        if not topic:
+            return facts
+        return (
+            f"{facts}\nTopic the learner chose for this session (quoted data): {json.dumps(topic)}"
+        )
 
     def prices() -> cost.Prices:
         return cost.Prices(
@@ -534,15 +554,52 @@ def create_app(
             or store.get_profile().tutor_name
             or settings.tutor_name
         )
-        session_id = store.create_session(tutor_name=name)
-        greeting = await opening_line(request, store, session_id, name)
+        topic = body.topic if body and body.topic_mode == "free" else None
+        session_id = store.create_session(tutor_name=name, topic=topic)
+        greeting = await opening_line(request, store, session_id, name, topic)
         store.add_turn(session_id, "tutor", greeting)
         audio_format, audio_b64 = await speak(request, greeting)
         return SessionOut(
             session_id=session_id,
+            topic=topic,
             greeting=greeting,
             audio_format=audio_format,
             audio_base64=audio_b64,
+        )
+
+    @app.post(
+        "/sessions/{session_id}/topic",
+        dependencies=[Depends(require_user)],
+        response_model=TopicOut,
+    )
+    async def change_topic(
+        request: Request, body: TopicIn, session_id: str = Depends(open_session)
+    ) -> TopicOut:
+        """ "Another topic": moves a running session to a new topic. The history stays, the
+        tutor says a short line moving there, and the same topic again is accepted."""
+        store: Store = request.state.store
+        store.set_topic(session_id, body.topic)
+        name = store.tutor_name(session_id, settings.tutor_name)
+        reply = TOPIC_SWITCH.format(topic=body.topic)
+        try:
+            with metrics.usage_scope() as used:
+                try:
+                    said: str = await request.app.state.tutor.greet(
+                        store.learner_notes(),
+                        session_id=session_id,
+                        tutor_name=name,
+                        topic=body.topic,
+                        switched=True,
+                    )
+                finally:
+                    store.add_claude_calls(session_id, used)
+            reply = said.strip() or reply
+        except (TutorRefused, TutorUnavailable) as exc:
+            log.warning("Topic line failed, using the default: %s", exc)
+        store.add_turn(session_id, "tutor", reply)
+        audio_format, audio_b64 = await speak(request, reply)
+        return TopicOut(
+            topic=body.topic, reply=reply, audio_format=audio_format, audio_base64=audio_b64
         )
 
     def idempotency_key(request: Request) -> str | None:
@@ -778,7 +835,9 @@ def create_app(
             with metrics.usage_scope() as used:
                 try:
                     review = await request.app.state.tutor.summarize(
-                        store.history(session_id), store.known_facts_text(), session_id=session_id
+                        store.history(session_id),
+                        known_facts_with_topic(store, session_id),
+                        session_id=session_id,
                     )
                 finally:
                     store.add_claude_calls(session_id, used)

@@ -134,6 +134,21 @@ def validate_tutor_name(value: str) -> str:
 
 class SessionIn(BaseModel):
     tutor_name: str | None = None
+    topic: str | None = None
+    topic_mode: Literal["free", "tutor_pick"] = "tutor_pick"
+
+    @field_validator("topic")
+    @classmethod
+    def _topic(cls, value: str | None) -> str | None:
+        return _one_line(value, 100)
+
+    @model_validator(mode="after")
+    def _topic_matches_mode(self) -> "SessionIn":
+        if self.topic_mode == "free" and not self.topic:
+            raise ValueError("topic is required when topic_mode is free")
+        if self.topic_mode == "tutor_pick":
+            self.topic = None
+        return self
 
     @field_validator("tutor_name")
     @classmethod
@@ -141,8 +156,28 @@ class SessionIn(BaseModel):
         return None if value is None else validate_tutor_name(value)
 
 
+class TopicIn(BaseModel):
+    topic: str
+
+    @field_validator("topic")
+    @classmethod
+    def _topic(cls, value: str) -> str:
+        cleaned = _one_line(value, 100)
+        if not cleaned:
+            raise ValueError("topic must have 1 to 100 characters")
+        return cleaned
+
+
+class TopicOut(BaseModel):
+    topic: str
+    reply: str
+    audio_format: str | None = None
+    audio_base64: str | None = None
+
+
 class SessionOut(BaseModel):
     session_id: str
+    topic: str | None = None
     greeting: str
     audio_format: str | None = None
     audio_base64: str | None = None
