@@ -40,6 +40,20 @@ from .profile import Profile, render_profile
 from .schemas import Correction, FactUpdate, Message, SessionReview, SessionSummary
 from .stats import SessionActivity
 
+PROFILE_EXPORT_FIELDS = (
+    "display_name",
+    "tutor_name",
+    "level",
+    "strictness",
+    "goals",
+    "job_domain",
+    "native_language",
+    "interests",
+    "daily_target_minutes",
+    "consent_version",
+    "consent_at",
+    "adult_confirmed_at",
+)
 SERVER_DIR = Path(__file__).resolve().parent.parent
 # An error pattern absent for this many sessions in a row counts as fixed.
 FIXED_AFTER_SESSIONS = 3
@@ -1144,7 +1158,7 @@ class Store:
             ]
         return {
             "exported_at": iso(utcnow()),
-            "profile": profile.__dict__,
+            "profile": {field: getattr(profile, field) for field in PROFILE_EXPORT_FIELDS},
             "sessions": sessions,
             "learned_facts": facts,
             "error_log": errors,
@@ -1176,8 +1190,12 @@ class Store:
         return session_ids
 
     def prune_audio(self, older_than_days: int, data_dir: Path) -> int:
-        """Deletes recordings older than the retention (all people) and forgets their paths."""
-        cutoff = utcnow() - timedelta(days=older_than_days)
+        """Deletes recordings past the retention (all people) and forgets their paths. With 0
+        days (the default) every recording older than an hour goes: the hour keeps a turn that
+        is being processed safe, and clears what was saved before recordings were deleted
+        right after transcription. Empty session folders are removed too."""
+        grace = max(timedelta(days=older_than_days), timedelta(hours=1))
+        cutoff = utcnow() - grace
         removed = 0
         with self._db() as db, db.begin():
             for turn in db.scalars(
@@ -1187,6 +1205,14 @@ class Store:
                     Path(turn.audio_path).unlink(missing_ok=True)
                     removed += 1
                 turn.audio_path = None
+        audio_root = data_dir / "audio"
+        if audio_root.is_dir():
+            for folder in audio_root.iterdir():
+                if folder.is_dir():
+                    try:
+                        folder.rmdir()  # only succeeds when empty
+                    except OSError:
+                        pass
         return removed
 
     def prune_metrics(self, older_than_days: int) -> int:

@@ -109,7 +109,7 @@ async def prune_metrics_daily(
             await asyncio.to_thread(store.prune_metrics, days)
         except Exception:  # old metrics are harmless; never stop the server over them
             log.exception("Could not prune old metrics")
-        if audio_days and data_dir is not None:
+        if data_dir is not None:  # also at 0 days: it clears old recordings from before
             try:
                 await asyncio.to_thread(store.prune_audio, audio_days, data_dir)
             except Exception:

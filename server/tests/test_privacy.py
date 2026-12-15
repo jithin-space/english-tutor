@@ -175,13 +175,59 @@ def test_a_recording_is_deleted_after_transcription_by_default(client, tmp_path)
         )
 
 
+def test_old_recordings_are_swept_even_when_none_are_kept(client, tmp_path):
+    from datetime import timedelta
+
+    from sqlalchemy import text
+
+    sid = client.post("/sessions").json()["session_id"]
+    client.post(f"/sessions/{sid}/turns", data={"text": "hi"})
+    old = tmp_path / "audio" / sid / "old.wav"
+    new = tmp_path / "audio" / sid / "new.wav"
+    old.parent.mkdir(parents=True)
+    old.write_bytes(b"x")
+    new.write_bytes(b"y")
+    store = client.app.state.store
+    with store._db() as db, db.begin():
+        db.execute(text("update turns set audio_path = :p where role = 'learner'"), {"p": str(old)})
+        db.execute(
+            text("update turns set created_at = :t where role = 'learner'"),
+            {"t": (datetime.now(UTC) - timedelta(hours=2)).replace(tzinfo=None)},
+        )
+    assert store.prune_audio(0, tmp_path) == 1
+    assert not old.exists() and new.exists()  # a file no row points to is left alone
+    new.unlink()
+    store.prune_audio(0, tmp_path)
+    assert not (tmp_path / "audio" / sid).exists()  # the empty folder goes too
+    # A recording from the last hour is safe (a turn may be in progress).
+    fresh = tmp_path / "audio" / sid / "fresh.wav"
+    fresh.parent.mkdir(parents=True)
+    fresh.write_bytes(b"z")
+    with store._db() as db, db.begin():
+        db.execute(
+            text("update turns set audio_path = :p, created_at = :t where role = 'learner'"),
+            {"p": str(fresh), "t": datetime.now(UTC)},
+        )
+    assert store.prune_audio(0, tmp_path) == 0 and fresh.exists()
+
+
 def test_old_recordings_are_deleted_when_kept_for_days(client_keeping_audio, tmp_path):
     c = client_keeping_audio
     sid = c.post("/sessions").json()["session_id"]
     c.post(f"/sessions/{sid}/turns", files={"audio": ("t.wav", make_wav(), "audio/wav")})
     store = c.app.state.store
     assert store.prune_audio(3, tmp_path) == 0 and list((tmp_path / "audio" / sid).iterdir())
-    assert store.prune_audio(-1, tmp_path) == 1 and list((tmp_path / "audio" / sid).iterdir()) == []
+    from datetime import timedelta
+
+    from sqlalchemy import text
+
+    with store._db() as db, db.begin():
+        db.execute(
+            text("update turns set created_at = :t"),
+            {"t": (datetime.now(UTC) - timedelta(days=4)).replace(tzinfo=None)},
+        )
+    assert store.prune_audio(3, tmp_path) == 1
+    assert not (tmp_path / "audio" / sid).exists()
 
 
 def test_the_daily_limit_counts_done_turns_only_and_resets_at_local_midnight(tmp_path, fakes):

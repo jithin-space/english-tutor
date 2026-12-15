@@ -225,7 +225,8 @@ and is not sent to the tutor.
 - `GET /me/facts` lists what the tutor remembers; `DELETE /me/facts/{key}` forgets one note.
 - A recording is deleted right after it has been transcribed (`KEEP_AUDIO_DAYS=0`, Jithin's
   choice, 15 Dec). With `KEEP_AUDIO_DAYS=N` it is kept N days and deleted by the daily
-  clean-up. The v0.2 pronunciation job needs the audio until `/end`: it will have to raise
+  clean-up. The clean-up also runs at 0 and at start-up: it deletes every recording older
+  than an hour, so files saved before this rule are removed too. The v0.2 pronunciation job needs the audio until `/end`: it will have to raise
   this setting or keep the file until the session ends.
 - `USER_DAILY_TURN_LIMIT` (default 200; 0 = none) turns per person per day, counted in
   `LEARNER_TIMEZONE`. Only answered turns count, and a retry with the same `Idempotency-Key`
