@@ -285,11 +285,52 @@ docker compose start api
 
 Copy backups off the VPS (for example with `scp` or `rsync`).
 
-**What a backup contains:** the SQLite database (session transcripts,
+**What a manual backup contains:** the SQLite database (session transcripts,
 corrections, the error log, and the learner profile, which can mention other
 people by name, such as colleagues or family, and upcoming events) and the raw
 voice recordings. Treat backups as personal data: store them encrypted (for
 example `gpg -c` or an encrypted disk) and delete old ones you no longer need.
+
+### Nightly encrypted backups
+
+The server makes one backup every night and keeps the last 14 days. Each is SQLite's online
+backup of `tutor.db` (safe while the server runs, checked with `PRAGMA integrity_check`),
+encrypted with your key before it is written, so the files hold nothing readable.
+
+1. Make a key and put it in `.env` as `BACKUP_KEY`:
+   `docker compose run --rm api python -m app.backup keygen`
+2. **Keep a copy of the key somewhere else** (a password manager). Without it a backup cannot
+   be read, and the key must not live only on the server it protects.
+3. Optional in `.env`: `BACKUP_KEEP_DAYS=14` (1 to 365), `BACKUP_HOUR_UTC=21` (the hour, UTC;
+   21 is 02:30 in India), `BACKUP_DIR` (default `/app/data/backups`).
+4. `docker compose up -d api`. The log says "BACKUP_KEY is not set" if backups are off.
+
+Files are `tutor-YYYYMMDDTHHMMSSZ.db.enc` in `BACKUP_DIR`. Commands, inside the container:
+
+```sh
+docker compose exec api python -m app.backup run       # one backup now
+docker compose exec api python -m app.backup list
+docker compose exec api python -m app.backup restore /app/data/backups/FILE.db.enc --to /app/data/restored.db
+```
+
+**Restore (tested; the database in the test had 3,000 turns and took under a second to
+back up and to restore):**
+
+1. `docker compose stop api`
+2. Decrypt into a new file (it never overwrites):
+   `docker compose run --rm api python -m app.backup restore /app/data/backups/FILE.db.enc --to /app/data/restored.db`
+3. Put it in place: `docker compose run --rm api sh -c 'cd /app/data && mv tutor.db tutor.db.broken && rm -f tutor.db-wal tutor.db-shm && mv restored.db tutor.db'`
+4. `docker compose start api`, then `docker compose exec api python -m app.admin list`
+   to see the people. Turns after the backup are lost.
+
+The encrypted files are safe to copy off the machine (`scp`, `rsync`, a cloud drive). The
+backup folder sits on the same volume as the database, so copy it off if you want protection
+against losing the machine itself. Voice recordings are not in these backups.
+
+**For the consent text:** a person who is erased (#112) disappears from the database at once
+and from every backup when its file is deleted, which is at most `BACKUP_KEEP_DAYS` (14) days
+later. The same holds for any copy you made off the machine: delete those copies on the
+same schedule.
 
 ### Accounts: people, phones and invite codes
 

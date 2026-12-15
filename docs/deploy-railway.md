@@ -108,8 +108,13 @@ question 5).
 ## Operations
 
 - **Logs:** Railway's service logs. The server never logs transcripts or tokens.
-- **Backups:** Railway offers volume backups; check that they are on and how long they are
-  kept. Backups hold personal data and count for the consent text (ADR 0007, section 4).
+- **Backups:** two layers. (1) The server's own nightly encrypted backup (set `BACKUP_KEY`,
+  see "Nightly encrypted backups" in `deploy.md`): it needs no cron, works on the volume, and
+  keeps 14 days. (2) Railway's volume backups: turn them on and write down how long Railway
+  keeps them, because that is the longest a person you erased can stay in a backup (ADR 0007,
+  section 4); the consent text must name the longer of the two. Keep a copy of `BACKUP_KEY`
+  outside Railway. Restore steps are in `deploy.md`; run them with `railway ssh` in the `api`
+  service.
 - **One instance only.** SQLite on one volume cannot be shared by two replicas. Do not
   scale `api` out. Redeploys stop the old instance first; expect a short gap.
 - **Cost:** Railway bills by usage (memory, CPU, volume). Look at the first week's usage

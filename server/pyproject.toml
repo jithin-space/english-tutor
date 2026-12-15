@@ -18,6 +18,8 @@ dependencies = [
     "alembic>=1.13,<2",
     # IANA time zone data for LEARNER_TIMEZONE where the OS has none (slim images).
     "tzdata>=2024.1",
+    # Encrypts the nightly backups.
+    "cryptography>=43",
 ]
 
 [project.optional-dependencies]

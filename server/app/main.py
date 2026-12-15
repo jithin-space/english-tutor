@@ -16,7 +16,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from . import admin, auth, cost, metrics, streaming, turns
+from . import admin, auth, backup, cost, metrics, streaming, turns
 from .config import Settings, get_settings
 from .profile import Profile
 from .schemas import (
@@ -130,6 +130,13 @@ def create_app(
         prune_task = asyncio.create_task(
             prune_metrics_daily(app.state.store, settings.metrics_retention_days)
         )
+        backup_task = (
+            asyncio.create_task(backup.backup_nightly(settings, now))
+            if settings.backup_key
+            else None
+        )
+        if backup_task is None:
+            log.warning("BACKUP_KEY is not set: there are no nightly backups")
         app.state.transcriber = transcriber or FasterWhisperTranscriber(
             settings.whisper_model, settings.whisper_device, settings.whisper_compute_type
         )
@@ -144,6 +151,8 @@ def create_app(
         )
         yield
         prune_task.cancel()
+        if backup_task is not None:
+            backup_task.cancel()
         if hasattr(app.state.speaker, "aclose"):
             await app.state.speaker.aclose()
 
