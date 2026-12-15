@@ -78,3 +78,14 @@ data class StatsDto(
     @SerialName("rates_last_7_days") val ratesLast7: RatesDto = RatesDto(),
     @SerialName("rates_previous_7_days") val ratesPrevious7: RatesDto = RatesDto(),
 )
+
+/** Feedback to the server (README, "Feedback"). [rating] is only sent for a session's feedback. */
+@Serializable
+data class FeedbackDto(
+    val rating: Int? = null,
+    val text: String,
+    val kind: String,
+    @SerialName("app_version") val appVersion: String,
+    @SerialName("device_model") val deviceModel: String,
+    val network: String,
+)

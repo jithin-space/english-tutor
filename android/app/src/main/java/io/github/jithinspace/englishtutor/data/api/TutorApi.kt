@@ -33,6 +33,19 @@ interface TutorApi {
         @Body body: FirstSoundDto,
     )
 
+    /** Feedback on one session; sending again for the same session replaces the first. */
+    @POST("sessions/{sessionId}/feedback")
+    suspend fun sessionFeedback(
+        @Path("sessionId") sessionId: String,
+        @Body body: FeedbackDto,
+    )
+
+    /** Feedback that is not about one session; needs some text. */
+    @POST("feedback")
+    suspend fun feedback(
+        @Body body: FeedbackDto,
+    )
+
     @POST("sessions/{sessionId}/end")
     suspend fun endSession(
         @Path("sessionId") sessionId: String,

@@ -43,6 +43,7 @@ import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.SessionSummary
 import io.github.jithinspace.englishtutor.data.TutorError
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
+import io.github.jithinspace.englishtutor.ui.feedback.FeedbackViewModel
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 
 @Composable
@@ -51,6 +52,7 @@ fun ConversationScreen(
     onHome: () -> Unit,
     startOnOpen: Boolean = false,
     viewModel: ConversationViewModel = hiltViewModel(),
+    feedback: FeedbackViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val level = viewModel.micLevel.collectAsStateWithLifecycle()
@@ -106,7 +108,21 @@ fun ConversationScreen(
                         onSayAgain = viewModel::onSayAgain,
                     )
                 Phase.Ended ->
-                    state.summary?.let { SummaryPanel(it, onNewSession = viewModel::startSession, onHome = onHome) }
+                    state.summary?.let {
+                        SummaryPanel(
+                            summary = it,
+                            sessionId = state.summarySessionId,
+                            feedback = feedback,
+                            onNewSession = {
+                                feedback.onLeave()
+                                viewModel.startSession()
+                            },
+                            onHome = {
+                                feedback.onLeave()
+                                onHome()
+                            },
+                        )
+                    }
             }
         }
         if (inSession) {

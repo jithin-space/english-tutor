@@ -127,7 +127,10 @@ class ConversationViewModel
             }
             viewModelScope.launch {
                 when (val result = repository.endSession(id)) {
-                    is Outcome.Success -> _state.update { it.copy(phase = Phase.Ended, summary = result.value) }
+                    is Outcome.Success ->
+                        _state.update {
+                            it.copy(phase = Phase.Ended, summary = result.value, summarySessionId = id)
+                        }
                     is Outcome.Failure -> fail(result.error, RetryAction.EndSession, Phase.Active)
                 }
             }

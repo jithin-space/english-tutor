@@ -9,6 +9,13 @@
         android:name="android.hardware.microphone"
         android:required="true" />
 
+    <!-- Lets the feedback screen see whether the phone has a speech recogniser (Android 11 and later). -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+    </queries>
+
     <!-- No backups: the token's key lives in the Android Keystore and cannot be restored anyway. -->
     <application
         android:name=".EnglishTutorApp"

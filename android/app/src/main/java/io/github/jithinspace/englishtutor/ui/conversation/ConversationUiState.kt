@@ -41,6 +41,8 @@ data class ConversationUiState(
     val retryAction: RetryAction? = null,
     val notice: Notice? = null,
     val summary: SessionSummary? = null,
+    /** The id of the session [summary] is about; feedback on the Summary belongs to it. */
+    val summarySessionId: String? = null,
     /** The corrected sentence the learner chose to repeat; shown in the status line until they speak. */
     val sayAgain: String? = null,
     /** True when a turn has been waiting a long time, so the status line can mention the network. */

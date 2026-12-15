@@ -17,6 +17,9 @@ import io.github.jithinspace.englishtutor.data.SessionSummary
 import io.github.jithinspace.englishtutor.data.TurnResult
 import io.github.jithinspace.englishtutor.data.TutorError
 import io.github.jithinspace.englishtutor.data.TutorRepository
+import io.github.jithinspace.englishtutor.data.feedback.FeedbackKind
+import io.github.jithinspace.englishtutor.data.feedback.FeedbackRepository
+import io.github.jithinspace.englishtutor.data.feedback.FeedbackResult
 import io.github.jithinspace.englishtutor.data.focus.FocusRepository
 import io.github.jithinspace.englishtutor.data.focus.focusAreasOf
 import io.github.jithinspace.englishtutor.data.settings.ServerSettings
@@ -65,6 +68,31 @@ class FakeTutorRepository : TutorRepository {
     override suspend fun endSession(sessionId: String): Outcome<SessionSummary> = endResults.removeFirst()
 
     override suspend fun stats(): Outcome<PracticeStats> = statsResult
+}
+
+class FakeFeedbackRepository : FeedbackRepository {
+    /** One entry per call of [submit], in order: session id, rating, text, kind. */
+    val submitted = mutableListOf<List<Any?>>()
+    var result = FeedbackResult.Sent
+    var flushes = 0
+    private val waiting = MutableStateFlow(0)
+    override val pending = waiting
+
+    override suspend fun submit(
+        sessionId: String?,
+        rating: Int?,
+        text: String,
+        kind: FeedbackKind,
+    ): FeedbackResult {
+        submitted += listOf(sessionId, rating, text, kind)
+        if (result == FeedbackResult.Saved) waiting.value += 1
+        return result
+    }
+
+    override suspend fun flush() {
+        flushes++
+        waiting.value = 0
+    }
 }
 
 class FakeFocusRepository : FocusRepository {
@@ -182,6 +210,8 @@ class FakeAudioCompressor(
 }
 
 object FixedRequestInfo : RequestInfo {
+    override fun deviceModel() = "Test Phone"
+
     override fun appVersion() = "1.2.3"
 
     override fun networkType() = "wifi"

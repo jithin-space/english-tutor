@@ -158,4 +158,21 @@
     <string name="trend_steady">About the same</string>
     <string name="trend_worse">More than last week</string>
     <string name="trend_unknown">Not enough speech yet</string>
+
+    <string name="feedback_title">How did it feel?</string>
+    <string name="feedback_hard">Hard</string>
+    <string name="feedback_great">Great</string>
+    <string name="feedback_rating_desc">Rating %1$d of %2$d</string>
+    <string name="feedback_improve_label">What should improve? (optional)</string>
+    <string name="feedback_dictate">Speak your feedback</string>
+    <string name="feedback_kind_bug">Bug</string>
+    <string name="feedback_kind_idea">Idea</string>
+    <string name="feedback_kind_tutor">Tutor reply</string>
+    <string name="feedback_kind_other">Other</string>
+    <string name="feedback_send">Send feedback</string>
+    <string name="feedback_sending">Sending…</string>
+    <string name="feedback_sent">Thanks, that helps.</string>
+    <string name="feedback_saved">Saved on this phone. We\'ll send it when you\'re online.</string>
+    <string name="feedback_send_now">Send now</string>
+    <string name="feedback_caption">Sent with your app version and phone model. No conversation is attached.</string>
 </resources>
