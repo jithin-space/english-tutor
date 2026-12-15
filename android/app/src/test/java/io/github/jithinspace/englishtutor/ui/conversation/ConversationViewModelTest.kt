@@ -315,9 +315,9 @@ class ConversationViewModelTest {
         startActiveSession()
         repository.turnResults += Outcome.Success(turn)
         speak()
-        val tutor = viewModel.state.value.messages.last().id
+        val messages = viewModel.state.value.messages
 
-        viewModel.replay(tutor)
+        viewModel.replay(messages.last().id)
 
         assertEquals(1, repository.firstSounds.size)
     }
