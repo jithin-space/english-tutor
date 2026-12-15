@@ -106,6 +106,10 @@ class HomeViewModelTest {
             assertEquals(1, model.state.value.openArea)
             model.toggleArea(1)
             assertNull(model.state.value.openArea)
+
+            model.toggleArea(0)
+            model.closeArea()
+            assertNull(model.state.value.openArea)
         }
 
     @Test

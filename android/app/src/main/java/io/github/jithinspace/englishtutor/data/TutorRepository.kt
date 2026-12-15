@@ -239,6 +239,7 @@ private fun SessionEndDto.toModel() =
         strengths = strengths,
         errors = errors.map { ErrorNote(it.pattern, it.example, it.fix) },
         focusNext = focusNext,
+        focusTitles = focusTitles,
     )
 
 private fun StatsDto.toModel() =

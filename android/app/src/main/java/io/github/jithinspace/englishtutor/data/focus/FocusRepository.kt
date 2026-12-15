@@ -23,10 +23,22 @@ interface FocusRepository {
 
 /** Picks up to [MAX_AREAS] areas from a finished session. */
 fun focusAreasOf(summary: SessionSummary): List<FocusArea> {
-    val fromErrors = summary.errors.map { FocusArea(it.pattern, it.example, it.fix) }
-    val areas = fromErrors.ifEmpty { summary.focusNext.map { FocusArea(it) } }
-    return areas.filter { it.title.isNotBlank() }.take(MAX_AREAS)
+    val fromErrors =
+        summary.errors.map { FocusArea(shortTitle(it.pattern), it.example, it.fix, detailFor(it.pattern)) }
+    val fromFocus =
+        summary.focusNext.mapIndexed { index, text ->
+            val title = summary.focusTitles.getOrNull(index)?.takeIf { it.isNotBlank() } ?: shortTitle(text)
+            FocusArea(title, detail = text.trim().takeIf { it != title }.orEmpty())
+        }
+    return fromErrors.ifEmpty { fromFocus }.filter { it.title.isNotBlank() }.take(MAX_AREAS)
 }
+
+/** The first [TITLE_WORDS] words of [text]: a chip title when the server did not send a short one. */
+internal fun shortTitle(text: String): String = text.trim().split(Regex("\\s+")).take(TITLE_WORDS).joinToString(" ")
+
+private fun detailFor(text: String): String = text.trim().takeIf { it != shortTitle(it) }.orEmpty()
+
+private const val TITLE_WORDS = 3
 
 const val MAX_AREAS = 3
 
@@ -35,6 +47,7 @@ private data class StoredArea(
     val title: String,
     val example: String = "",
     val fix: String = "",
+    val detail: String = "",
 )
 
 class DataStoreFocusRepository
@@ -50,13 +63,13 @@ class DataStoreFocusRepository
         override suspend fun replaceWith(summary: SessionSummary) {
             val areas = focusAreasOf(summary)
             if (areas.isEmpty()) return // keep the old ones rather than show nothing
-            val stored = areas.map { StoredArea(it.title, it.example, it.fix) }
+            val stored = areas.map { StoredArea(it.title, it.example, it.fix, it.detail) }
             dataStore.edit { it[KEY] = json.encodeToString(stored) }
         }
 
         private fun decode(text: String): List<FocusArea> =
             try {
-                json.decodeFromString<List<StoredArea>>(text).map { FocusArea(it.title, it.example, it.fix) }
+                json.decodeFromString<List<StoredArea>>(text).map { FocusArea(it.title, it.example, it.fix, it.detail) }
             } catch (_: SerializationException) {
                 emptyList()
             }

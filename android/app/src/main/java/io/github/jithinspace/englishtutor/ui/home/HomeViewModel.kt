@@ -22,7 +22,7 @@ data class HomeUiState(
     /** Null until the first answer, and after a failed load. */
     val stats: PracticeStats? = null,
     val focusAreas: List<FocusArea> = emptyList(),
-    /** Index of the one open focus row, or null. */
+    /** Index of the focus area whose tip is open, or null. */
     val openArea: Int? = null,
     /** Server host to show "Connected to ..." for, right after Settings saved a working connection. */
     val connectedHost: String? = null,
@@ -65,7 +65,11 @@ class HomeViewModel
 
         fun dismissNotice() = notice.clear()
 
-        /** Opens the row, or closes it when it is already open: only one is open at a time. */
+        fun closeArea() {
+            _state.update { it.copy(openArea = null) }
+        }
+
+        /** Opens the tip of this area, or closes it when it is already open: only one is open at a time. */
         fun toggleArea(index: Int) {
             _state.update { it.copy(openArea = if (it.openArea == index) null else index) }
         }

@@ -112,11 +112,12 @@
     <string name="home_streak_how">Show how the streak works</string>
     <string name="home_streak_hint">A practice day is any day you finish a session with at least 3 of your own answers.</string>
     <string name="home_focus_areas">Your focus areas</string>
-    <string name="home_focus_empty">Finish a session and your focus areas will show here.</string>
+    <string name="home_focus_empty">No focus areas yet. Finish a session and they appear here.</string>
     <string name="home_focus_example">You said: %1$s</string>
     <string name="home_focus_fix">Try: %1$s</string>
-    <string name="home_expand">Show details</string>
-    <string name="home_collapse">Hide details</string>
+    <string name="home_focus_open_tip">Show the tip</string>
+    <string name="home_focus_show_more">Show more</string>
+    <string name="home_focus_close">Close</string>
 
     <string name="more_options">More options</string>
     <string name="earlier_title">Earlier in this session</string>

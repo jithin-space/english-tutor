@@ -61,6 +61,8 @@ data class FocusArea(
     val title: String,
     val example: String = "",
     val fix: String = "",
+    /** The full wording when [title] is a shortened form of it; empty when the title says it all. */
+    val detail: String = "",
 )
 
 data class ErrorNote(
@@ -74,4 +76,6 @@ data class SessionSummary(
     val strengths: List<String>,
     val errors: List<ErrorNote>,
     val focusNext: List<String>,
+    /** A title of at most 3 words for each entry of [focusNext], same order; empty from an old server. */
+    val focusTitles: List<String> = emptyList(),
 )
