@@ -30,6 +30,11 @@ data class TurnDto(
 )
 
 @Serializable
+data class FirstSoundDto(
+    @SerialName("first_sound_ms") val firstSoundMs: Long,
+)
+
+@Serializable
 data class ErrorPatternDto(
     val pattern: String,
     val example: String,

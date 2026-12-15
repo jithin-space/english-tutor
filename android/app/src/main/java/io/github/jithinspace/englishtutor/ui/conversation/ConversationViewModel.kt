@@ -182,6 +182,7 @@ class ConversationViewModel
             val id = sessionId ?: return
             // One key per spoken turn: a retry of the same recording reuses it, a new recording gets a new one.
             if (pendingRecording !== recording) pendingKey = newKey()
+            val sentAtMillis = monotonicMillis()
             pendingRecording = recording
             _state.update {
                 it.copy(
@@ -210,7 +211,7 @@ class ConversationViewModel
                     val learner = ChatMessage.Learner(newId(), turn.transcript, turn.corrections)
                     val tutor = ChatMessage.Tutor(newId(), turn.reply, turn.audio)
                     _state.update { it.copy(sendingSinceMillis = null, messages = it.messages + learner + tutor) }
-                    play(tutor)
+                    play(tutor) { viewModelScope.reportFirstSound(repository, id, turn.turnId, sentAtMillis) }
                 }
                 is Outcome.Failure -> {
                     if (!result.error.isRetryable) discardPending()
@@ -237,14 +238,17 @@ class ConversationViewModel
             }
         }
 
-        private fun play(message: ChatMessage.Tutor) {
+        private fun play(
+            message: ChatMessage.Tutor,
+            onStarted: () -> Unit = {},
+        ) {
             val audio: ReplyAudio = message.audio ?: return
             stopPlayback()
             playJob =
                 viewModelScope.launch {
                     _state.update { it.copy(playingMessageId = message.id) }
                     try {
-                        player.play(audio)
+                        player.play(audio, onStarted)
                     } finally {
                         _state.update {
                             if (it.playingMessageId ==
