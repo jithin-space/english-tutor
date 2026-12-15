@@ -141,7 +141,16 @@ def test_redeeming_is_rate_limited(app):
     blocked = client.post("/auth/redeem", json={"code": "WRONG"})
     assert blocked.status_code == 429 and blocked.json()["code"] == "too_many_attempts"
     _, code = invite(app)
-    assert pair(app, code).status_code == 429  # even a good code waits
+    assert pair(app, code).status_code == 200  # a good code always works
+
+
+def test_the_limiter_forgets_addresses_with_no_recent_tries():
+    now = [0.0]
+    limiter = auth.RedeemLimiter(clock=lambda: now[0])
+    limiter.failed("203.0.113.9")
+    now[0] += auth.REDEEM_WINDOW_SECONDS + 1
+    assert not limiter.blocked("203.0.113.9")
+    assert limiter._by_ip == {}
 
 
 def test_the_limiter_counts_everyone_together_and_forgets():

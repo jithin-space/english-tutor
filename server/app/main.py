@@ -374,17 +374,19 @@ def create_app(
         """Pairs a phone with a person: a one-time invite code in, that phone's own token out.
         Public, so it is rate limited, and a wrong code waits a moment before it answers."""
         ip = request.client.host if request.client else "unknown"
-        if redeem_limiter.blocked(ip):
-            raise TurnError(
-                status.HTTP_429_TOO_MANY_REQUESTS,
-                "too_many_attempts",
-                "Too many tries. Please wait a few minutes.",
-            )
         token = auth.new_token()
         result = request.app.state.store.redeem_invite(
             auth.hash_invite_code(body.code), auth.hash_secret(token), body.device_name, now()
         )
         if result.status != "ok":
+            # A right code always works; only wrong tries are capped, so nobody can lock
+            # other people out of pairing by failing on purpose.
+            if redeem_limiter.blocked(ip):
+                raise TurnError(
+                    status.HTTP_429_TOO_MANY_REQUESTS,
+                    "too_many_attempts",
+                    "Too many tries. Please wait a few minutes.",
+                )
             redeem_limiter.failed(ip)
             await asyncio.sleep(auth.INVALID_CODE_DELAY)
             code, http = {

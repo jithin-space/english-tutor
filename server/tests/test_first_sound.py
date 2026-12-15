@@ -131,3 +131,12 @@ def test_metric_rows_from_before_the_upgrade_survive(tmp_path):
         (4000, None, None)
     ]
     db.close()
+
+
+def test_the_store_checks_the_user_itself_when_adding_a_first_sound(client):
+    sid = new_session(client)
+    tid = turn(client, sid)
+    store = client.app.state.store
+    assert store.for_user(1).set_first_sound(sid, tid, 100, None) is True
+    other = store.create_user("Other")
+    assert store.for_user(other).set_first_sound(sid, tid, 5, None) is False
