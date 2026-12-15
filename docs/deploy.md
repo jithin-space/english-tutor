@@ -328,7 +328,12 @@ and start the older version.
 
 **Backups and WAL.** The database now runs in WAL mode, so a `tar` of a running server's
 volume can miss recent writes. Stop the API first (as above), or use
-`sqlite3 tutor.db ".backup copy.db"`.
+`python -c "import sqlite3; s=sqlite3.connect('tutor.db'); d=sqlite3.connect('copy.db'); s.backup(d)"`
+(the `sqlite3` program is not in the image, Python is).
+
+The copy `tutor.db.before-0011-<time>` holds all personal data and is never deleted by the
+server. Remove it once you have confirmed the update works. Until then it counts as a backup
+when you write the consent text.
 
 ### Rotate the API token
 

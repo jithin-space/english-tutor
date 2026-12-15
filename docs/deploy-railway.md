@@ -90,8 +90,7 @@ Only `api` gets a public domain. `kokoro` stays private.
 ## Migrating the laptop's data (optional)
 
 The laptop's learner data (`tutor-data` volume) holds Jithin's profile and history. To keep
-it, stop the laptop stack, copy `tutor.db` with SQLite's online backup (`sqlite3 tutor.db
-".backup copy.db"`), and place it as `/app/data/tutor.db` on the Railway volume before the
+it, stop the laptop stack, copy `tutor.db` with SQLite's online backup (`python -c "import sqlite3; s=sqlite3.connect('tutor.db'); d=sqlite3.connect('copy.db'); s.backup(d)"`), and place it as `/app/data/tutor.db` on the Railway volume before the
 first start. Copy only `tutor.db`: delete any `-wal` and `-shm` files. Railway volumes
 have no upload button, so how to get the file there (a one-off `railway ssh` session, or
 a temporary service with the volume attached) is to be worked out at the first deploy.

@@ -86,6 +86,9 @@ class RedeemLimiter:
         tries = self._by_ip.get(ip)
         if tries is not None:
             self._trim(tries)
+            if not tries:
+                del self._by_ip[ip]
+                tries = None
         return len(self._all) >= REDEEM_FAILURES_GLOBAL or (
             tries is not None and len(tries) >= REDEEM_FAILURES_PER_IP
         )
