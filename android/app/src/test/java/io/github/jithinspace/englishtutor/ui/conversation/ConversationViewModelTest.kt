@@ -44,6 +44,7 @@ class ConversationViewModelTest {
             reply = "Which office?",
             corrections = listOf(Correction("goed", "went", "Irregular past tense.")),
             audio = replyAudio,
+            turnId = 7,
         )
     private val summary = SessionSummary("Good session.", listOf("Fluent"), emptyList(), listOf("Articles"))
 
@@ -284,6 +285,41 @@ class ConversationViewModelTest {
 
         assertEquals(Phase.Idle, viewModel.state.value.phase)
         assertNull(viewModel.state.value.retryAction)
+    }
+
+    @Test
+    fun `a reply that starts playing reports its first sound once, with the session and turn ids`() {
+        startActiveSession()
+        repository.turnResults += Outcome.Success(turn)
+
+        speak()
+
+        val (session, turnId, millis) = repository.firstSounds.single()
+        assertEquals("s1", session)
+        assertEquals(7, turnId)
+        assertTrue(millis >= 0)
+    }
+
+    @Test
+    fun `a failed turn and the greeting report no first sound`() {
+        startActiveSession()
+        repository.turnResults += Outcome.Failure(TutorError.Network)
+
+        speak()
+
+        assertTrue(repository.firstSounds.isEmpty())
+    }
+
+    @Test
+    fun `replaying a reply does not report a first sound again`() {
+        startActiveSession()
+        repository.turnResults += Outcome.Success(turn)
+        speak()
+        val messages = viewModel.state.value.messages
+
+        viewModel.replay(messages.last().id)
+
+        assertEquals(1, repository.firstSounds.size)
     }
 
     @Test

@@ -51,6 +51,17 @@ class FakeTutorRepository : TutorRepository {
         return turnResults.removeFirst()
     }
 
+    /** Every first-sound report as (session id, turn id, milliseconds). */
+    val firstSounds = mutableListOf<Triple<String, Int, Long>>()
+
+    override suspend fun reportFirstSound(
+        sessionId: String,
+        turnId: Int,
+        millis: Long,
+    ) {
+        firstSounds += Triple(sessionId, turnId, millis)
+    }
+
     override suspend fun endSession(sessionId: String): Outcome<SessionSummary> = endResults.removeFirst()
 
     override suspend fun stats(): Outcome<PracticeStats> = statsResult
@@ -97,8 +108,12 @@ class FakeRecorder(
 class FakePlayer : Player {
     val played = mutableListOf<ReplyAudio>()
 
-    override suspend fun play(audio: ReplyAudio) {
+    override suspend fun play(
+        audio: ReplyAudio,
+        onStarted: () -> Unit,
+    ) {
         played += audio
+        onStarted()
     }
 }
 
