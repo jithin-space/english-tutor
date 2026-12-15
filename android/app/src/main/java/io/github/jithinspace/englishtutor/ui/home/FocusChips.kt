@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -137,10 +139,17 @@ private fun FocusSheet(
     onDismiss: () -> Unit,
 ) {
     var expanded by remember(area) { mutableStateOf(false) }
+    var overflows by remember(area) { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss, shape = SheetShape) {
+        // The content scrolls, so "Close" is reachable at 200% text with a long tip.
         Column(
             verticalArrangement = Arrangement.spacedBy(Spacing.m),
-            modifier = Modifier.padding(horizontal = Spacing.page).navigationBarsPadding().padding(bottom = Spacing.m),
+            modifier =
+                Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = Spacing.page)
+                    .navigationBarsPadding()
+                    .padding(bottom = Spacing.m),
         ) {
             Text(
                 text = area.title,
@@ -153,8 +162,9 @@ private fun FocusSheet(
                     style = MaterialTheme.typography.bodyLarge,
                     maxLines = if (expanded) Int.MAX_VALUE else TIP_LINES,
                     overflow = TextOverflow.Ellipsis,
+                    onTextLayout = { if (!expanded) overflows = it.hasVisualOverflow },
                 )
-                if (!expanded) {
+                if (overflows && !expanded) {
                     TextButton(onClick = { expanded = true }, modifier = Modifier.heightIn(min = 48.dp)) {
                         Text(stringResource(R.string.home_focus_show_more))
                     }

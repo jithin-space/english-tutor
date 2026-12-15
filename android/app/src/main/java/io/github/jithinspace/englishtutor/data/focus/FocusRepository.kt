@@ -34,7 +34,12 @@ fun focusAreasOf(summary: SessionSummary): List<FocusArea> {
 }
 
 /** The first [TITLE_WORDS] words of [text]: a chip title when the server did not send a short one. */
-internal fun shortTitle(text: String): String = text.trim().split(Regex("\\s+")).take(TITLE_WORDS).joinToString(" ")
+internal fun shortTitle(text: String): String =
+    text
+        .trim()
+        .split(Regex("\\s+"))
+        .take(TITLE_WORDS)
+        .joinToString(" ")
 
 private fun detailFor(text: String): String = text.trim().takeIf { it != shortTitle(it) }.orEmpty()
 
