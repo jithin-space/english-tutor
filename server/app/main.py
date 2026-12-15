@@ -18,6 +18,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from . import admin, auth, cost, metrics, streaming, turns
 from .config import Settings, get_settings
+from .profile import Profile
 from .schemas import (
     AppFeedbackIn,
     CostOut,
@@ -29,6 +30,8 @@ from .schemas import (
     MarkReadIn,
     MarkReadOut,
     PerformanceOut,
+    ProfileIn,
+    ProfileOut,
     RedeemIn,
     RedeemOut,
     SessionEndOut,
@@ -412,12 +415,37 @@ def create_app(
     async def health() -> dict[str, str]:
         return {"status": "ok"}
 
+    def profile_out(user: auth.AuthUser, store: Store) -> ProfileOut:
+        p = store.get_profile()
+        return ProfileOut(user_id=user.id, **asdict(p))
+
+    @app.get("/me", dependencies=[Depends(require_user)], response_model=ProfileOut)
+    async def get_me(request: Request) -> ProfileOut:
+        return profile_out(request.state.user, request.state.store)
+
+    @app.put("/me", dependencies=[Depends(require_user)], response_model=ProfileOut)
+    async def put_me(request: Request, body: ProfileIn) -> ProfileOut:
+        """Saves what the learner says about themselves. The whole profile is replaced: a field
+        left out is cleared, except display_name, which stays as it is."""
+        store: Store = request.state.store
+        current = store.get_profile()
+        store.save_profile(
+            Profile(
+                **{**body.model_dump(), "display_name": body.display_name or current.display_name}
+            )
+        )
+        return profile_out(request.state.user, store)
+
     @app.post("/sessions", dependencies=[Depends(require_user)], response_model=SessionOut)
     async def start_session(request: Request, body: SessionIn | None = None) -> SessionOut:
         """Starts a session. The body is optional: {"tutor_name": "Lily"} names the tutor for
         this session, otherwise TUTOR_NAME from the settings is used."""
         store: Store = request.state.store
-        name = (body.tutor_name if body else None) or settings.tutor_name
+        name = (
+            (body.tutor_name if body else None)
+            or store.get_profile().tutor_name
+            or settings.tutor_name
+        )
         session_id = store.create_session(tutor_name=name)
         greeting = await opening_line(request, store, session_id, name)
         store.add_turn(session_id, "tutor", greeting)

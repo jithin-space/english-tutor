@@ -44,6 +44,7 @@ class FakeTutor:
             )
         ]
         self.error: Exception | None = None
+        self.styles: list[tuple[str, int]] = []
         self.names: list[str] = []  # tutor_name of each respond/greet call
 
     async def respond(
@@ -54,7 +55,10 @@ class FakeTutor:
         *,
         session_id: str,
         tutor_name: str,
+        style: str = "",
+        max_corrections: int = 2,
     ) -> TutorTurn:
+        self.styles.append((style, max_corrections))
         self.names.append(tutor_name)
         self.calls.append((history, learner_notes))
         self.coaching.append(coaching)

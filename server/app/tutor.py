@@ -18,7 +18,7 @@ from pydantic import BaseModel
 from .metrics import TokenUsage, report_usage
 from .schemas import Greeting, Message, SessionReview, TutorTurn
 
-SYSTEM_PROMPT = """\
+SYSTEM_PROMPT_TEMPLATE = """\
 You are a friendly English speaking tutor in a voice conversation. The learner is an \
 adult professional who wants to speak English fluently and confidently at work and in \
 daily life.
@@ -35,7 +35,7 @@ or hard to follow, rephrase your question more simply or move to an easier topic
 
 How you correct:
 - Correct only the learner's latest message. Earlier messages were already corrected.
-- Give at most two corrections, only for mistakes a listener would notice: grammar, \
+- Give at most {corrections} corrections, only for mistakes a listener would notice: grammar, \
 word choice, word order, articles, tenses. Skip tiny slips. If there is nothing worth \
 correcting, return an empty list.
 - Corrections are shown on screen, so do not mention them in your spoken reply.
@@ -44,6 +44,14 @@ speech-to-text, so ignore punctuation and capital letters, but if a word looks m
 (a real word that makes no sense there), record it with the pattern "pronunciation" and \
 also ask them, in your spoken reply, to say that word again.\
 """
+
+# The default prompt (two corrections); a learner's strictness changes the number.
+SYSTEM_PROMPT = SYSTEM_PROMPT_TEMPLATE.format(corrections="two")
+
+
+def system_prompt(max_corrections: int = 2) -> str:
+    return SYSTEM_PROMPT_TEMPLATE.format(corrections={1: "one"}.get(max_corrections, "two"))
+
 
 SUMMARY_PROMPT = """\
 The practice session below has ended. Do two things.
@@ -142,6 +150,8 @@ class Tutor(Protocol):
         *,
         session_id: str,
         tutor_name: str,
+        style: str = "",
+        max_corrections: int = 2,
     ) -> TutorTurn: ...
 
     async def summarize(
@@ -265,6 +275,8 @@ class ClaudeTutor:
         *,
         session_id: str,
         tutor_name: str,
+        style: str = "",
+        max_corrections: int = 2,
     ) -> TutorTurn:
         """Lays the request out so that each turn reads the cache the previous one wrote.
 
@@ -276,7 +288,9 @@ class ClaudeTutor:
         in the same user message. The next turn leaves it out, but everything up to
         this turn's breakpoint is unchanged, so the next turn reads this turn's entry.
         """
-        system: list[BetaTextBlockParam] = [_text(SYSTEM_PROMPT + name_line(tutor_name))]
+        system: list[BetaTextBlockParam] = [
+            _text(system_prompt(max_corrections) + name_line(tutor_name) + style)
+        ]
         if learner_notes:
             system.append(_text(f"What you know about this learner:\n{learner_notes}"))
         system[-1]["cache_control"] = _cache_point()
