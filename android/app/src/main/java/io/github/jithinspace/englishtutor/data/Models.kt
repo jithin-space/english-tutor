@@ -25,6 +25,42 @@ data class TurnResult(
     val audio: ReplyAudio?,
 )
 
+/** One practice day from GET /stats; [sessions] counts practice sessions started that day. */
+data class PracticeDay(
+    val date: java.time.LocalDate,
+    val sessions: Int,
+    /** Practice minutes that day (whole sessions, at most 60 each); 0 for an old server. */
+    val minutes: Double = 0.0,
+)
+
+data class PracticeStats(
+    val currentStreakDays: Int,
+    val practisedToday: Boolean,
+    val practiceDaysLast7: Int,
+    /** Oldest first, ending today. */
+    val last7Days: List<PracticeDay>,
+    val longestStreakDays: Int = 0,
+    val practiceDaysLast30: Int = 0,
+    val totalSessions: Int = 0,
+    val thisWeek: SpeakingRates = SpeakingRates(),
+    val lastWeek: SpeakingRates = SpeakingRates(),
+    /** Practice minutes in the last 7 days; 0 for an old server. */
+    val minutesLast7: Double = 0.0,
+)
+
+/** Fillers and restarts per 100 spoken words; null when nothing was said in that week. */
+data class SpeakingRates(
+    val fillersPer100: Double? = null,
+    val restartsPer100: Double? = null,
+)
+
+/** Something to work on, kept from the last finished session. [example] and [fix] may be empty. */
+data class FocusArea(
+    val title: String,
+    val example: String = "",
+    val fix: String = "",
+)
+
 data class ErrorNote(
     val pattern: String,
     val example: String,

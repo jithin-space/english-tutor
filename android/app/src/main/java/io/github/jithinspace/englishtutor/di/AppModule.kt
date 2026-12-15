@@ -11,14 +11,24 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import io.github.jithinspace.englishtutor.audio.AacCompressor
+import io.github.jithinspace.englishtutor.audio.AudioCompressor
 import io.github.jithinspace.englishtutor.audio.AudioRecordRecorder
 import io.github.jithinspace.englishtutor.audio.MediaPlayerPlayer
 import io.github.jithinspace.englishtutor.audio.Player
 import io.github.jithinspace.englishtutor.audio.Recorder
+import io.github.jithinspace.englishtutor.data.AndroidNetworkState
+import io.github.jithinspace.englishtutor.data.AndroidRequestInfo
+import io.github.jithinspace.englishtutor.data.ConnectionChecker
 import io.github.jithinspace.englishtutor.data.DefaultTutorRepository
+import io.github.jithinspace.englishtutor.data.NetworkState
+import io.github.jithinspace.englishtutor.data.RequestInfo
+import io.github.jithinspace.englishtutor.data.StatsConnectionChecker
 import io.github.jithinspace.englishtutor.data.TutorRepository
 import io.github.jithinspace.englishtutor.data.api.RetrofitTutorApiFactory
 import io.github.jithinspace.englishtutor.data.api.TutorApiFactory
+import io.github.jithinspace.englishtutor.data.focus.DataStoreFocusRepository
+import io.github.jithinspace.englishtutor.data.focus.FocusRepository
 import io.github.jithinspace.englishtutor.data.settings.DataStoreSettingsRepository
 import io.github.jithinspace.englishtutor.data.settings.KeystoreTokenCipher
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
@@ -67,7 +77,22 @@ abstract class BindingsModule {
     abstract fun settingsRepository(impl: DataStoreSettingsRepository): SettingsRepository
 
     @Binds
+    abstract fun focusRepository(impl: DataStoreFocusRepository): FocusRepository
+
+    @Binds
     abstract fun tokenCipher(impl: KeystoreTokenCipher): TokenCipher
+
+    @Binds
+    abstract fun requestInfo(impl: AndroidRequestInfo): RequestInfo
+
+    @Binds
+    abstract fun audioCompressor(impl: AacCompressor): AudioCompressor
+
+    @Binds
+    abstract fun networkState(impl: AndroidNetworkState): NetworkState
+
+    @Binds
+    abstract fun connectionChecker(impl: StatsConnectionChecker): ConnectionChecker
 
     @Binds
     abstract fun tutorApiFactory(impl: RetrofitTutorApiFactory): TutorApiFactory

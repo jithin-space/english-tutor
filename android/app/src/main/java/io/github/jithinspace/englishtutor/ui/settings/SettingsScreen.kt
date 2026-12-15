@@ -1,93 +1,245 @@
 package io.github.jithinspace.englishtutor.ui.settings
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
+import io.github.jithinspace.englishtutor.data.ConnectionResult
+import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
+import io.github.jithinspace.englishtutor.ui.components.entrance
+import io.github.jithinspace.englishtutor.ui.theme.DisplayStyle
+import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
+import io.github.jithinspace.englishtutor.ui.theme.NoteShape
+import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
+import io.github.jithinspace.englishtutor.ui.theme.Spacing
+import io.github.jithinspace.englishtutor.ui.theme.TutorTheme
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * The Settings tab, or with [firstRun] the full-screen "Connect" page shown until a server is saved.
+ * The heading and fields scroll.
+ */
 @Composable
 fun SettingsScreen(
-    onBack: () -> Unit,
+    onSaved: () -> Unit,
+    firstRun: Boolean = false,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.settings_title)) },
-                navigationIcon = { TextButton(onClick = onBack) { Text(stringResource(R.string.back)) } },
+    val testing = state.status == ConnectionStatus.Testing
+    // Leaving the screen (tab switch or after saving) stops a pending success delay and clears the banner.
+    // Rotation or a font change also disposes this, but the screen comes straight back: keep the test running.
+    val activity = LocalContext.current.findActivity()
+    DisposableEffect(Unit) {
+        onDispose { if (activity?.isChangingConfigurations != true) viewModel.onLeft() }
+    }
+    LaunchedEffect(state.saved) {
+        if (state.saved) onSaved()
+    }
+    Column(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Spacing.page),
+    ) {
+        Spacer(Modifier.height(Spacing.xl))
+        if (firstRun) {
+            Text(
+                stringResource(R.string.connect_eyebrow),
+                style = EyebrowStyle,
+                color = MaterialTheme.colorScheme.primary,
             )
-        },
-    ) { padding ->
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .padding(16.dp)
-                    .imePadding()
-                    .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            OutlinedTextField(
-                value = state.serverUrl,
-                onValueChange = viewModel::onServerUrlChange,
-                label = { Text(stringResource(R.string.settings_server_url)) },
-                placeholder = { Text("https://tutor.example.org") },
-                isError = state.urlInvalid,
-                supportingText = {
-                    if (state.urlInvalid) Text(stringResource(R.string.settings_url_invalid))
-                },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = state.tokenInput,
-                onValueChange = viewModel::onTokenChange,
-                label = { Text(stringResource(R.string.settings_token)) },
-                placeholder = {
-                    if (state.hasSavedToken) Text(stringResource(R.string.settings_token_saved))
-                },
-                isError = state.tokenMissing,
-                supportingText = {
-                    when {
-                        state.tokenMissing -> Text(stringResource(R.string.settings_token_missing))
-                        state.hasSavedToken -> Text(stringResource(R.string.settings_token_keep))
-                    }
-                },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Button(onClick = viewModel::save, enabled = !state.loading) {
-                Text(stringResource(R.string.save))
-            }
-            if (state.saved) Text(stringResource(R.string.settings_saved))
+            Spacer(Modifier.height(Spacing.s))
         }
+        Text(
+            stringResource(if (firstRun) R.string.connect_title else R.string.settings_title),
+            style = DisplayStyle,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.semantics { heading() }.entrance(0),
+        )
+        Spacer(Modifier.height(Spacing.s))
+        Text(
+            stringResource(if (firstRun) R.string.connect_intro else R.string.settings_intro),
+            style = SecondaryStyle,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.entrance(1),
+        )
+        Spacer(Modifier.height(Spacing.l))
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.l), modifier = Modifier.entrance(2)) {
+            UrlField(state, viewModel)
+            TokenField(state, viewModel)
+            ConnectionBanner(state.status)
+            PrimaryButton(
+                text =
+                    stringResource(
+                        when {
+                            testing -> R.string.settings_checking
+                            firstRun -> R.string.connect_button
+                            else -> R.string.settings_save_test
+                        },
+                    ),
+                onClick = viewModel::save,
+                enabled = !state.loading && !testing,
+            )
+            if (!firstRun) {
+                TextButton(onClick = viewModel::testOnly, enabled = !testing) {
+                    Text(stringResource(R.string.settings_test_only))
+                }
+            }
+        }
+        Spacer(Modifier.height(Spacing.xl))
     }
 }
+
+@Composable
+private fun fieldColors() =
+    OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+        focusedBorderColor = MaterialTheme.colorScheme.primary,
+        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+    )
+
+@Composable
+private fun UrlField(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+) {
+    OutlinedTextField(
+        value = state.serverUrl,
+        onValueChange = viewModel::onServerUrlChange,
+        label = { Text(stringResource(R.string.settings_server_url)) },
+        placeholder = { Text("https://tutor.example.org") },
+        isError = state.urlInvalid,
+        supportingText = { if (state.urlInvalid) Text(stringResource(R.string.settings_url_invalid)) },
+        singleLine = true,
+        enabled = !state.testing,
+        shape = NoteShape,
+        colors = fieldColors(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun TokenField(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+) {
+    OutlinedTextField(
+        value = state.tokenInput,
+        onValueChange = viewModel::onTokenChange,
+        label = { Text(stringResource(R.string.settings_token)) },
+        placeholder = {
+            if (state.hasSavedToken) {
+                Text(
+                    state.tokenHint?.let { stringResource(R.string.settings_token_saved_ends, it) }
+                        ?: stringResource(R.string.settings_token_saved),
+                )
+            }
+        },
+        isError = state.tokenMissing,
+        supportingText = {
+            when {
+                state.tokenMissing -> Text(stringResource(R.string.settings_token_missing))
+                state.hasSavedToken -> Text(stringResource(R.string.settings_token_keep))
+            }
+        },
+        singleLine = true,
+        enabled = !state.testing,
+        shape = NoteShape,
+        colors = fieldColors(),
+        visualTransformation = if (state.tokenVisible) VisualTransformation.None else PasswordVisualTransformation(),
+        trailingIcon = {
+            val canShow = state.tokenInput.isNotEmpty()
+            val description =
+                when {
+                    !canShow -> R.string.settings_token_cannot_show
+                    state.tokenVisible -> R.string.settings_hide_token
+                    else -> R.string.settings_show_token
+                }
+            IconButton(onClick = viewModel::toggleTokenVisible, enabled = canShow) {
+                Icon(
+                    painterResource(if (state.tokenVisible) R.drawable.ic_eye_slash else R.drawable.ic_eye),
+                    contentDescription = stringResource(description),
+                )
+            }
+        },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun ConnectionBanner(status: ConnectionStatus) {
+    val text =
+        when (status) {
+            ConnectionStatus.Idle -> return
+            ConnectionStatus.Testing -> stringResource(R.string.settings_status_testing)
+            is ConnectionStatus.Connected ->
+                stringResource(if (status.saved) R.string.settings_status_saved else R.string.settings_status_ok)
+            is ConnectionStatus.Failed -> stringResource(failureRes(status.result))
+        }
+    val isError = status is ConnectionStatus.Failed
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        color = if (isError) MaterialTheme.colorScheme.error else TutorTheme.colors.success,
+        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+    )
+}
+
+private fun failureRes(result: ConnectionResult): Int =
+    when (result) {
+        ConnectionResult.WrongAddress -> R.string.settings_error_address
+        ConnectionResult.WrongToken -> R.string.settings_error_token
+        ConnectionResult.NoNetwork -> R.string.settings_error_network
+        ConnectionResult.Timeout -> R.string.settings_error_timeout
+        is ConnectionResult.ServerError -> R.string.settings_error_server
+        ConnectionResult.Connected -> R.string.settings_status_ok
+    }
+
+private tailrec fun Context.findActivity(): Activity? =
+    when (this) {
+        is Activity -> this
+        is ContextWrapper -> baseContext.findActivity()
+        else -> null
+    }

@@ -1,14 +1,17 @@
 """One learner turn: transcribe, ask the tutor, then save the whole exchange."""
 
 import logging
+import re
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
+from sqlalchemy.exc import IntegrityError
+
 from .coaching import coaching_note, rate_turn
 from .schemas import Correction, Message
 from .store import Store
-from .stt import Transcriber
+from .stt import Transcriber, UnreadableAudio
 from .tutor import Tutor
 
 log = logging.getLogger(__name__)
@@ -20,11 +23,15 @@ SESSION_OPENING = Message(role="learner", text="(The learner joins the session.)
 
 
 class InvalidAudio(ValueError):
-    """The upload is not a WAV file."""
+    """The upload is not WAV, Ogg (Opus) or MP4 (AAC) audio."""
 
 
 class NoSpeech(ValueError):
     """The recording held no recognisable speech."""
+
+
+class UnreadableRecording(ValueError):
+    """The recording is damaged or cut off (for example by a bad connection)."""
 
 
 class TranscriptionFailed(RuntimeError):
@@ -39,17 +46,33 @@ class TurnResult:
     corrections: list[Correction]
 
 
-def is_wav(data: bytes) -> bool:
-    return data[:4] == b"RIFF" and data[8:12] == b"WAVE"
+# MP4 brands for audio (and 3GPP). Video, HEIC and QuickTime files are not sent to the decoder.
+_AUDIO_BRANDS = {b"M4A ", b"isom", b"iso2", b"mp41", b"mp42", b"3gp4", b"3gp5", b"3gp6"}
+
+
+def audio_extension(data: bytes) -> str | None:
+    """The file extension for audio we accept, from the file's first bytes, or None.
+
+    WAV is the default. Ogg (Opus) and MP4 (AAC) are 7 to 10 times smaller, which matters on
+    a slow network; faster-whisper decodes all three through PyAV, so no conversion is needed.
+    """
+    if data[:4] == b"RIFF" and data[8:12] == b"WAVE":
+        return "wav"
+    if data[:4] == b"OggS":
+        return "ogg"
+    if data[4:8] == b"ftyp" and data[8:12] in _AUDIO_BRANDS:
+        return "m4a"
+    return None
 
 
 def save_audio(data_dir: Path, session_id: str, data: bytes) -> Path:
     """Stores the raw recording under a unique name for later analysis."""
-    if not is_wav(data):
-        raise InvalidAudio("Send a WAV file")
+    extension = audio_extension(data)
+    if extension is None:
+        raise InvalidAudio("Send a WAV, Ogg (Opus) or M4A (AAC) file")
     audio_dir = data_dir / "audio" / session_id
     audio_dir.mkdir(parents=True, exist_ok=True)
-    path = audio_dir / f"{uuid.uuid4().hex}.wav"
+    path = audio_dir / f"{uuid.uuid4().hex}.{extension}"
     path.write_bytes(data)
     return path
 
@@ -57,6 +80,11 @@ def save_audio(data_dir: Path, session_id: str, data: bytes) -> Path:
 async def transcribe(transcriber: Transcriber, audio_path: Path) -> str:
     try:
         transcript = await transcriber.transcribe(audio_path)
+    except UnreadableAudio as exc:
+        audio_path.unlink(missing_ok=True)  # nothing to analyse later in a damaged file
+        raise UnreadableRecording(
+            "The recording could not be read. Please record it again."
+        ) from exc
     except Exception as exc:
         log.exception("Speech-to-text failed for %s", audio_path.name)
         raise TranscriptionFailed("Speech recognition failed") from exc
@@ -73,6 +101,22 @@ def conversation_for_tutor(history: list[Message], learner_text: str) -> list[Me
     return messages
 
 
+_KEY = re.compile(r"[A-Za-z0-9_-]{8,64}")
+
+
+def valid_idempotency_key(key: str) -> bool:
+    return _KEY.fullmatch(key) is not None
+
+
+def stored_turn(store: Store, session_id: str, key: str) -> TurnResult | None:
+    """The answer already saved for this Idempotency-Key, if any."""
+    found = store.find_exchange(session_id, key)
+    if found is None:
+        return None
+    transcript, reply, corrections, turn_id = found
+    return TurnResult(turn_id, transcript, reply, corrections)
+
+
 async def take_turn(
     *,
     store: Store,
@@ -81,6 +125,7 @@ async def take_turn(
     transcript: str,
     audio_path: Path | None,
     tutor_name: str,
+    idempotency_key: str | None = None,
 ) -> TurnResult:
     """Asks the tutor first, and saves the exchange only once it has answered,
     so a failed turn can be retried without duplicating the learner's words."""
@@ -95,12 +140,19 @@ async def take_turn(
         tutor_name=store.tutor_name(session_id, tutor_name),
     )
     corrections = turn.corrections[:MAX_CORRECTIONS]
-    tutor_turn_id = store.add_exchange(
-        session_id,
-        learner_text=transcript,
-        audio_path=str(audio_path) if audio_path else None,
-        corrections=corrections,
-        tutor_reply=turn.reply,
-        signals=signals,
-    )
+    try:
+        tutor_turn_id = store.add_exchange(
+            session_id,
+            learner_text=transcript,
+            audio_path=str(audio_path) if audio_path else None,
+            corrections=corrections,
+            tutor_reply=turn.reply,
+            signals=signals,
+            idempotency_key=idempotency_key,
+        )
+    except IntegrityError:
+        # Two copies of the same request ran at once and the other saved first.
+        if idempotency_key and (stored := stored_turn(store, session_id, idempotency_key)):
+            return stored
+        raise
     return TurnResult(tutor_turn_id, transcript, turn.reply, corrections)

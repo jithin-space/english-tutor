@@ -18,10 +18,12 @@ IST = ZoneInfo("Asia/Kolkata")
 TODAY = date(2026, 12, 11)
 
 
-def session(day: date, hour: int = 12, words: int = 100, fillers: int = 0, restarts: int = 0):
+def session(
+    day: date, hour: int = 12, words: int = 100, fillers: int = 0, restarts: int = 0, minutes=0.0
+):
     """A practice session at `hour` local (IST) time on `day`, stored in UTC."""
     local = datetime(day.year, day.month, day.day, hour, 0, tzinfo=IST)
-    return SessionActivity(local.astimezone(UTC), words, fillers, restarts)
+    return SessionActivity(local.astimezone(UTC), words, fillers, restarts, minutes)
 
 
 def days_ago(n: int) -> date:
@@ -129,7 +131,7 @@ def test_streak_helpers():
 
 
 def test_store_counts_only_sessions_with_enough_learner_turns(tmp_path):
-    store = Store.for_data_dir(tmp_path)
+    store = Store.for_data_dir(tmp_path).for_user(1)
     short, long = store.create_session(), store.create_session()
     for _ in range(2):
         store.add_turn(short, "learner", "one two three")
@@ -227,3 +229,25 @@ def test_end_still_returns_the_summary_if_the_streak_query_fails(tmp_path, fakes
         assert body["summary"]  # the real summary is still there
         # The session did end: a retry is a conflict, not a second summary.
         assert client.post(f"/sessions/{session_id}/end").status_code == 409
+
+
+def test_minutes_add_up_per_day_and_over_the_week():
+    sessions = [
+        session(TODAY, 9, minutes=10.5),
+        session(TODAY, 18, minutes=4.0),
+        session(days_ago(3), minutes=20.0),
+        session(days_ago(7), minutes=99.0),  # outside the 7 days
+    ]
+    result = compute_stats(sessions, TODAY, IST)
+    assert result.last_7_days[-1].minutes == 14.5
+    assert result.minutes_last_7 == 34.5
+    assert compute_stats([], TODAY, IST).minutes_last_7 == 0.0
+
+
+def test_active_minutes_run_to_the_last_answer_and_are_capped():
+    from app.store import active_minutes
+
+    start = datetime(2026, 12, 11, 9, 0)
+    assert active_minutes(start, start + timedelta(minutes=7, seconds=30)) == 7.5
+    assert active_minutes(start, start + timedelta(hours=5)) == 60.0
+    assert active_minutes(start, start - timedelta(minutes=1)) == 0.0

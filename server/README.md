@@ -104,6 +104,160 @@ turn_timing session=3f2a... stt_ms=640 tutor_ms=2580 tts_ms=410 total_ms=3640
 `stt_ms` is speech-to-text (about 0 for typed turns), `tutor_ms` the Claude call plus saving
 the turn, and `tts_ms` text-to-speech.
 
+### Audio formats
+
+`POST /sessions/{id}/turns` accepts WAV, Ogg (Opus) and M4A (AAC), recognised by the file's
+first bytes, so the app can upload far less on a slow network. Measured on a 6-second 16 kHz
+mono test recording: WAV 192 KB, Opus at 24 kbit/s 18 KB (10.5 times smaller), AAC at
+32 kbit/s 25 KB (7.6 times smaller). At 100 kbit/s up, that is about 15 s for WAV and 1.5 s
+for Opus. Speech-to-text decodes all three the same way (PyAV). Other formats get 415. The app should send Ogg-contained Opus (`audio/ogg`) or MP4-contained AAC (`audio/mp4`); WebM is not supported. A damaged or cut-off recording gets 422 ("record it again"), not 503, and the file is deleted.
+
+### Cost report
+
+Every Claude call (each turn, the greeting, the summary) saves its token counts in
+`claude_calls` (no learner text). `GET /metrics/cost` (bearer token) shows the last 30
+days: tokens and estimated USD per call type, the average per session, and the 20 latest
+sessions; `?session_id=` looks at one. At `/end` the server also logs one line:
+`session_cost session=... calls=3 input=... cache_read=... output=... usd=0.0114`.
+Dollars need the four `CLAUDE_PRICE_*` settings (USD per million tokens, for `CLAUDE_MODEL`,
+see `.env.example`); without them the report shows tokens only. A retried turn that is
+replayed from the saved copy makes no Claude call, so it costs nothing and is not counted.
+Prices are for the model in `CLAUDE_MODEL`: every row is priced with the current settings,
+so after changing the model the older rows are repriced (the response lists `models`, the
+models that answered, so you can see when that applies, for example after a refusal fallback).
+The per-session average uses only sessions that reached their summary. Rows older than
+`METRICS_RETENTION_DAYS` are deleted at start-up and then once a day.
+
+### Practice minutes and focus titles
+
+`GET /stats` returns `minutes_last_7` and `minutes` for each day in `last_7_days`: a session's
+minutes run from its start to the learner's last answer, at most 60 per session (an app left
+open does not count as hours). A practice day is a day with a session of at least
+`PRACTICE_MIN_TURNS` (3) learner turns; length is not part of that rule. The end-of-session
+summary has `focus_titles`: one title of at most 3 words for each entry of `focus_next`, same
+order and length. Sessions saved before titles existed get the first 3 words of the text.
+`errors_by_name` only covers failures after the token check.
+
+### Error codes
+
+Any failed request returns `{"detail": "...", "code": "..."}`. `detail` is plain text a
+learner can read; the app can choose its own wording from `code`:
+
+| code | status | meaning |
+|---|---|---|
+| `no_input` | 422 | no audio and no text sent |
+| `audio_too_long` | 413 | over 20 MB |
+| `audio_unsupported` | 415 | not WAV, Ogg (Opus) or M4A (AAC) |
+| `audio_unreadable` | 422 | damaged or cut-off recording (the network): record again |
+| `no_speech` | 422 | nothing recognisable was said |
+| `stt_failed` | 503 | speech recognition failed on the server |
+| `tutor_refused` | 502 | Claude declined this turn |
+| `tutor_timeout` | 503 | Claude took too long |
+| `tutor_unreachable` | 503 | the server could not reach Claude (DNS or network) |
+| `tutor_busy` | 503 | Claude is rate limited or overloaded (429/529): retry in a minute |
+| `server_misconfigured` | 503 | Claude refused our API key (401/403): retrying will not help, the person running the server must fix it |
+| `tutor_unavailable` | 503 | Claude returned another error |
+| `unauthorized` | 401 | wrong, revoked or missing token (any route): pair the phone again |
+| `user_disabled` | 401 | this person's account was turned off (also 403 when redeeming a code) |
+| `forbidden` | 403 | the route is for admins (`/metrics/*`) |
+| `invite_invalid` | 404 | the invite code is wrong or was already used |
+| `invite_expired` | 410 | the invite code is older than `INVITE_DAYS` |
+| `too_many_attempts` | 429 | too many wrong codes: wait a few minutes |
+| `session_not_found` | 404 | no such session |
+| `session_ended` | 409 | the session was already ended |
+
+Text-to-speech failing is not an error: the turn succeeds without audio (`audio_format` is
+null, or the stream sends `audio_error`). Safe to retry any of them with the same
+`Idempotency-Key`; a failed attempt saves nothing.
+
+### People, phones and tokens
+
+Every person has their own data (sessions, learner notes, stats, feedback); a token belongs
+to one phone of one person, and a session id of another person answers 404, the same as an
+id that never existed. `API_TOKEN` is the owner's token (and the admin's), so the app that
+worked before accounts keeps working.
+
+- `POST /auth/redeem {"code": "ABCD-EFGH-...", "device_name": "Pixel"}` (no token needed) turns
+  a one-time invite code into that phone's own token:
+  `{"token", "user_id", "display_name", "tutor_name"}`. Codes work once, for `INVITE_DAYS`
+  (default 7). A wrong code waits a second before it answers and counts towards a limit
+  (10 per address and 100 in all, per 10 minutes, then 429 `too_many_attempts`).
+- `POST /auth/logout` ends the calling phone's token only (204).
+- Tokens and codes are stored only as SHA-256 hashes, and never logged.
+- `/metrics/performance` and `/metrics/cost` are admin only (403 `forbidden` otherwise) and
+  take `?user_id=`; the answers also show a line per person (`users`, `by_user`).
+
+People are managed from the command line inside the container (see `docs/deploy.md`):
+`python -m app.admin invite|list|disable|make-admin|usage`.
+
+### Safe retries (Idempotency-Key)
+
+Both turn routes accept an optional `Idempotency-Key` header (8 to 64 letters, digits, `-`
+or `_`; a UUID works). The app makes one key per spoken turn and sends the same key on every
+retry of it. If that turn was already answered, the server returns the saved turn again
+(`/turns` with fresh audio, `/turns/stream` with the `turn` line and the audio): no second
+speech-to-text or Claude call, no second saved turn, and no second metrics row. A failed
+attempt saves nothing, so the retry runs normally. Keys are per session. A key sent again
+with different audio or text still returns the first answer. Turns sent without the header
+behave as before.
+
+### Feedback
+
+`POST /sessions/{id}/feedback` takes `{"rating": 1-5, "text": "...", "kind": "bug|idea|tutor|other",
+"app_version", "device_model", "network"}` (text up to 1000 characters). It also works after
+the session has ended. Sending again for the same session replaces the first item and makes
+it unread again. `POST /feedback` is the same without a rating and needs some text; it is for
+feedback that is not about one session. An unknown session answers 404 `session_not_found`.
+
+`GET /feedback?unread=true` lists feedback, newest first (`GET /feedback` lists all, up to
+100). Each item with a session shows how it went from the session's metrics: `turns` (attempts: a retried turn counts twice),
+`failed_turns`, `average_turn_ms` (server time of successful turns) and `usd` (needs the
+`CLAUDE_PRICE_*` settings). It never returns conversation text. `POST /feedback/mark-read`
+marks everything unread as read, or only the given `{"ids": [...]}`; pass the ids you
+listed so an item that arrived in between stays unread.
+
+The text is what the person typed. It is stored as data, control characters are dropped, and
+nothing sends it to Claude. Unlike the metrics it is not pruned.
+
+### First sound (measured by the app)
+
+Only the app knows when the learner hears the tutor. After a turn's response has ended, it
+sends `POST /sessions/{id}/turns/{turn_id}/first-sound` with `{"first_sound_ms": 2400,
+"network": "cellular"}` (0 to 600000; `network` optional). `turn_id` is the one returned by
+the turn. The server adds it to that turn's metric and `GET /metrics/performance` shows it
+as `stages.first_sound_ms` (median and p95) next to the server total. Answers: 204; 404
+`session_not_found` or `turn_not_found`. A streamed turn's metric is saved when its stream
+ends, so retry once after a second on `turn_not_found`. A failed turn has no metric to add
+to, so the app sends nothing for it. Sending again overwrites. The app must never wait for
+this call or show an error for it: on any failure it drops the value.
+
+### Admin dashboard
+
+A read-only page at `/admin` (set `ADMIN_ENABLED=true`; off by default, 404 when off). See
+`docs/admin.md`.
+
+### Performance view
+
+Every turn is also saved in the `turn_metrics` table (no learner text): upload size and
+time, speech-to-text, Claude, text-to-speech, total, tokens, and the stage and HTTP status
+of a failure. The app can send `X-App-Version` and `X-Network-Type` headers (max 32
+characters each) to tell sessions apart. Times are server-side from the end of the upload;
+`upload_ms` runs from the request's arrival to its last byte, so it shows a slow network.
+
+```bash
+curl -H "Authorization: Bearer $API_TOKEN" https://your-host/metrics/performance
+curl -H "Authorization: Bearer $API_TOKEN" "https://your-host/metrics/performance?session_id=<id>"
+```
+
+It returns the last 7 and 30 days (turns per day, error rate, median and p95 total and per
+stage, average tokens) and the 20 slowest sessions, so a bad-network session stands out.
+The error rate is failed attempts divided by attempts: a retried turn counts once for its failed
+attempt and once for its success, and `errors_by_name` splits the failures by the code the app
+saw (an unexpected crash shows as `internal_error`, HTTP 500). Requests refused for a bad token
+or session, and uploads cut off before they reach the server, are not counted. Saving a metric
+never fails a turn. Rows older than `METRICS_RETENTION_DAYS` (default 180)
+are deleted when the server starts and then once a day.
+
 A prefix shorter than the model's minimum (512 tokens on the current Claude models)
 is not cached, so the first turn of a session often shows `cache_write=0`. The
 summary and greeting calls are one-offs and are not cached.

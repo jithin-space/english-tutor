@@ -291,12 +291,57 @@ people by name, such as colleagues or family, and upcoming events) and the raw
 voice recordings. Treat backups as personal data: store them encrypted (for
 example `gpg -c` or an encrypted disk) and delete old ones you no longer need.
 
+### Accounts: people, phones and invite codes
+
+Everyone has their own data and their own token per phone (ADR 0007). Your `API_TOKEN` is the
+owner's token and the admin's, so your own phone keeps working. Run the commands inside the
+api container:
+
+```sh
+docker compose exec api python -m app.admin invite "Asha" --server https://tutor.example.org
+docker compose exec api python -m app.admin invite --user 2 --server https://tutor.example.org  # another phone
+docker compose exec api python -m app.admin list
+docker compose exec api python -m app.admin disable 2          # --enable to undo
+docker compose exec api python -m app.admin make-admin 2       # --remove to undo
+docker compose exec api python -m app.admin usage --days 30    # turns, speed and cost per person
+```
+
+`invite` prints the code once, a link and a QR code. The person scans it in the app (or types
+the code); it works once and for `INVITE_DAYS`. On Railway use `railway ssh` instead of
+`docker compose exec`.
+
+### Accounts migration (the first start after updating)
+
+The update that adds accounts changes the database (migration 0011). Do it like this:
+
+1. Stop the API: `docker compose stop api`.
+2. Back up the data (the commands above). The migration also takes its own copy,
+   `tutor.db.before-0011-<time>` next to `tutor.db`, using SQLite's online backup; it is
+   only made when there is data, and never overwritten.
+3. Start: `docker compose up -d api`. The migration runs and the owner becomes user 1,
+   an admin, holding everything that existed. Your phone needs no change.
+4. Check: `docker compose exec api python -m app.admin list` shows the Owner.
+
+To go back, there is no downgrade (other people's data would merge into one): stop the API,
+copy `tutor.db.before-0011-<time>` over `tutor.db` (delete `tutor.db-wal` and `tutor.db-shm`),
+and start the older version.
+
+**Backups and WAL.** The database now runs in WAL mode, so a `tar` of a running server's
+volume can miss recent writes. Stop the API first (as above), or use
+`python -c "import sqlite3; s=sqlite3.connect('tutor.db'); d=sqlite3.connect('copy.db'); s.backup(d)"`
+(the `sqlite3` program is not in the image, Python is).
+
+The copy `tutor.db.before-0011-<time>` holds all personal data and is never deleted by the
+server. Remove it once you have confirmed the update works. Until then it counts as a backup
+when you write the consent text.
+
 ### Rotate the API token
 
 1. Generate a new one: `openssl rand -hex 32`.
 2. Put it in `.env` as `API_TOKEN`.
 3. `docker compose up -d api` (recreates the container with the new value).
-4. Update the token in the Android app's settings.
+4. Update the token in the Android app's settings. The old token stops working at once
+   (it is the owner's token; phones paired with an invite code keep theirs).
 
 The same steps work for a new `ANTHROPIC_API_KEY`.
 
@@ -306,6 +351,7 @@ The same steps work for a new `ANTHROPIC_API_KEY`.
 |---|---|
 | API exits at start with "API_TOKEN looks like a placeholder" | Set a real token in `.env` |
 | 503 "The tutor is unavailable" | `ANTHROPIC_API_KEY`, account credit, `docker compose logs api` |
+| 503 and the log shows `Claude API error: APIConnectionError` while the host has internet | The container cannot resolve names (a VPN such as NetBird rewrote the host's DNS). Set `API_DNS_1` / `API_DNS_2` in `.env`, then `docker compose up -d --force-recreate api` |
 | Replies have no audio | `docker compose logs kokoro` |
 | No HTTPS certificate | DNS points at the VPS; ports 80/443 open; `docker compose logs caddy` |
 | Slow turns | Try `WHISPER_MODEL=base.en`, or a GPU host with `WHISPER_DEVICE=cuda` |

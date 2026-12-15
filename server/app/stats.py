@@ -21,6 +21,7 @@ class SessionActivity:
     learner_words: int
     fillers: int
     restarts: int
+    minutes: float = 0.0  # session start to the learner's last turn, at most 60
 
 
 def local_day(moment: datetime, tz: ZoneInfo) -> date:
@@ -80,7 +81,12 @@ def compute_stats(sessions: list[SessionActivity], today: date, tz: ZoneInfo) ->
         day = today - timedelta(days=offset)
         rates = _rates(by_day.get(day, []))
         last_7_days.append(
-            DayStats(date=day, sessions=len(by_day.get(day, [])), **rates.model_dump())
+            DayStats(
+                date=day,
+                sessions=len(by_day.get(day, [])),
+                minutes=round(sum(s.minutes for s in by_day.get(day, [])), 1),
+                **rates.model_dump(),
+            )
         )
 
     return StatsOut(
@@ -91,6 +97,7 @@ def compute_stats(sessions: list[SessionActivity], today: date, tz: ZoneInfo) ->
         practice_days_last_30=sum(1 for d in days if 0 <= (today - d).days < 30),
         total_sessions=len(sessions),
         total_learner_words=sum(s.learner_words for s in sessions),
+        minutes_last_7=round(sum(d.minutes for d in last_7_days), 1),
         last_7_days=last_7_days,
         rates_last_7_days=_rates(window(0, 6)),
         rates_previous_7_days=_rates(window(7, 13)),

@@ -5,7 +5,7 @@ import re
 import unicodedata
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 # A fixed list keeps the error log's counts meaningful across sessions.
 ErrorPatternName = Literal[
@@ -54,6 +54,21 @@ class SessionSummary(BaseModel):
     strengths: list[str]
     errors: list[ErrorPattern] = Field(description="Recurring error patterns this session")
     focus_next: list[str] = Field(description="One or two focus areas for next time")
+    focus_titles: list[str] = Field(
+        default_factory=list,
+        description="A title of at most 3 words for each focus area, in the same order, "
+        "for example 'Past tense in stories'",
+    )
+
+    @model_validator(mode="after")
+    def _titles_match_focus_areas(self) -> "SessionSummary":
+        """One short title per focus area: cut long ones to 3 words and fill in missing ones
+        (and those of sessions saved before titles existed) from the start of the focus text."""
+        titles = [" ".join(t.split()[:3]) for t in self.focus_titles]
+        for text in self.focus_next[len(titles) :]:
+            titles.append(" ".join(text.split()[:3]))
+        self.focus_titles = titles[: len(self.focus_next)]
+        return self
 
 
 FactCategory = Literal[
@@ -162,6 +177,9 @@ class SpeakingRates(BaseModel):
 class DayStats(SpeakingRates):
     date: dt.date
     sessions: int = Field(description="Practice sessions started that day")
+    minutes: float = Field(
+        default=0.0, description="Minutes spent in those sessions (start to the last answer)"
+    )
 
 
 class StatsOut(BaseModel):
@@ -174,6 +192,216 @@ class StatsOut(BaseModel):
     practice_days_last_30: int
     total_sessions: int = Field(description="Sessions that count as practice")
     total_learner_words: int
+    minutes_last_7: float = Field(
+        default=0.0, description="Practice minutes in the last 7 days, an hour at most a session"
+    )
     last_7_days: list[DayStats] = Field(description="Oldest first, ending today")
     rates_last_7_days: SpeakingRates
     rates_previous_7_days: SpeakingRates = Field(description="The 7 days before those")
+
+
+class Spread(BaseModel):
+    """Typical and slow-end time in milliseconds over `n` turns (nearest-rank p95)."""
+
+    n: int
+    median_ms: int | None
+    p95_ms: int | None
+
+
+class TokenAverages(BaseModel):
+    input: float | None
+    cache_read: float | None
+    output: float | None
+
+
+class DayPerformance(BaseModel):
+    date: dt.date
+    turns: int
+    errors: int
+    total: Spread
+
+
+class PerformanceWindow(BaseModel):
+    days: int
+    turns: int
+    errors: int
+    error_rate: float | None  # failed attempts / attempts: a retry counts as its own attempt
+    errors_by_name: dict[str, int]  # e.g. {"tutor_timeout": 2, "audio_unreadable": 1}
+    total: Spread
+    stages: dict[str, Spread]
+    tokens: TokenAverages
+    average_upload_bytes: float | None
+    per_day: list[DayPerformance]
+
+
+class SessionPerformance(BaseModel):
+    session_id: str
+    started_at: dt.datetime
+    turns: int
+    errors: int
+    total: Spread
+    upload: Spread
+    app_version: str | None
+    network: str | None
+
+
+class UserPerformance(BaseModel):
+    user_id: int
+    turns: int
+    errors: int
+    total: Spread
+
+
+class PerformanceOut(BaseModel):
+    generated_at: dt.datetime
+    windows: list[PerformanceWindow]
+    sessions: list[SessionPerformance]
+    users: list[UserPerformance] = []  # per person, slowest first
+
+
+class CostBucket(BaseModel):
+    calls: int
+    input_tokens: int
+    cache_read_tokens: int
+    cache_write_tokens: int
+    output_tokens: int
+    usd: float | None  # null until all four prices are set in the settings
+
+
+class CostSession(BaseModel):
+    session_id: str
+    started_at: dt.datetime
+    total: CostBucket
+    by_call: dict[str, CostBucket]
+
+
+class CostOut(BaseModel):
+    model: str  # the configured CLAUDE_MODEL the prices are meant for
+    days: int
+    prices_set: bool
+    sessions_counted: int
+    ended_sessions_counted: int  # sessions with a summary call: the ones the average uses
+    models: list[str]  # every model that answered; prices only fit the configured one
+    total: CostBucket
+    average_usd_per_session: float | None
+    by_call: dict[str, CostBucket]
+    by_user: dict[str, CostBucket] = {}  # keyed by user id
+    sessions: list[CostSession]
+
+
+FeedbackKind = Literal["bug", "idea", "tutor", "other"]
+FEEDBACK_TEXT_MAX = 1000
+
+
+# Bidi override and isolate controls can disguise text. Other format characters, such as the
+# zero-width joiner, stay because emoji sequences and some scripts need them.
+BIDI_CONTROLS = frozenset("\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
+
+
+def _clean_text(value: str | None) -> str | None:
+    """Trims the text and drops control characters. It stays plain data: nothing reads it
+    as an instruction."""
+    if value is None:
+        return None
+    cleaned = "".join(
+        ch
+        for ch in value
+        if ch in "\n\t" or (unicodedata.category(ch) != "Cc" and ch not in BIDI_CONTROLS)
+    ).strip()
+    return cleaned or None
+
+
+class _FeedbackBase(BaseModel):
+    text: str | None = Field(default=None, max_length=FEEDBACK_TEXT_MAX)
+    kind: FeedbackKind = "other"
+    app_version: str | None = Field(default=None, max_length=32)
+    device_model: str | None = Field(default=None, max_length=64)
+    network: str | None = Field(default=None, max_length=16)
+
+    @field_validator("text", "app_version", "device_model", "network")
+    @classmethod
+    def _clean(cls, value: str | None) -> str | None:
+        return _clean_text(value)
+
+
+class SessionFeedbackIn(_FeedbackBase):
+    rating: int = Field(ge=1, le=5)
+
+
+class AppFeedbackIn(_FeedbackBase):
+    @model_validator(mode="after")
+    def _needs_text(self) -> "AppFeedbackIn":
+        if not self.text:
+            raise ValueError("Feedback outside a session needs some text")
+        return self
+
+
+class FeedbackAck(BaseModel):
+    id: int
+    replaced: bool = False
+
+
+class FeedbackSessionStats(BaseModel):
+    """How the session went, from its metrics. Numbers only, no conversation text."""
+
+    turns: int
+    failed_turns: int
+    average_turn_ms: int | None  # server time per successful turn
+    usd: float | None  # None without CLAUDE_PRICE_* settings
+
+
+class FeedbackOut(BaseModel):
+    id: int
+    created_at: dt.datetime
+    session_id: str | None
+    kind: FeedbackKind
+    rating: int | None
+    text: str | None
+    app_version: str | None
+    device_model: str | None
+    network: str | None
+    read: bool
+    session: FeedbackSessionStats | None = None
+
+
+class FeedbackListOut(BaseModel):
+    count: int
+    feedback: list[FeedbackOut]
+
+
+class MarkReadIn(BaseModel):
+    ids: list[int] | None = None  # None: every unread item
+
+
+class FirstSoundIn(BaseModel):
+    """What only the app can measure: from the learner letting go of the talk control to the
+    first sound of the tutor's reply. Up to ten minutes; a longer wait is not a measure."""
+
+    first_sound_ms: int = Field(ge=0, le=600_000)
+    network: str | None = Field(default=None, max_length=16)
+
+    @field_validator("network")
+    @classmethod
+    def _clean_network(cls, value: str | None) -> str | None:
+        return _clean_text(value)
+
+
+class MarkReadOut(BaseModel):
+    marked: int
+
+
+class RedeemIn(BaseModel):
+    code: str = Field(max_length=64)
+    device_name: str = Field(default="phone", max_length=64)
+
+    @field_validator("device_name")
+    @classmethod
+    def _clean_device(cls, value: str) -> str:
+        return _clean_text(value) or "phone"
+
+
+class RedeemOut(BaseModel):
+    token: str
+    user_id: int
+    display_name: str
+    tutor_name: str | None = None

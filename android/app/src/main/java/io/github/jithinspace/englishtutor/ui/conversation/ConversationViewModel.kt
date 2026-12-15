@@ -6,6 +6,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.jithinspace.englishtutor.audio.Player
 import io.github.jithinspace.englishtutor.audio.Recorder
 import io.github.jithinspace.englishtutor.audio.Recording
+import io.github.jithinspace.englishtutor.data.Correction
 import io.github.jithinspace.englishtutor.data.Outcome
 import io.github.jithinspace.englishtutor.data.ReplyAudio
 import io.github.jithinspace.englishtutor.data.TutorError
@@ -13,11 +14,13 @@ import io.github.jithinspace.englishtutor.data.TutorRepository
 import io.github.jithinspace.englishtutor.data.isRetryable
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.UUID
 import javax.inject.Inject
 
 @HiltViewModel
@@ -32,9 +35,14 @@ class ConversationViewModel
         private val _state = MutableStateFlow(ConversationUiState())
         val state: StateFlow<ConversationUiState> = _state.asStateFlow()
 
+        /** Microphone loudness for the orb. */
+        val micLevel: StateFlow<Float> get() = recorder.level
+
         private var sessionId: String? = null
         private var pendingRecording: Recording? = null
+        private var pendingKey = newKey()
         private var playJob: Job? = null
+        private var turnJob: Job? = null
         private var nextMessageId = 0L
 
         init {
@@ -53,7 +61,13 @@ class ConversationViewModel
                     is Outcome.Success -> {
                         sessionId = result.value.sessionId
                         val greeting = ChatMessage.Tutor(newId(), result.value.greeting, result.value.audio)
-                        _state.update { it.copy(phase = Phase.Active, messages = listOf(greeting)) }
+                        _state.update {
+                            it.copy(
+                                phase = Phase.Active,
+                                messages = listOf(greeting),
+                                timerStartMillis = monotonicMillis(),
+                            )
+                        }
                         play(greeting)
                     }
                     is Outcome.Failure -> fail(result.error, RetryAction.StartSession, Phase.Idle)
@@ -66,7 +80,9 @@ class ConversationViewModel
             stopPlayback()
             discardPending()
             if (recorder.start()) {
-                _state.update { it.copy(isRecording = true, notice = null, error = null, retryAction = null) }
+                _state.update {
+                    it.copy(isRecording = true, notice = null, error = null, retryAction = null, sayAgain = null)
+                }
             } else {
                 _state.update { it.copy(notice = Notice.MicUnavailable) }
             }
@@ -75,18 +91,19 @@ class ConversationViewModel
         fun onTalkReleased() {
             if (!_state.value.isRecording) return
             // Busy until the file is finished, so a quick second press cannot start a new recording.
-            _state.update { it.copy(isRecording = false, isSending = true) }
-            viewModelScope.launch {
-                val recording = recorder.stop()
-                if (recording == null) {
-                    _state.update { it.copy(isSending = false) }
-                } else if (recording.durationMillis < MIN_TURN_MILLIS) {
-                    recording.file.delete()
-                    _state.update { it.copy(isSending = false, notice = Notice.TooShort) }
-                } else {
-                    sendTurn(recording)
+            _state.update { it.copy(isRecording = false, sendingSinceMillis = monotonicMillis()) }
+            turnJob =
+                viewModelScope.launch {
+                    val recording = recorder.stop()
+                    if (recording == null) {
+                        _state.update { it.copy(sendingSinceMillis = null) }
+                    } else if (recording.durationMillis < MIN_TURN_MILLIS) {
+                        recording.file.delete()
+                        _state.update { it.copy(sendingSinceMillis = null, notice = Notice.TooShort) }
+                    } else {
+                        sendTurn(recording)
+                    }
                 }
-            }
         }
 
         fun onMicPermissionResult(granted: Boolean) {
@@ -99,7 +116,15 @@ class ConversationViewModel
             if (_state.value.isRecording) recorder.cancel()
             stopPlayback()
             discardPending()
-            _state.update { it.copy(phase = Phase.Ending, isRecording = false, error = null, retryAction = null) }
+            _state.update {
+                it.copy(
+                    phase = Phase.Ending,
+                    isRecording = false,
+                    error = null,
+                    retryAction = null,
+                    frozenElapsedMillis = it.timerStartMillis?.let { start -> monotonicMillis() - start },
+                )
+            }
             viewModelScope.launch {
                 when (val result = repository.endSession(id)) {
                     is Outcome.Success -> _state.update { it.copy(phase = Phase.Ended, summary = result.value) }
@@ -108,12 +133,21 @@ class ConversationViewModel
             }
         }
 
+        /** Gives up on a reply that is taking too long and ends the session (the "Cancel and end" path). */
+        fun cancelTurnAndEnd() {
+            turnJob?.cancel()
+            turnJob = null
+            discardPending()
+            _state.update { it.copy(sendingSinceMillis = null, slowNetwork = false) }
+            endSession()
+        }
+
         fun retry() {
             when (_state.value.retryAction) {
                 RetryAction.StartSession -> startSession()
                 RetryAction.SendTurn ->
                     pendingRecording?.let { recording ->
-                        viewModelScope.launch { sendTurn(recording) }
+                        turnJob = viewModelScope.launch { sendTurn(recording) }
                     }
                 RetryAction.EndSession -> endSession()
                 null -> Unit
@@ -123,6 +157,11 @@ class ConversationViewModel
         fun dismissError() {
             discardPending()
             _state.update { it.copy(error = null, retryAction = null) }
+        }
+
+        /** "Say it again": the learner will repeat the corrected sentence; the status line shows it. */
+        fun onSayAgain(correction: Correction) {
+            _state.update { it.copy(sayAgain = correction.corrected) }
         }
 
         fun dismissNotice() {
@@ -141,21 +180,42 @@ class ConversationViewModel
 
         private suspend fun sendTurn(recording: Recording) {
             val id = sessionId ?: return
+            // One key per spoken turn: a retry of the same recording reuses it, a new recording gets a new one.
+            if (pendingRecording !== recording) pendingKey = newKey()
             pendingRecording = recording
-            _state.update { it.copy(isSending = true, error = null, retryAction = null) }
-            when (val result = repository.sendTurn(id, recording.file)) {
+            _state.update {
+                it.copy(
+                    sendingSinceMillis = it.sendingSinceMillis ?: monotonicMillis(),
+                    error = null,
+                    retryAction = null,
+                    slowNetwork = false,
+                )
+            }
+            val slowHint =
+                viewModelScope.launch {
+                    delay(SLOW_HINT_MILLIS)
+                    _state.update { it.copy(slowNetwork = true) }
+                }
+            val result =
+                try {
+                    repository.sendTurn(id, recording.file, pendingKey)
+                } finally {
+                    slowHint.cancel()
+                    _state.update { it.copy(slowNetwork = false) }
+                }
+            when (result) {
                 is Outcome.Success -> {
                     discardPending()
                     val turn = result.value
                     val learner = ChatMessage.Learner(newId(), turn.transcript, turn.corrections)
                     val tutor = ChatMessage.Tutor(newId(), turn.reply, turn.audio)
-                    _state.update { it.copy(isSending = false, messages = it.messages + learner + tutor) }
+                    _state.update { it.copy(sendingSinceMillis = null, messages = it.messages + learner + tutor) }
                     play(tutor)
                 }
                 is Outcome.Failure -> {
                     if (!result.error.isRetryable) discardPending()
                     val phase = if (result.error == TutorError.SessionGone) Phase.Idle else Phase.Active
-                    _state.update { it.copy(isSending = false) }
+                    _state.update { it.copy(sendingSinceMillis = null) }
                     fail(result.error, RetryAction.SendTurn, phase)
                 }
             }
@@ -171,6 +231,8 @@ class ConversationViewModel
                     phase = phase,
                     error = error,
                     retryAction = action.takeIf { error.isRetryable },
+                    // A session that is open again keeps counting.
+                    frozenElapsedMillis = if (phase == Phase.Active) null else it.frozenElapsedMillis,
                 )
             }
         }
@@ -209,7 +271,10 @@ class ConversationViewModel
 
         private fun newId(): Long = nextMessageId++
 
+        private fun newKey(): String = UUID.randomUUID().toString()
+
         private companion object {
             const val MIN_TURN_MILLIS = 400L
+            const val SLOW_HINT_MILLIS = 8_000L
         }
     }

@@ -15,6 +15,7 @@ from anthropic.types.beta import (
 )
 from pydantic import BaseModel
 
+from .metrics import TokenUsage, report_usage
 from .schemas import Greeting, Message, SessionReview, TutorTurn
 
 SYSTEM_PROMPT = """\
@@ -49,7 +50,8 @@ The practice session below has ended. Do two things.
 
 1. Write an encouraging, honest end-of-session summary for the learner: what went \
 well, the recurring error patterns with a real example and the fix for each, and one \
-or two things to focus on next time. Use simple English.
+or two things to focus on next time. Give each focus area a title of at most three \
+words in focus_titles, in the same order. Use simple English.
 
 2. Update the learner's profile with durable facts from this session: their work, \
 goals, people they talk with, upcoming events (with dates if given), interests and \
@@ -101,12 +103,34 @@ T = TypeVar("T", bound=BaseModel)
 Effort = Literal["low", "medium", "high", "xhigh", "max"]
 
 
+def _unavailable_code(exc: anthropic.APIError) -> str:
+    """Why Claude was unavailable, so the app can say whether a retry will help."""
+    if isinstance(exc, anthropic.APITimeoutError):  # a kind of APIConnectionError: test first
+        return "tutor_timeout"
+    if isinstance(exc, anthropic.APIConnectionError):
+        return "tutor_unreachable"
+    if isinstance(exc, anthropic.AuthenticationError | anthropic.PermissionDeniedError):
+        return "server_misconfigured"  # a bad API key: no retry will fix it
+    if isinstance(exc, anthropic.RateLimitError) or (
+        isinstance(exc, anthropic.APIStatusError) and exc.status_code == 529
+    ):
+        return "tutor_busy"  # rate limited or overloaded: worth a retry in a minute
+    return "tutor_unavailable"
+
+
 class TutorRefused(RuntimeError):
     """Claude declined to answer this turn."""
 
 
 class TutorUnavailable(RuntimeError):
-    """The Claude API could not be reached or returned an error."""
+    """The Claude API could not be reached or returned an error.
+
+    `code` says why, for the app: tutor_timeout, tutor_unreachable, tutor_busy,
+    server_misconfigured or tutor_unavailable."""
+
+    def __init__(self, message: str, code: str = "tutor_unavailable") -> None:
+        super().__init__(message)
+        self.code = code
 
 
 class Tutor(Protocol):
@@ -161,6 +185,17 @@ def _log_usage(call: Call, session_id: str, model: str, usage: BetaUsage, elapse
         usage.output_tokens,
         round(elapsed * 1000),
     )
+    report_usage(
+        TokenUsage(
+            model=model,
+            input_tokens=usage.input_tokens,
+            cache_read_tokens=usage.cache_read_input_tokens or 0,
+            cache_write_tokens=usage.cache_creation_input_tokens or 0,
+            output_tokens=usage.output_tokens,
+            call=call,
+            ms=round(elapsed * 1000),
+        )
+    )
 
 
 class ClaudeTutor:
@@ -206,7 +241,9 @@ class ClaudeTutor:
                 fallbacks="default" if self._use_fallbacks else omit,
             )
         except anthropic.APIError as exc:
-            raise TutorUnavailable(f"Claude API error: {type(exc).__name__}") from exc
+            raise TutorUnavailable(
+                f"Claude API error: {type(exc).__name__}", _unavailable_code(exc)
+            ) from exc
         except pydantic.ValidationError as exc:
             # The reply did not match the schema (e.g. a constraint the API could
             # not enforce): treat it like a declined answer, not a crash.

@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from sqlalchemy import CheckConstraint, ForeignKey, String, Text
+from sqlalchemy import CheckConstraint, ForeignKey, Index, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -14,10 +14,83 @@ class Base(DeclarativeBase):
     pass
 
 
+OWNER_ID = 1  # the person who ran the server before accounts existed
+
+
+class UserRow(Base):
+    """A person who practises. `is_admin` is set for the owner; admin routes check it."""
+
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    display_name: Mapped[str] = mapped_column(String(50))
+    is_admin: Mapped[bool] = mapped_column(default=False, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    disabled_at: Mapped[datetime | None]
+    # Cost guard (ADR 0007); NULL means the server-wide default.
+    daily_turn_limit: Mapped[int | None]
+
+
+class UserTokenRow(Base):
+    """One token per phone. Only the SHA-256 of the token is stored. `source` is "env" for the
+    token that comes from API_TOKEN: it is replaced when API_TOKEN changes."""
+
+    __tablename__ = "user_tokens"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    device_name: Mapped[str] = mapped_column(String(64))
+    source: Mapped[str] = mapped_column(String(10), default="invite", server_default="invite")
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    last_used_at: Mapped[datetime | None]
+    revoked_at: Mapped[datetime | None]
+
+
+class InviteRow(Base):
+    """A one-time code that pairs a phone with a user. Only its SHA-256 is stored."""
+
+    __tablename__ = "invites"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    code_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    expires_at: Mapped[datetime]
+    used_at: Mapped[datetime | None]
+
+
+class UserProfileRow(Base):
+    """What the tutor can act on, and the consent record (ADR 0007, section 3). The profile
+    routes come with a later issue; the consent columns exist from the start so the owner can
+    be recorded as consented."""
+
+    __tablename__ = "user_profiles"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    tutor_name: Mapped[str | None] = mapped_column(String(20))
+    level: Mapped[str | None] = mapped_column(String(12))
+    strictness: Mapped[str | None] = mapped_column(String(8))
+    goals: Mapped[str | None] = mapped_column(Text)
+    job_domain: Mapped[str | None] = mapped_column(Text)
+    native_language: Mapped[str | None] = mapped_column(String(50))
+    interests: Mapped[str | None] = mapped_column(Text)
+    daily_target_minutes: Mapped[int | None]
+    consent_version: Mapped[int | None]
+    consent_at: Mapped[datetime | None]
+    adult_confirmed_at: Mapped[datetime | None]
+
+
+def user_fk() -> Mapped[int]:
+    """The `user_id` column every table that holds a person's data has."""
+    return mapped_column(ForeignKey("users.id"), index=True)
+
+
 class SessionRow(Base):
     __tablename__ = "sessions"
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    user_id: Mapped[int] = user_fk()
     started_at: Mapped[datetime] = mapped_column(default=utcnow)
     ended_at: Mapped[datetime | None]
     summary_json: Mapped[str | None] = mapped_column(Text)
@@ -29,7 +102,11 @@ class SessionRow(Base):
 
 class TurnRow(Base):
     __tablename__ = "turns"
-    __table_args__ = (CheckConstraint("role IN ('learner', 'tutor')", name="ck_turns_role"),)
+    __table_args__ = (
+        CheckConstraint("role IN ('learner', 'tutor')", name="ck_turns_role"),
+        # A retry of the same request (same key) must not save the learner's turn twice.
+        Index("ux_turns_session_idempotency_key", "session_id", "idempotency_key", unique=True),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     session_id: Mapped[str] = mapped_column(ForeignKey("sessions.id"), index=True)
@@ -42,6 +119,8 @@ class TurnRow(Base):
     filler_count: Mapped[int | None]
     restart_count: Mapped[int | None]
     clarity: Mapped[str | None] = mapped_column(String(10))
+    # The app's Idempotency-Key for this request; only on the learner's turn.
+    idempotency_key: Mapped[str | None] = mapped_column(String(64))
 
     session: Mapped[SessionRow] = relationship(back_populates="turns")
     corrections: Mapped[list["CorrectionRow"]] = relationship(back_populates="turn")
@@ -68,6 +147,7 @@ class ErrorLogRow(Base):
 
     __tablename__ = "error_log"
 
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
     pattern: Mapped[str] = mapped_column(String(64), primary_key=True)
     count: Mapped[int]
     status: Mapped[str] = mapped_column(String(10), default="active", server_default="active")
@@ -83,9 +163,85 @@ class LearnerFactRow(Base):
 
     __tablename__ = "learner_facts"
 
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
     category: Mapped[str] = mapped_column(String(20))
     fact: Mapped[str] = mapped_column(Text)
     source_session_id: Mapped[str] = mapped_column(ForeignKey("sessions.id"))
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class TurnMetricRow(Base):
+    """How one learner turn went: timings, tokens and any error. Never learner text.
+
+    Rows are kept METRICS_RETENTION_DAYS days (see docs/deploy.md). `session_id` is a plain
+    column, not a foreign key: a metric must be saved even when the turn itself failed."""
+
+    __tablename__ = "turn_metrics"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow, index=True)
+    user_id: Mapped[int] = user_fk()
+    session_id: Mapped[str] = mapped_column(String(32), index=True)
+    input_kind: Mapped[str] = mapped_column(String(5))  # "audio" or "text"
+    streamed: Mapped[bool]
+    upload_bytes: Mapped[int | None]
+    upload_ms: Mapped[int | None]  # first byte of the request until the whole upload arrived
+    stt_ms: Mapped[int | None]
+    tutor_ms: Mapped[int | None]
+    tts_ms: Mapped[int | None]  # all sentences when streamed
+    first_audio_ms: Mapped[int | None]  # streamed turns only, from the end of the upload
+    turn_id: Mapped[int | None] = mapped_column(index=True)  # the learner turn, once it exists
+    first_sound_ms: Mapped[int | None]  # app-reported: button release to first sound played
+    total_ms: Mapped[int | None]  # server time, from the end of the upload
+    model: Mapped[str | None] = mapped_column(String(64))
+    input_tokens: Mapped[int | None]
+    cache_read_tokens: Mapped[int | None]
+    cache_write_tokens: Mapped[int | None]
+    output_tokens: Mapped[int | None]
+    error_stage: Mapped[str | None] = mapped_column(String(10))  # upload, stt, tutor or tts
+    error_code: Mapped[int | None]  # the HTTP status, or NULL when only audio failed
+    error_name: Mapped[str | None] = mapped_column(String(32))  # e.g. tutor_timeout
+    app_version: Mapped[str | None] = mapped_column(String(32))
+    network: Mapped[str | None] = mapped_column(String(16))
+
+
+class ClaudeCallRow(Base):
+    """Tokens of one Claude call (a turn, the greeting or the summary). Never learner text.
+    Kept METRICS_RETENTION_DAYS days, like turn_metrics. `session_id` is a plain column."""
+
+    __tablename__ = "claude_calls"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow, index=True)
+    user_id: Mapped[int] = user_fk()
+    session_id: Mapped[str] = mapped_column(String(32), index=True)
+    call: Mapped[str] = mapped_column(String(10))
+    model: Mapped[str] = mapped_column(String(64))
+    input_tokens: Mapped[int]
+    cache_read_tokens: Mapped[int]
+    cache_write_tokens: Mapped[int]
+    output_tokens: Mapped[int]
+    ms: Mapped[int | None]
+
+
+class FeedbackRow(Base):
+    """What the learner said about a session or about the app. Never conversation text; the
+    free text is what the person typed in the feedback form. A session has at most one row:
+    sending again replaces it. `session_id` is a plain column, like in the metrics tables, so
+    feedback outlives pruned metrics."""
+
+    __tablename__ = "feedback"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow, index=True)
+    user_id: Mapped[int] = user_fk()
+    session_id: Mapped[str | None] = mapped_column(String(32), unique=True)
+    kind: Mapped[str] = mapped_column(String(8))  # bug, idea, tutor or other
+    rating: Mapped[int | None]  # 1 to 5, session feedback only
+    text: Mapped[str | None] = mapped_column(Text)
+    app_version: Mapped[str | None] = mapped_column(String(32))
+    device_model: Mapped[str | None] = mapped_column(String(64))
+    network: Mapped[str | None] = mapped_column(String(16))
+    read_at: Mapped[datetime | None]

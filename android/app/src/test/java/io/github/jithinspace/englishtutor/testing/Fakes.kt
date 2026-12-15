@@ -1,17 +1,28 @@
 package io.github.jithinspace.englishtutor.testing
 
+import io.github.jithinspace.englishtutor.audio.AudioCompressor
+import io.github.jithinspace.englishtutor.audio.CompressedAudio
 import io.github.jithinspace.englishtutor.audio.Player
 import io.github.jithinspace.englishtutor.audio.Recorder
 import io.github.jithinspace.englishtutor.audio.Recording
+import io.github.jithinspace.englishtutor.data.ConnectionChecker
+import io.github.jithinspace.englishtutor.data.ConnectionResult
+import io.github.jithinspace.englishtutor.data.FocusArea
 import io.github.jithinspace.englishtutor.data.Outcome
+import io.github.jithinspace.englishtutor.data.PracticeStats
 import io.github.jithinspace.englishtutor.data.ReplyAudio
+import io.github.jithinspace.englishtutor.data.RequestInfo
 import io.github.jithinspace.englishtutor.data.SessionStart
 import io.github.jithinspace.englishtutor.data.SessionSummary
 import io.github.jithinspace.englishtutor.data.TurnResult
+import io.github.jithinspace.englishtutor.data.TutorError
 import io.github.jithinspace.englishtutor.data.TutorRepository
+import io.github.jithinspace.englishtutor.data.focus.FocusRepository
+import io.github.jithinspace.englishtutor.data.focus.focusAreasOf
 import io.github.jithinspace.englishtutor.data.settings.ServerSettings
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
 import io.github.jithinspace.englishtutor.data.settings.TokenCipher
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import java.io.File
@@ -21,23 +32,44 @@ class FakeTutorRepository : TutorRepository {
     val turnResults = ArrayDeque<Outcome<TurnResult>>()
     val endResults = ArrayDeque<Outcome<SessionSummary>>()
     val sentFiles = mutableListOf<File>()
+    val sentKeys = mutableListOf<String>()
+
+    /** When set, [sendTurn] waits for it, so a test can end the session while a reply is pending. */
+    var turnGate: CompletableDeferred<Unit>? = null
+    var statsResult: Outcome<PracticeStats> = Outcome.Failure(TutorError.Network)
 
     override suspend fun startSession(): Outcome<SessionStart> = startResults.removeFirst()
 
     override suspend fun sendTurn(
         sessionId: String,
         recording: File,
+        idempotencyKey: String,
     ): Outcome<TurnResult> {
         sentFiles += recording
+        sentKeys += idempotencyKey
+        turnGate?.await()
         return turnResults.removeFirst()
     }
 
     override suspend fun endSession(sessionId: String): Outcome<SessionSummary> = endResults.removeFirst()
+
+    override suspend fun stats(): Outcome<PracticeStats> = statsResult
+}
+
+class FakeFocusRepository : FocusRepository {
+    private val saved = MutableStateFlow<List<FocusArea>>(emptyList())
+    override val areas = saved
+
+    override suspend fun replaceWith(summary: SessionSummary) {
+        val next = focusAreasOf(summary)
+        if (next.isNotEmpty()) saved.value = next
+    }
 }
 
 class FakeRecorder(
     private val directory: File,
 ) : Recorder {
+    override val level = MutableStateFlow(0f)
     var available = true
     var nextDurationMillis = 2_000L
     var isRecording = false
@@ -95,6 +127,8 @@ class FakeSettingsRepository(
 
     override suspend fun hasToken(): Boolean = token.value != null
 
+    override suspend fun tokenHint(): String? = token.value?.takeLast(4)
+
     override suspend fun save(
         serverUrl: String,
         token: String?,
@@ -112,4 +146,28 @@ class FakeTokenCipher : TokenCipher {
     override fun encrypt(plaintext: String): String = "enc:" + plaintext.reversed()
 
     override fun decrypt(ciphertext: String): String? = ciphertext.removePrefix("enc:").reversed()
+}
+
+class FakeConnectionChecker(
+    var result: ConnectionResult = ConnectionResult.Connected,
+) : ConnectionChecker {
+    val checked = mutableListOf<ServerSettings>()
+
+    override suspend fun check(settings: ServerSettings): ConnectionResult {
+        checked += settings
+        return result
+    }
+}
+
+/** Compresses nothing by default, so repository tests send the WAV; set [result] to test the upload. */
+class FakeAudioCompressor(
+    var result: CompressedAudio? = null,
+) : AudioCompressor {
+    override suspend fun compress(wav: File): CompressedAudio? = result
+}
+
+object FixedRequestInfo : RequestInfo {
+    override fun appVersion() = "1.2.3"
+
+    override fun networkType() = "wifi"
 }

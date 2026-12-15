@@ -12,8 +12,10 @@ import io.github.jithinspace.englishtutor.testing.FakeRecorder
 import io.github.jithinspace.englishtutor.testing.FakeSettingsRepository
 import io.github.jithinspace.englishtutor.testing.FakeTutorRepository
 import io.github.jithinspace.englishtutor.testing.MainDispatcherRule
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -115,6 +117,66 @@ class ConversationViewModelTest {
     }
 
     @Test
+    fun `cancel and end gives up on a pending reply and ends the session`() {
+        startActiveSession()
+        repository.turnGate = CompletableDeferred()
+        repository.turnResults += Outcome.Success(turn)
+        speak()
+        assertTrue(viewModel.state.value.isSending)
+        viewModel.endSession()
+        assertEquals("a plain end is ignored while a reply is pending", Phase.Active, viewModel.state.value.phase)
+
+        repository.endResults += Outcome.Success(summary)
+        viewModel.cancelTurnAndEnd()
+        repository.turnGate?.complete(Unit)
+
+        val state = viewModel.state.value
+        assertEquals(Phase.Ended, state.phase)
+        assertFalse(state.isSending)
+        assertEquals("the late reply is not added", 1, state.messages.size)
+    }
+
+    @Test
+    fun `the session timer starts with the greeting and stops when the session ends`() {
+        assertNull(viewModel.state.value.timerStartMillis)
+        startActiveSession()
+        assertNotNull(viewModel.state.value.timerStartMillis)
+        assertNull(viewModel.state.value.frozenElapsedMillis)
+
+        repository.endResults += Outcome.Success(summary)
+        viewModel.endSession()
+
+        assertNotNull(viewModel.state.value.frozenElapsedMillis)
+    }
+
+    @Test
+    fun `the wait for a reply is timed from when it began and cleared when it ends`() {
+        startActiveSession()
+        repository.turnGate = CompletableDeferred()
+        repository.turnResults += Outcome.Success(turn)
+        speak()
+        assertNotNull(viewModel.state.value.sendingSinceMillis)
+        assertTrue(viewModel.state.value.isSending)
+
+        repository.turnGate?.complete(Unit)
+
+        assertNull(viewModel.state.value.sendingSinceMillis)
+    }
+
+    @Test
+    fun `each new spoken turn gets its own idempotency key`() {
+        startActiveSession()
+        repository.turnResults += Outcome.Success(turn)
+        repository.turnResults += Outcome.Success(turn)
+
+        speak()
+        speak()
+
+        assertEquals(2, repository.sentKeys.size)
+        assertTrue(repository.sentKeys[0] != repository.sentKeys[1])
+    }
+
+    @Test
     fun `a failed turn keeps the recording so retry sends the same audio`() {
         startActiveSession()
         repository.turnResults += Outcome.Failure(TutorError.Unavailable("Speech-to-text is down"))
@@ -130,6 +192,7 @@ class ConversationViewModelTest {
         viewModel.retry()
 
         assertSame(firstAttempt, repository.sentFiles[1])
+        assertEquals("a retry of the same turn reuses the key", repository.sentKeys[0], repository.sentKeys[1])
         assertEquals(3, viewModel.state.value.messages.size)
         assertNull(viewModel.state.value.error)
     }
@@ -236,4 +299,37 @@ class ConversationViewModelTest {
         assertEquals(listOf(greetingAudio, greetingAudio), player.played)
         assertNull(viewModel.state.value.playingMessageId)
     }
+
+    @Test
+    fun `puts the latest exchange in focus and the rest in earlier`() {
+        startActiveSession()
+        repository.turnResults += Outcome.Success(turn)
+        speak()
+        repository.turnResults += Outcome.Success(turn.copy(transcript = "Second", reply = "Third?"))
+        speak()
+
+        val state = viewModel.state.value
+        assertEquals("Third?", state.question?.text)
+        assertEquals("Second", state.yourWords?.transcript)
+        assertEquals(listOf("Hi there!", "I goed to office", "Which office?"), state.earlier.map(::textOf))
+    }
+
+    @Test
+    fun `say it again shows the corrected sentence until the next turn`() {
+        startActiveSession()
+        repository.turnResults += Outcome.Success(turn)
+        speak()
+
+        viewModel.onSayAgain(turn.corrections.first())
+        assertEquals("went", viewModel.state.value.sayAgain)
+
+        viewModel.onTalkPressed()
+        assertNull(viewModel.state.value.sayAgain)
+    }
+
+    private fun textOf(message: ChatMessage) =
+        when (message) {
+            is ChatMessage.Tutor -> message.text
+            is ChatMessage.Learner -> message.transcript
+        }
 }

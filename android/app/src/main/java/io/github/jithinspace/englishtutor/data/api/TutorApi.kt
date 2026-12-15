@@ -1,6 +1,8 @@
 package io.github.jithinspace.englishtutor.data.api
 
 import okhttp3.MultipartBody
+import retrofit2.http.GET
+import retrofit2.http.Header
 import retrofit2.http.Multipart
 import retrofit2.http.POST
 import retrofit2.http.Part
@@ -8,6 +10,9 @@ import retrofit2.http.Path
 
 /** The English Tutor server API (see server/README.md). Every call needs a bearer token. */
 interface TutorApi {
+    @GET("stats")
+    suspend fun stats(): StatsDto
+
     @POST("sessions")
     suspend fun startSession(): SessionDto
 
@@ -15,6 +20,7 @@ interface TutorApi {
     @POST("sessions/{sessionId}/turns")
     suspend fun takeTurn(
         @Path("sessionId") sessionId: String,
+        @Header("Idempotency-Key") idempotencyKey: String,
         @Part audio: MultipartBody.Part,
     ): TurnDto
 

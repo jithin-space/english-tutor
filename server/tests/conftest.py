@@ -7,7 +7,9 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.main import create_app
+from app.metrics import TokenUsage, report_usage
 from app.schemas import Correction, ErrorPattern, FactUpdate, Message, SessionReview, TutorTurn
+from app.stt import UnreadableAudio
 
 TOKEN = "test-token-0123456789"
 
@@ -16,9 +18,12 @@ class FakeTranscriber:
     def __init__(self) -> None:
         self.text = "yesterday I go to office and meet my manager"
         self.fail = False
+        self.unreadable = False
 
     async def transcribe(self, wav_path: Path) -> str:
         assert wav_path.exists()
+        if self.unreadable:
+            raise UnreadableAudio("cut off")
         if self.fail:
             raise RuntimeError("corrupt audio")
         return self.text
@@ -55,6 +60,7 @@ class FakeTutor:
         self.coaching.append(coaching)
         if self.error:
             raise self.error
+        report_usage(TokenUsage("fake-model", 120, 900, 0, 35))
         return TutorTurn(
             reply="Nice! What did you talk about with your manager?",
             corrections=[
@@ -75,6 +81,7 @@ class FakeTutor:
         self.known_facts = known_facts
         if self.error:
             raise self.error
+        report_usage(TokenUsage("fake-model", 3000, 0, 0, 400, "summary"))
         return SessionReview(
             summary="Good session.",
             strengths=["Clear ideas"],
@@ -92,6 +99,7 @@ class FakeTutor:
         self.names.append(tutor_name)
         if self.error:
             raise self.error
+        report_usage(TokenUsage("fake-model", 500, 0, 0, 30, "greeting"))
         return "Welcome back! How did the client call go?"
 
 

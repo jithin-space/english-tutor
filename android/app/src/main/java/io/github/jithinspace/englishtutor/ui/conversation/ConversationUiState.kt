@@ -34,13 +34,42 @@ data class ConversationUiState(
     val phase: Phase = Phase.Idle,
     val messages: List<ChatMessage> = emptyList(),
     val isRecording: Boolean = false,
-    val isSending: Boolean = false,
+    /** When the learner's turn started waiting for a reply (monotonic ms), or null when nothing is pending. */
+    val sendingSinceMillis: Long? = null,
     val playingMessageId: Long? = null,
     val error: TutorError? = null,
     val retryAction: RetryAction? = null,
     val notice: Notice? = null,
     val summary: SessionSummary? = null,
+    /** The corrected sentence the learner chose to repeat; shown in the status line until they speak. */
+    val sayAgain: String? = null,
+    /** True when a turn has been waiting a long time, so the status line can mention the network. */
+    val slowNetwork: Boolean = false,
+    /** Monotonic ms when the tutor's greeting arrived; the session timer counts from here. */
+    val timerStartMillis: Long? = null,
+    /** The session time kept once the session is ending, so the timer stops. */
+    val frozenElapsedMillis: Long? = null,
 ) {
+    val isSending: Boolean get() = sendingSinceMillis != null
+
+    /** The tutor's latest words: the question in focus. */
+    val question: ChatMessage.Tutor? get() = messages.lastOrNull { it is ChatMessage.Tutor } as? ChatMessage.Tutor
+
+    /** The learner's latest sentence, with its correction notes. */
+    val yourWords: ChatMessage.Learner?
+        get() = messages.lastOrNull { it is ChatMessage.Learner } as? ChatMessage.Learner
+
+    /** Everything before the exchange in focus, oldest first. */
+    val earlier: List<ChatMessage> get() = messages.filter { it !== question && it !== yourWords }
+
     val canTalk: Boolean
         get() = phase == Phase.Active && !isSending
 }
+
+/**
+ * A clock that only moves forward, in milliseconds. Not related to the time of day. It does not advance while the
+ * phone is in deep sleep, so a session left in the background shows less time than really passed.
+ */
+internal fun monotonicMillis(): Long = System.nanoTime() / NANOS_PER_MILLI
+
+private const val NANOS_PER_MILLI = 1_000_000L

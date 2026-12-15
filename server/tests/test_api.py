@@ -1,5 +1,12 @@
 import base64
+import json
 import logging
+import uuid
+from datetime import datetime
+
+import pytest
+
+from app.tutor import TutorRefused, TutorUnavailable
 
 from .conftest import make_wav
 
@@ -119,10 +126,8 @@ def test_cached_prefix_is_stable_within_a_session(client, fakes):
 
 import anthropic  # noqa: E402
 import httpx  # noqa: E402
-import pytest  # noqa: E402
 
 from app.main import MAX_AUDIO_BYTES  # noqa: E402
-from app.tutor import TutorRefused, TutorUnavailable  # noqa: E402
 
 
 @pytest.mark.parametrize("path", ["/sessions/x/turns", "/sessions/x/end"])
@@ -361,3 +366,224 @@ def test_ordinary_names_are_accepted(client, name):
     response = client.post("/sessions", json={"tutor_name": name})
     assert response.status_code == 200
     assert name.strip().replace("\u2019", "'") in response.json()["greeting"]
+
+
+def test_accepts_compressed_audio_and_keeps_its_format(client, tmp_path):
+    session_id = start(client)
+    ogg = b"OggS\x00\x02" + bytes(40)
+    m4a = b"\x00\x00\x00\x1cftypisom" + bytes(40)
+    for name, data in (("t.ogg", ogg), ("t.m4a", m4a)):
+        response = client.post(
+            f"/sessions/{session_id}/turns", files={"audio": (name, data, "audio/ogg")}
+        )
+        assert response.status_code == 200
+    saved = sorted(p.suffix for p in (tmp_path / "audio" / session_id).iterdir())
+    assert saved == [".m4a", ".ogg"]
+
+
+def test_a_damaged_recording_is_422_and_removed(client, fakes, tmp_path):
+    session_id = start(client)
+    fakes[0].unreadable = True
+    response = client.post(
+        f"/sessions/{session_id}/turns",
+        files={"audio": ("t.ogg", b"OggS\x00\x02" + bytes(40), "audio/ogg")},
+    )
+    assert response.status_code == 422
+    assert "record it again" in response.json()["detail"]
+    assert list((tmp_path / "audio" / session_id).iterdir()) == []
+
+
+def test_mp4_files_that_are_not_audio_are_rejected(client):
+    session_id = start(client)
+    for brand in (b"qt  ", b"heic", b"avc1"):
+        response = client.post(
+            f"/sessions/{session_id}/turns",
+            files={"audio": ("t.mov", b"\x00\x00\x00\x1cftyp" + brand + bytes(40), "video/mp4")},
+        )
+        assert response.status_code == 415
+
+
+def test_a_retry_with_the_same_key_returns_the_saved_turn(client, fakes):
+    _, tutor, _ = fakes
+    session_id = start(client)
+    headers = {"Idempotency-Key": "retry-0123456789"}
+    first = client.post(
+        f"/sessions/{session_id}/turns", data={"text": "I go office"}, headers=headers
+    )
+    again = client.post(
+        f"/sessions/{session_id}/turns", data={"text": "I go office"}, headers=headers
+    )
+    assert again.status_code == 200
+    for field in ("turn_id", "transcript", "reply", "corrections"):
+        assert again.json()[field] == first.json()[field]
+    assert len(tutor.calls) == 1  # Claude was asked once
+    # The greeting and one exchange: the learner's words were saved once.
+    assert client.app.state.store.for_user(1).word_counts(session_id)[0] == 3
+    # The streamed route replays it too, sentence audio included.
+    streamed = client.post(
+        f"/sessions/{session_id}/turns/stream", data={"text": "I go office"}, headers=headers
+    )
+    lines = [json.loads(line) for line in streamed.text.splitlines()]
+    assert lines[0]["turn_id"] == first.json()["turn_id"]
+    assert lines[-1]["type"] == "done"
+    assert len(tutor.calls) == 1
+
+
+def test_a_retry_after_a_failed_attempt_runs_the_turn_once(client, fakes):
+    _, tutor, _ = fakes
+    session_id = start(client)
+    headers = {"Idempotency-Key": "retry-0123456789"}
+    tutor.error = TutorUnavailable("down")
+    assert (
+        client.post(
+            f"/sessions/{session_id}/turns", data={"text": "Hello"}, headers=headers
+        ).status_code
+        == 503
+    )
+    tutor.error = None
+    assert (
+        client.post(
+            f"/sessions/{session_id}/turns", data={"text": "Hello"}, headers=headers
+        ).status_code
+        == 200
+    )
+    assert client.app.state.store.for_user(1).word_counts(session_id)[0] == 1
+
+
+def test_different_keys_and_sessions_are_separate_turns(client, fakes):
+    _, tutor, _ = fakes
+    first, second = start(client), start(client)
+    for session_id, key in (
+        (first, "key-aaaaaaaa"),
+        (first, "key-bbbbbbbb"),
+        (second, "key-aaaaaaaa"),
+    ):
+        client.post(
+            f"/sessions/{session_id}/turns", data={"text": "Hi"}, headers={"Idempotency-Key": key}
+        )
+    assert len(tutor.calls) == 3
+
+
+@pytest.mark.parametrize("key", ["short", "has spaces in it", "x" * 65, "bad/chars/here"])
+def test_a_bad_idempotency_key_is_422(client, key):
+    session_id = start(client)
+    response = client.post(
+        f"/sessions/{session_id}/turns", data={"text": "Hi"}, headers={"Idempotency-Key": key}
+    )
+    assert response.status_code == 422
+
+
+def test_a_replayed_turn_adds_no_metrics_row(client):
+    session_id = start(client)
+    headers = {"Idempotency-Key": "retry-0123456789"}
+    for _ in range(2):
+        client.post(f"/sessions/{session_id}/turns", data={"text": "Hi"}, headers=headers)
+    assert len(client.app.state.store.for_user(1).metric_samples(datetime(2000, 1, 1))) == 1
+
+
+def test_two_copies_of_one_request_save_one_turn(client):
+    """The second copy loses the race at save time and gets the first copy's answer."""
+    import asyncio
+
+    from app.schemas import TutorTurn
+    from app.turns import take_turn
+
+    store = client.app.state.store.for_user(1)
+    session_id = start(client)
+
+    class SlowTutor:
+        async def respond(self, *args, **kwargs):
+            await asyncio.sleep(0.05)
+            return TutorTurn(reply="Hello!", corrections=[])
+
+    retry_key = uuid.uuid4().hex  # random, so secret scanners see no fixed token
+
+    async def both():
+        return await asyncio.gather(
+            *(
+                take_turn(
+                    store=store,
+                    tutor=SlowTutor(),
+                    session_id=session_id,
+                    transcript="Hi there",
+                    audio_path=None,
+                    tutor_name="Lily",
+                    idempotency_key=retry_key,
+                )
+                for _ in range(2)
+            )
+        )
+
+    one, two = asyncio.run(both())
+    assert one.turn_id == two.turn_id
+    assert store.word_counts(session_id)[0] == 2
+
+
+def error_of(response):
+    return response.status_code, response.json()["code"]
+
+
+def test_every_turn_failure_has_a_code_the_app_can_name(client, fakes):
+    transcriber, tutor, _ = fakes
+    session_id = start(client)
+    url = f"/sessions/{session_id}/turns"
+    wav = {"audio": ("t.wav", make_wav(), "audio/wav")}
+
+    assert error_of(client.post(url)) == (422, "no_input")
+    bad = {"audio": ("x.mp3", b"ID3...", "audio/mpeg")}
+    assert error_of(client.post(url, files=bad)) == (415, "audio_unsupported")
+    transcriber.fail = True
+    assert error_of(client.post(url, files=wav)) == (503, "stt_failed")
+    transcriber.fail = False
+    transcriber.text = "  "
+    assert error_of(client.post(url, files=wav)) == (422, "no_speech")
+    transcriber.text = "hello"
+    transcriber.unreadable = True
+    assert error_of(client.post(url, files=wav)) == (422, "audio_unreadable")
+    transcriber.unreadable = False
+    tutor.error = TutorRefused("declined")
+    assert error_of(client.post(url, data={"text": "Hi"})) == (502, "tutor_refused")
+    for code in (
+        "tutor_timeout",
+        "tutor_unreachable",
+        "tutor_busy",
+        "server_misconfigured",
+        "tutor_unavailable",
+    ):
+        tutor.error = TutorUnavailable("down", code)
+        response = client.post(url, data={"text": "Hi"})
+        assert error_of(response) == (503, code)
+        assert "log" not in response.json()["detail"].lower()
+    tutor.error = None
+    big = make_wav(seconds=700)
+    assert error_of(client.post(url, files={"audio": ("t.wav", big, "audio/wav")})) == (
+        413,
+        "audio_too_long",
+    )
+
+
+def test_the_streamed_route_uses_the_same_codes(client, fakes):
+    session_id = start(client)
+    fakes[1].error = TutorUnavailable("slow", "tutor_timeout")
+    response = client.post(f"/sessions/{session_id}/turns/stream", data={"text": "Hi"})
+    assert (response.status_code, response.json()["code"]) == (503, "tutor_timeout")
+
+
+def test_token_and_session_errors_have_codes_too(client):
+    bad = client.post("/sessions", headers={"Authorization": "Bearer nope"})
+    assert (bad.status_code, bad.json()["code"]) == (401, "unauthorized")
+    missing = client.post("/sessions/nope/turns", data={"text": "Hi"})
+    assert (missing.status_code, missing.json()["code"]) == (404, "session_not_found")
+    session_id = start(client)
+    client.post(f"/sessions/{session_id}/turns", data={"text": "Hi"})
+    client.post(f"/sessions/{session_id}/end")
+    ended = client.post(f"/sessions/{session_id}/turns", data={"text": "Hi"})
+    assert (ended.status_code, ended.json()["code"]) == (409, "session_ended")
+
+
+def test_the_end_response_has_a_title_per_focus_area(client):
+    session_id = start(client)
+    client.post(f"/sessions/{session_id}/turns", data={"text": "Hi"})
+    body = client.post(f"/sessions/{session_id}/end").json()
+    assert body["focus_next"] == ["Past tense in stories"]
+    assert body["focus_titles"] == ["Past tense in"]

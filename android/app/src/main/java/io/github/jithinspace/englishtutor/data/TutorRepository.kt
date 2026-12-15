@@ -1,9 +1,13 @@
 package io.github.jithinspace.englishtutor.data
 
+import io.github.jithinspace.englishtutor.audio.AudioCompressor
+import io.github.jithinspace.englishtutor.audio.CompressedAudio
 import io.github.jithinspace.englishtutor.data.api.CorrectionDto
 import io.github.jithinspace.englishtutor.data.api.SessionEndDto
+import io.github.jithinspace.englishtutor.data.api.StatsDto
 import io.github.jithinspace.englishtutor.data.api.TutorApi
 import io.github.jithinspace.englishtutor.data.api.TutorApiFactory
+import io.github.jithinspace.englishtutor.data.focus.FocusRepository
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -18,19 +22,28 @@ import retrofit2.HttpException
 import java.io.File
 import java.io.IOException
 import java.net.SocketTimeoutException
+import java.time.LocalDate
+import java.time.format.DateTimeParseException
 import java.util.Base64
 import javax.inject.Inject
 
 interface TutorRepository {
     suspend fun startSession(): Outcome<SessionStart>
 
-    /** Sends one recorded turn, a 16 kHz mono WAV file. */
+    /**
+     * Sends one recorded turn, a 16 kHz mono WAV file (compressed first when that works). Use the same
+     * [idempotencyKey] for every retry of one spoken turn, and a new one for the next turn: the server
+     * then answers a repeated request from its saved turn instead of doing the work twice.
+     */
     suspend fun sendTurn(
         sessionId: String,
         recording: File,
+        idempotencyKey: String,
     ): Outcome<TurnResult>
 
     suspend fun endSession(sessionId: String): Outcome<SessionSummary>
+
+    suspend fun stats(): Outcome<PracticeStats>
 }
 
 class DefaultTutorRepository
@@ -38,6 +51,8 @@ class DefaultTutorRepository
     constructor(
         private val settings: SettingsRepository,
         private val apiFactory: TutorApiFactory,
+        private val focus: FocusRepository,
+        private val compressor: AudioCompressor,
     ) : TutorRepository {
         private val errorJson = Json { ignoreUnknownKeys = true }
 
@@ -50,15 +65,31 @@ class DefaultTutorRepository
         override suspend fun sendTurn(
             sessionId: String,
             recording: File,
+            idempotencyKey: String,
+        ): Outcome<TurnResult> {
+            // A smaller upload is much faster on a slow network. If compressing fails, the WAV is sent as before.
+            val compressed = compressor.compress(recording)
+            try {
+                val first = attempt(sessionId, idempotencyKey, audioPart(recording, compressed))
+                // Safety net: if the server cannot read the compressed file, send the WAV once before giving up.
+                val unreadable = first is Outcome.Failure && first.error == TutorError.AudioUnreadable
+                return if (unreadable && compressed != null) {
+                    attempt(sessionId, idempotencyKey, audioPart(recording, null))
+                } else {
+                    first
+                }
+            } finally {
+                compressed?.file?.delete()
+            }
+        }
+
+        private suspend fun attempt(
+            sessionId: String,
+            idempotencyKey: String,
+            audio: MultipartBody.Part,
         ): Outcome<TurnResult> =
             call { api ->
-                val part =
-                    MultipartBody.Part.createFormData(
-                        "audio",
-                        "turn.wav",
-                        recording.asRequestBody(WAV_MEDIA_TYPE),
-                    )
-                val dto = api.takeTurn(sessionId, part)
+                val dto = api.takeTurn(sessionId, idempotencyKey, audio)
                 TurnResult(
                     transcript = dto.transcript,
                     reply = dto.reply,
@@ -67,8 +98,26 @@ class DefaultTutorRepository
                 )
             }
 
+        private fun audioPart(
+            wav: File,
+            compressed: CompressedAudio?,
+        ): MultipartBody.Part =
+            if (compressed != null) {
+                MultipartBody.Part.createFormData(
+                    "audio",
+                    "turn.m4a",
+                    compressed.file.asRequestBody(compressed.mediaType.toMediaType()),
+                )
+            } else {
+                MultipartBody.Part.createFormData("audio", "turn.wav", wav.asRequestBody(WAV_MEDIA_TYPE))
+            }
+
         override suspend fun endSession(sessionId: String): Outcome<SessionSummary> =
-            call { api -> api.endSession(sessionId).toModel() }
+            call { api -> api.endSession(sessionId).toModel() }.also { outcome ->
+                if (outcome is Outcome.Success) focus.replaceWith(outcome.value)
+            }
+
+        override suspend fun stats(): Outcome<PracticeStats> = call { api -> api.stats().toModel() }
 
         private suspend fun <T> call(block: suspend (TutorApi) -> T): Outcome<T> {
             val current = settings.serverSettings() ?: return Outcome.Failure(TutorError.NotConfigured)
@@ -86,12 +135,10 @@ class DefaultTutorRepository
         }
 
         private fun httpError(e: HttpException): TutorError {
-            val detail =
-                e
-                    .response()
-                    ?.errorBody()
-                    ?.string()
-                    ?.let(::parseDetail)
+            val body = e.response()?.errorBody()?.string()
+            val detail = body?.let { parseField(it, "detail") }
+            val code = body?.let { parseField(it, "code") }
+            codedError(code)?.let { return it }
             return when (e.code()) {
                 HTTP_UNAUTHORIZED -> TutorError.Unauthorized
                 HTTP_NOT_FOUND, HTTP_CONFLICT -> TutorError.SessionGone
@@ -103,10 +150,26 @@ class DefaultTutorRepository
             }
         }
 
-        /** FastAPI errors look like {"detail": "..."}; validation errors have a list there instead. */
-        private fun parseDetail(body: String): String? =
+        /** The server's stable `code` for a failed stage (see server/README.md, "Error codes"). */
+        private fun codedError(code: String?): TutorError? =
+            when (code) {
+                "audio_unreadable" -> TutorError.AudioUnreadable
+                "stt_failed" -> TutorError.SpeechRecognitionFailed
+                "tutor_timeout" -> TutorError.TutorTimeout
+                "tutor_unreachable" -> TutorError.TutorUnreachable
+                "tutor_refused" -> TutorError.TutorDeclined
+                "tutor_busy" -> TutorError.TutorBusy
+                "server_misconfigured" -> TutorError.ServerMisconfigured
+                else -> null
+            }
+
+        /** FastAPI errors look like {"detail": "...", "code": "..."}; validation errors have a list in detail. */
+        private fun parseField(
+            body: String,
+            field: String,
+        ): String? =
             try {
-                (errorJson.parseToJsonElement(body).jsonObject["detail"] as? JsonPrimitive)
+                (errorJson.parseToJsonElement(body).jsonObject[field] as? JsonPrimitive)
                     ?.takeIf { it.isString }
                     ?.content
             } catch (_: SerializationException) {
@@ -149,4 +212,25 @@ private fun SessionEndDto.toModel() =
         strengths = strengths,
         errors = errors.map { ErrorNote(it.pattern, it.example, it.fix) },
         focusNext = focusNext,
+    )
+
+private fun StatsDto.toModel() =
+    PracticeStats(
+        currentStreakDays = currentStreakDays,
+        practisedToday = practisedToday,
+        practiceDaysLast7 = practiceDaysLast7,
+        minutesLast7 = minutesLast7,
+        longestStreakDays = longestStreakDays,
+        practiceDaysLast30 = practiceDaysLast30,
+        totalSessions = totalSessions,
+        thisWeek = SpeakingRates(ratesLast7.fillersPer100, ratesLast7.restartsPer100),
+        lastWeek = SpeakingRates(ratesPrevious7.fillersPer100, ratesPrevious7.restartsPer100),
+        last7Days =
+            last7Days.mapNotNull { day ->
+                try {
+                    PracticeDay(LocalDate.parse(day.date), day.sessions, day.minutes)
+                } catch (_: DateTimeParseException) {
+                    null
+                }
+            },
     )

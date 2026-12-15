@@ -2,8 +2,6 @@
 <resources>
     <string name="app_name">English Tutor</string>
     <string name="settings_title">Settings</string>
-    <string name="back">Back</string>
-    <string name="save">Save</string>
     <string name="retry">Retry</string>
     <string name="dismiss">Dismiss</string>
     <string name="open_settings">Open settings</string>
@@ -15,21 +13,40 @@
     <string name="settings_token_saved">A token is saved</string>
     <string name="settings_token_keep">Leave empty to keep the saved token.</string>
     <string name="settings_token_missing">Enter the API token from your server\'s .env file.</string>
-    <string name="settings_saved">Saved.</string>
+    <string name="settings_save_test">Save and test</string>
+    <string name="settings_checking">Checking…</string>
+    <string name="settings_test_only">Test only</string>
+    <string name="settings_show_token">Show token</string>
+    <string name="settings_hide_token">Hide token</string>
+    <string name="settings_token_cannot_show">Saved token cannot be shown</string>
+    <string name="connect_eyebrow">FIRST TIME HERE</string>
+    <string name="connect_title">Connect to your tutor</string>
+    <string name="connect_intro">The tutor runs on your own server. Enter its address and your access token once. Both are on the server, in your .env file and the setup guide.</string>
+    <string name="connect_button">Connect</string>
+    <string name="home_connected_to">Connected to %1$s</string>
+    <string name="settings_token_saved_ends">Saved, ends in ••••%1$s</string>
+    <string name="settings_status_testing">Checking your server…</string>
+    <string name="settings_status_saved">Connected. Saved.</string>
+    <string name="settings_status_ok">Connected. Nothing was saved.</string>
+    <string name="settings_error_address">Can\'t find a server at that address. Check the address and that the server is running.</string>
+    <string name="settings_error_token">The server refused the token. Check you copied all of it, with no spaces.</string>
+    <string name="settings_error_network">No internet connection. Connect to Wi-Fi or data and try again.</string>
+    <string name="settings_error_timeout">The server did not answer in time. Is it running? If you use Tailscale, check it is on.</string>
+    <string name="settings_error_server">The server answered with an error. Try again in a minute.</string>
 
     <string name="not_configured">Add your tutor server in settings to start practising.</string>
     <string name="start_hint">Ready for some speaking practice?</string>
-    <string name="start_session">Start session</string>
+    <string name="start_session">Start a session</string>
     <string name="end_session">End session</string>
     <string name="end_session_title">End this session?</string>
-    <string name="end_session_message">You will get a summary of how it went.</string>
+    <string name="end_session_message">You\'ll see your summary next.</string>
+    <string name="session_time">%1$d:%2$02d</string>
+    <string name="session_time_spoken">Session time %1$d minutes %2$d seconds</string>
+    <string name="end_session_confirm">End and see summary</string>
+    <string name="end_session_wait">Wait for %1$s\'s reply</string>
+    <string name="end_session_cancel_and_end">Cancel and end</string>
     <string name="keep_practising">Keep practising</string>
-    <string name="hold_to_talk">Hold to talk</string>
-    <string name="release_to_send">Release to send</string>
-    <string name="tutor_label">Tutor</string>
     <string name="you_label">You</string>
-    <string name="corrections_label">Corrections</string>
-    <string name="correction_line">“%1$s” → “%2$s”</string>
     <string name="replay">Replay</string>
     <string name="playing">Playing…</string>
 
@@ -40,6 +57,10 @@
     <string name="notice_too_short">That was too short. Hold the button while you speak.</string>
 
     <string name="summary_title">Session summary</string>
+    <string name="summary_default_focus">Good session.</string>
+    <string name="summary_no_corrections">No corrections this time. Nicely done.</string>
+    <string name="practise_again">Practise again</string>
+    <string name="back_to_home">Back to Home</string>
     <string name="summary_strengths">What went well</string>
     <string name="summary_errors">Patterns to work on</string>
     <string name="summary_error_line">“%1$s”: %2$s</string>
@@ -53,6 +74,87 @@
     <string name="error_too_long">That recording was too long. Try a shorter turn.</string>
     <string name="error_invalid_audio">The server could not read the recording. Please try again.</string>
     <string name="error_no_speech">The tutor did not hear any speech. Hold the button and try again.</string>
-    <string name="error_unavailable">The server is up, but speech-to-text or the tutor is down right now. Tap Retry in a moment. If it keeps happening, check the server logs.</string>
+    <string name="error_unavailable">The tutor is not available right now. Tap Retry in a moment.</string>
+    <string name="error_audio_unreadable">Your recording was damaged on the way, probably by a weak connection. Please record it again.</string>
+    <string name="error_stt_failed">The server could not make out the recording. Tap Retry, or record it again.</string>
+    <string name="error_tutor_timeout">The tutor took too long to answer. Tap Retry.</string>
+    <string name="error_tutor_unreachable">The server cannot reach the tutor service right now. Tap Retry in a minute.</string>
+    <string name="error_tutor_busy">The tutor is busy right now. Tap Retry in a minute.</string>
+    <string name="error_server_misconfigured">The server is not set up correctly. Ask whoever runs it to check its tutor API key.</string>
+    <string name="error_tutor_declined">The tutor could not answer that one. Tap Retry, or say it a different way.</string>
     <string name="error_server">The server had a problem (error %1$d).</string>
+
+    <string name="default_tutor_name">Lily</string>
+    <string name="tab_home">Home</string>
+    <string name="tab_progress">Progress</string>
+    <string name="tab_settings">Settings</string>
+
+    <string name="home_greeting_morning">Good morning.</string>
+    <string name="home_greeting_afternoon">Good afternoon.</string>
+    <string name="home_greeting_evening">Good evening.</string>
+    <string name="home_streak_unknown">Your streak will show here.</string>
+    <string name="home_streak_start">Start a new streak</string>
+    <string name="home_streak_start_hint">One short session today starts it.</string>
+    <plurals name="home_streak_days">
+        <item quantity="one">%d-day streak</item>
+        <item quantity="other">%d-day streak</item>
+    </plurals>
+    <plurals name="home_week_minutes">
+        <item quantity="one">This week %d min</item>
+        <item quantity="other">This week %d min</item>
+    </plurals>
+    <plurals name="home_week_minutes_spoken">
+        <item quantity="one">%d minute practised this week</item>
+        <item quantity="other">%d minutes practised this week</item>
+    </plurals>
+    <string name="home_streak_spoken">%1$s. %2$s. Double-tap for how it works.</string>
+    <string name="home_streak_spoken_hint">%1$s. %2$s. %3$s</string>
+    <string name="home_streak_how">Show how the streak works</string>
+    <string name="home_streak_hint">A practice day is any day you finish a session with at least 3 of your own answers.</string>
+    <string name="home_focus_areas">Your focus areas</string>
+    <string name="home_focus_empty">Finish a session and your focus areas will show here.</string>
+    <string name="home_focus_example">You said: %1$s</string>
+    <string name="home_focus_fix">Try: %1$s</string>
+    <string name="home_expand">Show details</string>
+    <string name="home_collapse">Hide details</string>
+
+    <string name="more_options">More options</string>
+    <string name="earlier_title">Earlier in this session</string>
+    <string name="practice_getting_ready">%1$s is getting ready…</string>
+    <string name="correction_label">Correction</string>
+    <string name="say_it_again">Say it again</string>
+    <string name="hold_to_speak">Hold to speak</string>
+    <string name="status_hold">Hold to speak</string>
+    <string name="status_listening">Listening</string>
+    <string name="status_timer">%1$d:%2$02d</string>
+    <string name="talkback_toggle_recording">start or stop recording</string>
+    <string name="status_thinking">Thinking…</string>
+    <string name="status_slow">Your network seems slow. Still working…</string>
+    <string name="status_speaking">%1$s is speaking</string>
+    <string name="status_say_again">Hold and say: “%1$s”</string>
+
+    <string name="settings_intro">Where your tutor server is, and the token that lets this app in.</string>
+    <string name="progress_unavailable">Your progress could not be loaded. Check the server settings and try again.</string>
+    <string name="progress_first_day">Your progress will show here after your first session.</string>
+    <string name="progress_this_week">This week</string>
+    <plurals name="progress_days_of_7">
+        <item quantity="one">%d day of 7</item>
+        <item quantity="other">%d days of 7</item>
+    </plurals>
+    <plurals name="progress_bar_description">
+        <item quantity="one">%1$s: %2$d session</item>
+        <item quantity="other">%1$s: %2$d sessions</item>
+    </plurals>
+    <string name="progress_numbers">In numbers</string>
+    <string name="progress_streak">Current streak (days)</string>
+    <string name="progress_longest">Longest streak (days)</string>
+    <string name="progress_days_30">Practice days, last 30</string>
+    <string name="progress_sessions">Sessions so far</string>
+    <string name="progress_speaking">Your speaking</string>
+    <string name="progress_fillers">Filler words</string>
+    <string name="progress_restarts">Restarts</string>
+    <string name="trend_better">Fewer than last week</string>
+    <string name="trend_steady">About the same</string>
+    <string name="trend_worse">More than last week</string>
+    <string name="trend_unknown">Not enough speech yet</string>
 </resources>

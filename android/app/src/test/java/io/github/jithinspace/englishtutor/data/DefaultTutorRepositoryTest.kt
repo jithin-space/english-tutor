@@ -1,7 +1,12 @@
 package io.github.jithinspace.englishtutor.data
 
+import io.github.jithinspace.englishtutor.audio.CompressedAudio
 import io.github.jithinspace.englishtutor.data.api.RetrofitTutorApiFactory
+import io.github.jithinspace.englishtutor.testing.FakeAudioCompressor
+import io.github.jithinspace.englishtutor.testing.FakeFocusRepository
 import io.github.jithinspace.englishtutor.testing.FakeSettingsRepository
+import io.github.jithinspace.englishtutor.testing.FixedRequestInfo
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
@@ -11,12 +16,14 @@ import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.time.LocalDate
 import java.util.Base64
 import java.util.concurrent.TimeUnit
 
@@ -25,6 +32,8 @@ class DefaultTutorRepositoryTest {
     val folder = TemporaryFolder()
 
     private val server = MockWebServer()
+    private val focus = FakeFocusRepository()
+    private val compressor = FakeAudioCompressor()
     private lateinit var repository: DefaultTutorRepository
 
     @Before
@@ -33,7 +42,12 @@ class DefaultTutorRepositoryTest {
         val client = OkHttpClient.Builder().readTimeout(1, TimeUnit.SECONDS).build()
         val settings = FakeSettingsRepository(url = server.url("/api/").toString(), token = "test-token")
         repository =
-            DefaultTutorRepository(settings, RetrofitTutorApiFactory(client, Json { ignoreUnknownKeys = true }))
+            DefaultTutorRepository(
+                settings,
+                RetrofitTutorApiFactory(client, Json { ignoreUnknownKeys = true }, FixedRequestInfo),
+                focus,
+                compressor,
+            )
     }
 
     @After
@@ -78,17 +92,68 @@ class DefaultTutorRepositoryTest {
             )
             val wav = folder.newFile("turn.wav").apply { writeBytes("RIFF-test".toByteArray()) }
 
-            val result = repository.sendTurn("abc", wav) as Outcome.Success
+            val result = repository.sendTurn("abc", wav, "key-1") as Outcome.Success
 
             assertEquals("I goed home", result.value.transcript)
             assertEquals(listOf(Correction("goed", "went", "Irregular past tense.")), result.value.corrections)
             assertNull(result.value.audio)
             val request = server.takeRequest()
             assertEquals("/api/sessions/abc/turns", request.path)
+            assertEquals("key-1", request.getHeader("Idempotency-Key"))
+            assertEquals("1.2.3", request.getHeader("X-App-Version"))
+            assertEquals("wifi", request.getHeader("X-Network-Type"))
             val body = request.body.readUtf8()
             assertTrue(body.contains("name=\"audio\"; filename=\"turn.wav\""))
             assertTrue(body.contains("Content-Type: audio/wav"))
             assertTrue(body.contains("RIFF-test"))
+        }
+
+    @Test
+    fun `uploads the compressed copy when there is one, then deletes it`() =
+        runTest {
+            server.enqueue(
+                json(
+                    """{"turn_id":1,"transcript":"Hi","reply":"Hello!","audio_format":null,
+                    |"audio_base64":null,"corrections":[]}
+                    """.trimMargin(),
+                ),
+            )
+            val wav = folder.newFile("turn.wav").apply { writeBytes("RIFF-test".toByteArray()) }
+            val m4a = folder.newFile("turn.m4a").apply { writeBytes("m4a-bytes".toByteArray()) }
+            compressor.result = CompressedAudio(m4a, "audio/mp4")
+
+            repository.sendTurn("abc", wav, "key-2") as Outcome.Success
+
+            val body = server.takeRequest().body.readUtf8()
+            assertTrue(body.contains("filename=\"turn.m4a\""))
+            assertTrue(body.contains("Content-Type: audio/mp4"))
+            assertTrue(body.contains("m4a-bytes"))
+            assertFalse(m4a.exists())
+            assertTrue("the original WAV stays for retries", wav.exists())
+        }
+
+    @Test
+    fun `retries once with the WAV when the server cannot read the compressed file`() =
+        runTest {
+            server.enqueue(json("""{"detail":"Damaged","code":"audio_unreadable"}""", 422))
+            server.enqueue(
+                json(
+                    """{"turn_id":1,"transcript":"Hi","reply":"Hello!","audio_format":null,
+                    |"audio_base64":null,"corrections":[]}
+                    """.trimMargin(),
+                ),
+            )
+            val wav = folder.newFile("turn.wav").apply { writeBytes("RIFF-test".toByteArray()) }
+            val m4a = folder.newFile("turn.m4a").apply { writeBytes("m4a-bytes".toByteArray()) }
+            compressor.result = CompressedAudio(m4a, "audio/mp4")
+
+            repository.sendTurn("abc", wav, "key-3") as Outcome.Success
+
+            val first = server.takeRequest()
+            val second = server.takeRequest()
+            assertTrue(first.body.readUtf8().contains("filename=\"turn.m4a\""))
+            assertTrue(second.body.readUtf8().contains("filename=\"turn.wav\""))
+            assertEquals("key-3", second.getHeader("Idempotency-Key"))
         }
 
     @Test
@@ -118,6 +183,52 @@ class DefaultTutorRepositoryTest {
         }
 
     @Test
+    fun `keeps the focus areas of a finished session for the home screen`() =
+        runTest {
+            server.enqueue(
+                json(
+                    """{"session_id":"abc","summary":"Good.",
+                    |"errors":[{"pattern":"articles","example":"I went to office","fix":"to the office"}]}
+                    """.trimMargin(),
+                ),
+            )
+
+            repository.endSession("abc")
+
+            assertEquals(
+                listOf(FocusArea("articles", "I went to office", "to the office")),
+                focus.areas.first(),
+            )
+        }
+
+    @Test
+    fun `reads the streak and the last seven days from stats`() =
+        runTest {
+            server.enqueue(
+                json(
+                    """{"current_streak_days":3,"longest_streak_days":5,"practised_today":true,
+                    |"practice_days_last_7":4,"minutes_last_7":37.6,"practice_days_last_30":9,"total_sessions":12,
+                    |"last_7_days":[{"date":"2026-12-11","sessions":0,"learner_words":0},
+                    |{"date":"2026-12-12","sessions":2,"learner_words":80,"minutes":12.5}]}
+                    """.trimMargin(),
+                ),
+            )
+
+            val result = repository.stats() as Outcome.Success
+
+            assertEquals(5, result.value.longestStreakDays)
+            assertEquals(12, result.value.totalSessions)
+            assertEquals(3, result.value.currentStreakDays)
+            assertTrue(result.value.practisedToday)
+            assertEquals(listOf(0, 2), result.value.last7Days.map { it.sessions })
+            assertEquals(37.6, result.value.minutesLast7, 0.001)
+            assertEquals(listOf(0.0, 12.5), result.value.last7Days.map { it.minutes })
+            val today = result.value.last7Days.last()
+            assertEquals(LocalDate.of(2026, 12, 12), today.date)
+            assertEquals("/api/stats", server.takeRequest().path)
+        }
+
+    @Test
     fun `maps HTTP errors to tutor errors`() =
         runTest {
             val cases =
@@ -134,6 +245,27 @@ class DefaultTutorRepositoryTest {
             for ((code, expected) in cases) {
                 server.enqueue(json("""{"detail":"No speech heard"}""", code))
                 assertEquals("HTTP $code", Outcome.Failure(expected), repository.startSession())
+            }
+        }
+
+    @Test
+    fun `maps the server's error codes to specific errors`() =
+        runTest {
+            val cases =
+                listOf(
+                    Triple(422, "audio_unreadable", TutorError.AudioUnreadable),
+                    Triple(503, "stt_failed", TutorError.SpeechRecognitionFailed),
+                    Triple(503, "tutor_timeout", TutorError.TutorTimeout),
+                    Triple(503, "tutor_unreachable", TutorError.TutorUnreachable),
+                    Triple(502, "tutor_refused", TutorError.TutorDeclined),
+                    Triple(503, "tutor_busy", TutorError.TutorBusy),
+                    Triple(503, "server_misconfigured", TutorError.ServerMisconfigured),
+                    Triple(503, "tutor_unavailable", TutorError.Unavailable("Oops")),
+                    Triple(422, "no_speech", TutorError.NoSpeech("Oops")),
+                )
+            for ((status, code, expected) in cases) {
+                server.enqueue(json("""{"detail":"Oops","code":"$code"}""", status))
+                assertEquals(code, Outcome.Failure(expected), repository.startSession())
             }
         }
 
@@ -175,7 +307,9 @@ class DefaultTutorRepositoryTest {
             val unconfigured =
                 DefaultTutorRepository(
                     FakeSettingsRepository(),
-                    RetrofitTutorApiFactory(OkHttpClient(), Json),
+                    RetrofitTutorApiFactory(OkHttpClient(), Json, FixedRequestInfo),
+                    FakeFocusRepository(),
+                    FakeAudioCompressor(),
                 )
 
             assertEquals(Outcome.Failure(TutorError.NotConfigured), unconfigured.startSession())

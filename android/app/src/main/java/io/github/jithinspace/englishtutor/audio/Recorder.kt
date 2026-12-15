@@ -13,6 +13,8 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.IOException
@@ -25,6 +27,9 @@ class Recording(
 )
 
 interface Recorder {
+    /** Loudness of the last 100 ms while recording, 0 to 1; 0 when not recording. Drives the orb. */
+    val level: StateFlow<Float>
+
     /** Starts recording. Returns false if the microphone could not be opened. */
     fun start(): Boolean
 
@@ -48,6 +53,8 @@ class AudioRecordRecorder
     ) : Recorder {
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         private var active: Deferred<Recording?>? = null
+        private val _level = MutableStateFlow(0f)
+        override val level: StateFlow<Float> = _level
 
         @Volatile private var recording = false
 
@@ -96,6 +103,7 @@ class AudioRecordRecorder
                 file.delete() // the recorder could not start
                 null
             } finally {
+                _level.value = 0f
                 if (record.recordingState == AudioRecord.RECORDSTATE_RECORDING) record.stop()
                 record.release()
             }
@@ -111,6 +119,7 @@ class AudioRecordRecorder
                 // Negative codes (for example ERROR_DEAD_OBJECT when a call takes the mic) end the turn.
                 if (read < 0) return
                 writer.write(buffer, 0, read)
+                _level.value = loudness(buffer, read)
             }
         }
 
@@ -139,3 +148,26 @@ class AudioRecordRecorder
             const val BUFFER_BYTES = 3200 // 100 ms of 16 kHz 16-bit mono
         }
     }
+
+private const val BYTES_PER_SAMPLE = 2
+private const val BYTE_MASK = 0xFF
+private const val BYTE_BITS = 8
+
+/** Normal speech sits around 1,000 to 6,000 on the 16-bit scale; 6,000 counts as full level. */
+private const val FULL_LEVEL_RMS = 6000.0
+
+/** Root-mean-square loudness of 16-bit little-endian [buffer] samples, scaled so loud speech is about 1. */
+internal fun loudness(
+    buffer: ByteArray,
+    length: Int,
+): Float {
+    val samples = length / BYTES_PER_SAMPLE
+    if (samples == 0) return 0f
+    var sum = 0.0
+    for (i in 0 until samples) {
+        val low = buffer[BYTES_PER_SAMPLE * i].toInt() and BYTE_MASK
+        val value = low or (buffer[BYTES_PER_SAMPLE * i + 1].toInt() shl BYTE_BITS)
+        sum += value.toDouble() * value
+    }
+    return (kotlin.math.sqrt(sum / samples) / FULL_LEVEL_RMS).toFloat().coerceIn(0f, 1f)
+}

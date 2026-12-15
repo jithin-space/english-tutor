@@ -5,6 +5,10 @@ from pathlib import Path
 from typing import Any, Protocol
 
 
+class UnreadableAudio(ValueError):
+    """The recording could not be decoded (damaged or cut off), so retrying it will not help."""
+
+
 class Transcriber(Protocol):
     async def transcribe(self, wav_path: Path) -> str: ...
 
@@ -27,8 +31,16 @@ class FasterWhisperTranscriber:
     def _run(self, wav_path: Path) -> str:
         # No VAD filter and no initial prompt: we want what was really said,
         # including fillers and restarts, not a cleaned-up guess.
+        from av.error import FFmpegError  # PyAV is installed with faster-whisper
+        from faster_whisper.audio import decode_audio
+
+        # Decode first, so a damaged file is told apart from a model failure.
+        try:
+            samples = decode_audio(str(wav_path), sampling_rate=16000)
+        except (EOFError, FFmpegError) as exc:
+            raise UnreadableAudio("The recording could not be decoded") from exc
         segments, _info = self._load().transcribe(
-            str(wav_path), language="en", beam_size=5, condition_on_previous_text=False
+            samples, language="en", beam_size=5, condition_on_previous_text=False
         )
         return " ".join(segment.text.strip() for segment in segments).strip()
 
