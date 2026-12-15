@@ -22,6 +22,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.jithinspace.englishtutor.ui.conversation.ConversationScreen
+import io.github.jithinspace.englishtutor.ui.feedback.FeedbackScreen
 import io.github.jithinspace.englishtutor.ui.home.HomeScreen
 import io.github.jithinspace.englishtutor.ui.progress.ProgressScreen
 import io.github.jithinspace.englishtutor.ui.settings.SettingsScreen
@@ -44,6 +45,7 @@ class MainActivity : ComponentActivity() {
 
 private const val ROUTE_PRACTICE = "practice"
 private const val ROUTE_CONNECT = "connect"
+private const val ROUTE_FEEDBACK = "feedback"
 
 @Composable
 private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
@@ -71,7 +73,13 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
                 )
             }
             composable(Tab.Progress.route) { ProgressScreen() }
-            composable(Tab.Settings.route) { SettingsScreen(onSaved = { navController.openTab(Tab.Home) }) }
+            composable(Tab.Settings.route) {
+                SettingsScreen(
+                    onSaved = { navController.openTab(Tab.Home) },
+                    onOpenFeedback = { navController.navigate(ROUTE_FEEDBACK) },
+                )
+            }
+            composable(ROUTE_FEEDBACK) { FeedbackScreen(onBack = { navController.popBackStack() }) }
             composable(ROUTE_CONNECT) {
                 SettingsScreen(
                     firstRun = true,

@@ -175,4 +175,10 @@
     <string name="feedback_saved">Saved on this phone. We\'ll send it when you\'re online.</string>
     <string name="feedback_send_now">Send now</string>
     <string name="feedback_caption">Sent with your app version and phone model. No conversation is attached.</string>
+    <string name="feedback_screen_title">Send feedback</string>
+    <string name="feedback_screen_label">What should we know?</string>
+    <string name="feedback_send_short">Send</string>
+    <string name="feedback_write_first">Write a few words first</string>
+    <string name="feedback_back">Back to settings</string>
+    <string name="settings_send_feedback">Send feedback</string>
 </resources>

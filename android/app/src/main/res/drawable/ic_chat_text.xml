@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A speech bubble with two lines of text, drawn for this app (not from an icon set). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="256"
+    android:viewportHeight="256">
+    <path
+        android:pathData="M48,40L208,40A8,8 0 0 1 216,48L216,176A8,8 0 0 1 208,184L112,184L64,224L64,184L48,184A8,8 0 0 1 40,176L40,48A8,8 0 0 1 48,40ZM88,100L168,100M88,132L144,132"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="16"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>
