@@ -19,6 +19,8 @@ import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.SessionSummary
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
+import io.github.jithinspace.englishtutor.ui.feedback.FeedbackBlock
+import io.github.jithinspace.englishtutor.ui.feedback.FeedbackViewModel
 import io.github.jithinspace.englishtutor.ui.theme.DisplayStyle
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
@@ -29,6 +31,8 @@ import io.github.jithinspace.englishtutor.ui.theme.Spacing
 @Composable
 internal fun SummaryPanel(
     summary: SessionSummary,
+    sessionId: String?,
+    feedback: FeedbackViewModel,
     onNewSession: () -> Unit,
     onHome: () -> Unit,
 ) {
@@ -66,7 +70,8 @@ internal fun SummaryPanel(
             }
             SummarySection(stringResource(R.string.summary_focus), summary.focusNext.drop(1))
         }
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.s), modifier = Modifier.entrance(2)) {
+        if (sessionId != null) FeedbackBlock(sessionId, feedback, Modifier.entrance(2))
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.s), modifier = Modifier.entrance(3)) {
             PrimaryButton(stringResource(R.string.practise_again), onClick = onNewSession)
             TextButton(onClick = onHome, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Text(stringResource(R.string.back_to_home), style = MaterialTheme.typography.labelLarge)

@@ -88,9 +88,10 @@ class FeedbackViewModel
             _state.update { it.copy(status = FeedbackStatus.Sending) }
             viewModelScope.launch {
                 // Finishes even if the learner leaves the screen: the form is not worth losing.
+                val rating = current.rating.takeIf { sessionId != null }
                 val result =
                     withContext(NonCancellable) {
-                        repository.submit(sessionId, current.rating.takeIf { sessionId != null }, current.text, current.kind)
+                        repository.submit(sessionId, rating, current.text, current.kind)
                     }
                 val status = if (result == FeedbackResult.Sent) FeedbackStatus.Sent else FeedbackStatus.Saved
                 _state.update { it.copy(status = status) }
@@ -102,10 +103,11 @@ class FeedbackViewModel
             if (_state.value.status != FeedbackStatus.Saved) return
             _state.update { it.copy(status = FeedbackStatus.Sending) }
             viewModelScope.launch {
-                val left = withContext(NonCancellable) {
-                    repository.flush()
-                    repository.pending.first()
-                }
+                val left =
+                    withContext(NonCancellable) {
+                        repository.flush()
+                        repository.pending.first()
+                    }
                 _state.update { it.copy(status = if (left == 0) FeedbackStatus.Sent else FeedbackStatus.Saved) }
             }
         }
@@ -117,6 +119,8 @@ class FeedbackViewModel
         }
 
         private fun edit(change: (FeedbackUiState) -> FeedbackUiState) {
-            _state.update { if (it.status == FeedbackStatus.Editing || it.status == FeedbackStatus.Saved) change(it) else it }
+            _state.update { if (it.status.isEditable()) change(it) else it }
         }
     }
+
+private fun FeedbackStatus.isEditable() = this == FeedbackStatus.Editing || this == FeedbackStatus.Saved

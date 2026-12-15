@@ -8,6 +8,7 @@ import io.github.jithinspace.englishtutor.data.FocusArea
 import io.github.jithinspace.englishtutor.data.Outcome
 import io.github.jithinspace.englishtutor.data.PracticeStats
 import io.github.jithinspace.englishtutor.data.TutorRepository
+import io.github.jithinspace.englishtutor.data.feedback.FeedbackRepository
 import io.github.jithinspace.englishtutor.data.focus.FocusRepository
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,6 +37,7 @@ class HomeViewModel
         focus: FocusRepository,
         settings: SettingsRepository,
         private val notice: ConnectionNotice,
+        private val feedback: FeedbackRepository,
     ) : ViewModel() {
         private val _state = MutableStateFlow(HomeUiState())
         val state: StateFlow<HomeUiState> = _state.asStateFlow()
@@ -61,6 +63,8 @@ class HomeViewModel
                 val result = repository.stats()
                 if (result is Outcome.Success) _state.update { it.copy(stats = result.value) }
             }
+            // Feedback that could not go out earlier is tried again whenever Home comes back into view.
+            viewModelScope.launch { feedback.flush() }
         }
 
         fun dismissNotice() = notice.clear()

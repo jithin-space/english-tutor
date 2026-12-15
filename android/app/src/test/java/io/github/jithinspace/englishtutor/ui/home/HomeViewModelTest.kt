@@ -6,6 +6,7 @@ import io.github.jithinspace.englishtutor.data.Outcome
 import io.github.jithinspace.englishtutor.data.PracticeDay
 import io.github.jithinspace.englishtutor.data.PracticeStats
 import io.github.jithinspace.englishtutor.data.SessionSummary
+import io.github.jithinspace.englishtutor.testing.FakeFeedbackRepository
 import io.github.jithinspace.englishtutor.testing.FakeFocusRepository
 import io.github.jithinspace.englishtutor.testing.FakeSettingsRepository
 import io.github.jithinspace.englishtutor.testing.FakeTutorRepository
@@ -24,6 +25,7 @@ class HomeViewModelTest {
 
     private val repository = FakeTutorRepository()
     private val focus = FakeFocusRepository()
+    private val feedback = FakeFeedbackRepository()
 
     private val stats =
         PracticeStats(
@@ -41,6 +43,7 @@ class HomeViewModelTest {
             focus,
             if (configured) FakeSettingsRepository("https://tutor.example.org/", "token") else FakeSettingsRepository(),
             notice,
+            feedback,
         )
 
     @Test
