@@ -15,7 +15,9 @@ to the backups: keep a copy somewhere else, because without it a backup cannot b
 import argparse
 import asyncio
 import logging
+import os
 import re
+import shutil
 import sqlite3
 import sys
 import tempfile
@@ -64,6 +66,7 @@ def make_backup(settings: Settings, now: datetime | None = None) -> Path:
     now = now or datetime.now(UTC)
     target_dir = backup_dir(settings)
     target_dir.mkdir(parents=True, exist_ok=True)
+    sweep_leftovers(target_dir)
     with tempfile.TemporaryDirectory(dir=target_dir, prefix=".work-") as work:
         copy = Path(work) / "copy.db"
         src = sqlite3.connect(source)
@@ -84,6 +87,14 @@ def make_backup(settings: Settings, now: datetime | None = None) -> Path:
     partial.replace(path)
     prune(settings, now)
     return path
+
+
+def sweep_leftovers(folder: Path) -> None:
+    """Removes what a crashed backup left behind: a plain copy in `.work-*`, or a `.part`."""
+    for path in folder.glob(".work-*"):
+        shutil.rmtree(path, ignore_errors=True)
+    for path in folder.glob("*.part"):
+        path.unlink(missing_ok=True)
 
 
 def listing(settings: Settings) -> list[tuple[datetime, Path]]:
@@ -114,14 +125,16 @@ def prune(settings: Settings, now: datetime) -> list[Path]:
 def restore(settings: Settings, backup: Path, to: Path) -> Path:
     """Decrypts a backup into a new file and checks it. Never overwrites."""
     fernet = _fernet(settings.backup_key)
-    if to.exists():
-        raise BackupError(f"{to} already exists; choose a new name")
     try:
         data = fernet.decrypt(backup.read_bytes())
     except InvalidToken as exc:
         raise BackupError("Wrong key, or the backup is damaged") from exc
-    to.write_bytes(data)
-    to.chmod(0o600)
+    try:  # created private and exclusively: no readable moment, and never an overwrite
+        fd = os.open(to, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError as exc:
+        raise BackupError(f"{to} already exists; choose a new name") from exc
+    with os.fdopen(fd, "wb") as handle:
+        handle.write(data)
     check = sqlite3.connect(to)
     try:
         ok = check.execute("PRAGMA integrity_check").fetchone() == ("ok",)

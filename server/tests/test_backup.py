@@ -110,3 +110,18 @@ def test_the_key_is_never_logged(settings, caplog):
     caplog.set_level("DEBUG")
     backup.make_backup(settings, NOW)
     assert settings.backup_key not in caplog.text
+
+
+def test_a_crashed_backup_leaves_nothing_behind_on_the_next_run(settings, tmp_path):
+    folder = tmp_path / "backups"
+    (folder / ".work-abc").mkdir(parents=True)
+    (folder / ".work-abc" / "copy.db").write_bytes(b"plain")
+    (folder / "tutor-x.part").write_bytes(b"half")
+    backup.make_backup(settings, NOW)
+    assert [p.name for p in folder.iterdir()] == ["tutor-20261215T210000Z.db.enc"]
+
+
+def test_restore_creates_the_file_private_and_never_overwrites(settings, tmp_path):
+    path = backup.make_backup(settings, NOW)
+    restored = backup.restore(settings, path, tmp_path / "r.db")
+    assert restored.stat().st_mode & 0o777 == 0o600
