@@ -105,7 +105,11 @@ PRUNE_EVERY_SECONDS = 24 * 60 * 60
 
 
 async def prune_metrics_daily(
-    store: Store, days: int, audio_days: int = 0, data_dir: Path | None = None
+    store: Store,
+    days: int,
+    audio_days: int = 0,
+    data_dir: Path | None = None,
+    audio_until_end: bool = False,
 ) -> None:
     """Deletes metric rows past the retention at start-up and then once a day, so a server
     that stays up for months does not keep them. A failure is logged and tried again later."""
@@ -116,7 +120,7 @@ async def prune_metrics_daily(
             log.exception("Could not prune old metrics")
         if data_dir is not None:  # also at 0 days: it clears old recordings from before
             try:
-                await asyncio.to_thread(store.prune_audio, audio_days, data_dir)
+                await asyncio.to_thread(store.prune_audio, audio_days, data_dir, audio_until_end)
             except Exception:
                 log.exception("Could not delete old recordings")
         await asyncio.sleep(PRUNE_EVERY_SECONDS)
@@ -149,6 +153,7 @@ def create_app(
                 settings.metrics_retention_days,
                 settings.keep_audio_days,
                 settings.data_dir,
+                settings.keep_audio_until_end,
             )
         )
         backup_task = (
@@ -679,15 +684,16 @@ def create_app(
                     status.HTTP_413_CONTENT_TOO_LARGE, "audio_too_long", "Recording is too long"
                 )
             recorder.stage = "stt"
+            keeps_audio = bool(settings.keep_audio_days or settings.keep_audio_until_end)
             try:
                 audio_path = turns.save_audio(state.settings.data_dir, session_id, data)
                 try:
                     transcript = await turns.transcribe(state.transcriber, audio_path)
                 finally:
                     # The recording is not kept once it has been read, unless KEEP_AUDIO_DAYS.
-                    if not settings.keep_audio_days:
+                    if not keeps_audio:
                         audio_path.unlink(missing_ok=True)
-                if not settings.keep_audio_days:
+                if not keeps_audio:
                     audio_path = None
             except turns.InvalidAudio as exc:
                 raise TurnError(
@@ -853,6 +859,8 @@ def create_app(
                 UNAVAILABLE_DETAIL.get(exc.code, UNAVAILABLE_DETAIL["tutor_unavailable"]),
             ) from exc
         store.end_session(session_id, review)
+        if settings.keep_audio_until_end and not settings.keep_audio_days:
+            store.delete_session_audio(session_id, settings.data_dir)
         log_session_cost(store, session_id)
         learner_words, tutor_words = store.word_counts(session_id)
         # The session is already saved: a stats failure must not turn the summary into

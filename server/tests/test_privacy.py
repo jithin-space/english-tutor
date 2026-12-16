@@ -4,6 +4,7 @@ import json
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Settings
@@ -302,3 +303,75 @@ def test_the_admin_command_sets_a_limit(tmp_path, fakes, capsys):
             )
             == 2
         )
+
+
+@pytest.fixture
+def client_until_end(tmp_path, fakes):
+    """KEEP_AUDIO_UNTIL_END on: a recording stays until its session ends."""
+    app = make_app(tmp_path, fakes, keep_audio_until_end=True)
+    with TestClient(app, headers={"Authorization": f"Bearer {TOKEN}"}) as c:
+        yield c
+
+
+def audio_files(tmp_path, sid):
+    folder = tmp_path / "audio" / sid
+    return list(folder.glob("*.wav")) if folder.exists() else []
+
+
+def test_audio_stays_until_the_session_ends_then_goes(client_until_end, tmp_path):
+    c = client_until_end
+    sid = c.post("/sessions").json()["session_id"]
+    for _ in range(2):
+        c.post(f"/sessions/{sid}/turns", files={"audio": ("t.wav", make_wav(), "audio/wav")})
+    assert len(audio_files(tmp_path, sid)) == 2
+    with c.app.state.store._db() as db:
+        from sqlalchemy import text
+
+        assert (
+            db.execute(text("select count(*) from turns where audio_path is not null")).scalar()
+            == 2
+        )
+    assert c.post(f"/sessions/{sid}/end").status_code == 200
+    assert audio_files(tmp_path, sid) == [] and not (tmp_path / "audio" / sid).exists()
+    with c.app.state.store._db() as db:
+        assert (
+            db.execute(text("select count(*) from turns where audio_path is not null")).scalar()
+            == 0
+        )
+
+
+def test_the_sweep_spares_an_open_session_but_not_an_old_or_ended_one(client_until_end, tmp_path):
+    import os
+    import time
+
+    from sqlalchemy import text
+
+    c = client_until_end
+    store = c.app.state.store
+    open_sid = c.post("/sessions").json()["session_id"]
+    c.post(f"/sessions/{open_sid}/turns", files={"audio": ("t.wav", make_wav(), "audio/wav")})
+    long_ago = (datetime.now(UTC) - timedelta(hours=3)).replace(tzinfo=None)
+    with store._db() as db, db.begin():
+        db.execute(text("update turns set created_at = :t"), {"t": long_ago})
+    assert store.prune_audio(0, tmp_path, until_end=True) == 0  # open for 3 hours: kept
+    assert len(audio_files(tmp_path, open_sid)) == 1
+    older = (datetime.now(UTC) - timedelta(hours=30)).replace(tzinfo=None)
+    with store._db() as db, db.begin():
+        db.execute(text("update turns set created_at = :t"), {"t": older})
+    assert store.prune_audio(0, tmp_path, until_end=True) == 1  # never ended, over 24 hours
+    assert audio_files(tmp_path, open_sid) == []
+    # A file with no row goes after a day, a younger one stays.
+    orphan = tmp_path / "audio" / open_sid / "orphan.wav"
+    young = tmp_path / "audio" / open_sid / "young.wav"
+    orphan.parent.mkdir(parents=True, exist_ok=True)
+    orphan.write_bytes(b"x")
+    young.write_bytes(b"y")
+    os.utime(orphan, (time.time() - 48 * 3600,) * 2)
+    store.prune_audio(0, tmp_path, until_end=True)
+    assert not orphan.exists() and young.exists()
+
+
+def test_without_the_setting_audio_is_still_deleted_at_once(client, tmp_path):
+    sid = client.post("/sessions").json()["session_id"]
+    client.post(f"/sessions/{sid}/turns", files={"audio": ("t.wav", make_wav(), "audio/wav")})
+    assert audio_files(tmp_path, sid) == []

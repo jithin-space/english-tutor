@@ -226,7 +226,12 @@ and is not sent to the tutor.
 - A recording is deleted right after it has been transcribed (`KEEP_AUDIO_DAYS=0`, Jithin's
   choice, 15 Dec). With `KEEP_AUDIO_DAYS=N` it is kept N days and deleted by the daily
   clean-up. The clean-up also runs at 0 and at start-up: it deletes every recording older
-  than an hour, so files saved before this rule are removed too. The v0.2 pronunciation job needs the audio until `/end`: it will have to raise
+  than an hour, so files saved before this rule are removed too.
+- `KEEP_AUDIO_UNTIL_END=true` (off by default; for the v0.2 pronunciation check, Jithin's
+  decision of 16 Dec, #126) keeps a recording while its session is open and deletes the
+  session's recordings when `/end` is called. The sweep spares open sessions, but a session
+  that is never ended loses its recordings after 24 hours, and a file no turn points to goes
+  after a day. `KEEP_AUDIO_DAYS` above 0 takes precedence. The v0.2 pronunciation job needs the audio until `/end`: it will have to raise
   this setting or keep the file until the session ends.
 - `USER_DAILY_TURN_LIMIT` (default 200; 0 = none) turns per person per day, counted in
   `LEARNER_TIMEZONE`. Only answered turns count, and a retry with the same `Idempotency-Key`
