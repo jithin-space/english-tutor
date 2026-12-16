@@ -96,6 +96,11 @@ class SessionRow(Base):
     summary_json: Mapped[str | None] = mapped_column(Text)
     # The name the tutor used in this session; NULL for sessions before names existed.
     tutor_name: Mapped[str | None] = mapped_column(String(20))
+    # What the learner chose to talk about ("free"), or nothing ("tutor_pick", the default).
+    topic: Mapped[str | None] = mapped_column(String(100))
+    topic_mode: Mapped[str] = mapped_column(
+        String(12), default="tutor_pick", server_default="tutor_pick"
+    )
 
     turns: Mapped[list["TurnRow"]] = relationship(back_populates="session", order_by="TurnRow.id")
 

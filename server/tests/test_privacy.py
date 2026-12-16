@@ -1,7 +1,8 @@
 """Consent, export, erase, the tutor's notes, recordings and the daily limit (#112)."""
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from fastapi.testclient import TestClient
 
@@ -231,7 +232,7 @@ def test_old_recordings_are_deleted_when_kept_for_days(client_keeping_audio, tmp
 
 
 def test_the_daily_limit_counts_done_turns_only_and_resets_at_local_midnight(tmp_path, fakes):
-    moment = [datetime(2026, 12, 15, 10, 0, tzinfo=UTC)]  # 15:30 in India
+    moment = [datetime.now(UTC)]  # turns are saved with the real clock, so start from it
     transcriber, tutor, speaker = fakes
     cfg = Settings(api_token=TOKEN, data_dir=tmp_path, user_daily_turn_limit=2)
     app = create_app(
@@ -252,8 +253,10 @@ def test_the_daily_limit_counts_done_turns_only_and_resets_at_local_midnight(tmp
         assert refused.status_code == 429 and refused.json()["code"] == "daily_limit"
         # A retry of an answered turn is still served.
         assert say(c, sid, "one", **{"Idempotency-Key": "key-0001"}).status_code == 200
-        # Yesterday's turns do not count after local midnight (18:30 UTC is 00:00 in India).
-        moment[0] = datetime(2026, 12, 15, 18, 31, tzinfo=UTC)
+        # Yesterday's turns do not count after local midnight in India.
+        local = moment[0].astimezone(ZoneInfo("Asia/Kolkata"))
+        midnight = datetime(local.year, local.month, local.day, tzinfo=local.tzinfo)
+        moment[0] = (midnight + timedelta(days=1, minutes=1)).astimezone(UTC)
         assert say(c, sid, "next day").status_code == 200
 
 

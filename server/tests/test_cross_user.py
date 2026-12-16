@@ -181,6 +181,11 @@ def _(w):
     assert w.a.get("/me").json()["goals"] != "B's goal"
 
 
+@case("POST", "/sessions/{session_id}/topic")
+def _(w):
+    same_answer(w, lambda sid: w.b.post(f"/sessions/{sid}/topic", json={"topic": "x"}))
+
+
 @case("POST", "/me/consent")
 def _(w):
     assert w.b.post("/me/consent", json={"version": 1, "adult_confirmed": True}).status_code == 204
