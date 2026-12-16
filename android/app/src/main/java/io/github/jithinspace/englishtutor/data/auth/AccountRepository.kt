@@ -18,6 +18,8 @@ interface AccountRepository {
     /**
      * Ends this phone's token on the server when it can, and always removes it from the phone. Returns true when
      * the server was told, false when it could not be reached (the phone is signed out all the same).
+     * Only a phone that joined with an invite code has a token of its own to end. A pasted token (the owner's
+     * `API_TOKEN`) is shared by the owner's other devices, so it is only forgotten here and never revoked.
      */
     suspend fun signOut(): Boolean
 }
@@ -34,8 +36,10 @@ class DefaultAccountRepository
 
         override suspend fun signOut(): Boolean {
             val server = settings.serverSettings()
+            val ownToken = settings.displayName() != null
             val told =
                 server != null &&
+                    ownToken &&
                     try {
                         withTimeout(
                             TIMEOUT_MS,

@@ -171,7 +171,10 @@ class DefaultTutorRepository
             return try {
                 Outcome.Success(block(apiFactory.create(current)))
             } catch (e: HttpException) {
-                if (e.code() == HTTP_UNAUTHORIZED) authState.onTokenRefused()
+                // Not after the learner signed out themselves: that token is gone from the phone already.
+                if (e.code() == HTTP_UNAUTHORIZED && settings.serverSettings()?.token == current.token) {
+                    authState.onTokenRefused()
+                }
                 Outcome.Failure(httpError(e))
             } catch (_: SocketTimeoutException) {
                 Outcome.Failure(TutorError.Timeout)

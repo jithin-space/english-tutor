@@ -43,6 +43,7 @@ class DefaultAccountRepositoryTest {
     @Test
     fun `signing out tells the server with this phone's token and removes it here`() =
         runBlocking {
+            settings.save(settings.serverUrl().orEmpty(), null, "Meera")
             server.enqueue(MockResponse().setResponseCode(204))
 
             val told = account.signOut()
@@ -55,8 +56,19 @@ class DefaultAccountRepositoryTest {
         }
 
     @Test
+    fun `a pasted token is only forgotten here and never revoked on the server`() =
+        runBlocking {
+            val told = account.signOut()
+
+            assertFalse(told)
+            assertEquals(0, server.requestCount)
+            assertNull(settings.savedToken())
+        }
+
+    @Test
     fun `signing out works when the server cannot be reached`() =
         runBlocking {
+            settings.save(settings.serverUrl().orEmpty(), null, "Meera")
             server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
 
             val told = account.signOut()
