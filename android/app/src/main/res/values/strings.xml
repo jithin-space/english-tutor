@@ -232,8 +232,8 @@
     <string name="practice_topic_tutor">%1$s\'s choice</string>
     <string name="practice_new_topic">New topic: %1$s</string>
     <string name="join_eyebrow">JOIN YOUR TUTOR</string>
-    <string name="join_title">Join your tutor</string>
-    <string name="join_body">The person who runs your tutor gave you a server address and an invite code.</string>
+    <string name="join_title">Scan your invite</string>
+    <string name="join_body">The person who runs your tutor gave you a QR code or a code. Either one works.</string>
     <string name="join_address">Server address</string>
     <string name="join_address_help">Starts with https://, from your invite</string>
     <string name="join_address_invalid">Use an address that starts with https://</string>
@@ -267,4 +267,16 @@
     <string name="account_cancel">Cancel</string>
     <string name="join_signed_out">You were signed out. Your access may have ended. Join again with a new invite, or ask the person who runs your tutor.</string>
     <string name="join_error_save">You joined, but this phone could not keep the sign-in. Ask for a new invite and try again.</string>
+    <string name="join_scan">Scan QR code</string>
+    <string name="join_or">or</string>
+    <string name="join_type_instead">Type it instead</string>
+    <string name="join_camera_off">Camera is off for this app. You can type your server address and code below.</string>
+    <string name="join_open_app_settings">Open app settings</string>
+    <string name="scan_title">Scan the QR code</string>
+    <string name="scan_hint">Hold the phone so the whole code is in the square.</string>
+    <string name="scan_not_ours">That is not an English Tutor code. Try the one from your invite.</string>
+    <string name="scan_type_instead">Type it instead</string>
+    <string name="scan_close">Close</string>
+    <string name="scan_torch_on">Torch on</string>
+    <string name="scan_torch_off">Torch off</string>
 </resources>

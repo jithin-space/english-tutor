@@ -1,5 +1,6 @@
 package io.github.jithinspace.englishtutor.ui.connect
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,12 +22,16 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -42,10 +47,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
-import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
 import io.github.jithinspace.englishtutor.ui.theme.DisplayStyle
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
+import io.github.jithinspace.englishtutor.ui.theme.PillShape
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 import io.github.jithinspace.englishtutor.ui.theme.TutorTheme
@@ -62,6 +67,18 @@ fun ConnectScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.done) { if (state.done) onJoined() }
+    var scanning by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = scanning) { scanning = false }
+    if (scanning) {
+        ScanScreen(
+            onLink = {
+                scanning = false
+                viewModel.onScanned(it)
+            },
+            onClose = { scanning = false },
+        )
+        return
+    }
     val joined = state.status as? JoinStatus.Joined
     if (joined != null) {
         JoinedPanel(joined, onContinue = viewModel::onContinue)
@@ -100,6 +117,8 @@ fun ConnectScreen(
         Spacer(Modifier.height(Spacing.l))
         val signedOut by viewModel.signedOutNotice.collectAsStateWithLifecycle()
         if (signedOut) SignedOutNotice()
+        ScanButton(state.cameraDenied, onScan = { scanning = true }, onDenied = viewModel::onCameraDenied)
+        Spacer(Modifier.height(Spacing.m))
         JoinForm(state, viewModel)
         Spacer(Modifier.height(Spacing.m))
         TextButton(onClick = onUseToken, modifier = Modifier.heightIn(min = 48.dp)) {
@@ -165,11 +184,17 @@ private fun JoinForm(
             modifier = Modifier.fillMaxWidth(),
         )
         JoinBanner(state)
-        PrimaryButton(
-            text = stringResource(if (state.checking) R.string.join_checking else R.string.join_button),
+        OutlinedButton(
             onClick = viewModel::join,
             enabled = state.canJoin,
-        )
+            shape = PillShape,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+        ) {
+            Text(
+                stringResource(if (state.checking) R.string.join_checking else R.string.join_button),
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
     }
 }
 
