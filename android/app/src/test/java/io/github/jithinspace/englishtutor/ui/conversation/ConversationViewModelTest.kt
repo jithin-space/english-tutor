@@ -436,5 +436,6 @@ class ConversationViewModelTest {
         when (message) {
             is ChatMessage.Tutor -> message.text
             is ChatMessage.Learner -> message.transcript
+            is ChatMessage.TopicChange -> message.topic
         }
 }
