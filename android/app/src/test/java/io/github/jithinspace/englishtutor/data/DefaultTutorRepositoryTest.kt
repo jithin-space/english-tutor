@@ -80,6 +80,25 @@ class DefaultTutorRepositoryTest {
         }
 
     @Test
+    fun `asks for the learner's own topic or for the tutor's pick`() =
+        runTest {
+            val body = """{"session_id":"abc","greeting":"Hi!","topic":"my trip to Kochi"}"""
+            server.enqueue(json(body))
+            server.enqueue(json("""{"session_id":"def","greeting":"Hi!"}"""))
+
+            val own = repository.startSession("my trip to Kochi") as Outcome.Success
+            val ownBody = server.takeRequest().body.readUtf8()
+            val picked = repository.startSession(null) as Outcome.Success
+            val pickBody = server.takeRequest().body.readUtf8()
+
+            assertEquals("my trip to Kochi", own.value.topic)
+            assertTrue(ownBody.contains(""""topic_mode":"free""""))
+            assertTrue(ownBody.contains(""""topic":"my trip to Kochi""""))
+            assertNull(picked.value.topic)
+            assertTrue(pickBody.contains(""""topic_mode":"tutor_pick""""))
+        }
+
+    @Test
     fun `sends the recording as a multipart audio field and maps corrections`() =
         runTest {
             server.enqueue(

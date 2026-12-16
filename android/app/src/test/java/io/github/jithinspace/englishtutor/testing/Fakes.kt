@@ -27,6 +27,9 @@ import io.github.jithinspace.englishtutor.data.profile.ProfileRepository
 import io.github.jithinspace.englishtutor.data.settings.ServerSettings
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
 import io.github.jithinspace.englishtutor.data.settings.TokenCipher
+import io.github.jithinspace.englishtutor.data.topic.MAX_RECENT_TOPICS
+import io.github.jithinspace.englishtutor.data.topic.RecentTopics
+import io.github.jithinspace.englishtutor.data.topic.cleanTopic
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -43,7 +46,13 @@ class FakeTutorRepository : TutorRepository {
     var turnGate: CompletableDeferred<Unit>? = null
     var statsResult: Outcome<PracticeStats> = Outcome.Failure(TutorError.Network)
 
-    override suspend fun startSession(): Outcome<SessionStart> = startResults.removeFirst()
+    /** The topic asked for in each [startSession] call, in order (null: the tutor picks). */
+    val startTopics = mutableListOf<String?>()
+
+    override suspend fun startSession(topic: String?): Outcome<SessionStart> {
+        startTopics += topic
+        return startResults.removeFirst()
+    }
 
     override suspend fun sendTurn(
         sessionId: String,
@@ -111,6 +120,22 @@ class FakeProfileRepository : ProfileRepository {
     override suspend fun save(profile: Profile): Outcome<Profile> {
         saved += profile
         return saveError?.let { Outcome.Failure(it) } ?: Outcome.Success(profile)
+    }
+}
+
+class FakeRecentTopics : RecentTopics {
+    private val saved = MutableStateFlow<List<String>>(emptyList())
+    override val topics = saved
+
+    override suspend fun add(topic: String) {
+        val clean = cleanTopic(topic)
+        if (clean.isEmpty()) return
+        saved.value =
+            (listOf(clean) + saved.value.filterNot { it.equals(clean, ignoreCase = true) }).take(MAX_RECENT_TOPICS)
+    }
+
+    override suspend fun remove(topic: String) {
+        saved.value = saved.value.filterNot { it == topic }
     }
 }
 

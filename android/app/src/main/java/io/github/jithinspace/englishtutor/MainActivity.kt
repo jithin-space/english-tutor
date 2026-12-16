@@ -1,5 +1,6 @@
 package io.github.jithinspace.englishtutor
 
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -16,10 +17,12 @@ import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.jithinspace.englishtutor.ui.conversation.ConversationScreen
 import io.github.jithinspace.englishtutor.ui.feedback.FeedbackScreen
@@ -45,6 +48,8 @@ class MainActivity : ComponentActivity() {
 }
 
 private const val ROUTE_PRACTICE = "practice"
+private const val ARG_TOPIC = "topic"
+private const val ROUTE_PRACTICE_PATTERN = "$ROUTE_PRACTICE?$ARG_TOPIC={$ARG_TOPIC}"
 private const val ROUTE_CONNECT = "connect"
 private const val ROUTE_FEEDBACK = "feedback"
 private const val ROUTE_PROFILE = "profile"
@@ -70,7 +75,7 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
         ) {
             composable(Tab.Home.route) {
                 HomeScreen(
-                    onStartSession = { navController.navigate(ROUTE_PRACTICE) },
+                    onStartSession = { topic -> navController.navigate(practiceRoute(topic)) },
                     onOpenSettings = { navController.openTab(Tab.Settings) },
                 )
             }
@@ -93,8 +98,18 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
                     },
                 )
             }
-            composable(ROUTE_PRACTICE) {
+            composable(
+                ROUTE_PRACTICE_PATTERN,
+                arguments =
+                    listOf(
+                        navArgument(ARG_TOPIC) {
+                            type = NavType.StringType
+                            nullable = true
+                        },
+                    ),
+            ) { entry ->
                 ConversationScreen(
+                    topic = entry.arguments?.getString(ARG_TOPIC),
                     onOpenSettings = { navController.openTab(Tab.Settings) },
                     onHome = { navController.openTab(Tab.Home) },
                     startOnOpen = true,
@@ -103,6 +118,10 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
         }
     }
 }
+
+/** The practice screen for a session on [topic], or on one the tutor picks when it is null. */
+private fun practiceRoute(topic: String?): String =
+    if (topic == null) ROUTE_PRACTICE else "$ROUTE_PRACTICE?$ARG_TOPIC=${Uri.encode(topic)}"
 
 /** Switching tabs keeps one copy of each screen and no history of tab hops. */
 private fun NavHostController.openTab(tab: Tab) {

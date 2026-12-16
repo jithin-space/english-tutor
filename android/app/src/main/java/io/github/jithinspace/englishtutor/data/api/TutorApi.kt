@@ -16,7 +16,9 @@ interface TutorApi {
     suspend fun stats(): StatsDto
 
     @POST("sessions")
-    suspend fun startSession(): SessionDto
+    suspend fun startSession(
+        @Body body: SessionRequestDto,
+    ): SessionDto
 
     @Multipart
     @POST("sessions/{sessionId}/turns")

@@ -209,4 +209,21 @@
     <string name="profile_error_offline">Could not reach the server. Check your connection and try again.</string>
     <string name="profile_error_token">The app is not connected to your server. Check the address and token in Settings.</string>
     <string name="profile_error_other">The server did not accept that. Check that no text is too long, then try again.</string>
+    <string name="topic_sheet_title">What shall we talk about?</string>
+    <string name="topic_sheet_change">Change the topic</string>
+    <string name="topic_anything">Talk about anything</string>
+    <string name="topic_anything_detail">Pick your own topic</string>
+    <string name="topic_pick">Let %1$s pick</string>
+    <string name="topic_pick_detail">A topic chosen for you</string>
+    <string name="topic_back">Back</string>
+    <string name="topic_your">Your topic</string>
+    <string name="topic_label">Topic</string>
+    <string name="topic_placeholder">For example: my trip to Kochi, fixing the car</string>
+    <string name="topic_dictate">Speak your topic</string>
+    <string name="topic_recent">Recent topics</string>
+    <string name="topic_remove">Remove \"%1$s\"</string>
+    <string name="topic_start">Start</string>
+    <string name="topic_hint">Add a topic or skip</string>
+    <string name="topic_skip">Skip, let %1$s pick</string>
+    <string name="practice_topic_label">Topic</string>
 </resources>

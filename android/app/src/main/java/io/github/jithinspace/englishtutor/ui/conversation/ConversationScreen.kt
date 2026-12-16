@@ -45,19 +45,22 @@ import io.github.jithinspace.englishtutor.data.TutorError
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.feedback.FeedbackViewModel
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
+import io.github.jithinspace.englishtutor.ui.topic.TopicSheet
 
 @Composable
 fun ConversationScreen(
     onOpenSettings: () -> Unit,
     onHome: () -> Unit,
     startOnOpen: Boolean = false,
+    topic: String? = null,
     viewModel: ConversationViewModel = hiltViewModel(),
     feedback: FeedbackViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val level = viewModel.micLevel.collectAsStateWithLifecycle()
     // Coming from Home's "Start session" button: no second tap needed once the server is set up.
-    StartOnOpen(startOnOpen && state.isConfigured, viewModel::startSession)
+    StartOnOpen(startOnOpen && state.isConfigured) { viewModel.startSession(topic) }
+    var choosingTopic by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var hasMic by remember { mutableStateOf(context.hasMicPermission()) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { hasMic = context.hasMicPermission() }
@@ -100,7 +103,7 @@ fun ConversationScreen(
             verticalArrangement = Arrangement.spacedBy(Spacing.m),
         ) {
             when (state.phase) {
-                Phase.Idle -> StartPanel(state.isConfigured, viewModel::startSession, onOpenSettings)
+                Phase.Idle -> StartPanel(state.isConfigured, { choosingTopic = true }, onOpenSettings)
                 Phase.Starting, Phase.Active, Phase.Ending ->
                     PracticeBody(
                         state = state,
@@ -115,7 +118,7 @@ fun ConversationScreen(
                             feedback = feedback,
                             onNewSession = {
                                 feedback.onLeave()
-                                viewModel.startSession()
+                                choosingTopic = true
                             },
                             onHome = {
                                 feedback.onLeave()
@@ -137,6 +140,16 @@ fun ConversationScreen(
                 onCancelAndEnd = viewModel::cancelTurnAndEnd,
             )
         }
+    }
+    if (choosingTopic) {
+        TopicSheet(
+            title = stringResource(R.string.topic_sheet_title),
+            onChosen = { chosen ->
+                choosingTopic = false
+                viewModel.startSession(chosen)
+            },
+            onDismiss = { choosingTopic = false },
+        )
     }
 }
 

@@ -153,6 +153,7 @@ internal fun PracticeBody(
 ) {
     val largeText = LocalConfiguration.current.fontScale > LARGE_TEXT_SCALE
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.l), modifier = Modifier.padding(top = Spacing.m)) {
+        state.topic?.let { TopicRow(it) }
         val question = state.question
         if (question == null) {
             // First turn: the tutor is getting ready.
@@ -406,4 +407,24 @@ private fun HoldToSpeakOrb(
                     }
                 }.then(gestures),
     )
+}
+
+/** "TOPIC  my trip to Kochi": the topic the learner chose, one line, above the tutor's question (#101). */
+@Composable
+internal fun TopicRow(topic: String) {
+    val label = stringResource(R.string.practice_topic_label)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "$label: $topic" },
+    ) {
+        Text(label.uppercase(), style = EyebrowStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            topic,
+            style = MaterialTheme.typography.bodyLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+    }
 }

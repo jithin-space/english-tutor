@@ -44,6 +44,7 @@ class ConversationViewModel
         private var playJob: Job? = null
         private var turnJob: Job? = null
         private var nextMessageId = 0L
+        private var requestedTopic: String? = null
 
         init {
             viewModelScope.launch {
@@ -51,13 +52,15 @@ class ConversationViewModel
             }
         }
 
-        fun startSession() {
+        /** Starts a session on [topic] the learner chose, or on one the tutor picks when it is null. */
+        fun startSession(topic: String? = null) {
             val phase = _state.value.phase
             if (phase != Phase.Idle && phase != Phase.Ended) return
             sessionId = null
+            requestedTopic = topic
             _state.value = ConversationUiState(isConfigured = _state.value.isConfigured, phase = Phase.Starting)
             viewModelScope.launch {
-                when (val result = repository.startSession()) {
+                when (val result = repository.startSession(topic)) {
                     is Outcome.Success -> {
                         sessionId = result.value.sessionId
                         val greeting = ChatMessage.Tutor(newId(), result.value.greeting, result.value.audio)
@@ -66,6 +69,7 @@ class ConversationViewModel
                                 phase = Phase.Active,
                                 messages = listOf(greeting),
                                 timerStartMillis = monotonicMillis(),
+                                topic = result.value.topic,
                             )
                         }
                         play(greeting)
@@ -147,7 +151,7 @@ class ConversationViewModel
 
         fun retry() {
             when (_state.value.retryAction) {
-                RetryAction.StartSession -> startSession()
+                RetryAction.StartSession -> startSession(requestedTopic)
                 RetryAction.SendTurn ->
                     pendingRecording?.let { recording ->
                         turnJob = viewModelScope.launch { sendTurn(recording) }

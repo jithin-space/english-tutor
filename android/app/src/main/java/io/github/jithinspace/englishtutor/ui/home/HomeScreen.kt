@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -35,16 +36,18 @@ import io.github.jithinspace.englishtutor.ui.theme.DisplayStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 import io.github.jithinspace.englishtutor.ui.theme.TutorTheme
+import io.github.jithinspace.englishtutor.ui.topic.TopicSheet
 import kotlinx.coroutines.delay
 import java.time.LocalTime
 
 @Composable
 fun HomeScreen(
-    onStartSession: () -> Unit,
+    onStartSession: (String?) -> Unit,
     onOpenSettings: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var choosingTopic by remember { mutableStateOf(false) }
     // Home stays on the back stack during a session, so reload the streak when we come back to it.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
     // The body scrolls (large text); the tab bar below it stays fixed.
@@ -67,7 +70,7 @@ fun HomeScreen(
         Spacer(Modifier.height(Spacing.xl))
         NextStep(
             configured = state.isConfigured,
-            onStart = onStartSession,
+            onStart = { choosingTopic = true },
             onOpenSettings = onOpenSettings,
             modifier = Modifier.entrance(2),
         )
@@ -80,6 +83,16 @@ fun HomeScreen(
             modifier = Modifier.entrance(3),
         )
         Spacer(Modifier.height(Spacing.xl))
+    }
+    if (choosingTopic) {
+        TopicSheet(
+            title = stringResource(R.string.topic_sheet_title),
+            onChosen = { topic ->
+                choosingTopic = false
+                onStartSession(topic)
+            },
+            onDismiss = { choosingTopic = false },
+        )
     }
 }
 

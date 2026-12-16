@@ -82,6 +82,26 @@ class ConversationViewModelTest {
     }
 
     @Test
+    fun `a topic the learner chose is sent, shown and kept for a retry`() {
+        repository.startResults += Outcome.Failure(TutorError.Network)
+        viewModel.startSession("my trip to Kochi")
+
+        repository.startResults += Outcome.Success(SessionStart("s1", "Tell me about Kochi.", null, "my trip to Kochi"))
+        viewModel.retry()
+
+        assertEquals(listOf<String?>("my trip to Kochi", "my trip to Kochi"), repository.startTopics)
+        assertEquals("my trip to Kochi", viewModel.state.value.topic)
+    }
+
+    @Test
+    fun `a session the tutor picks has no topic`() {
+        startActiveSession()
+
+        assertEquals(listOf<String?>(null), repository.startTopics)
+        assertNull(viewModel.state.value.topic)
+    }
+
+    @Test
     fun `a failed start can be retried`() {
         repository.startResults += Outcome.Failure(TutorError.Network)
         viewModel.startSession()
