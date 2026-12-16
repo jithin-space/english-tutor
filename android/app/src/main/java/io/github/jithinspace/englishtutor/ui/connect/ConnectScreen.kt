@@ -116,7 +116,11 @@ private fun JoinForm(
             enabled = !state.checking,
             label = { Text(stringResource(R.string.join_address)) },
             supportingText = {
-                Text(stringResource(if (state.addressInvalid) R.string.join_address_invalid else R.string.join_address_help))
+                Text(
+                    stringResource(
+                        if (state.addressInvalid) R.string.join_address_invalid else R.string.join_address_help,
+                    ),
+                )
             },
             isError = state.addressInvalid,
             singleLine = true,
@@ -167,7 +171,10 @@ private fun JoinedPanel(
                 .clickable(onClick = onContinue)
                 .padding(horizontal = Spacing.page),
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(Spacing.m),
+        ) {
             Icon(
                 painterResource(R.drawable.ic_check),
                 contentDescription = null,
@@ -175,7 +182,10 @@ private fun JoinedPanel(
                 modifier = Modifier.size(48.dp),
             )
             Text(
-                stringResource(if (name.isNullOrBlank()) R.string.join_done else R.string.join_done_name, name.orEmpty()),
+                stringResource(
+                    if (name.isNullOrBlank()) R.string.join_done else R.string.join_done_name,
+                    name.orEmpty(),
+                ),
                 style = DisplayStyle,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 2,

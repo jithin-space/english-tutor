@@ -92,7 +92,12 @@ class ApiInviteRedeemer
             }
 
         private fun problemOf(e: HttpException): JoinProblem {
-            val code = e.response()?.errorBody()?.string()?.let(::codeOf)
+            val code =
+                e
+                    .response()
+                    ?.errorBody()
+                    ?.string()
+                    ?.let(::codeOf)
             return when {
                 code == "invite_invalid" -> JoinProblem.WrongCode
                 code == "invite_expired" || e.code() == HTTP_GONE -> JoinProblem.Expired

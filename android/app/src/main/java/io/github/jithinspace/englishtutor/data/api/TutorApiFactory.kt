@@ -17,7 +17,7 @@ interface TutorApiFactory {
     fun create(settings: ServerSettings): TutorApi
 
     /** An API without a token, for calls made before the phone has one (joining with an invite code). */
-    fun createAnonymous(baseUrl: String): TutorApi
+    fun createAnonymous(baseUrl: String): AuthApi
 }
 
 @Singleton
@@ -33,17 +33,18 @@ class RetrofitTutorApiFactory
         @Synchronized
         override fun create(settings: ServerSettings): TutorApi {
             cached?.let { (cachedSettings, api) -> if (cachedSettings == settings) return api }
-            val api = build(settings.baseUrl, settings.token)
+            val api = build(settings.baseUrl, settings.token).create(TutorApi::class.java)
             cached = settings to api
             return api
         }
 
-        override fun createAnonymous(baseUrl: String): TutorApi = build(baseUrl, token = null)
+        override fun createAnonymous(baseUrl: String): AuthApi =
+            build(baseUrl, token = null).create(AuthApi::class.java)
 
         private fun build(
             baseUrl: String,
             token: String?,
-        ): TutorApi {
+        ): Retrofit {
             val http = client.newBuilder().addInterceptor { chain -> chain.proceed(withInfo(chain, token)) }.build()
             return Retrofit
                 .Builder()
@@ -51,7 +52,6 @@ class RetrofitTutorApiFactory
                 .client(http)
                 .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
                 .build()
-                .create(TutorApi::class.java)
         }
 
         private fun withInfo(

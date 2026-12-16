@@ -18,6 +18,8 @@ import io.github.jithinspace.englishtutor.data.TopicChange
 import io.github.jithinspace.englishtutor.data.TurnResult
 import io.github.jithinspace.englishtutor.data.TutorError
 import io.github.jithinspace.englishtutor.data.TutorRepository
+import io.github.jithinspace.englishtutor.data.auth.InviteRedeemer
+import io.github.jithinspace.englishtutor.data.auth.JoinResult
 import io.github.jithinspace.englishtutor.data.feedback.FeedbackKind
 import io.github.jithinspace.englishtutor.data.feedback.FeedbackRepository
 import io.github.jithinspace.englishtutor.data.feedback.FeedbackResult
@@ -148,6 +150,25 @@ class FakeRecentTopics : RecentTopics {
 
     override suspend fun remove(topic: String) {
         saved.value = saved.value.filterNot { it == topic }
+    }
+}
+
+class FakeInviteRedeemer : InviteRedeemer {
+    var result: JoinResult = JoinResult.Joined("Meera", "Lily")
+
+    /** Server address and code of each call, in order. */
+    val calls = mutableListOf<Pair<String, String>>()
+
+    /** When set, [redeem] waits for it, so a test can look at the "checking" state. */
+    var gate: CompletableDeferred<Unit>? = null
+
+    override suspend fun redeem(
+        serverUrl: String,
+        code: String,
+    ): JoinResult {
+        calls += serverUrl to code
+        gate?.await()
+        return result
     }
 }
 

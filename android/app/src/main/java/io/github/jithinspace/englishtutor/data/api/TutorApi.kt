@@ -58,12 +58,6 @@ interface TutorApi {
         @Body body: ProfileDto,
     ): ProfileDto
 
-    /** The one call that needs no token: it is how a phone gets one. */
-    @POST("auth/redeem")
-    suspend fun redeem(
-        @Body body: RedeemRequestDto,
-    ): RedeemDto
-
     @POST("sessions/{sessionId}/topic")
     suspend fun changeTopic(
         @Path("sessionId") sessionId: String,

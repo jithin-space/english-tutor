@@ -35,7 +35,14 @@ internal fun JoinBanner(state: ConnectUiState) {
             else -> return
         }
     val notMistake = status is JoinStatus.Failed && status.problem == JoinProblem.TooManyTries
-    val color = if (status is JoinStatus.Failed && !notMistake) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+    val color =
+        if (status is JoinStatus.Failed &&
+            !notMistake
+        ) {
+            MaterialTheme.colorScheme.error
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        }
     Row(
         horizontalArrangement = Arrangement.spacedBy(Spacing.s),
         verticalAlignment = Alignment.Top,
