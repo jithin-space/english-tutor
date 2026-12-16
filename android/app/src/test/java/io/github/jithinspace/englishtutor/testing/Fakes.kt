@@ -14,6 +14,7 @@ import io.github.jithinspace.englishtutor.data.ReplyAudio
 import io.github.jithinspace.englishtutor.data.RequestInfo
 import io.github.jithinspace.englishtutor.data.SessionStart
 import io.github.jithinspace.englishtutor.data.SessionSummary
+import io.github.jithinspace.englishtutor.data.TopicChange
 import io.github.jithinspace.englishtutor.data.TurnResult
 import io.github.jithinspace.englishtutor.data.TutorError
 import io.github.jithinspace.englishtutor.data.TutorRepository
@@ -52,6 +53,17 @@ class FakeTutorRepository : TutorRepository {
     override suspend fun startSession(topic: String?): Outcome<SessionStart> {
         startTopics += topic
         return startResults.removeFirst()
+    }
+
+    val topicResults = ArrayDeque<Outcome<TopicChange>>()
+    val changedTopics = mutableListOf<String>()
+
+    override suspend fun changeTopic(
+        sessionId: String,
+        topic: String,
+    ): Outcome<TopicChange> {
+        changedTopics += topic
+        return topicResults.removeFirst()
     }
 
     override suspend fun sendTurn(

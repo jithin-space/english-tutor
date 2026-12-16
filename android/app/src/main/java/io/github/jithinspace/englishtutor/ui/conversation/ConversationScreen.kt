@@ -61,6 +61,7 @@ fun ConversationScreen(
     // Coming from Home's "Start session" button: no second tap needed once the server is set up.
     StartOnOpen(startOnOpen && state.isConfigured) { viewModel.startSession(topic) }
     var choosingTopic by remember { mutableStateOf(false) }
+    var changingTopic by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var hasMic by remember { mutableStateOf(context.hasMicPermission()) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { hasMic = context.hasMicPermission() }
@@ -109,6 +110,11 @@ fun ConversationScreen(
                         state = state,
                         onReplay = viewModel::replay,
                         onSayAgain = viewModel::onSayAgain,
+                        topicActions =
+                            TopicActions(
+                                onAnother = { changingTopic = true },
+                                onRetry = viewModel::changeTopic,
+                            ),
                     )
                 Phase.Ended ->
                     state.summary?.let {
@@ -140,6 +146,17 @@ fun ConversationScreen(
                 onCancelAndEnd = viewModel::cancelTurnAndEnd,
             )
         }
+    }
+    if (changingTopic) {
+        TopicSheet(
+            title = stringResource(R.string.topic_sheet_change),
+            ownOnly = true,
+            onChosen = { chosen ->
+                changingTopic = false
+                chosen?.let(viewModel::changeTopic)
+            },
+            onDismiss = { changingTopic = false },
+        )
     }
     if (choosingTopic) {
         TopicSheet(

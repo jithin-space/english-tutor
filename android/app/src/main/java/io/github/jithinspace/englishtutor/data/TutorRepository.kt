@@ -7,6 +7,7 @@ import io.github.jithinspace.englishtutor.data.api.FirstSoundDto
 import io.github.jithinspace.englishtutor.data.api.SessionEndDto
 import io.github.jithinspace.englishtutor.data.api.SessionRequestDto
 import io.github.jithinspace.englishtutor.data.api.StatsDto
+import io.github.jithinspace.englishtutor.data.api.TopicRequestDto
 import io.github.jithinspace.englishtutor.data.api.TutorApi
 import io.github.jithinspace.englishtutor.data.api.TutorApiFactory
 import io.github.jithinspace.englishtutor.data.focus.FocusRepository
@@ -54,6 +55,12 @@ interface TutorRepository {
         turnId: Int,
         millis: Long,
     )
+
+    /** "Another topic": moves a running session to [topic]; the tutor answers with one line. */
+    suspend fun changeTopic(
+        sessionId: String,
+        topic: String,
+    ): Outcome<TopicChange>
 
     suspend fun endSession(sessionId: String): Outcome<SessionSummary>
 
@@ -139,6 +146,15 @@ class DefaultTutorRepository
                 )
             } else {
                 MultipartBody.Part.createFormData("audio", "turn.wav", wav.asRequestBody(WAV_MEDIA_TYPE))
+            }
+
+        override suspend fun changeTopic(
+            sessionId: String,
+            topic: String,
+        ): Outcome<TopicChange> =
+            call { api ->
+                val dto = api.changeTopic(sessionId, TopicRequestDto(topic))
+                TopicChange(dto.topic, dto.reply, decodeAudio(dto.audioBase64, dto.audioFormat))
             }
 
         override suspend fun endSession(sessionId: String): Outcome<SessionSummary> =

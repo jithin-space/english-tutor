@@ -226,4 +226,9 @@
     <string name="topic_hint">Add a topic or skip</string>
     <string name="topic_skip">Skip, let %1$s pick</string>
     <string name="practice_topic_label">Topic</string>
+    <string name="practice_another_topic">Another topic</string>
+    <string name="practice_changing_topic">Changing topic…</string>
+    <string name="practice_topic_failed">Couldn\'t set the topic.</string>
+    <string name="practice_topic_tutor">%1$s\'s choice</string>
+    <string name="practice_new_topic">New topic: %1$s</string>
 </resources>

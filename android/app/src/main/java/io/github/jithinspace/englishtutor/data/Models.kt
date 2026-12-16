@@ -14,6 +14,13 @@ data class SessionStart(
     val topic: String? = null,
 )
 
+/** The tutor's line after the learner changed the topic of a running session. */
+data class TopicChange(
+    val topic: String,
+    val reply: String,
+    val audio: ReplyAudio?,
+)
+
 data class Correction(
     val original: String,
     val corrected: String,

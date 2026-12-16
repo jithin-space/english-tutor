@@ -59,10 +59,11 @@ fun TopicSheet(
     title: String,
     onChosen: (String?) -> Unit,
     onDismiss: () -> Unit,
+    ownOnly: Boolean = false,
     viewModel: TopicViewModel = hiltViewModel(),
 ) {
     val recent by viewModel.recent.collectAsStateWithLifecycle()
-    var typing by remember { mutableStateOf(false) }
+    var typing by remember { mutableStateOf(ownOnly) }
     ModalBottomSheet(onDismissRequest = onDismiss, shape = SheetShape) {
         Column(
             modifier =
@@ -76,7 +77,9 @@ fun TopicSheet(
             if (typing) {
                 OwnTopic(
                     recent = recent,
-                    onBack = { typing = false },
+                    title = title,
+                    ownOnly = ownOnly,
+                    onBack = { if (ownOnly) onDismiss() else typing = false },
                     onStart = { topic ->
                         viewModel.remember(topic)
                         onChosen(topic)
@@ -140,6 +143,8 @@ private fun ChoiceRow(
 
 @Composable
 private fun OwnTopic(
+    title: String,
+    ownOnly: Boolean,
     recent: List<String>,
     onBack: () -> Unit,
     onStart: (String) -> Unit,
@@ -153,7 +158,7 @@ private fun OwnTopic(
             Icon(painterResource(R.drawable.ic_arrow_left), stringResource(R.string.topic_back))
         }
         Text(
-            text = stringResource(R.string.topic_your),
+            text = if (ownOnly) title else stringResource(R.string.topic_your),
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() },
         )
@@ -165,7 +170,7 @@ private fun OwnTopic(
         placeholder = { Text(stringResource(R.string.topic_placeholder)) },
         minLines = FIELD_LINES,
         trailingIcon = {
-            DictationButton(stringResource(R.string.topic_dictate)) { text = it.take(MAX_TOPIC_CHARS) }
+            DictationButton(stringResource(R.string.topic_dictate)) { text = cleanTopic("$text $it") }
         },
         shape = MaterialTheme.shapes.medium,
         modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.s),
@@ -185,7 +190,9 @@ private fun OwnTopic(
             modifier = Modifier.padding(top = Spacing.s),
         )
     }
-    TextButton(onClick = onTutorPick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-        Text(stringResource(R.string.topic_skip, stringResource(R.string.default_tutor_name)))
+    if (!ownOnly) {
+        TextButton(onClick = onTutorPick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Text(stringResource(R.string.topic_skip, stringResource(R.string.default_tutor_name)))
+        }
     }
 }

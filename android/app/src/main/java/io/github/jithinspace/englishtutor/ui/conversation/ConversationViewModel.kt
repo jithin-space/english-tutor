@@ -40,7 +40,7 @@ class ConversationViewModel
 
         private var sessionId: String? = null
         private var pendingRecording: Recording? = null
-        private var pendingKey = newKey()
+        private var pendingKey = UUID.randomUUID().toString()
         private var playJob: Job? = null
         private var turnJob: Job? = null
         private var nextMessageId = 0L
@@ -79,13 +79,46 @@ class ConversationViewModel
             }
         }
 
+        /** "Another topic": the transcript stays, a divider marks the change, and the tutor asks about it. */
+        fun changeTopic(topic: String) {
+            val id = sessionId ?: return
+            if (!_state.value.canChangeTopic) return
+            stopPlayback()
+            _state.update { it.copy(changingTopic = true, topicFailed = null) }
+            viewModelScope.launch {
+                when (val result = repository.changeTopic(id, topic)) {
+                    is Outcome.Success -> {
+                        val change = result.value
+                        val tutor = ChatMessage.Tutor(newId(), change.reply, change.audio)
+                        _state.update {
+                            val divider = ChatMessage.TopicChange(newId(), change.topic)
+                            it.copy(
+                                changingTopic = false,
+                                topic = change.topic,
+                                messages = it.messages + divider + tutor,
+                            )
+                        }
+                        play(tutor)
+                    }
+                    is Outcome.Failure -> _state.update { it.copy(changingTopic = false, topicFailed = topic) }
+                }
+            }
+        }
+
         fun onTalkPressed() {
             if (!_state.value.canTalk || _state.value.isRecording) return
             stopPlayback()
             discardPending()
             if (recorder.start()) {
                 _state.update {
-                    it.copy(isRecording = true, notice = null, error = null, retryAction = null, sayAgain = null)
+                    it.copy(
+                        isRecording = true,
+                        notice = null,
+                        error = null,
+                        retryAction = null,
+                        sayAgain = null,
+                        topicFailed = null,
+                    )
                 }
             } else {
                 _state.update { it.copy(notice = Notice.MicUnavailable) }
@@ -188,7 +221,7 @@ class ConversationViewModel
         private suspend fun sendTurn(recording: Recording) {
             val id = sessionId ?: return
             // One key per spoken turn: a retry of the same recording reuses it, a new recording gets a new one.
-            if (pendingRecording !== recording) pendingKey = newKey()
+            if (pendingRecording !== recording) pendingKey = UUID.randomUUID().toString()
             val sentAtMillis = monotonicMillis()
             pendingRecording = recording
             _state.update {
@@ -281,8 +314,6 @@ class ConversationViewModel
         }
 
         private fun newId(): Long = nextMessageId++
-
-        private fun newKey(): String = UUID.randomUUID().toString()
 
         private companion object {
             const val MIN_TURN_MILLIS = 400L

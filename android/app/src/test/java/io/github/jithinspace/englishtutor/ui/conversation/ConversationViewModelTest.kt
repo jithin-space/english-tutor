@@ -5,6 +5,7 @@ import io.github.jithinspace.englishtutor.data.Outcome
 import io.github.jithinspace.englishtutor.data.ReplyAudio
 import io.github.jithinspace.englishtutor.data.SessionStart
 import io.github.jithinspace.englishtutor.data.SessionSummary
+import io.github.jithinspace.englishtutor.data.TopicChange
 import io.github.jithinspace.englishtutor.data.TurnResult
 import io.github.jithinspace.englishtutor.data.TutorError
 import io.github.jithinspace.englishtutor.testing.FakePlayer
@@ -99,6 +100,54 @@ class ConversationViewModelTest {
 
         assertEquals(listOf<String?>(null), repository.startTopics)
         assertNull(viewModel.state.value.topic)
+    }
+
+    @Test
+    fun `another topic adds a divider and the tutor's line, and keeps the transcript`() {
+        startActiveSession()
+        repository.topicResults += Outcome.Success(TopicChange("my holiday", "Where did you go?", greetingAudio))
+
+        viewModel.changeTopic("my holiday")
+
+        val state = viewModel.state.value
+        assertEquals(listOf("my holiday"), repository.changedTopics)
+        assertEquals("my holiday", state.topic)
+        assertFalse(state.changingTopic)
+        assertEquals(
+            listOf("Hi there!", "my holiday", "Where did you go?"),
+            state.messages.map {
+                when (it) {
+                    is ChatMessage.Tutor -> it.text
+                    is ChatMessage.TopicChange -> it.topic
+                    is ChatMessage.Learner -> it.transcript
+                }
+            },
+        )
+        assertEquals("Where did you go?", state.question?.text)
+    }
+
+    @Test
+    fun `a topic the server refuses keeps the old one and can be tried again`() {
+        startActiveSession()
+        repository.topicResults += Outcome.Failure(TutorError.Network)
+        viewModel.changeTopic("my holiday")
+
+        assertEquals("my holiday", viewModel.state.value.topicFailed)
+        assertNull(viewModel.state.value.topic)
+        assertEquals(1, viewModel.state.value.messages.size)
+
+        repository.topicResults += Outcome.Success(TopicChange("my holiday", "Where did you go?", null))
+        viewModel.changeTopic("my holiday")
+
+        assertNull(viewModel.state.value.topicFailed)
+        assertEquals("my holiday", viewModel.state.value.topic)
+    }
+
+    @Test
+    fun `the topic cannot change before a session or while a reply is pending`() {
+        viewModel.changeTopic("my holiday")
+
+        assertTrue(repository.changedTopics.isEmpty())
     }
 
     @Test
@@ -387,5 +436,6 @@ class ConversationViewModelTest {
         when (message) {
             is ChatMessage.Tutor -> message.text
             is ChatMessage.Learner -> message.transcript
+            is ChatMessage.TopicChange -> message.topic
         }
 }
