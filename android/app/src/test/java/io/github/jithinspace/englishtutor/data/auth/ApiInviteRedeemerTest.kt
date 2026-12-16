@@ -4,7 +4,7 @@ import io.github.jithinspace.englishtutor.data.NetworkState
 import io.github.jithinspace.englishtutor.data.api.RetrofitTutorApiFactory
 import io.github.jithinspace.englishtutor.testing.FakeSettingsRepository
 import io.github.jithinspace.englishtutor.testing.FixedRequestInfo
-import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -56,14 +56,15 @@ class ApiInviteRedeemerTest {
         body: String,
     ): JoinProblem {
         server.enqueue(json(body, code))
-        return (runBlocking() as JoinResult.Failed).problem
+        return (redeemNow() as JoinResult.Failed).problem
     }
 
-    private fun runBlocking(): JoinResult = kotlinx.coroutines.runBlocking { redeemer.redeem(baseUrl, "ABCD-EFGH") }
+    private fun redeemNow(): JoinResult = runBlocking { redeemer.redeem(baseUrl, "ABCD-EFGH") }
 
     @Test
     fun `a good code saves the address and the token and returns the names`() =
-        runTest {
+        // Real time, not the test clock: the redeemer's own timeout would fire at once on virtual time.
+        runBlocking {
             server.enqueue(json("""{"token":"tok-123","user_id":2,"display_name":"Meera","tutor_name":"Lily"}"""))
 
             val result = redeemer.redeem(baseUrl, "ABCD-EFGH")
@@ -91,10 +92,10 @@ class ApiInviteRedeemerTest {
     @Test
     fun `no answer is a wrong address, or no network when the phone is offline`() {
         server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
-        assertEquals(JoinResult.Failed(JoinProblem.WrongAddress), runBlocking())
+        assertEquals(JoinResult.Failed(JoinProblem.WrongAddress), redeemNow())
 
         online = false
         server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
-        assertEquals(JoinResult.Failed(JoinProblem.Offline), runBlocking())
+        assertEquals(JoinResult.Failed(JoinProblem.Offline), redeemNow())
     }
 }
