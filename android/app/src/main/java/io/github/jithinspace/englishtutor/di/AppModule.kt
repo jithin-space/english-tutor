@@ -31,6 +31,8 @@ import io.github.jithinspace.englishtutor.data.feedback.DataStoreFeedbackReposit
 import io.github.jithinspace.englishtutor.data.feedback.FeedbackRepository
 import io.github.jithinspace.englishtutor.data.focus.DataStoreFocusRepository
 import io.github.jithinspace.englishtutor.data.focus.FocusRepository
+import io.github.jithinspace.englishtutor.data.profile.DefaultProfileRepository
+import io.github.jithinspace.englishtutor.data.profile.ProfileRepository
 import io.github.jithinspace.englishtutor.data.settings.DataStoreSettingsRepository
 import io.github.jithinspace.englishtutor.data.settings.KeystoreTokenCipher
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
@@ -83,6 +85,9 @@ abstract class BindingsModule {
 
     @Binds
     abstract fun feedbackRepository(impl: DataStoreFeedbackRepository): FeedbackRepository
+
+    @Binds
+    abstract fun profileRepository(impl: DefaultProfileRepository): ProfileRepository
 
     @Binds
     abstract fun tokenCipher(impl: KeystoreTokenCipher): TokenCipher

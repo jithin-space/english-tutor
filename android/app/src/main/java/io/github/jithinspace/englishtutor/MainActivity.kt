@@ -24,6 +24,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import io.github.jithinspace.englishtutor.ui.conversation.ConversationScreen
 import io.github.jithinspace.englishtutor.ui.feedback.FeedbackScreen
 import io.github.jithinspace.englishtutor.ui.home.HomeScreen
+import io.github.jithinspace.englishtutor.ui.profile.ProfileScreen
 import io.github.jithinspace.englishtutor.ui.progress.ProgressScreen
 import io.github.jithinspace.englishtutor.ui.settings.SettingsScreen
 import io.github.jithinspace.englishtutor.ui.tabs.Tab
@@ -46,6 +47,7 @@ class MainActivity : ComponentActivity() {
 private const val ROUTE_PRACTICE = "practice"
 private const val ROUTE_CONNECT = "connect"
 private const val ROUTE_FEEDBACK = "feedback"
+private const val ROUTE_PROFILE = "profile"
 
 @Composable
 private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
@@ -77,8 +79,10 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
                 SettingsScreen(
                     onSaved = { navController.openTab(Tab.Home) },
                     onOpenFeedback = { navController.navigate(ROUTE_FEEDBACK) },
+                    onOpenProfile = { navController.navigate(ROUTE_PROFILE) },
                 )
             }
+            composable(ROUTE_PROFILE) { ProfileScreen(onBack = { navController.popBackStack() }) }
             composable(ROUTE_FEEDBACK) { FeedbackScreen(onBack = { navController.popBackStack() }) }
             composable(ROUTE_CONNECT) {
                 SettingsScreen(

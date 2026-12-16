@@ -67,6 +67,7 @@ import io.github.jithinspace.englishtutor.ui.theme.TutorTheme
 fun SettingsScreen(
     onSaved: () -> Unit,
     onOpenFeedback: () -> Unit = {},
+    onOpenProfile: () -> Unit = {},
     firstRun: Boolean = false,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -137,15 +138,20 @@ fun SettingsScreen(
         }
         if (!firstRun) {
             Spacer(Modifier.height(Spacing.l))
-            FeedbackRow(onOpenFeedback)
+            LinkRow(R.drawable.ic_user, R.string.settings_your_profile, onOpenProfile)
+            LinkRow(R.drawable.ic_chat_text, R.string.settings_send_feedback, onOpenFeedback)
         }
         Spacer(Modifier.height(Spacing.xl))
     }
 }
 
-/** "Send feedback" under the connection fields: opens the feedback screen. */
+/** A row under the connection fields that opens another screen. */
 @Composable
-private fun FeedbackRow(onClick: () -> Unit) {
+private fun LinkRow(
+    icon: Int,
+    label: Int,
+    onClick: () -> Unit,
+) {
     HorizontalDivider(color = MaterialTheme.colorScheme.outline)
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -157,12 +163,8 @@ private fun FeedbackRow(onClick: () -> Unit) {
                 .clickable(role = Role.Button, onClick = onClick)
                 .padding(vertical = Spacing.s),
     ) {
-        Icon(painterResource(R.drawable.ic_chat_text), contentDescription = null, modifier = Modifier.size(24.dp))
-        Text(
-            stringResource(R.string.settings_send_feedback),
-            style = RowTitleStyle,
-            modifier = Modifier.weight(1f),
-        )
+        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp))
+        Text(stringResource(label), style = RowTitleStyle, modifier = Modifier.weight(1f))
         Icon(
             painterResource(R.drawable.ic_caret_right),
             contentDescription = null,

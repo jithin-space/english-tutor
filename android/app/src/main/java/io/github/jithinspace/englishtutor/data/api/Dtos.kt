@@ -79,6 +79,20 @@ data class StatsDto(
     @SerialName("rates_previous_7_days") val ratesPrevious7: RatesDto = RatesDto(),
 )
 
+/** The learner's own profile (README, "The learner profile"). PUT replaces all of it, so always send every field. */
+@Serializable
+data class ProfileDto(
+    @SerialName("display_name") val displayName: String? = null,
+    @SerialName("tutor_name") val tutorName: String? = null,
+    val level: String? = null,
+    val strictness: String? = null,
+    val goals: String? = null,
+    @SerialName("job_domain") val jobDomain: String? = null,
+    @SerialName("native_language") val nativeLanguage: String? = null,
+    val interests: List<String> = emptyList(),
+    @SerialName("daily_target_minutes") val dailyTargetMinutes: Int? = null,
+)
+
 /** Feedback to the server (README, "Feedback"). [rating] is only sent for a session's feedback. */
 @Serializable
 data class FeedbackDto(
