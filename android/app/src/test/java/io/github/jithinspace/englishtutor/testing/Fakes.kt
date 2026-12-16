@@ -209,6 +209,7 @@ class FakeSettingsRepository(
     private val token = MutableStateFlow(token)
     var saveCount = 0
         private set
+    private var name: String? = null
 
     override val isConfigured =
         combine(this.url, this.token) { savedUrl, savedToken ->
@@ -228,13 +229,17 @@ class FakeSettingsRepository(
 
     override suspend fun tokenHint(): String? = token.value?.takeLast(4)
 
+    override suspend fun displayName(): String? = name
+
     override suspend fun save(
         serverUrl: String,
         token: String?,
+        displayName: String?,
     ) {
         saveCount++
         url.value = serverUrl
         if (token != null) this.token.value = token
+        if (displayName != null) name = displayName
     }
 
     fun savedToken(): String? = token.value
