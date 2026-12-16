@@ -128,6 +128,17 @@ async def prune_metrics_daily(
         await asyncio.sleep(PRUNE_EVERY_SECONDS)
 
 
+async def warm_up(transcriber: Any) -> None:
+    """Loads speech-to-text in the background. The server answers while it loads; a failure is
+    logged and the first turn then loads the model as before."""
+    started = time.monotonic()
+    try:
+        await transcriber.warm_up()
+        log.info("Speech-to-text ready in %.1f s", time.monotonic() - started)
+    except Exception:
+        log.exception("Speech-to-text warm-up failed")
+
+
 def create_app(
     settings: Settings | None = None,
     *,
@@ -166,7 +177,15 @@ def create_app(
         if backup_task is None:
             log.warning("BACKUP_KEY is not set: there are no nightly backups")
         app.state.transcriber = transcriber or FasterWhisperTranscriber(
-            settings.whisper_model, settings.whisper_device, settings.whisper_compute_type
+            settings.whisper_model,
+            settings.whisper_device,
+            settings.whisper_compute_type,
+            settings.whisper_beam_size,
+        )
+        warm_task = (
+            asyncio.create_task(warm_up(app.state.transcriber))
+            if settings.whisper_warmup and hasattr(app.state.transcriber, "warm_up")
+            else None
         )
         app.state.tutor = tutor or ClaudeTutor(
             settings.claude_model,
@@ -179,6 +198,8 @@ def create_app(
         )
         yield
         prune_task.cancel()
+        if warm_task is not None:
+            warm_task.cancel()
         if backup_task is not None:
             backup_task.cancel()
         if hasattr(app.state.speaker, "aclose"):

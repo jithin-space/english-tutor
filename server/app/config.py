@@ -29,6 +29,11 @@ class Settings(BaseSettings):
     whisper_model: str = "small.en"
     whisper_device: str = "cpu"
     whisper_compute_type: str = "int8"
+    # 5 is the most accurate; 1 (greedy) is the fastest and cuts speech-to-text time a lot on a
+    # CPU, at a small cost in accuracy. Change it only after measuring (issue 28).
+    whisper_beam_size: int = Field(default=5, ge=1, le=10)
+    # Load the model and run it once at start-up, so the first turn is not the slow one.
+    whisper_warmup: bool = True
 
     # Text-to-speech (Kokoro-FastAPI, OpenAI-compatible endpoint).
     tts_url: str = "http://kokoro:8880"
