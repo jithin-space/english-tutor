@@ -1,6 +1,7 @@
 """Speech-to-text with faster-whisper."""
 
 import asyncio
+import threading
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -20,14 +21,17 @@ class FasterWhisperTranscriber:
         self._args = (model, device, compute_type)
         self._beam_size = beam_size
         self._model: Any = None
+        # The warm-up thread and a first turn can load at the same time: build the model once.
+        self._load_lock = threading.Lock()
 
     def _load(self) -> Any:
-        if self._model is None:
-            from faster_whisper import WhisperModel  # imported lazily: heavy dependency
+        with self._load_lock:
+            if self._model is None:
+                from faster_whisper import WhisperModel  # imported lazily: heavy dependency
 
-            model, device, compute_type = self._args
-            self._model = WhisperModel(model, device=device, compute_type=compute_type)
-        return self._model
+                model, device, compute_type = self._args
+                self._model = WhisperModel(model, device=device, compute_type=compute_type)
+            return self._model
 
     def _run(self, wav_path: Path) -> str:
         # No VAD filter and no initial prompt: we want what was really said,

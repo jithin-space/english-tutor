@@ -1,6 +1,10 @@
 """Start-up warm-up and the beam size of speech-to-text, with a fake Whisper model."""
 
 import asyncio
+import sys
+import threading
+import time
+import types
 
 import pytest
 from fastapi.testclient import TestClient
@@ -78,3 +82,24 @@ def test_beam_size_is_a_setting_with_limits():
     assert Settings(api_token=TOKEN, whisper_beam_size=1).whisper_beam_size == 1
     with pytest.raises(ValueError):
         Settings(api_token=TOKEN, whisper_beam_size=0)
+
+
+def test_two_threads_loading_at_once_build_the_model_once(monkeypatch):
+    built: list[int] = []
+
+    def slow_model(*args, **kwargs):
+        built.append(1)
+        time.sleep(0.2)  # a real load takes seconds: long enough for the second thread to arrive
+        return FakeModel()
+
+    fake = types.SimpleNamespace(WhisperModel=slow_model)
+    monkeypatch.setitem(sys.modules, "faster_whisper", fake)
+    t = FasterWhisperTranscriber("tiny", "cpu", "int8")
+    results: list[object] = []
+    threads = [threading.Thread(target=lambda: results.append(t._load())) for _ in range(2)]
+    for th in threads:
+        th.start()
+    for th in threads:
+        th.join()
+    assert len(built) == 1
+    assert results[0] is results[1]
