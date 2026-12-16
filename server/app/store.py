@@ -4,6 +4,7 @@ import copy
 import json
 import logging
 import re
+import shutil
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -12,7 +13,7 @@ from typing import Any, Literal, cast
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import create_engine, delete, event, func, select, update
+from sqlalchemy import create_engine, delete, event, func, or_, select, update
 from sqlalchemy.engine import CursorResult, Engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
@@ -213,12 +214,17 @@ class Store:
             row = self._owned_or_none(db, session_id)
         return row.topic if row else None
 
-    def set_topic(self, session_id: str, topic: str) -> None:
-        """Changes the topic of a running session. The history stays."""
+    def set_topic(self, session_id: str, topic: str, max_changes: int) -> bool:
+        """Changes the topic of a running session. The history stays. False (and nothing
+        changes) when the session already used its `max_changes` changes."""
         with self._db() as db, db.begin():
             row = self._owned(db, session_id)
+            if row.topic_changes >= max_changes:
+                return False
             row.topic = topic
             row.topic_mode = "free"
+            row.topic_changes += 1
+            return True
 
     def create_session(self, tutor_name: str | None = None, topic: str | None = None) -> str:
         session_id = uuid.uuid4().hex
@@ -1210,23 +1216,62 @@ class Store:
             db.execute(delete(UserRow).where(UserRow.id == uid))
         return session_ids
 
-    def prune_audio(self, older_than_days: int, data_dir: Path) -> int:
-        """Deletes recordings past the retention (all people) and forgets their paths. With 0
-        days (the default) every recording older than an hour goes: the hour keeps a turn that
-        is being processed safe, and clears what was saved before recordings were deleted
-        right after transcription. Empty session folders are removed too."""
-        grace = max(timedelta(days=older_than_days), timedelta(hours=1))
-        cutoff = utcnow() - grace
+    def delete_session_audio(self, session_id: str, data_dir: Path) -> int:
+        """Deletes every recording of one session (when it ends) and forgets their paths."""
         removed = 0
         with self._db() as db, db.begin():
+            self._owned(db, session_id)
             for turn in db.scalars(
-                select(TurnRow).where(TurnRow.audio_path.is_not(None), TurnRow.created_at < cutoff)
+                select(TurnRow).where(
+                    TurnRow.session_id == session_id, TurnRow.audio_path.is_not(None)
+                )
             ).all():
                 if turn.audio_path:
                     Path(turn.audio_path).unlink(missing_ok=True)
                     removed += 1
                 turn.audio_path = None
+        shutil.rmtree(data_dir / "audio" / session_id, ignore_errors=True)
+        return removed
+
+    def prune_audio(self, older_than_days: int, data_dir: Path, until_end: bool = False) -> int:
+        """Deletes recordings past the retention (all people) and forgets their paths. With 0
+        days (the default) every recording older than an hour goes: the hour keeps a turn that
+        is being processed safe, and clears what was saved before recordings were deleted
+        right after transcription. Empty session folders are removed too.
+
+        With `until_end` (and 0 days) a recording of a session that is still open is kept, so
+        the pronunciation check can use it; an open session loses its recordings after 24
+        hours, and an ended one after the hour of grace."""
+        grace = max(timedelta(days=older_than_days), timedelta(hours=1))
+        cutoff = utcnow() - grace
+        removed = 0
+        query = select(TurnRow).where(TurnRow.audio_path.is_not(None), TurnRow.created_at < cutoff)
+        if until_end and older_than_days == 0:
+            query = (
+                select(TurnRow)
+                .join(SessionRow, SessionRow.id == TurnRow.session_id)
+                .where(
+                    TurnRow.audio_path.is_not(None),
+                    TurnRow.created_at < cutoff,
+                    or_(
+                        SessionRow.ended_at.is_not(None),
+                        TurnRow.created_at < utcnow() - timedelta(hours=24),
+                    ),
+                )
+            )
+        with self._db() as db, db.begin():
+            for turn in db.scalars(query).all():
+                if turn.audio_path:
+                    Path(turn.audio_path).unlink(missing_ok=True)
+                    removed += 1
+                turn.audio_path = None
         audio_root = data_dir / "audio"
+        if until_end and older_than_days == 0 and audio_root.is_dir():
+            # A file no row points to (its turn failed after transcription) is not kept past a day.
+            stale = utcnow().timestamp() - 24 * 3600
+            for path in audio_root.glob("*/*"):
+                if path.is_file() and path.stat().st_mtime < stale:
+                    path.unlink(missing_ok=True)
         if audio_root.is_dir():
             for folder in audio_root.iterdir():
                 if folder.is_dir():

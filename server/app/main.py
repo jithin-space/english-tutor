@@ -57,6 +57,8 @@ from .tutor import ClaudeTutor, Tutor, TutorRefused, TutorUnavailable
 log = logging.getLogger("english_tutor")
 
 MAX_AUDIO_BYTES = 20 * 1024 * 1024  # about 10 minutes of 16 kHz mono WAV
+# "Another topic" makes a Claude call, so a session may change its topic this often.
+MAX_TOPIC_CHANGES = 10
 TOPIC_SWITCH = "Sure, let's talk about {topic}. What would you like to say about it?"
 TOPIC_GREETING = "Hi, I'm {name}! Let's talk about {topic}. What would you like to say about it?"
 GREETING = "Hi, I'm {name}! It's good to hear from you. What's been happening in your day so far?"
@@ -105,7 +107,11 @@ PRUNE_EVERY_SECONDS = 24 * 60 * 60
 
 
 async def prune_metrics_daily(
-    store: Store, days: int, audio_days: int = 0, data_dir: Path | None = None
+    store: Store,
+    days: int,
+    audio_days: int = 0,
+    data_dir: Path | None = None,
+    audio_until_end: bool = False,
 ) -> None:
     """Deletes metric rows past the retention at start-up and then once a day, so a server
     that stays up for months does not keep them. A failure is logged and tried again later."""
@@ -116,7 +122,7 @@ async def prune_metrics_daily(
             log.exception("Could not prune old metrics")
         if data_dir is not None:  # also at 0 days: it clears old recordings from before
             try:
-                await asyncio.to_thread(store.prune_audio, audio_days, data_dir)
+                await asyncio.to_thread(store.prune_audio, audio_days, data_dir, audio_until_end)
             except Exception:
                 log.exception("Could not delete old recordings")
         await asyncio.sleep(PRUNE_EVERY_SECONDS)
@@ -149,6 +155,7 @@ def create_app(
                 settings.metrics_retention_days,
                 settings.keep_audio_days,
                 settings.data_dir,
+                settings.keep_audio_until_end,
             )
         )
         backup_task = (
@@ -221,14 +228,17 @@ def create_app(
             raise TurnError(status.HTTP_403_FORBIDDEN, "forbidden", "Admins only")
         return user
 
-    def allow_turn(request: Request, session_id: str) -> None:
-        """Consent and the daily limit, checked before any work is done for a turn. A retry
-        of a turn that was already answered is never refused (it costs nothing)."""
-        store: Store = request.state.store
+    def require_consent(store: Store) -> None:
         if settings.require_consent and store.consent_version() is None:
             raise TurnError(
                 status.HTTP_403_FORBIDDEN, "consent_required", "Please accept the notice first"
             )
+
+    def allow_turn(request: Request, session_id: str) -> None:
+        """Consent and the daily limit, checked before any work is done for a turn. A retry
+        of a turn that was already answered is never refused (it costs nothing)."""
+        store: Store = request.state.store
+        require_consent(store)
         limit = store.daily_limit(settings.user_daily_turn_limit)
         if not limit:
             return
@@ -578,7 +588,13 @@ def create_app(
         """ "Another topic": moves a running session to a new topic. The history stays, the
         tutor says a short line moving there, and the same topic again is accepted."""
         store: Store = request.state.store
-        store.set_topic(session_id, body.topic)
+        require_consent(store)
+        if not store.set_topic(session_id, body.topic, MAX_TOPIC_CHANGES):
+            raise TurnError(
+                status.HTTP_429_TOO_MANY_REQUESTS,
+                "topic_limit",
+                "That is enough topic changes for one session.",
+            )
         name = store.tutor_name(session_id, settings.tutor_name)
         reply = TOPIC_SWITCH.format(topic=body.topic)
         try:
@@ -679,15 +695,16 @@ def create_app(
                     status.HTTP_413_CONTENT_TOO_LARGE, "audio_too_long", "Recording is too long"
                 )
             recorder.stage = "stt"
+            keeps_audio = bool(settings.keep_audio_days or settings.keep_audio_until_end)
             try:
                 audio_path = turns.save_audio(state.settings.data_dir, session_id, data)
                 try:
                     transcript = await turns.transcribe(state.transcriber, audio_path)
                 finally:
                     # The recording is not kept once it has been read, unless KEEP_AUDIO_DAYS.
-                    if not settings.keep_audio_days:
+                    if not keeps_audio:
                         audio_path.unlink(missing_ok=True)
-                if not settings.keep_audio_days:
+                if not keeps_audio:
                     audio_path = None
             except turns.InvalidAudio as exc:
                 raise TurnError(
@@ -853,6 +870,8 @@ def create_app(
                 UNAVAILABLE_DETAIL.get(exc.code, UNAVAILABLE_DETAIL["tutor_unavailable"]),
             ) from exc
         store.end_session(session_id, review)
+        if settings.keep_audio_until_end and not settings.keep_audio_days:
+            store.delete_session_audio(session_id, settings.data_dir)
         log_session_cost(store, session_id)
         learner_words, tutor_words = store.word_counts(session_id)
         # The session is already saved: a stats failure must not turn the summary into

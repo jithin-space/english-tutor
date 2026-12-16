@@ -71,6 +71,10 @@ class Settings(BaseSettings):
     # the admin can set another limit for one person.
     require_consent: bool = False
     keep_audio_days: int = Field(default=0, ge=0, le=365)
+    # Keep a recording until its session ends, then delete it (what the v0.2 pronunciation
+    # check needs). Sessions that are never ended lose their recordings after 24 hours.
+    # KEEP_AUDIO_DAYS above 0 takes precedence.
+    keep_audio_until_end: bool = False
     user_daily_turn_limit: int = Field(default=200, ge=0)
     # Nightly encrypted backups (docs/deploy.md). Off until BACKUP_KEY is set; make one with
     # `python -m app.backup keygen`. Keep a copy of the key away from the server.
