@@ -211,6 +211,13 @@ def test_logout_ends_only_this_phone(app):
     assert tablet.get("/stats").status_code == 200
 
 
+def test_logout_with_the_owners_env_token_changes_nothing(app):
+    owner = TestClient(app, headers=bearer(TOKEN))
+    assert owner.get("/stats").status_code == 200
+    assert owner.post("/auth/logout").status_code == 204
+    assert owner.get("/stats").status_code == 200  # the owner's other devices are not signed out
+
+
 def test_changing_api_token_replaces_the_owners_key(tmp_path, fakes):
     old, new = "old-token-0123456789", "new-token-9876543210"
     with TestClient(make_app(tmp_path, fakes, token=old), headers=bearer(old)) as client:
