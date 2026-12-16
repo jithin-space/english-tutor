@@ -230,14 +230,15 @@ version number goes up when any of them changes.
 
 - **What is kept:** the text of what the learner says and the tutor answers, the tutor's
   corrections and notes (`GET /me/facts` shows them, `DELETE /me/facts/{key}` forgets one),
-  the profile the learner wrote, feedback, and speed and cost numbers without any text.
+  the profile the learner wrote, the session topic (and any topic changes), feedback, and speed and cost numbers without any text.
 - **Recordings:** deleted right after they are turned into text (`KEEP_AUDIO_DAYS=0`).
   With `KEEP_AUDIO_UNTIL_END=true` (needed by the v0.2 pronunciation check) a recording is
   kept while its session is open and deleted when the session ends, **or after 24 hours at
   most if the session is never ended**. With `KEEP_AUDIO_DAYS` above 0 it is kept that many
   days. The notice must name whichever is on, and the flag must not be turned on for
   outside users until the notice says so (issue 131).
-- **Sent to Anthropic:** the text of the conversation (not the audio). What Anthropic keeps
+- **Sent to Anthropic:** the text of the conversation (not the audio), and in the same prompt the
+  profile free text the learner wrote, the session topic and the tutor's saved notes. What Anthropic keeps
   and for how long is unverified here; check it before the notice is final.
 - **Export and erase:** `GET /me/export` (one JSON file) and `DELETE /me` (rows, tokens and
   recordings at once).
