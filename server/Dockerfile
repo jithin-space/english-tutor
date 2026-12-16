@@ -9,7 +9,14 @@ WORKDIR /app
 
 COPY pyproject.toml ./
 COPY app ./app
-RUN pip install ".[stt]"
+# Opt-in for networks that drop the large post-quantum TLS hello of OpenSSL 3.5
+# (pip then times out to pypi.org): docker build --build-arg PIP_TLS_GROUPS=X25519:secp256r1
+# Only the pip install line is affected; the runtime is untouched.
+ARG PIP_TLS_GROUPS=""
+RUN if [ -n "$PIP_TLS_GROUPS" ]; then \
+        printf 'openssl_conf=o\n[o]\nssl_conf=s\n[s]\nsystem_default=sd\n[sd]\nGroups=%s\n' \
+            "$PIP_TLS_GROUPS" > /tmp/o.cnf && OPENSSL_CONF=/tmp/o.cnf pip install ".[stt]"; \
+    else pip install ".[stt]"; fi
 
 COPY alembic.ini ./
 COPY migrations ./migrations
