@@ -222,6 +222,32 @@ migration helpers).
 - `user_profiles` exists with the owner marked as consented (version 0); its routes come with
   the profile and consent issues. The owner's tutor name is filled from `TUTOR_NAME`.
 
+## As built (issues 111 to 113, 126): what the consent notice must say
+
+The notice is the app's text (Android issue) and a lawyer checks it before any outside user.
+These are the facts the server makes true; the wording has to match them, and the notice
+version number goes up when any of them changes.
+
+- **What is kept:** the text of what the learner says and the tutor answers, the tutor's
+  corrections and notes (`GET /me/facts` shows them, `DELETE /me/facts/{key}` forgets one),
+  the profile the learner wrote, the session topic (and any topic changes), feedback, and speed and cost numbers without any text.
+- **Recordings:** deleted right after they are turned into text (`KEEP_AUDIO_DAYS=0`).
+  With `KEEP_AUDIO_UNTIL_END=true` (needed by the v0.2 pronunciation check) a recording is
+  kept while its session is open and deleted when the session ends, **or after 24 hours at
+  most if the session is never ended**. With `KEEP_AUDIO_DAYS` above 0 it is kept that many
+  days. The notice must name whichever is on, and the flag must not be turned on for
+  outside users until the notice says so (issue 131).
+- **Sent to Anthropic:** the text of the conversation (not the audio), and in the same prompt the
+  profile free text the learner wrote, the session topic and the tutor's saved notes. What Anthropic keeps
+  and for how long is unverified here; check it before the notice is final.
+- **Export and erase:** `GET /me/export` (one JSON file) and `DELETE /me` (rows, tokens and
+  recordings at once).
+- **Backups:** encrypted, nightly, kept `BACKUP_KEEP_DAYS` (default 14) days, and without
+  recordings. An erased person leaves the backups when their files expire, so the notice
+  says "up to 14 days", or the longer period if the host's own volume backups (Railway)
+  are kept longer.
+- **Limits:** 18 or older only; at most `USER_DAILY_TURN_LIMIT` (200) turns a day.
+
 ## Consequences
 
 - Easier: adding a tester takes one command and one QR scan; one lost phone is one

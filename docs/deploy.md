@@ -332,6 +332,21 @@ and from every backup when its file is deleted, which is at most `BACKUP_KEEP_DA
 later. The same holds for any copy you made off the machine: delete those copies on the
 same schedule.
 
+### Recordings and the consent notice
+
+By default a recording is deleted right after it is turned into text. Two settings change
+that, and **each one must be written in the consent notice before anyone but the owner uses
+the server** (ADR 0007, "what the consent notice must say"):
+
+- `KEEP_AUDIO_UNTIL_END=true`: recordings stay while a session is open and are deleted when
+  it ends, or after at most **24 hours** if it is never ended. Turn it on only with the v0.2
+  pronunciation check.
+- `KEEP_AUDIO_DAYS=N`: recordings stay N days.
+
+The nightly backups never contain recordings. Check `find data/audio -type f` after changing
+these (or after the first update that has this rule): old files with no database row are
+only removed automatically in the until-end mode.
+
 ### Accounts: people, phones and invite codes
 
 Everyone has their own data and their own token per phone (ADR 0007). Your `API_TOKEN` is the
