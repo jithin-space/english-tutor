@@ -134,7 +134,9 @@ internal fun FeedbackTextField(
         enabled = enabled,
         label = { Text(label) },
         minLines = TEXT_LINES,
-        trailingIcon = { if (enabled) DictationButton(onDictated) },
+        trailingIcon = {
+            if (enabled) DictationButton(stringResource(R.string.feedback_dictate), onDictated)
+        },
         shape = MaterialTheme.shapes.medium,
         modifier = Modifier.fillMaxWidth(),
     )
@@ -142,7 +144,10 @@ internal fun FeedbackTextField(
 
 /** Opens the phone's own speech input; hidden when the phone has none. */
 @Composable
-private fun DictationButton(onDictated: (String) -> Unit) {
+internal fun DictationButton(
+    description: String,
+    onDictated: (String) -> Unit,
+) {
     val context = LocalContext.current
     val intent =
         Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
@@ -160,7 +165,7 @@ private fun DictationButton(onDictated: (String) -> Unit) {
     IconButton(onClick = { launcher.launch(intent) }, modifier = Modifier.size(Target)) {
         Icon(
             painter = painterResource(R.drawable.ic_microphone),
-            contentDescription = stringResource(R.string.feedback_dictate),
+            contentDescription = description,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

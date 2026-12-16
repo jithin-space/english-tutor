@@ -10,6 +10,8 @@ data class SessionStart(
     val sessionId: String,
     val greeting: String,
     val audio: ReplyAudio?,
+    /** The topic the learner chose, or null when the tutor picked. */
+    val topic: String? = null,
 )
 
 data class Correction(

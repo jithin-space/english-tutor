@@ -37,6 +37,8 @@ import io.github.jithinspace.englishtutor.data.settings.DataStoreSettingsReposit
 import io.github.jithinspace.englishtutor.data.settings.KeystoreTokenCipher
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
 import io.github.jithinspace.englishtutor.data.settings.TokenCipher
+import io.github.jithinspace.englishtutor.data.topic.DataStoreRecentTopics
+import io.github.jithinspace.englishtutor.data.topic.RecentTopics
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
@@ -79,6 +81,9 @@ abstract class BindingsModule {
 
     @Binds
     abstract fun settingsRepository(impl: DataStoreSettingsRepository): SettingsRepository
+
+    @Binds
+    abstract fun recentTopics(impl: DataStoreRecentTopics): RecentTopics
 
     @Binds
     abstract fun focusRepository(impl: DataStoreFocusRepository): FocusRepository

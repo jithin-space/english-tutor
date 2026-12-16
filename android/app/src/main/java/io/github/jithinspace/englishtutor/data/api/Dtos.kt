@@ -9,6 +9,14 @@ data class SessionDto(
     val greeting: String,
     @SerialName("audio_format") val audioFormat: String? = null,
     @SerialName("audio_base64") val audioBase64: String? = null,
+    val topic: String? = null,
+)
+
+/** The body of POST /sessions: a topic of the learner's own, or the tutor's pick. */
+@Serializable
+data class SessionRequestDto(
+    @SerialName("topic_mode") val topicMode: String,
+    val topic: String? = null,
 )
 
 @Serializable

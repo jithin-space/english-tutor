@@ -5,6 +5,7 @@ import io.github.jithinspace.englishtutor.audio.CompressedAudio
 import io.github.jithinspace.englishtutor.data.api.CorrectionDto
 import io.github.jithinspace.englishtutor.data.api.FirstSoundDto
 import io.github.jithinspace.englishtutor.data.api.SessionEndDto
+import io.github.jithinspace.englishtutor.data.api.SessionRequestDto
 import io.github.jithinspace.englishtutor.data.api.StatsDto
 import io.github.jithinspace.englishtutor.data.api.TutorApi
 import io.github.jithinspace.englishtutor.data.api.TutorApiFactory
@@ -30,7 +31,8 @@ import java.util.Base64
 import javax.inject.Inject
 
 interface TutorRepository {
-    suspend fun startSession(): Outcome<SessionStart>
+    /** Starts a session on [topic] (the learner's own), or on one the tutor picks when it is null. */
+    suspend fun startSession(topic: String? = null): Outcome<SessionStart>
 
     /**
      * Sends one recorded turn, a 16 kHz mono WAV file (compressed first when that works). Use the same
@@ -68,10 +70,10 @@ class DefaultTutorRepository
     ) : TutorRepository {
         private val errorJson = Json { ignoreUnknownKeys = true }
 
-        override suspend fun startSession(): Outcome<SessionStart> =
+        override suspend fun startSession(topic: String?): Outcome<SessionStart> =
             call { api ->
-                val dto = api.startSession()
-                SessionStart(dto.sessionId, dto.greeting, decodeAudio(dto.audioBase64, dto.audioFormat))
+                val dto = api.startSession(sessionRequest(topic))
+                SessionStart(dto.sessionId, dto.greeting, decodeAudio(dto.audioBase64, dto.audioFormat), dto.topic)
             }
 
         override suspend fun sendTurn(
@@ -264,3 +266,10 @@ private fun StatsDto.toModel() =
     )
 
 private const val FIRST_SOUND_RETRY_MS = 1_000L
+
+private fun sessionRequest(topic: String?) =
+    if (topic.isNullOrBlank()) {
+        SessionRequestDto(topicMode = "tutor_pick")
+    } else {
+        SessionRequestDto(topicMode = "free", topic = topic)
+    }

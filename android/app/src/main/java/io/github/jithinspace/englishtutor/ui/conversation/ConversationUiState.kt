@@ -51,6 +51,8 @@ data class ConversationUiState(
     val timerStartMillis: Long? = null,
     /** The session time kept once the session is ending, so the timer stops. */
     val frozenElapsedMillis: Long? = null,
+    /** The topic of this session when the learner chose one (#101); null when the tutor picked. */
+    val topic: String? = null,
 ) {
     val isSending: Boolean get() = sendingSinceMillis != null
 
