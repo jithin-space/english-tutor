@@ -133,6 +133,16 @@ def client(tmp_path, fakes):
         yield c
 
 
+@pytest.fixture
+def client_keeping_audio(tmp_path, fakes):
+    """Like `client`, but with KEEP_AUDIO_DAYS above 0, so recordings stay on disk."""
+    transcriber, tutor, speaker = fakes
+    settings = Settings(api_token=TOKEN, data_dir=tmp_path, keep_audio_days=3)
+    app = create_app(settings, transcriber=transcriber, tutor=tutor, speaker=speaker)
+    with TestClient(app, headers={"Authorization": f"Bearer {TOKEN}"}) as c:
+        yield c
+
+
 def make_wav(seconds: float = 0.5) -> bytes:
     buffer = io.BytesIO()
     with wave.open(buffer, "wb") as w:

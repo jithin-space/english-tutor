@@ -3,6 +3,7 @@
 import asyncio
 import base64
 import logging
+import shutil
 import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
@@ -18,10 +19,13 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from . import admin, auth, backup, cost, metrics, streaming, turns
 from .config import Settings, get_settings
+from .db import OWNER_ID
 from .profile import Profile
 from .schemas import (
     AppFeedbackIn,
+    ConsentIn,
     CostOut,
+    FactOut,
     FeedbackAck,
     FeedbackListOut,
     FeedbackOut,
@@ -95,7 +99,9 @@ class ReceivedAtMiddleware:
 PRUNE_EVERY_SECONDS = 24 * 60 * 60
 
 
-async def prune_metrics_daily(store: Store, days: int) -> None:
+async def prune_metrics_daily(
+    store: Store, days: int, audio_days: int = 0, data_dir: Path | None = None
+) -> None:
     """Deletes metric rows past the retention at start-up and then once a day, so a server
     that stays up for months does not keep them. A failure is logged and tried again later."""
     while True:
@@ -103,6 +109,11 @@ async def prune_metrics_daily(store: Store, days: int) -> None:
             await asyncio.to_thread(store.prune_metrics, days)
         except Exception:  # old metrics are harmless; never stop the server over them
             log.exception("Could not prune old metrics")
+        if data_dir is not None:  # also at 0 days: it clears old recordings from before
+            try:
+                await asyncio.to_thread(store.prune_audio, audio_days, data_dir)
+            except Exception:
+                log.exception("Could not delete old recordings")
         await asyncio.sleep(PRUNE_EVERY_SECONDS)
 
 
@@ -128,7 +139,12 @@ def create_app(
             auth.hash_secret(settings.api_token), settings.tutor_name
         )
         prune_task = asyncio.create_task(
-            prune_metrics_daily(app.state.store, settings.metrics_retention_days)
+            prune_metrics_daily(
+                app.state.store,
+                settings.metrics_retention_days,
+                settings.keep_audio_days,
+                settings.data_dir,
+            )
         )
         backup_task = (
             asyncio.create_task(backup.backup_nightly(settings, now))
@@ -199,6 +215,30 @@ def create_app(
         if not user.is_admin:
             raise TurnError(status.HTTP_403_FORBIDDEN, "forbidden", "Admins only")
         return user
+
+    def allow_turn(request: Request, session_id: str) -> None:
+        """Consent and the daily limit, checked before any work is done for a turn. A retry
+        of a turn that was already answered is never refused (it costs nothing)."""
+        store: Store = request.state.store
+        if settings.require_consent and store.consent_version() is None:
+            raise TurnError(
+                status.HTTP_403_FORBIDDEN, "consent_required", "Please accept the notice first"
+            )
+        limit = store.daily_limit(settings.user_daily_turn_limit)
+        if not limit:
+            return
+        key = idempotency_key(request)
+        if key and turns.stored_turn(store, session_id, key):
+            return
+        tz = settings.timezone
+        today = now().astimezone(tz).date()
+        start = datetime(today.year, today.month, today.day, tzinfo=tz).astimezone(UTC)
+        if store.completed_turns_since(start) >= limit:
+            raise TurnError(
+                status.HTTP_429_TOO_MANY_REQUESTS,
+                "daily_limit",
+                "That is all for today. Come back tomorrow.",
+            )
 
     def open_session(
         request: Request, session_id: str, _user: auth.AuthUser = Depends(require_user)
@@ -445,6 +485,45 @@ def create_app(
         )
         return profile_out(request.state.user, store)
 
+    @app.post("/me/consent", dependencies=[Depends(require_user)], status_code=204)
+    async def give_consent(request: Request, body: ConsentIn) -> None:
+        request.state.store.record_consent(body.version, now())
+
+    @app.get("/me/export", dependencies=[Depends(require_user)])
+    async def export_me(request: Request) -> JSONResponse:
+        """Everything kept about the caller, as one JSON file."""
+        return JSONResponse(
+            request.state.store.export_data(),
+            headers={"Content-Disposition": 'attachment; filename="english-tutor-export.json"'},
+        )
+
+    @app.delete("/me", dependencies=[Depends(require_user)], status_code=204)
+    async def erase_me(request: Request) -> None:
+        """Deletes the caller and everything of theirs: rows, tokens and recordings."""
+        user: auth.AuthUser = request.state.user
+        if user.id == OWNER_ID:
+            raise TurnError(
+                status.HTTP_409_CONFLICT,
+                "owner_cannot_be_erased",
+                "The owner account cannot be erased here",
+            )
+        for session_id in request.state.store.erase():
+            shutil.rmtree(settings.data_dir / "audio" / session_id, ignore_errors=True)
+
+    @app.get("/me/facts", dependencies=[Depends(require_user)], response_model=list[FactOut])
+    async def my_facts(request: Request) -> list[FactOut]:
+        return [
+            FactOut(
+                key=f.key, category=f.category, fact=f.fact, updated_at=f.updated_at.isoformat()
+            )
+            for f in request.state.store.learner_facts()
+        ]
+
+    @app.delete("/me/facts/{key}", dependencies=[Depends(require_user)], status_code=204)
+    async def forget_fact(request: Request, key: str) -> None:
+        if not request.state.store.delete_fact(key):
+            raise TurnError(status.HTTP_404_NOT_FOUND, "fact_not_found", "No such note")
+
     @app.post("/sessions", dependencies=[Depends(require_user)], response_model=SessionOut)
     async def start_session(request: Request, body: SessionIn | None = None) -> SessionOut:
         """Starts a session. The body is optional: {"tutor_name": "Lily"} names the tutor for
@@ -545,7 +624,14 @@ def create_app(
             recorder.stage = "stt"
             try:
                 audio_path = turns.save_audio(state.settings.data_dir, session_id, data)
-                transcript = await turns.transcribe(state.transcriber, audio_path)
+                try:
+                    transcript = await turns.transcribe(state.transcriber, audio_path)
+                finally:
+                    # The recording is not kept once it has been read, unless KEEP_AUDIO_DAYS.
+                    if not settings.keep_audio_days:
+                        audio_path.unlink(missing_ok=True)
+                if not settings.keep_audio_days:
+                    audio_path = None
             except turns.InvalidAudio as exc:
                 raise TurnError(
                     status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "audio_unsupported", str(exc)
@@ -606,7 +692,7 @@ def create_app(
 
     @app.post(
         "/sessions/{session_id}/turns",
-        dependencies=[Depends(require_user)],
+        dependencies=[Depends(require_user), Depends(allow_turn)],
         response_model=TurnOut,
     )
     async def take_turn(
@@ -647,7 +733,7 @@ def create_app(
 
     @app.post(
         "/sessions/{session_id}/turns/stream",
-        dependencies=[Depends(require_user)],
+        dependencies=[Depends(require_user), Depends(allow_turn)],
         response_class=StreamingResponse,
         responses={200: {"content": {"application/x-ndjson": {}}}},
     )

@@ -4,6 +4,7 @@
     list                                                people and their phones
     disable ID [--enable]                               turn a person off (or on again)
     make-admin ID [--remove]                            give or take admin rights
+    limit ID N|default                                  one person's turns per day (0 = no limit)
     usage [--days N]                                    turns, speed and cost per person
 
 It talks to the database directly, so it needs no token. It never prints a stored secret:
@@ -115,6 +116,9 @@ def parser() -> argparse.ArgumentParser:
     admin = sub.add_parser("make-admin", help="give admin rights")
     admin.add_argument("user", type=int)
     admin.add_argument("--remove", action="store_true", help="take admin rights away")
+    limit = sub.add_parser("limit", help="set one person's daily turn limit")
+    limit.add_argument("user", type=int)
+    limit.add_argument("turns", help="a number (0 = no limit), or 'default' for the server setting")
     usage = sub.add_parser("usage", help="turns, speed and cost per person")
     usage.add_argument("--days", type=int, default=30)
     return top
@@ -137,6 +141,17 @@ def main(argv: list[str], settings: Settings | None = None, out: TextIO | None =
             ok = store.set_admin(args.user, not args.remove)
             word = "is no longer" if args.remove else "is now"
             return _flag(ok, args.user, f"User {args.user} {word} an admin.", out)
+        case "limit":
+            if args.turns == "default":
+                value = None
+            elif args.turns.isdigit():
+                value = int(args.turns)
+            else:
+                print("Give a number (0 = no limit) or 'default'.", file=sys.stderr)
+                return 2
+            ok = store.set_daily_limit(args.user, value)
+            what = "the server default" if value is None else (value or "no limit")
+            return _flag(ok, args.user, f"User {args.user} may take {what} turns a day.", out)
         case "usage":
             return _usage(store, settings, args.days, out)
     return 2

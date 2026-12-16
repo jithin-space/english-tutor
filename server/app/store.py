@@ -40,6 +40,20 @@ from .profile import Profile, render_profile
 from .schemas import Correction, FactUpdate, Message, SessionReview, SessionSummary
 from .stats import SessionActivity
 
+PROFILE_EXPORT_FIELDS = (
+    "display_name",
+    "tutor_name",
+    "level",
+    "strictness",
+    "goals",
+    "job_domain",
+    "native_language",
+    "interests",
+    "daily_target_minutes",
+    "consent_version",
+    "consent_at",
+    "adult_confirmed_at",
+)
 SERVER_DIR = Path(__file__).resolve().parent.parent
 # An error pattern absent for this many sessions in a row counts as fixed.
 FIXED_AFTER_SESSIONS = 3
@@ -998,6 +1012,208 @@ class Store:
                 return False
             user.is_admin = is_admin
             return True
+
+    # --- privacy: consent, export, erase, facts, daily limit (ADR 0007, sections 4 and 6) ---
+
+    def consent_version(self) -> int | None:
+        with self._db() as db:
+            row = db.get(UserProfileRow, self._uid)
+            return row.consent_version if row else None
+
+    def record_consent(self, version: int, now: datetime) -> None:
+        """Stores which notice the person accepted, and when, with the 18+ confirmation."""
+        with self._db() as db, db.begin():
+            row = db.get(UserProfileRow, self._uid)
+            if row is None:
+                row = UserProfileRow(user_id=self._uid)
+                db.add(row)
+            row.consent_version = version
+            row.consent_at = now
+            row.adult_confirmed_at = now
+
+    def completed_turns_since(self, start: datetime) -> int:
+        """Learner turns that were answered and saved since `start` (a failed turn saves
+        nothing, so it never counts)."""
+        with self._db() as db:
+            return (
+                db.scalar(
+                    select(func.count(TurnRow.id))
+                    .join(SessionRow, SessionRow.id == TurnRow.session_id)
+                    .where(
+                        SessionRow.user_id == self._uid,
+                        TurnRow.role == "learner",
+                        TurnRow.created_at >= start,
+                    )
+                )
+                or 0
+            )
+
+    def daily_limit(self, default: int) -> int:
+        """Turns allowed per day for this person: the admin's override, else the default."""
+        with self._db() as db:
+            user = db.get(UserRow, self._uid)
+            override = user.daily_turn_limit if user else None
+        return default if override is None else override
+
+    def set_daily_limit(self, user_id: int, limit: int | None) -> bool:
+        """Admin: a per-person limit (0 means no limit), or None for the server default."""
+        with self._db() as db, db.begin():
+            user = db.get(UserRow, user_id)
+            if user is None:
+                return False
+            user.daily_turn_limit = limit
+            return True
+
+    def delete_fact(self, key: str) -> bool:
+        with self._db() as db, db.begin():
+            result = cast(
+                CursorResult[Any],
+                db.execute(
+                    delete(LearnerFactRow).where(
+                        LearnerFactRow.user_id == self._uid, LearnerFactRow.key == key
+                    )
+                ),
+            )
+            return result.rowcount == 1
+
+    def export_data(self) -> dict[str, Any]:
+        """Everything kept about this person, as plain JSON data (nothing of anyone else)."""
+
+        def iso(moment: datetime | None) -> str | None:
+            return moment.isoformat() if moment else None
+
+        profile = self.get_profile()
+        with self._db() as db:
+            sessions = []
+            for row in db.scalars(
+                select(SessionRow)
+                .where(SessionRow.user_id == self._uid)
+                .order_by(SessionRow.started_at)
+            ).all():
+                turns = []
+                for turn in row.turns:
+                    turns.append(
+                        {
+                            "id": turn.id,
+                            "at": iso(turn.created_at),
+                            "role": turn.role,
+                            "text": turn.text,
+                            "corrections": [
+                                {
+                                    "original": c.original,
+                                    "corrected": c.corrected,
+                                    "explanation": c.explanation,
+                                    "pattern": c.pattern,
+                                }
+                                for c in turn.corrections
+                            ],
+                        }
+                    )
+                sessions.append(
+                    {
+                        "id": row.id,
+                        "started_at": iso(row.started_at),
+                        "ended_at": iso(row.ended_at),
+                        "tutor_name": row.tutor_name,
+                        "summary": json.loads(row.summary_json) if row.summary_json else None,
+                        "turns": turns,
+                    }
+                )
+            facts = [
+                {
+                    "key": f.key,
+                    "category": f.category,
+                    "fact": f.fact,
+                    "updated_at": iso(f.updated_at),
+                }
+                for f in db.scalars(
+                    select(LearnerFactRow).where(LearnerFactRow.user_id == self._uid)
+                ).all()
+            ]
+            errors = [
+                {
+                    "pattern": e.pattern,
+                    "count": e.count,
+                    "status": e.status,
+                    "first_seen": iso(e.first_seen),
+                    "last_seen": iso(e.last_seen),
+                    "last_example": e.last_example,
+                    "last_fix": e.last_fix,
+                }
+                for e in db.scalars(
+                    select(ErrorLogRow).where(ErrorLogRow.user_id == self._uid)
+                ).all()
+            ]
+            feedback = [
+                {
+                    "at": iso(f.created_at),
+                    "session_id": f.session_id,
+                    "kind": f.kind,
+                    "rating": f.rating,
+                    "text": f.text,
+                }
+                for f in db.scalars(
+                    select(FeedbackRow).where(FeedbackRow.user_id == self._uid)
+                ).all()
+            ]
+        return {
+            "exported_at": iso(utcnow()),
+            "profile": {field: getattr(profile, field) for field in PROFILE_EXPORT_FIELDS},
+            "sessions": sessions,
+            "learned_facts": facts,
+            "error_log": errors,
+            "feedback": feedback,
+        }
+
+    def erase(self) -> list[str]:
+        """Deletes the person and every row that belongs to them, in one transaction, and
+        returns their session ids so the caller can delete the audio files."""
+        uid = self._uid
+        with self._db() as db, db.begin():
+            session_ids = list(db.scalars(select(SessionRow.id).where(SessionRow.user_id == uid)))
+            turn_ids = select(TurnRow.id).where(TurnRow.session_id.in_(session_ids))
+            db.execute(delete(CorrectionRow).where(CorrectionRow.turn_id.in_(turn_ids)))
+            db.execute(delete(TurnRow).where(TurnRow.session_id.in_(session_ids)))
+            for table in (
+                LearnerFactRow,
+                ErrorLogRow,
+                TurnMetricRow,
+                ClaudeCallRow,
+                FeedbackRow,
+                InviteRow,
+                UserTokenRow,
+                UserProfileRow,
+            ):
+                db.execute(delete(table).where(table.user_id == uid))
+            db.execute(delete(SessionRow).where(SessionRow.user_id == uid))
+            db.execute(delete(UserRow).where(UserRow.id == uid))
+        return session_ids
+
+    def prune_audio(self, older_than_days: int, data_dir: Path) -> int:
+        """Deletes recordings past the retention (all people) and forgets their paths. With 0
+        days (the default) every recording older than an hour goes: the hour keeps a turn that
+        is being processed safe, and clears what was saved before recordings were deleted
+        right after transcription. Empty session folders are removed too."""
+        grace = max(timedelta(days=older_than_days), timedelta(hours=1))
+        cutoff = utcnow() - grace
+        removed = 0
+        with self._db() as db, db.begin():
+            for turn in db.scalars(
+                select(TurnRow).where(TurnRow.audio_path.is_not(None), TurnRow.created_at < cutoff)
+            ).all():
+                if turn.audio_path:
+                    Path(turn.audio_path).unlink(missing_ok=True)
+                    removed += 1
+                turn.audio_path = None
+        audio_root = data_dir / "audio"
+        if audio_root.is_dir():
+            for folder in audio_root.iterdir():
+                if folder.is_dir():
+                    try:
+                        folder.rmdir()  # only succeeds when empty
+                    except OSError:
+                        pass
+        return removed
 
     def prune_metrics(self, older_than_days: int) -> int:
         cutoff = utcnow() - timedelta(days=older_than_days)

@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 
 from app import auth
 from app.config import Settings
+from app.db import LearnerFactRow
 from app.main import create_app
 
 from .conftest import TOKEN
@@ -56,6 +57,12 @@ def world(tmp_path, fakes, monkeypatch):
         turn = a.post(f"/sessions/{session}/turns", data={"text": SECRET}).json()
         a.post(f"/sessions/{session}/turns", data={"text": "and another one"})
         a.post(f"/sessions/{session}/turns", data={"text": "and a third one"})
+        with root._db() as db, db.begin():
+            db.add(
+                LearnerFactRow(
+                    user_id=2, key="job", category="work", fact=SECRET, source_session_id=session
+                )
+            )
         feedback = a.post(f"/sessions/{session}/feedback", json={"rating": 5, "text": SECRET})
         yield World(
             app,
@@ -172,6 +179,35 @@ def _(w):
 def _(w):
     assert w.b.put("/me", json={"goals": "B's goal"}).status_code == 200
     assert w.a.get("/me").json()["goals"] != "B's goal"
+
+
+@case("POST", "/me/consent")
+def _(w):
+    assert w.b.post("/me/consent", json={"version": 1, "adult_confirmed": True}).status_code == 204
+    assert w.a.get("/me").json()["consent_version"] is None
+
+
+@case("GET", "/me/export")
+def _(w):
+    body = w.b.get("/me/export").json()
+    assert SECRET not in str(body) and body["sessions"] == [] and body["learned_facts"] == []
+
+
+@case("DELETE", "/me")
+def _(w):
+    assert w.b.delete("/me").status_code == 204
+    assert w.a.get("/me/export").json()["sessions"][0]["id"] == w.session
+
+
+@case("GET", "/me/facts")
+def _(w):
+    assert w.b.get("/me/facts").json() == []
+
+
+@case("DELETE", "/me/facts/{key}")
+def _(w):
+    assert w.b.delete("/me/facts/job").status_code == 404
+    assert [f["key"] for f in w.a.get("/me/facts").json()] == ["job"]
 
 
 @case("POST", "/feedback/mark-read")
