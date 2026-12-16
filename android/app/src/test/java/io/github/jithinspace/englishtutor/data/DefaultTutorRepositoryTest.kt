@@ -2,11 +2,14 @@ package io.github.jithinspace.englishtutor.data
 
 import io.github.jithinspace.englishtutor.audio.CompressedAudio
 import io.github.jithinspace.englishtutor.data.api.RetrofitTutorApiFactory
+import io.github.jithinspace.englishtutor.data.auth.AuthState
 import io.github.jithinspace.englishtutor.testing.FakeAudioCompressor
 import io.github.jithinspace.englishtutor.testing.FakeFocusRepository
 import io.github.jithinspace.englishtutor.testing.FakeSettingsRepository
 import io.github.jithinspace.englishtutor.testing.FixedRequestInfo
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
@@ -34,6 +37,7 @@ class DefaultTutorRepositoryTest {
     private val server = MockWebServer()
     private val focus = FakeFocusRepository()
     private val compressor = FakeAudioCompressor()
+    private val authState = AuthState()
     private lateinit var repository: DefaultTutorRepository
 
     @Before
@@ -47,6 +51,7 @@ class DefaultTutorRepositoryTest {
                 RetrofitTutorApiFactory(client, Json { ignoreUnknownKeys = true }, FixedRequestInfo),
                 focus,
                 compressor,
+                authState,
             )
     }
 
@@ -370,6 +375,22 @@ class DefaultTutorRepositoryTest {
         }
 
     @Test
+    fun `a refused token tells the app to go back to Connect`() =
+        runTest {
+            server.enqueue(json("""{"detail":"bad token"}""", code = 401))
+            val refused = mutableListOf<Unit>()
+            val job =
+                launch(UnconfinedTestDispatcher(testScheduler)) { authState.tokenRefused.collect { refused += it } }
+
+            val result = repository.startSession()
+
+            assertEquals(Outcome.Failure(TutorError.Unauthorized), result)
+            assertEquals(1, refused.size)
+            assertTrue(authState.signedOutNotice.value)
+            job.cancel()
+        }
+
+    @Test
     fun `asks for settings before calling the server`() =
         runTest {
             val unconfigured =
@@ -378,6 +399,7 @@ class DefaultTutorRepositoryTest {
                     RetrofitTutorApiFactory(OkHttpClient(), Json, FixedRequestInfo),
                     FakeFocusRepository(),
                     FakeAudioCompressor(),
+                    AuthState(),
                 )
 
             assertEquals(Outcome.Failure(TutorError.NotConfigured), unconfigured.startSession())

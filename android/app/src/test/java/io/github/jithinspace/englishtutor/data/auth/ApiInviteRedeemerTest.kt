@@ -98,4 +98,12 @@ class ApiInviteRedeemerTest {
         server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
         assertEquals(JoinResult.Failed(JoinProblem.Offline), redeemNow())
     }
+
+    @Test
+    fun `a used code whose token could not be saved says so`() {
+        settings.failSave = true
+        server.enqueue(json("""{"token":"tok-123","display_name":"Meera"}"""))
+
+        assertEquals(JoinResult.Failed(JoinProblem.CouldNotSave), redeemNow())
+    }
 }

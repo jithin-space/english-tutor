@@ -68,6 +68,7 @@ fun SettingsScreen(
     onSaved: () -> Unit,
     onOpenFeedback: () -> Unit = {},
     onOpenProfile: () -> Unit = {},
+    onSignedOut: () -> Unit = {},
     firstRun: Boolean = false,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -138,6 +139,7 @@ fun SettingsScreen(
         }
         if (!firstRun) {
             Spacer(Modifier.height(Spacing.l))
+            AccountSection(onSignedOut)
             LinkRow(R.drawable.ic_user, R.string.settings_your_profile, onOpenProfile)
             LinkRow(R.drawable.ic_chat_text, R.string.settings_send_feedback, onOpenFeedback)
         }

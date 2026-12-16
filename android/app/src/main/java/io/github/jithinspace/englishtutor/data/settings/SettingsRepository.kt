@@ -33,6 +33,9 @@ interface SettingsRepository {
     /** The name the server gave this phone's person when it joined with an invite code, if any. */
     suspend fun displayName(): String?
 
+    /** Removes the token and the name from the phone; the server address stays for the next join. */
+    suspend fun clearToken()
+
     /** Saves the URL; a null [token] keeps the token already saved, a null [displayName] keeps the name. */
     suspend fun save(
         serverUrl: String,
@@ -70,6 +73,14 @@ class DataStoreSettingsRepository
         override suspend fun hasToken(): Boolean = dataStore.data.first()[TOKEN_CIPHERTEXT] != null
 
         override suspend fun tokenHint(): String? = dataStore.data.first()[TOKEN_HINT]
+
+        override suspend fun clearToken() {
+            dataStore.edit { prefs ->
+                prefs.remove(TOKEN_CIPHERTEXT)
+                prefs.remove(TOKEN_HINT)
+                prefs.remove(DISPLAY_NAME)
+            }
+        }
 
         override suspend fun displayName(): String? = dataStore.data.first()[DISPLAY_NAME]
 
