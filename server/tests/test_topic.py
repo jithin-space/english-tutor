@@ -141,3 +141,44 @@ def test_greeting_requests_use_the_topic_prompts():
     assert json.dumps(ODD, ensure_ascii=False) in messages.kwargs["messages"][0]["content"]
     asyncio.run(tutor.greet("", session_id="s", tutor_name="Lily", topic="x", switched=True))
     assert messages.kwargs["system"].startswith(TOPIC_SWITCH_PROMPT)
+
+
+def test_a_session_may_change_its_topic_only_so_often(client, fakes):
+    from app.main import MAX_TOPIC_CHANGES
+
+    sid = start(client).json()["session_id"]
+    for n in range(MAX_TOPIC_CHANGES):
+        assert client.post(f"/sessions/{sid}/topic", json={"topic": f"t{n}"}).status_code == 200
+    calls = len(fakes[1].greets)
+    refused = client.post(f"/sessions/{sid}/topic", json={"topic": "one more"})
+    assert refused.status_code == 429 and refused.json()["code"] == "topic_limit"
+    assert len(fakes[1].greets) == calls  # no Claude call for a refused change
+    assert client.get("/me/export").json()["sessions"][0]["topic"] == f"t{MAX_TOPIC_CHANGES - 1}"
+    other = start(client).json()["session_id"]  # another session has its own count
+    assert client.post(f"/sessions/{other}/topic", json={"topic": "x"}).status_code == 200
+
+
+def test_changing_topic_needs_consent_when_consent_is_required(tmp_path, fakes):
+    from fastapi.testclient import TestClient
+
+    from .test_accounts import signed_in
+    from .test_privacy import make_app
+
+    app = make_app(tmp_path, fakes, require_consent=True)
+    with TestClient(app) as _:
+        _, c, _ = signed_in(app)
+        sid = c.post("/sessions").json()["session_id"]
+        refused = c.post(f"/sessions/{sid}/topic", json={"topic": "x"})
+        assert refused.status_code == 403 and refused.json()["code"] == "consent_required"
+        c.post("/me/consent", json={"version": 1, "adult_confirmed": True})
+        assert c.post(f"/sessions/{sid}/topic", json={"topic": "x"}).status_code == 200
+
+
+def test_two_changes_then_a_learner_turn_keep_the_conversation_working(client, fakes):
+    sid = start(client).json()["session_id"]
+    client.post(f"/sessions/{sid}/topic", json={"topic": "one"})
+    client.post(f"/sessions/{sid}/topic", json={"topic": "two"})
+    assert client.post(f"/sessions/{sid}/turns", data={"text": "hello"}).status_code == 200
+    history, _ = fakes[1].calls[-1]
+    assert history[-1].role == "learner" and history[-1].text == "hello"
+    assert fakes[1].topics[-1] == "two"

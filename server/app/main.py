@@ -57,6 +57,8 @@ from .tutor import ClaudeTutor, Tutor, TutorRefused, TutorUnavailable
 log = logging.getLogger("english_tutor")
 
 MAX_AUDIO_BYTES = 20 * 1024 * 1024  # about 10 minutes of 16 kHz mono WAV
+# "Another topic" makes a Claude call, so a session may change its topic this often.
+MAX_TOPIC_CHANGES = 10
 TOPIC_SWITCH = "Sure, let's talk about {topic}. What would you like to say about it?"
 TOPIC_GREETING = "Hi, I'm {name}! Let's talk about {topic}. What would you like to say about it?"
 GREETING = "Hi, I'm {name}! It's good to hear from you. What's been happening in your day so far?"
@@ -226,14 +228,17 @@ def create_app(
             raise TurnError(status.HTTP_403_FORBIDDEN, "forbidden", "Admins only")
         return user
 
-    def allow_turn(request: Request, session_id: str) -> None:
-        """Consent and the daily limit, checked before any work is done for a turn. A retry
-        of a turn that was already answered is never refused (it costs nothing)."""
-        store: Store = request.state.store
+    def require_consent(store: Store) -> None:
         if settings.require_consent and store.consent_version() is None:
             raise TurnError(
                 status.HTTP_403_FORBIDDEN, "consent_required", "Please accept the notice first"
             )
+
+    def allow_turn(request: Request, session_id: str) -> None:
+        """Consent and the daily limit, checked before any work is done for a turn. A retry
+        of a turn that was already answered is never refused (it costs nothing)."""
+        store: Store = request.state.store
+        require_consent(store)
         limit = store.daily_limit(settings.user_daily_turn_limit)
         if not limit:
             return
@@ -583,7 +588,13 @@ def create_app(
         """ "Another topic": moves a running session to a new topic. The history stays, the
         tutor says a short line moving there, and the same topic again is accepted."""
         store: Store = request.state.store
-        store.set_topic(session_id, body.topic)
+        require_consent(store)
+        if not store.set_topic(session_id, body.topic, MAX_TOPIC_CHANGES):
+            raise TurnError(
+                status.HTTP_429_TOO_MANY_REQUESTS,
+                "topic_limit",
+                "That is enough topic changes for one session.",
+            )
         name = store.tutor_name(session_id, settings.tutor_name)
         reply = TOPIC_SWITCH.format(topic=body.topic)
         try:

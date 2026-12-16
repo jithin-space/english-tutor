@@ -98,6 +98,8 @@ class SessionRow(Base):
     tutor_name: Mapped[str | None] = mapped_column(String(20))
     # What the learner chose to talk about ("free"), or nothing ("tutor_pick", the default).
     topic: Mapped[str | None] = mapped_column(String(100))
+    # How often "Another topic" was used, capped per session (it costs a Claude call).
+    topic_changes: Mapped[int] = mapped_column(default=0, server_default="0")
     topic_mode: Mapped[str] = mapped_column(
         String(12), default="tutor_pick", server_default="tutor_pick"
     )

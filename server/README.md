@@ -247,7 +247,9 @@ goes to Claude as quoted data in the system prompt and never changes the correct
 
 `POST /sessions/{id}/topic {"topic": "my holiday"}` ("Another topic") changes it in a running
 session and answers `{topic, reply, audio_format, audio_base64}`: one short tutor line that
-moves there, saved in the history (nothing is erased). The same topic again is accepted. If
+moves there, saved in the history (nothing is erased). It needs consent when `REQUIRE_CONSENT`
+is on, and a session may change its topic 10 times (then 429 `topic_limit`), because each
+change is a Claude call. It needs consent when `REQUIRE_CONSENT` is on, and a session may change its topic 10 times (then 429 `topic_limit`), because each change is a Claude call. The same topic again is accepted. If
 Claude is down the line is a fixed default, so practice is never blocked. The topic is stored
 with the session (migration 0012), shown in the export and given to the end-of-session summary.
 

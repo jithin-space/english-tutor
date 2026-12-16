@@ -214,12 +214,17 @@ class Store:
             row = self._owned_or_none(db, session_id)
         return row.topic if row else None
 
-    def set_topic(self, session_id: str, topic: str) -> None:
-        """Changes the topic of a running session. The history stays."""
+    def set_topic(self, session_id: str, topic: str, max_changes: int) -> bool:
+        """Changes the topic of a running session. The history stays. False (and nothing
+        changes) when the session already used its `max_changes` changes."""
         with self._db() as db, db.begin():
             row = self._owned(db, session_id)
+            if row.topic_changes >= max_changes:
+                return False
             row.topic = topic
             row.topic_mode = "free"
+            row.topic_changes += 1
+            return True
 
     def create_session(self, tutor_name: str | None = None, topic: str | None = None) -> str:
         session_id = uuid.uuid4().hex
