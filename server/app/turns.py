@@ -5,12 +5,13 @@ import re
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from sqlalchemy.exc import IntegrityError
 
 from . import profile as learner_profile
 from .coaching import coaching_note, rate_turn
-from .schemas import Correction, Message
+from .schemas import Correction, Message, TutorTurn
 from .store import Store
 from .stt import Transcriber, UnreadableAudio
 from .tutor import Tutor
@@ -117,6 +118,77 @@ def stored_turn(store: Store, session_id: str, key: str) -> TurnResult | None:
     return TurnResult(turn_id, transcript, reply, corrections)
 
 
+@dataclass(frozen=True)
+class TutorRequest:
+    """What the tutor is asked for one turn, and what the saved turn needs afterwards."""
+
+    history: list[Message]
+    learner_notes: str
+    coaching: str
+    signals: Any
+    session_id: str
+    tutor_name: str
+    style: str
+    max_corrections: int
+    topic: str | None
+
+    def kwargs(self) -> dict[str, Any]:
+        return {
+            "session_id": self.session_id,
+            "tutor_name": self.tutor_name,
+            "style": self.style,
+            "max_corrections": self.max_corrections,
+            "topic": self.topic,
+        }
+
+
+def tutor_request(store: Store, session_id: str, transcript: str, tutor_name: str) -> TutorRequest:
+    history = store.history(session_id)
+    signals = rate_turn(transcript)
+    note = coaching_note([*store.learner_signals(session_id), signals], store.focus_patterns())
+    profile = store.get_profile()
+    return TutorRequest(
+        history=conversation_for_tutor(history, transcript),
+        learner_notes=store.learner_notes(),
+        coaching=note,
+        signals=signals,
+        session_id=session_id,
+        tutor_name=store.tutor_name(session_id, tutor_name),
+        style=learner_profile.style_rules(profile.level, profile.strictness),
+        max_corrections=learner_profile.max_corrections(profile.strictness),
+        topic=store.session_topic(session_id),
+    )
+
+
+def save_turn(
+    store: Store,
+    request: TutorRequest,
+    turn: TutorTurn,
+    *,
+    transcript: str,
+    audio_path: Path | None,
+    idempotency_key: str | None = None,
+) -> TurnResult:
+    """Saves the whole exchange once the tutor has answered."""
+    corrections = turn.corrections[: request.max_corrections]
+    try:
+        tutor_turn_id = store.add_exchange(
+            request.session_id,
+            learner_text=transcript,
+            audio_path=str(audio_path) if audio_path else None,
+            corrections=corrections,
+            tutor_reply=turn.reply,
+            signals=request.signals,
+            idempotency_key=idempotency_key,
+        )
+    except IntegrityError:
+        # Two copies of the same request ran at once and the other saved first.
+        if idempotency_key and (stored := stored_turn(store, request.session_id, idempotency_key)):
+            return stored
+        raise
+    return TurnResult(tutor_turn_id, transcript, turn.reply, corrections)
+
+
 async def take_turn(
     *,
     store: Store,
@@ -129,35 +201,18 @@ async def take_turn(
 ) -> TurnResult:
     """Asks the tutor first, and saves the exchange only once it has answered,
     so a failed turn can be retried without duplicating the learner's words."""
-    history = store.history(session_id)
-    signals = rate_turn(transcript)
-    note = coaching_note([*store.learner_signals(session_id), signals], store.focus_patterns())
-    profile = store.get_profile()
-    limit = learner_profile.max_corrections(profile.strictness)
+    request = tutor_request(store, session_id, transcript, tutor_name)
     turn = await tutor.respond(
-        conversation_for_tutor(history, transcript),
-        store.learner_notes(),
-        note,
-        session_id=session_id,
-        tutor_name=store.tutor_name(session_id, tutor_name),
-        style=learner_profile.style_rules(profile.level, profile.strictness),
-        max_corrections=limit,
-        topic=store.session_topic(session_id),
+        request.history,
+        request.learner_notes,
+        request.coaching,
+        **request.kwargs(),
     )
-    corrections = turn.corrections[:limit]
-    try:
-        tutor_turn_id = store.add_exchange(
-            session_id,
-            learner_text=transcript,
-            audio_path=str(audio_path) if audio_path else None,
-            corrections=corrections,
-            tutor_reply=turn.reply,
-            signals=signals,
-            idempotency_key=idempotency_key,
-        )
-    except IntegrityError:
-        # Two copies of the same request ran at once and the other saved first.
-        if idempotency_key and (stored := stored_turn(store, session_id, idempotency_key)):
-            return stored
-        raise
-    return TurnResult(tutor_turn_id, transcript, turn.reply, corrections)
+    return save_turn(
+        store,
+        request,
+        turn,
+        transcript=transcript,
+        audio_path=audio_path,
+        idempotency_key=idempotency_key,
+    )
