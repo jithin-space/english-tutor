@@ -18,7 +18,7 @@ from anthropic.types.beta import (
 from pydantic import BaseModel
 
 from .metrics import TokenUsage, report_usage
-from .replystream import ReplyFieldReader
+from .replystream import ReplyEnd, ReplyFieldReader
 from .schemas import Greeting, Message, SessionReview, TutorTurn
 
 SYSTEM_PROMPT_TEMPLATE = """\
@@ -195,7 +195,7 @@ class Tutor(Protocol):
         style: str = "",
         max_corrections: int = 2,
         topic: str | None = None,
-    ) -> AsyncIterator[str | TutorTurn]:
+    ) -> AsyncIterator[str | ReplyEnd | TutorTurn]:
         """Like `respond`, but yields the reply's text as it is written, then the whole turn."""
         ...
 
@@ -404,10 +404,11 @@ class ClaudeTutor:
         style: str = "",
         max_corrections: int = 2,
         topic: str | None = None,
-    ) -> AsyncIterator[str | TutorTurn]:
-        """Streams Claude's answer: the reply's text as it is written (str), then the
-        whole validated turn (TutorTurn) as the last item. Same errors as `respond`.
-        The saved reply is the validated one; the text yielded earlier is only for speaking."""
+    ) -> AsyncIterator[str | ReplyEnd | TutorTurn]:
+        """Streams Claude's answer: the reply's text as it is written (str), a ReplyEnd
+        when the reply is complete, then the whole validated turn (TutorTurn) last.
+        Same errors as `respond`. The saved reply is the validated one; the text yielded
+        earlier is only for speaking."""
         system, messages = self._turn_request(
             history,
             learner_notes,
@@ -431,9 +432,12 @@ class ClaudeTutor:
                 fallbacks="default" if self._use_fallbacks else omit,
             ) as stream:
                 async for text in stream.text_stream:
+                    was_done = reader.done
                     piece = reader.feed(text)
                     if piece:
                         yield piece
+                    if reader.done and not was_done:
+                        yield ReplyEnd()
                 response = await stream.get_final_message()
         except anthropic.APIError as exc:
             raise TutorUnavailable(

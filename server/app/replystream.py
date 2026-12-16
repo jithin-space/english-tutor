@@ -9,6 +9,7 @@ schema as a whole, and that validated reply is the one that is saved.
 """
 
 import re
+from dataclasses import dataclass
 
 _REPLY_KEY = re.compile(r'"reply"\s*:\s*"')
 _SIMPLE_ESCAPES = {
@@ -21,6 +22,11 @@ _SIMPLE_ESCAPES = {
     "r": "\r",
     "t": "\t",
 }
+
+
+@dataclass(frozen=True)
+class ReplyEnd:
+    """Marks that the reply text is complete (its closing quote arrived), before the rest."""
 
 
 class ReplyFieldReader:

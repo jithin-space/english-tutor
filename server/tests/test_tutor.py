@@ -313,3 +313,83 @@ def test_tutor_unavailable_says_why(error, code):
             )
         )
     assert caught.value.code == code
+
+
+# --- respond_stream (ADR 0005 phase 2) -------------------------------------------------
+
+
+class FakeStreamManager:
+    def __init__(self, chunks: list[str], response, error: Exception | None = None) -> None:
+        self.chunks, self.response, self.error = chunks, response, error
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        return False
+
+    @property
+    def text_stream(self):
+        async def gen():
+            for chunk in self.chunks:
+                yield chunk
+            if self.error:
+                raise self.error
+
+        return gen()
+
+    async def get_final_message(self):
+        return self.response
+
+
+def make_streaming_tutor(chunks, response, error=None):
+    seen: dict = {}
+
+    def stream(**kwargs):
+        seen.update(kwargs)
+        return FakeStreamManager(chunks, response, error)
+
+    messages = SimpleNamespace(stream=stream)
+    client = SimpleNamespace(beta=SimpleNamespace(messages=messages))
+    return ClaudeTutor("claude-opus-5-5", client=client), seen
+
+
+async def collect(tutor):
+    history = [Message(role="learner", text="hello")]
+    return [
+        item
+        async for item in tutor.respond_stream(history, "", "", session_id="s1", tutor_name="Lily")
+    ]
+
+
+def test_respond_stream_gives_the_reply_text_then_the_end_then_the_turn():
+    from app.replystream import ReplyEnd
+
+    raw = '{"reply": "Hi there. How are you?", "corrections": []}'
+    chunks = [raw[i : i + 5] for i in range(0, len(raw), 5)]
+    tutor, seen = make_streaming_tutor(
+        chunks, ok_response(TutorTurn(reply="Hi there. How are you?"))
+    )
+    items = asyncio.run(collect(tutor))
+    assert "".join(i for i in items if isinstance(i, str)) == "Hi there. How are you?"
+    assert sum(isinstance(i, ReplyEnd) for i in items) == 1
+    assert isinstance(items[-1], TutorTurn) and items[-1].reply == "Hi there. How are you?"
+    # Same request as the plain call: schema, effort, fallbacks.
+    assert seen["output_format"] is TutorTurn and seen["fallbacks"] == "default"
+    assert seen["output_config"] == {"effort": "low"}
+
+
+def test_respond_stream_maps_failures_like_respond():
+    tutor, _ = make_streaming_tutor(
+        ['{"reply": "Hi'],
+        ok_response(),
+        error=anthropic.APIConnectionError(request=httpx.Request("POST", "https://x")),
+    )
+    with pytest.raises(TutorUnavailable):
+        asyncio.run(collect(tutor))
+    refused = SimpleNamespace(
+        stop_reason="refusal", parsed_output=None, model="claude-opus-5-5", usage=usage()
+    )
+    tutor, _ = make_streaming_tutor([], refused)
+    with pytest.raises(TutorRefused):
+        asyncio.run(collect(tutor))

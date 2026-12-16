@@ -5,14 +5,18 @@ tutor, saving the turn) has already happened in the route by the time a stream s
 This module only turns the saved turn into NDJSON lines and speaks each sentence.
 """
 
+import asyncio
 import base64
 import json
 import logging
 import time
 from collections.abc import AsyncIterator
+from dataclasses import dataclass
 from typing import Any
 
 from .metrics import TurnRecorder, ms_since
+from .replystream import ReplyEnd
+from .schemas import TutorTurn
 from .store import Store
 from .tts import Speaker
 from .turns import TurnResult
@@ -24,6 +28,11 @@ _ABBREVIATIONS = {"mr.", "mrs.", "ms.", "dr.", "prof.", "st.", "vs.", "etc.", "e
 _CLOSERS = "\"')]”’"
 
 
+def _ends_sentence(word: str) -> bool:
+    core = word.rstrip(_CLOSERS)
+    return core.endswith(("!", "?")) or (core.endswith(".") and core.lower() not in _ABBREVIATIONS)
+
+
 def split_sentences(text: str) -> list[str]:
     """Splits spoken text into sentences, keeping abbreviations, decimals and "..." together."""
     sentences: list[str] = []
@@ -31,11 +40,9 @@ def split_sentences(text: str) -> list[str]:
     words = text.split()
     for number, word in enumerate(words):
         current.append(word)
-        core = word.rstrip(_CLOSERS)
         last = number == len(words) - 1
-        ends = core.endswith(("!", "?")) or (
-            core.endswith(".") and core.lower() not in _ABBREVIATIONS
-        )
+        ends = _ends_sentence(word)
+        core = word.rstrip(_CLOSERS)
         # "Well..." continues; "Wait... What?" is two sentences only if more follows a real end.
         if ends and (last or not core.endswith(("...", "…"))):
             sentences.append(" ".join(current))
@@ -110,6 +117,152 @@ async def stream_turn(
             session_id,
             stt_ms,
             tutor_ms,
+            "none" if first_audio_ms is None else f"{first_audio_ms:.0f}",
+            (time.monotonic() - started) * 1000,
+        )
+    yield ndjson({"type": "done"})
+
+
+# ---- Phase 2: speak while Claude is still writing (ADR 0005) ----
+
+
+@dataclass(frozen=True)
+class Sentence:
+    """One finished sentence of the reply, ready to be spoken."""
+
+    text: str
+
+
+@dataclass(frozen=True)
+class TurnFailed:
+    """The tutor or saving failed after the stream had started."""
+
+    error: BaseException
+
+
+async def early_events(
+    pieces: AsyncIterator[str | ReplyEnd | TutorTurn],
+) -> AsyncIterator[Sentence | TutorTurn]:
+    """Turns the reply's text, as it is written, into finished sentences, then the turn.
+
+    A sentence is finished when a space follows its closing mark, or when the reply ends.
+    The validated reply has the last word: anything it has beyond what was already sent
+    is sent too, so the learner never hears less than the saved reply says.
+    """
+    text = ""
+    sent = 0
+    ended = False
+    async for item in pieces:
+        if isinstance(item, TutorTurn):
+            for sentence in split_sentences(item.reply)[sent:]:
+                yield Sentence(sentence)
+            yield item
+            return
+        if isinstance(item, ReplyEnd):
+            ended = True
+        else:
+            text += item
+        parts = split_sentences(text)
+        # The last part is finished once a space follows its closing mark, or the reply ends.
+        last_done = ended or (
+            text[-1:].isspace()
+            and bool(parts)
+            and _ends_sentence(parts[-1].split()[-1])
+            and not parts[-1].rstrip(_CLOSERS).endswith(("...", "…"))
+        )
+        finished = parts if last_done else parts[:-1]
+        for sentence in finished[sent:]:
+            yield Sentence(sentence)
+        sent = max(sent, len(finished))
+
+
+def _turn_line(result: TurnResult) -> bytes:
+    return ndjson(
+        {
+            "type": "turn",
+            "turn_id": result.turn_id,
+            "transcript": result.transcript,
+            "reply": result.reply,
+            "corrections": [c.model_dump() for c in result.corrections],
+        }
+    )
+
+
+async def stream_turn_early(
+    first: Sentence | TurnResult | TurnFailed,
+    queue: "asyncio.Queue[Sentence | TurnResult | TurnFailed | None]",
+    producer: "asyncio.Task[None]",
+    speaker: Speaker,
+    *,
+    session_id: str,
+    started: float,
+    stt_ms: float,
+    recorder: TurnRecorder | None = None,
+    store: Store | None = None,
+) -> AsyncIterator[bytes]:
+    """Speaks each sentence as the tutor finishes writing it.
+
+    Lines: `audio` (index, text, audio_base64) for each sentence as soon as it is spoken,
+    `turn` (the saved turn with the corrections) when the tutor has finished and the turn is
+    saved, then `done`. `audio_error` once if speech fails (the text still arrives in `turn`);
+    `error` with a code if the tutor fails after the first sentence. If the app disconnects,
+    the tutor call is cancelled and the turn is not saved, so a retry with the same
+    Idempotency-Key runs normally.
+    """
+    first_audio_ms: float | None = None
+    index = 0
+    speaking = True
+    failed_code: str | None = None
+    item: Sentence | TurnResult | TurnFailed | None = first
+    try:
+        while item is not None:
+            if isinstance(item, Sentence):
+                if speaking:
+                    try:
+                        audio = await speaker.speak(item.text)
+                    except Exception:  # a cancelled stream raises CancelledError: passes through
+                        log.exception("Text-to-speech failed while streaming")
+                        if recorder:
+                            recorder.fail(None, "tts", name="tts_failed")
+                        speaking = False
+                        yield ndjson({"type": "audio_error"})
+                    else:
+                        if first_audio_ms is None:
+                            first_audio_ms = (time.monotonic() - started) * 1000
+                        yield ndjson(
+                            {
+                                "type": "audio",
+                                "index": index,
+                                "text": item.text,
+                                "format": speaker.audio_format,
+                                "audio_base64": base64.b64encode(audio).decode(),
+                            }
+                        )
+                        index += 1
+            elif isinstance(item, TurnResult):
+                yield _turn_line(item)
+            else:
+                failed_code = getattr(item.error, "code", "tutor_unavailable")
+                log.warning("The tutor failed after the stream started: %s", item.error)
+                if recorder:
+                    recorder.fail(None, "tutor", name=failed_code)
+                yield ndjson({"type": "error", "code": failed_code})
+                return
+            item = await queue.get()
+    finally:
+        if not producer.done():
+            producer.cancel()  # the app left, or the stream ended early: stop paying for Claude
+        if recorder and store:
+            now = time.monotonic()
+            recorder.first_audio_ms = None if first_audio_ms is None else round(first_audio_ms)
+            recorder.total_ms = ms_since(started, now)
+            tutor_ms = recorder.tutor_ms or 0
+            recorder.tts_ms = max(0, round((now - started) * 1000 - stt_ms - tutor_ms))
+            recorder.save(store)
+        log.info(
+            "turn_timing session=%s stt_ms=%d first_audio_ms=%s total_ms=%d early=1",
+            session_id,
+            stt_ms,
             "none" if first_audio_ms is None else f"{first_audio_ms:.0f}",
             (time.monotonic() - started) * 1000,
         )

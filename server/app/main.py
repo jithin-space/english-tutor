@@ -6,14 +6,14 @@ import json
 import logging
 import shutil
 import time
-from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager
-from dataclasses import asdict
+from collections.abc import AsyncIterator, Callable, Iterator
+from contextlib import asynccontextmanager, contextmanager
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, FastAPI, Form, HTTPException, Request, UploadFile, status
+from fastapi import Depends, FastAPI, Form, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.types import ASGIApp, Receive, Scope, Send
@@ -672,11 +672,21 @@ def create_app(
         tutor, and saving the turn. Returns the result, the start time and the STT and tutor
         times in ms. A failure is recorded before the error goes on to the app."""
         started = time.monotonic()
+        note_upload(request, recorder, started)
+        with failures_recorded(request, recorder, started):
+            return await run_turn(request, session_id, audio, text, recorder, started)
+
+    def note_upload(request: Request, recorder: metrics.TurnRecorder, started: float) -> None:
         received_at = getattr(request.state, "received_at", None)
         if received_at is not None:
             recorder.upload_ms = metrics.ms_since(received_at, started)
+
+    @contextmanager
+    def failures_recorded(
+        request: Request, recorder: metrics.TurnRecorder, started: float
+    ) -> Iterator[None]:
         try:
-            return await run_turn(request, session_id, audio, text, recorder, started)
+            yield
         except HTTPException as exc:
             recorder.fail(exc.status_code, name=getattr(exc, "code", None))
             recorder.total_ms = metrics.ms_since(started)
@@ -689,14 +699,25 @@ def create_app(
             recorder.save(request.state.store)
             raise
 
-    async def run_turn(
+    @dataclass
+    class Heard:
+        """What the learner said (or a turn already answered for this Idempotency-Key)."""
+
+        transcript: str
+        audio_path: Path | None
+        key: str | None
+        stored: turns.TurnResult | None
+        heard_at: float
+
+    async def listen(
         request: Request,
         session_id: str,
         audio: UploadFile | None,
         text: str | None,
         recorder: metrics.TurnRecorder,
         started: float,
-    ) -> tuple[turns.TurnResult, float, float, float]:
+    ) -> Heard:
+        """The upload and speech-to-text, up to the learner's words."""
         state = request.app.state
         store: Store = request.state.store
         audio_path: Path | None = None
@@ -706,7 +727,7 @@ def create_app(
             # A retry of a turn we already answered: send it again, with no new STT or Claude
             # call, no second saved turn, and no second metrics row.
             recorder.saved = True
-            return stored, started, 0.0, 0.0
+            return Heard("", None, key, stored, 0.0)
 
         if audio is not None:
             recorder.input_kind = "audio"
@@ -751,7 +772,34 @@ def create_app(
         heard = time.monotonic()
         recorder.stt_ms = metrics.ms_since(started, heard)
         recorder.stage = "tutor"
+        return Heard(transcript, audio_path, key, None, heard)
 
+    def tutor_error(exc: TutorRefused | TutorUnavailable) -> TurnError:
+        log.warning("%s", exc)
+        if isinstance(exc, TutorRefused):
+            return TurnError(
+                status.HTTP_502_BAD_GATEWAY, "tutor_refused", "The tutor could not answer"
+            )
+        return TurnError(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            exc.code,
+            UNAVAILABLE_DETAIL.get(exc.code, UNAVAILABLE_DETAIL["tutor_unavailable"]),
+        )
+
+    async def run_turn(
+        request: Request,
+        session_id: str,
+        audio: UploadFile | None,
+        text: str | None,
+        recorder: metrics.TurnRecorder,
+        started: float,
+    ) -> tuple[turns.TurnResult, float, float, float]:
+        state = request.app.state
+        store: Store = request.state.store
+        heard_in = await listen(request, session_id, audio, text, recorder, started)
+        if heard_in.stored:
+            return heard_in.stored, started, 0.0, 0.0
+        heard = heard_in.heard_at
         try:
             with metrics.usage_scope() as used:
                 try:
@@ -759,28 +807,18 @@ def create_app(
                         store=store,
                         tutor=state.tutor,
                         session_id=session_id,
-                        transcript=transcript,
-                        audio_path=audio_path,
+                        transcript=heard_in.transcript,
+                        audio_path=heard_in.audio_path,
                         tutor_name=settings.tutor_name,
-                        idempotency_key=key,
+                        idempotency_key=heard_in.key,
                     )
                     recorder.turn_id = result.turn_id
                 finally:
                     # Tokens are spent even when the turn then fails.
                     recorder.usage = used
                     store.add_claude_calls(session_id, used)
-        except TutorRefused as exc:
-            log.warning("%s", exc)
-            raise TurnError(
-                status.HTTP_502_BAD_GATEWAY, "tutor_refused", "The tutor could not answer"
-            ) from exc
-        except TutorUnavailable as exc:
-            log.warning("%s", exc)
-            raise TurnError(
-                status.HTTP_503_SERVICE_UNAVAILABLE,
-                exc.code,
-                UNAVAILABLE_DETAIL.get(exc.code, UNAVAILABLE_DETAIL["tutor_unavailable"]),
-            ) from exc
+        except (TutorRefused, TutorUnavailable) as exc:
+            raise tutor_error(exc) from exc
         answered = time.monotonic()
         recorder.tutor_ms = metrics.ms_since(heard, answered)
         recorder.stage = "tts"
@@ -838,13 +876,35 @@ def create_app(
         session_id: str = Depends(open_session),
         audio: UploadFile | None = None,
         text: str | None = Form(default=None),
+        early: bool = Query(
+            default=False,
+            description="Speak each sentence while the tutor is still writing (ADR 0005 phase 2)",
+        ),
     ) -> StreamingResponse:
         """Like /turns, but the reply is spoken sentence by sentence as NDJSON lines:
-        `turn`, then one `audio` line per sentence, then `done` (or `audio_error`)."""
+        `turn`, then one `audio` line per sentence, then `done` (or `audio_error`).
+
+        With `?early=true` the first sentence is spoken while the tutor is still writing:
+        `audio` lines (each with its `text`) come first, then `turn` once the tutor has
+        finished and the turn is saved, then `done`. A tutor failure before the first
+        sentence is an ordinary HTTP error; after it, an `error` line ends the stream."""
         recorder = start_recorder(request, session_id, streamed=True)
-        result, started, stt_ms, tutor_ms = await prepare_turn(
-            request, session_id, audio, text, recorder
-        )
+        headers = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+        if early:
+            started = time.monotonic()
+            note_upload(request, recorder, started)
+            with failures_recorded(request, recorder, started):
+                heard = await listen(request, session_id, audio, text, recorder, started)
+                if heard.stored is None:
+                    return await start_early_stream(
+                        request, session_id, heard, recorder, started, headers
+                    )
+            # A retry of a turn already answered: the saved turn is sent in the usual order.
+            result, stt_ms, tutor_ms = heard.stored, 0.0, 0.0
+        else:
+            result, started, stt_ms, tutor_ms = await prepare_turn(
+                request, session_id, audio, text, recorder
+            )
         return StreamingResponse(
             streaming.stream_turn(
                 result,
@@ -858,7 +918,85 @@ def create_app(
             ),
             media_type="application/x-ndjson",
             # Ask proxies to pass each line on as it is written.
-            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+            headers=headers,
+        )
+
+    async def start_early_stream(
+        request: Request,
+        session_id: str,
+        heard: Heard,
+        recorder: metrics.TurnRecorder,
+        started: float,
+        headers: dict[str, str],
+    ) -> StreamingResponse:
+        """Starts the tutor in the background and waits for its first sentence, so that a
+        failure before any sound is still an HTTP error. The rest runs inside the stream."""
+        state = request.app.state
+        store: Store = request.state.store
+        queue: asyncio.Queue[streaming.Sentence | turns.TurnResult | streaming.TurnFailed | None]
+        queue = asyncio.Queue()
+        tutor_request = turns.tutor_request(
+            store, session_id, heard.transcript, settings.tutor_name
+        )
+
+        async def produce() -> None:
+            try:
+                with metrics.usage_scope() as used:
+                    try:
+                        pieces = state.tutor.respond_stream(
+                            tutor_request.history,
+                            tutor_request.learner_notes,
+                            tutor_request.coaching,
+                            **tutor_request.kwargs(),
+                        )
+                        async for item in streaming.early_events(pieces):
+                            if isinstance(item, streaming.Sentence):
+                                queue.put_nowait(item)
+                                continue
+                            recorder.tutor_ms = metrics.ms_since(heard.heard_at)
+                            result = turns.save_turn(
+                                store,
+                                tutor_request,
+                                item,
+                                transcript=heard.transcript,
+                                audio_path=heard.audio_path,
+                                idempotency_key=heard.key,
+                            )
+                            recorder.turn_id = result.turn_id
+                            queue.put_nowait(result)
+                    finally:
+                        # Tokens are spent even when the turn then fails.
+                        recorder.usage = used
+                        store.add_claude_calls(session_id, used)
+            except Exception as exc:  # a cancelled task raises CancelledError: passes through
+                queue.put_nowait(streaming.TurnFailed(exc))
+            finally:
+                queue.put_nowait(None)
+
+        producer = asyncio.create_task(produce())
+        first = await queue.get()
+        if first is None:  # the tutor ended without saying anything
+            first = streaming.TurnFailed(TutorRefused("Claude gave no reply"))
+        if isinstance(first, streaming.TurnFailed):
+            await producer
+            if isinstance(first.error, TutorRefused | TutorUnavailable):
+                raise tutor_error(first.error) from first.error
+            raise first.error
+        recorder.stage = "tts"
+        return StreamingResponse(
+            streaming.stream_turn_early(
+                first,
+                queue,
+                producer,
+                state.speaker,
+                session_id=session_id,
+                started=started,
+                stt_ms=(heard.heard_at - started) * 1000,
+                recorder=recorder,
+                store=store,
+            ),
+            media_type="application/x-ndjson",
+            headers=headers,
         )
 
     @app.post(
