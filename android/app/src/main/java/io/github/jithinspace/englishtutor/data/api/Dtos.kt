@@ -12,6 +12,21 @@ data class SessionDto(
     val topic: String? = null,
 )
 
+/** The body of POST /auth/redeem: the invite code and the phone's name. */
+@Serializable
+data class RedeemRequestDto(
+    val code: String,
+    @SerialName("device_name") val deviceName: String,
+)
+
+/** This phone's own token, and who it belongs to. */
+@Serializable
+data class RedeemDto(
+    val token: String,
+    @SerialName("display_name") val displayName: String? = null,
+    @SerialName("tutor_name") val tutorName: String? = null,
+)
+
 /** The body of POST /sessions/{id}/topic. */
 @Serializable
 data class TopicRequestDto(

@@ -18,6 +18,8 @@ import io.github.jithinspace.englishtutor.data.TopicChange
 import io.github.jithinspace.englishtutor.data.TurnResult
 import io.github.jithinspace.englishtutor.data.TutorError
 import io.github.jithinspace.englishtutor.data.TutorRepository
+import io.github.jithinspace.englishtutor.data.auth.InviteRedeemer
+import io.github.jithinspace.englishtutor.data.auth.JoinResult
 import io.github.jithinspace.englishtutor.data.feedback.FeedbackKind
 import io.github.jithinspace.englishtutor.data.feedback.FeedbackRepository
 import io.github.jithinspace.englishtutor.data.feedback.FeedbackResult
@@ -151,6 +153,25 @@ class FakeRecentTopics : RecentTopics {
     }
 }
 
+class FakeInviteRedeemer : InviteRedeemer {
+    var result: JoinResult = JoinResult.Joined("Meera", "Lily")
+
+    /** Server address and code of each call, in order. */
+    val calls = mutableListOf<Pair<String, String>>()
+
+    /** When set, [redeem] waits for it, so a test can look at the "checking" state. */
+    var gate: CompletableDeferred<Unit>? = null
+
+    override suspend fun redeem(
+        serverUrl: String,
+        code: String,
+    ): JoinResult {
+        calls += serverUrl to code
+        gate?.await()
+        return result
+    }
+}
+
 class FakeFocusRepository : FocusRepository {
     private val saved = MutableStateFlow<List<FocusArea>>(emptyList())
     override val areas = saved
@@ -209,6 +230,7 @@ class FakeSettingsRepository(
     private val token = MutableStateFlow(token)
     var saveCount = 0
         private set
+    private var name: String? = null
 
     override val isConfigured =
         combine(this.url, this.token) { savedUrl, savedToken ->
@@ -228,13 +250,17 @@ class FakeSettingsRepository(
 
     override suspend fun tokenHint(): String? = token.value?.takeLast(4)
 
+    override suspend fun displayName(): String? = name
+
     override suspend fun save(
         serverUrl: String,
         token: String?,
+        displayName: String?,
     ) {
         saveCount++
         url.value = serverUrl
         if (token != null) this.token.value = token
+        if (displayName != null) name = displayName
     }
 
     fun savedToken(): String? = token.value

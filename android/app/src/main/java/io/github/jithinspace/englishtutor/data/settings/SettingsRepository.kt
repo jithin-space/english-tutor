@@ -30,10 +30,14 @@ interface SettingsRepository {
     /** The last 4 characters of the saved token, to show "ends in ..."; never the whole token. */
     suspend fun tokenHint(): String?
 
-    /** Saves the URL; a null [token] keeps the token already saved. */
+    /** The name the server gave this phone's person when it joined with an invite code, if any. */
+    suspend fun displayName(): String?
+
+    /** Saves the URL; a null [token] keeps the token already saved, a null [displayName] keeps the name. */
     suspend fun save(
         serverUrl: String,
         token: String?,
+        displayName: String? = null,
     )
 }
 
@@ -67,9 +71,12 @@ class DataStoreSettingsRepository
 
         override suspend fun tokenHint(): String? = dataStore.data.first()[TOKEN_HINT]
 
+        override suspend fun displayName(): String? = dataStore.data.first()[DISPLAY_NAME]
+
         override suspend fun save(
             serverUrl: String,
             token: String?,
+            displayName: String?,
         ) {
             val ciphertext = token?.let(cipher::encrypt)
             dataStore.edit { prefs ->
@@ -78,6 +85,7 @@ class DataStoreSettingsRepository
                     prefs[TOKEN_CIPHERTEXT] = ciphertext
                     prefs[TOKEN_HINT] = token.takeLast(HINT_LENGTH)
                 }
+                if (displayName != null) prefs[DISPLAY_NAME] = displayName
             }
         }
 
@@ -85,6 +93,7 @@ class DataStoreSettingsRepository
             val SERVER_URL = stringPreferencesKey("server_url")
             val TOKEN_CIPHERTEXT = stringPreferencesKey("token_ciphertext")
             val TOKEN_HINT = stringPreferencesKey("token_hint")
+            val DISPLAY_NAME = stringPreferencesKey("display_name")
             const val HINT_LENGTH = 4
         }
     }

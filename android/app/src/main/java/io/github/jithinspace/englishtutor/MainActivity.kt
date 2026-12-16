@@ -24,6 +24,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import dagger.hilt.android.AndroidEntryPoint
+import io.github.jithinspace.englishtutor.ui.connect.ConnectScreen
 import io.github.jithinspace.englishtutor.ui.conversation.ConversationScreen
 import io.github.jithinspace.englishtutor.ui.feedback.FeedbackScreen
 import io.github.jithinspace.englishtutor.ui.home.HomeScreen
@@ -51,6 +52,7 @@ private const val ROUTE_PRACTICE = "practice"
 private const val ARG_TOPIC = "topic"
 private const val ROUTE_PRACTICE_PATTERN = "$ROUTE_PRACTICE?$ARG_TOPIC={$ARG_TOPIC}"
 private const val ROUTE_CONNECT = "connect"
+private const val ROUTE_TOKEN = "token"
 private const val ROUTE_FEEDBACK = "feedback"
 private const val ROUTE_PROFILE = "profile"
 
@@ -90,6 +92,15 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
             composable(ROUTE_PROFILE) { ProfileScreen(onBack = { navController.popBackStack() }) }
             composable(ROUTE_FEEDBACK) { FeedbackScreen(onBack = { navController.popBackStack() }) }
             composable(ROUTE_CONNECT) {
+                ConnectScreen(
+                    onJoined = {
+                        // Leave Connect for good: Back from Home exits the app instead of returning here.
+                        navController.navigate(Tab.Home.route) { popUpTo(ROUTE_CONNECT) { inclusive = true } }
+                    },
+                    onUseToken = { navController.navigate(ROUTE_TOKEN) },
+                )
+            }
+            composable(ROUTE_TOKEN) {
                 SettingsScreen(
                     firstRun = true,
                     onSaved = {
