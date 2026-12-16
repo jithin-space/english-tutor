@@ -150,10 +150,11 @@ internal fun PracticeBody(
     state: ConversationUiState,
     onReplay: (Long) -> Unit,
     onSayAgain: (Correction) -> Unit,
+    topicActions: TopicActions,
 ) {
     val largeText = LocalConfiguration.current.fontScale > LARGE_TEXT_SCALE
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.l), modifier = Modifier.padding(top = Spacing.m)) {
-        state.topic?.let { TopicRow(it) }
+        if (state.phase == Phase.Active) TopicBar(state, topicActions)
         val question = state.question
         if (question == null) {
             // First turn: the tutor is getting ready.
@@ -207,16 +208,29 @@ private fun Eyebrow(
 private fun EarlierList(earlier: List<ChatMessage>) {
     HorizontalDivider(color = MaterialTheme.colorScheme.outline)
     earlier.forEach { message ->
-        val (who, text) =
-            when (message) {
-                is ChatMessage.Tutor -> stringResource(R.string.default_tutor_name) to message.text
-                is ChatMessage.Learner -> stringResource(R.string.you_label) to message.transcript
-            }
-        Column(modifier = Modifier.padding(vertical = Spacing.s)) {
-            Text(who, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(text, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurface)
+        when (message) {
+            is ChatMessage.TopicChange ->
+                Text(
+                    stringResource(R.string.practice_new_topic, message.topic).uppercase(),
+                    style = EyebrowStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = Spacing.s),
+                )
+            is ChatMessage.Tutor -> EarlierLine(stringResource(R.string.default_tutor_name), message.text)
+            is ChatMessage.Learner -> EarlierLine(stringResource(R.string.you_label), message.transcript)
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+    }
+}
+
+@Composable
+private fun EarlierLine(
+    who: String,
+    text: String,
+) {
+    Column(modifier = Modifier.padding(vertical = Spacing.s)) {
+        Text(who, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(text, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 
@@ -407,24 +421,4 @@ private fun HoldToSpeakOrb(
                     }
                 }.then(gestures),
     )
-}
-
-/** "TOPIC  my trip to Kochi": the topic the learner chose, one line, above the tutor's question (#101). */
-@Composable
-internal fun TopicRow(topic: String) {
-    val label = stringResource(R.string.practice_topic_label)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
-        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "$label: $topic" },
-    ) {
-        Text(label.uppercase(), style = EyebrowStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(
-            topic,
-            style = MaterialTheme.typography.bodyLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-    }
 }

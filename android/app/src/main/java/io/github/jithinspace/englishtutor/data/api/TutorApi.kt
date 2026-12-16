@@ -58,6 +58,12 @@ interface TutorApi {
         @Body body: ProfileDto,
     ): ProfileDto
 
+    @POST("sessions/{sessionId}/topic")
+    suspend fun changeTopic(
+        @Path("sessionId") sessionId: String,
+        @Body body: TopicRequestDto,
+    ): TopicChangeDto
+
     @POST("sessions/{sessionId}/end")
     suspend fun endSession(
         @Path("sessionId") sessionId: String,

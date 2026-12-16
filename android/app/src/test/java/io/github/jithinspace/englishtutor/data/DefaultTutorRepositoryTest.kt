@@ -99,6 +99,21 @@ class DefaultTutorRepositoryTest {
         }
 
     @Test
+    fun `changing the topic posts it and returns the tutor's line`() =
+        runTest {
+            server.enqueue(json("""{"topic":"my holiday","reply":"Where did you go?"}"""))
+
+            val result = repository.changeTopic("abc", "my holiday") as Outcome.Success
+            val request = server.takeRequest()
+
+            assertEquals("my holiday", result.value.topic)
+            assertEquals("Where did you go?", result.value.reply)
+            assertNull(result.value.audio)
+            assertEquals("/api/sessions/abc/topic", request.path)
+            assertTrue(request.body.readUtf8().contains(""""topic":"my holiday""""))
+        }
+
+    @Test
     fun `sends the recording as a multipart audio field and maps corrections`() =
         runTest {
             server.enqueue(

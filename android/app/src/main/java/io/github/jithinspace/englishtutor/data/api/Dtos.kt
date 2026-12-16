@@ -12,6 +12,21 @@ data class SessionDto(
     val topic: String? = null,
 )
 
+/** The body of POST /sessions/{id}/topic. */
+@Serializable
+data class TopicRequestDto(
+    val topic: String,
+)
+
+/** The answer to a topic change: the tutor's one line that moves there. */
+@Serializable
+data class TopicChangeDto(
+    val topic: String,
+    val reply: String,
+    @SerialName("audio_format") val audioFormat: String? = null,
+    @SerialName("audio_base64") val audioBase64: String? = null,
+)
+
 /** The body of POST /sessions: a topic of the learner's own, or the tutor's pick. */
 @Serializable
 data class SessionRequestDto(

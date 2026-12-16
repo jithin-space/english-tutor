@@ -16,6 +16,12 @@ sealed interface ChatMessage {
         val audio: ReplyAudio?,
     ) : ChatMessage
 
+    /** A line in the transcript where the learner moved to another topic (#101). */
+    data class TopicChange(
+        override val id: Long,
+        val topic: String,
+    ) : ChatMessage
+
     data class Learner(
         override val id: Long,
         val transcript: String,
@@ -53,6 +59,10 @@ data class ConversationUiState(
     val frozenElapsedMillis: Long? = null,
     /** The topic of this session when the learner chose one (#101); null when the tutor picked. */
     val topic: String? = null,
+    /** True while the tutor is moving to a new topic. */
+    val changingTopic: Boolean = false,
+    /** The topic the server could not set; the line "Couldn't set the topic." offers to try it again. */
+    val topicFailed: String? = null,
 ) {
     val isSending: Boolean get() = sendingSinceMillis != null
 
@@ -67,7 +77,11 @@ data class ConversationUiState(
     val earlier: List<ChatMessage> get() = messages.filter { it !== question && it !== yourWords }
 
     val canTalk: Boolean
-        get() = phase == Phase.Active && !isSending
+        get() = phase == Phase.Active && !isSending && !changingTopic
+
+    /** True when "Another topic" may be offered: a running session with nothing else pending. */
+    val canChangeTopic: Boolean
+        get() = phase == Phase.Active && !isSending && !isRecording && !changingTopic
 }
 
 /**
