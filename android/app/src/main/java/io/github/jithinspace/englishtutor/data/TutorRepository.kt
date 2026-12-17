@@ -10,6 +10,7 @@ import io.github.jithinspace.englishtutor.data.api.StatsDto
 import io.github.jithinspace.englishtutor.data.api.TopicRequestDto
 import io.github.jithinspace.englishtutor.data.api.TutorApi
 import io.github.jithinspace.englishtutor.data.api.TutorApiFactory
+import io.github.jithinspace.englishtutor.data.auth.AuthState
 import io.github.jithinspace.englishtutor.data.focus.FocusRepository
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
 import kotlinx.coroutines.Dispatchers
@@ -74,6 +75,7 @@ class DefaultTutorRepository
         private val apiFactory: TutorApiFactory,
         private val focus: FocusRepository,
         private val compressor: AudioCompressor,
+        private val authState: AuthState,
     ) : TutorRepository {
         private val errorJson = Json { ignoreUnknownKeys = true }
 
@@ -169,6 +171,10 @@ class DefaultTutorRepository
             return try {
                 Outcome.Success(block(apiFactory.create(current)))
             } catch (e: HttpException) {
+                // Not after the learner signed out themselves: that token is gone from the phone already.
+                if (e.code() == HTTP_UNAUTHORIZED && settings.serverSettings()?.token == current.token) {
+                    authState.onTokenRefused()
+                }
                 Outcome.Failure(httpError(e))
             } catch (_: SocketTimeoutException) {
                 Outcome.Failure(TutorError.Timeout)

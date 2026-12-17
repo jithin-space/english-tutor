@@ -18,6 +18,7 @@ import io.github.jithinspace.englishtutor.data.TopicChange
 import io.github.jithinspace.englishtutor.data.TurnResult
 import io.github.jithinspace.englishtutor.data.TutorError
 import io.github.jithinspace.englishtutor.data.TutorRepository
+import io.github.jithinspace.englishtutor.data.auth.AccountRepository
 import io.github.jithinspace.englishtutor.data.auth.InviteRedeemer
 import io.github.jithinspace.englishtutor.data.auth.JoinResult
 import io.github.jithinspace.englishtutor.data.feedback.FeedbackKind
@@ -172,6 +173,23 @@ class FakeInviteRedeemer : InviteRedeemer {
     }
 }
 
+class FakeAccountRepository(
+    var name: String? = "Meera",
+    var host: String? = "tutor.example.org",
+) : AccountRepository {
+    var serverTold = true
+    var signOuts = 0
+
+    override suspend fun displayName(): String? = name
+
+    override suspend fun host(): String? = host
+
+    override suspend fun signOut(): Boolean {
+        signOuts++
+        return serverTold
+    }
+}
+
 class FakeFocusRepository : FocusRepository {
     private val saved = MutableStateFlow<List<FocusArea>>(emptyList())
     override val areas = saved
@@ -250,6 +268,14 @@ class FakeSettingsRepository(
 
     override suspend fun tokenHint(): String? = token.value?.takeLast(4)
 
+    /** When true, [save] fails like a full or broken disk. */
+    var failSave = false
+
+    override suspend fun clearToken() {
+        token.value = null
+        name = null
+    }
+
     override suspend fun displayName(): String? = name
 
     override suspend fun save(
@@ -257,6 +283,7 @@ class FakeSettingsRepository(
         token: String?,
         displayName: String?,
     ) {
+        if (failSave) throw java.io.IOException("disk full")
         saveCount++
         url.value = serverUrl
         if (token != null) this.token.value = token

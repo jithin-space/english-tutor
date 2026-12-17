@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
@@ -62,6 +63,13 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
     val configured by produceState<Boolean?>(initialValue = null) { value = root.isConfigured() }
     val startsConfigured = configured ?: return
     val navController = rememberNavController()
+    // The server refused the token (revoked, or the account was switched off): back to Connect, which says why.
+    LaunchedEffect(Unit) {
+        root.tokenRefused.collect {
+            root.forgetToken()
+            navController.navigate(ROUTE_CONNECT) { popUpTo(navController.graph.id) { inclusive = true } }
+        }
+    }
     val route by navController.currentBackStackEntryAsState()
     val tab = Tab.entries.find { it.route == route?.destination?.route }
     Scaffold(
@@ -87,6 +95,14 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
                     onSaved = { navController.openTab(Tab.Home) },
                     onOpenFeedback = { navController.navigate(ROUTE_FEEDBACK) },
                     onOpenProfile = { navController.navigate(ROUTE_PROFILE) },
+                    onSignedOut = {
+                        navController.navigate(ROUTE_CONNECT) {
+                            popUpTo(navController.graph.id) {
+                                inclusive =
+                                    true
+                            }
+                        }
+                    },
                 )
             }
             composable(ROUTE_PROFILE) { ProfileScreen(onBack = { navController.popBackStack() }) }

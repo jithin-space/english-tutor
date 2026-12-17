@@ -1,5 +1,6 @@
 package io.github.jithinspace.englishtutor.ui.connect
 
+import io.github.jithinspace.englishtutor.data.auth.AuthState
 import io.github.jithinspace.englishtutor.data.auth.JoinProblem
 import io.github.jithinspace.englishtutor.data.auth.JoinResult
 import io.github.jithinspace.englishtutor.testing.FakeInviteRedeemer
@@ -19,7 +20,9 @@ class ConnectViewModelTest {
     private val redeemer = FakeInviteRedeemer()
     private val settings = FakeSettingsRepository()
 
-    private fun viewModel() = ConnectViewModel(redeemer, settings)
+    private val authState = AuthState()
+
+    private fun viewModel() = ConnectViewModel(redeemer, settings, authState)
 
     private fun ConnectViewModel.fill(
         address: String = "https://tutor.example.org",
@@ -131,8 +134,20 @@ class ConnectViewModelTest {
     fun `the address of the last server is filled in`() {
         val withServer = FakeSettingsRepository(url = "https://old.example.org/", token = "t")
 
-        val viewModel = ConnectViewModel(redeemer, withServer)
+        val viewModel = ConnectViewModel(redeemer, withServer, authState)
 
         assertEquals("https://old.example.org/", viewModel.state.value.address)
+    }
+
+    @Test
+    fun `the signed-out line shows after a refused token and goes when the learner joins again`() {
+        authState.onTokenRefused()
+        val viewModel = viewModel()
+        assertTrue(viewModel.signedOutNotice.value)
+
+        viewModel.fill()
+        viewModel.join()
+
+        assertFalse(viewModel.signedOutNotice.value)
     }
 }

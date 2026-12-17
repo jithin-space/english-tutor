@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,7 +31,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -95,12 +98,27 @@ fun ConnectScreen(
             modifier = Modifier.entrance(1),
         )
         Spacer(Modifier.height(Spacing.l))
+        val signedOut by viewModel.signedOutNotice.collectAsStateWithLifecycle()
+        if (signedOut) SignedOutNotice()
         JoinForm(state, viewModel)
         Spacer(Modifier.height(Spacing.m))
         TextButton(onClick = onUseToken, modifier = Modifier.heightIn(min = 48.dp)) {
             Text(stringResource(R.string.join_have_token), style = SecondaryStyle)
         }
         Spacer(Modifier.height(Spacing.l))
+    }
+}
+
+/** After a refused token (#132, section 7): calm, not an error colour; it is not the learner's mistake. */
+@Composable
+private fun SignedOutNotice() {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+        verticalAlignment = Alignment.Top,
+        modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.m).semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Icon(painterResource(R.drawable.ic_info), contentDescription = null, modifier = Modifier.size(20.dp))
+        Text(stringResource(R.string.join_signed_out), style = SecondaryStyle)
     }
 }
 

@@ -3,6 +3,7 @@ package io.github.jithinspace.englishtutor.ui.connect
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.jithinspace.englishtutor.data.auth.AuthState
 import io.github.jithinspace.englishtutor.data.auth.InviteRedeemer
 import io.github.jithinspace.englishtutor.data.auth.JoinProblem
 import io.github.jithinspace.englishtutor.data.auth.JoinResult
@@ -62,10 +63,14 @@ class ConnectViewModel
     constructor(
         private val redeemer: InviteRedeemer,
         private val settings: SettingsRepository,
+        private val authState: AuthState,
     ) : ViewModel() {
         private val _state = MutableStateFlow(ConnectUiState())
         val state: StateFlow<ConnectUiState> = _state.asStateFlow()
         private var finishJob: Job? = null
+
+        /** True when the server refused this phone's token: the page then explains that the learner was signed out. */
+        val signedOutNotice: StateFlow<Boolean> = authState.signedOutNotice
 
         init {
             // After a sign-out or a revoked token, the address of the last server is still there.
@@ -112,6 +117,7 @@ class ConnectViewModel
         }
 
         private fun succeed(result: JoinResult.Joined) {
+            authState.clearNotice()
             _state.update { it.copy(status = JoinStatus.Joined(result.displayName, result.tutorName), code = "") }
             finishJob =
                 viewModelScope.launch {

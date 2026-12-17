@@ -27,7 +27,9 @@ import io.github.jithinspace.englishtutor.data.StatsConnectionChecker
 import io.github.jithinspace.englishtutor.data.TutorRepository
 import io.github.jithinspace.englishtutor.data.api.RetrofitTutorApiFactory
 import io.github.jithinspace.englishtutor.data.api.TutorApiFactory
+import io.github.jithinspace.englishtutor.data.auth.AccountRepository
 import io.github.jithinspace.englishtutor.data.auth.ApiInviteRedeemer
+import io.github.jithinspace.englishtutor.data.auth.DefaultAccountRepository
 import io.github.jithinspace.englishtutor.data.auth.InviteRedeemer
 import io.github.jithinspace.englishtutor.data.feedback.DataStoreFeedbackRepository
 import io.github.jithinspace.englishtutor.data.feedback.FeedbackRepository
@@ -83,6 +85,9 @@ abstract class BindingsModule {
 
     @Binds
     abstract fun settingsRepository(impl: DataStoreSettingsRepository): SettingsRepository
+
+    @Binds
+    abstract fun accountRepository(impl: DefaultAccountRepository): AccountRepository
 
     @Binds
     abstract fun inviteRedeemer(impl: ApiInviteRedeemer): InviteRedeemer

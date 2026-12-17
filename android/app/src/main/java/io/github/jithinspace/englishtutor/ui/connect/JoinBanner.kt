@@ -79,6 +79,7 @@ private fun messageRes(problem: JoinProblem): Int =
         JoinProblem.Offline -> R.string.join_error_offline
         JoinProblem.WrongAddress -> R.string.join_error_address
         JoinProblem.Timeout -> R.string.join_error_timeout
+        JoinProblem.CouldNotSave -> R.string.join_error_save
         is JoinProblem.Server -> R.string.join_error_server
     }
 
