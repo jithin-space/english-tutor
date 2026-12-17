@@ -1,6 +1,7 @@
 package io.github.jithinspace.englishtutor.ui.connect
 
 import io.github.jithinspace.englishtutor.data.auth.AuthState
+import io.github.jithinspace.englishtutor.data.auth.InviteLink
 import io.github.jithinspace.englishtutor.data.auth.JoinProblem
 import io.github.jithinspace.englishtutor.data.auth.JoinResult
 import io.github.jithinspace.englishtutor.testing.FakeInviteRedeemer
@@ -149,5 +150,24 @@ class ConnectViewModelTest {
         viewModel.join()
 
         assertFalse(viewModel.signedOutNotice.value)
+    }
+
+    @Test
+    fun `a scanned invite fills both fields and joins at once`() {
+        val viewModel = viewModel()
+
+        viewModel.onScanned(InviteLink("https://tutor.example.org/", "ABCD-EFGH"))
+
+        assertEquals(listOf("https://tutor.example.org/" to "ABCD-EFGH"), redeemer.calls)
+        assertTrue(viewModel.state.value.status is JoinStatus.Joined)
+    }
+
+    @Test
+    fun `a refused camera permission is remembered so the page can say so`() {
+        val viewModel = viewModel()
+
+        viewModel.onCameraDenied()
+
+        assertTrue(viewModel.state.value.cameraDenied)
     }
 }

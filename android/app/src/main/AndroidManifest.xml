@@ -4,10 +4,16 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.CAMERA" />
 
     <uses-feature
         android:name="android.hardware.microphone"
         android:required="true" />
+
+    <!-- The camera is only for scanning an invite QR code; the code can be typed instead. -->
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
 
     <!-- Lets the feedback screen see whether the phone has a speech recogniser (Android 11 and later). -->
     <queries>
