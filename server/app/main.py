@@ -508,7 +508,8 @@ def create_app(
 
     @app.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
     async def logout(request: Request, user: auth.AuthUser = Depends(require_user)) -> None:
-        """Ends this phone's token. Other phones of the same person keep theirs."""
+        """Ends this phone's token. Other phones of the same person keep theirs. The owner's
+        API_TOKEN is shared by their devices, so logging out with it changes nothing."""
         request.app.state.store.revoke_token(user.token_id)
 
     @app.get("/health")
