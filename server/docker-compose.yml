@@ -8,7 +8,11 @@ name: english-tutor
 
 services:
   api:
-    build: .
+    build:
+      context: .
+      args:
+        # Opt-in TLS fix for networks that break pip; see docs/deploy.md troubleshooting.
+        PIP_TLS_GROUPS: ${PIP_TLS_GROUPS:-}
     env_file: .env
     # Public DNS, so the container still resolves api.anthropic.com when a VPN
     # (for example NetBird) rewrites the host's resolv.conf. Override in .env.

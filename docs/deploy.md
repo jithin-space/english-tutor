@@ -408,6 +408,7 @@ The same steps work for a new `ANTHROPIC_API_KEY`.
 | API exits at start with "API_TOKEN looks like a placeholder" | Set a real token in `.env` |
 | 503 "The tutor is unavailable" | `ANTHROPIC_API_KEY`, account credit, `docker compose logs api` |
 | 503 and the log shows `Claude API error: APIConnectionError` while the host has internet | The container cannot resolve names (a VPN such as NetBird rewrote the host's DNS). Set `API_DNS_1` / `API_DNS_2` in `.env`, then `docker compose up -d --force-recreate api` |
+| `docker compose up --build` fails in `pip install` with `ReadTimeoutError` to pypi.org, while the host's own `curl` and `pip` work (even with `docker build --network host`) | The image's OpenSSL 3.5 sends a large post-quantum TLS hello that some networks drop. Opt in to classic key groups for the `pip install` step only: put `PIP_TLS_GROUPS=X25519:secp256r1` in `.env` (or `docker build --build-arg PIP_TLS_GROUPS=X25519:secp256r1 .`) and rebuild. Leave it unset elsewhere; the runtime is not changed. Found on the laptop on 16 Dec |
 | Replies have no audio | `docker compose logs kokoro` |
 | No HTTPS certificate | DNS points at the VPS; ports 80/443 open; `docker compose logs caddy` |
 | Slow turns | Try `WHISPER_MODEL=base.en`, or a GPU host with `WHISPER_DEVICE=cuda` |
