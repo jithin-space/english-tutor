@@ -909,10 +909,16 @@ class Store:
             )
 
     def revoke_token(self, token_id: int) -> None:
+        """Ends one phone's token. The owner's API_TOKEN (source "env") is shared by all of
+        their devices and only changes with the server's settings, so it is never revoked here."""
         with self._db() as db, db.begin():
             db.execute(
                 update(UserTokenRow)
-                .where(UserTokenRow.id == token_id, UserTokenRow.revoked_at.is_(None))
+                .where(
+                    UserTokenRow.id == token_id,
+                    UserTokenRow.source != "env",
+                    UserTokenRow.revoked_at.is_(None),
+                )
                 .values(revoked_at=utcnow())
             )
 

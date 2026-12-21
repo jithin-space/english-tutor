@@ -132,7 +132,7 @@ def practice_section(store: Store, settings: Settings, today: date, days: int) -
     by_day: dict[date, list[Any]] = defaultdict(list)
     for s in sessions:
         by_day[local_day(s.started_at, tz)].append(s)
-    rows = []
+    rows: list[dict[str, Any]] = []
     for offset in range(days - 1, -1, -1):
         day = today - timedelta(days=offset)
         rows.append(
