@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.jithinspace.englishtutor.data.auth.AuthState
+import io.github.jithinspace.englishtutor.data.auth.InviteLink
 import io.github.jithinspace.englishtutor.data.auth.InviteRedeemer
 import io.github.jithinspace.englishtutor.data.auth.JoinProblem
 import io.github.jithinspace.englishtutor.data.auth.JoinResult
@@ -40,6 +41,8 @@ data class ConnectUiState(
     val address: String = "",
     val code: String = "",
     val addressInvalid: Boolean = false,
+    /** True after the camera permission was refused: the page says so and offers the typed way. */
+    val cameraDenied: Boolean = false,
     val status: JoinStatus = JoinStatus.Idle,
     /** Seconds left before Join works again after "too many tries"; 0 when there is no wait. */
     val cooldownSeconds: Int = 0,
@@ -91,6 +94,24 @@ class ConnectViewModel
 
         private fun idleAfterEdit(state: ConnectUiState): JoinStatus =
             if (state.checking) state.status else JoinStatus.Idle
+
+        /** A valid invite QR code was read: fill both fields and join straight away. */
+        fun onScanned(link: InviteLink) {
+            _state.update {
+                it.copy(
+                    address = link.server,
+                    code = link.code,
+                    addressInvalid = false,
+                    cameraDenied = false,
+                    status = JoinStatus.Idle,
+                )
+            }
+            join()
+        }
+
+        fun onCameraDenied() {
+            _state.update { it.copy(cameraDenied = true) }
+        }
 
         fun join() {
             val current = _state.value
