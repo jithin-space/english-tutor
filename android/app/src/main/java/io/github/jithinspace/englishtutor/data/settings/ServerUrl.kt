@@ -13,4 +13,25 @@ object ServerUrl {
         val text = url.toString()
         return if (text.endsWith("/")) text else "$text/"
     }
+
+    /**
+     * Like [normalize], but also refuses an address with a user name or password in it
+     * (`https://user:pass@host`), which can make a server look like another one.
+     */
+    fun normalizeForJoin(input: String): String? {
+        val text = normalize(input) ?: return null
+        val url = text.toHttpUrlOrNull() ?: return null
+        return text.takeIf { url.username.isEmpty() && url.password.isEmpty() }
+    }
+
+    /**
+     * The host to show in "Join as a learner at ...?": in full, as written in the address (a punycode name stays
+     * `xn--...`), with the port when it is not the usual 443.
+     */
+    fun displayHost(normalized: String): String? {
+        val url = normalized.toHttpUrlOrNull() ?: return null
+        return if (url.port == HTTPS_PORT) url.host else "${url.host}:${url.port}"
+    }
+
+    private const val HTTPS_PORT = 443
 }

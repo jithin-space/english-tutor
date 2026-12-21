@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -78,6 +79,13 @@ fun ConnectScreen(
             onClose = { scanning = false },
         )
         return
+    }
+    state.pending?.let { pending ->
+        ConfirmJoin(
+            pending = pending,
+            onJoin = viewModel::confirmJoin,
+            onCancel = { if (viewModel.cancelJoin()) scanning = true },
+        )
     }
     val joined = state.status as? JoinStatus.Joined
     if (joined != null) {
@@ -239,4 +247,31 @@ private fun JoinedPanel(
             }
         }
     }
+}
+
+/**
+ * One tap before the phone is paired with a server (#142): the address comes from whatever QR code was scanned, so
+ * the host is shown in full, and nothing is sent until "Join".
+ */
+@Composable
+private fun ConfirmJoin(
+    pending: PendingJoin,
+    onJoin: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(stringResource(R.string.join_confirm_title, pending.host)) },
+        text = { Text(stringResource(R.string.join_confirm_body)) },
+        confirmButton = {
+            TextButton(onClick = onJoin, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.join_button))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancel, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.account_cancel))
+            }
+        },
+    )
 }
