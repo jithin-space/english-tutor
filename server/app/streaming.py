@@ -20,6 +20,7 @@ from .schemas import TutorTurn
 from .store import Store
 from .tts import Speaker
 from .turns import TurnResult
+from .tutor import TutorRefused, TutorUnavailable
 
 log = logging.getLogger("english_tutor")
 
@@ -133,6 +134,16 @@ class Sentence:
     text: str
 
 
+def error_code(error: BaseException) -> str:
+    """The code the app sees in the `error` line: the tutor's own codes, `tutor_refused`, or
+    `internal_error` for anything else (for example a database error while saving)."""
+    if isinstance(error, TutorRefused):
+        return "tutor_refused"
+    if isinstance(error, TutorUnavailable):
+        return error.code
+    return "internal_error"
+
+
 @dataclass(frozen=True)
 class TurnFailed:
     """The tutor or saving failed after the stream had started."""
@@ -242,8 +253,12 @@ async def stream_turn_early(
             elif isinstance(item, TurnResult):
                 yield _turn_line(item)
             else:
-                failed_code = getattr(item.error, "code", "tutor_unavailable")
-                log.warning("The tutor failed after the stream started: %s", item.error)
+                failed_code = error_code(item.error)
+                log.warning(
+                    "The turn failed after the stream started: %s",
+                    item.error,
+                    exc_info=failed_code == "internal_error" and item.error,
+                )
                 if recorder:
                     recorder.fail(None, "tutor", name=failed_code)
                 yield ndjson({"type": "error", "code": failed_code})

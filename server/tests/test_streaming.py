@@ -302,3 +302,20 @@ def test_early_events_cut_sentences_only_at_a_closing_mark_and_never_lose_words(
     # If the early text were shorter than the validated reply, the rest is still spoken.
     short = asyncio.run(run(["Hi there. ", turn]))
     assert [e.text for e in short if isinstance(e, Sentence)][-1] == "Yes"
+
+
+def test_early_stream_a_save_failure_after_speech_has_its_own_code(client, fakes, monkeypatch):
+    def broken(*args, **kwargs):
+        raise RuntimeError("database is locked")
+
+    monkeypatch.setattr("app.turns.save_turn", broken)
+    got = lines(early(client, new_session(client)))
+    assert got[-1] == {"type": "error", "code": "internal_error"}
+    assert "turn" not in [line["type"] for line in got]
+
+
+def test_early_stream_a_refusal_after_speech_is_tutor_refused(client, fakes):
+    from app.streaming import error_code
+    from app.tutor import TutorRefused
+
+    assert error_code(TutorRefused("no")) == "tutor_refused"
