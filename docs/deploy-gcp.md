@@ -37,9 +37,8 @@ not needed stops the compute charge (the disk still bills).
 1. Create the Google Cloud trial account (step 1).
 2. Set the budget alert (step 2).
 3. Create the server (step 3) and log in with the browser SSH button.
-   Set up Tailscale first (step 6 comes before the settings in step 5 for the address).
-4. Type the secrets into `.env` on the server himself (step 5).
-5. Sign in to Tailscale on the server and enable HTTPS, no Funnel (step 6).
+4. Sign in to Tailscale on the server and enable HTTPS, no Funnel (step 5).
+5. Type the secrets into `.env` on the server himself (step 6).
 6. Add calendar reminders for day 60 and day 80 (step 10).
 7. Say "go" when the tests have passed and he wants the laptop data moved (step 9).
 
@@ -71,7 +70,7 @@ Srinath writes the commands and reads the numbers Jithin pastes. Srinath never s
 4. Boot disk: Debian 12, **Balanced persistent disk, 50 GB**.
 5. Firewall (checkboxes): leave HTTP and HTTPS **off**. The phone reaches the server through
    Tailscale, so no web port is opened to the internet. Note that the default network still opens
-   port 22 (SSH) to the whole internet; step 6 closes that once Tailscale SSH works.
+   port 22 (SSH) to the whole internet; step 5 closes that once Tailscale SSH works.
 6. **Identity and API access:** choose **No service account**. The default one has Editor rights on
    the whole Google project and any container could use it through the metadata server; the tutor
    needs none. Under Management, check that **Automatic restart** is on and **On host maintenance**
@@ -95,34 +94,16 @@ The only open port is SSH. Docker publishes the API on `127.0.0.1:8000` only; ke
 (see the Docker and ufw note in `deploy.md`). Do not use `--profile https`: Caddy is not needed
 because Tailscale gives the HTTPS address.
 
-## 5. Settings and secrets (Jithin types them on the server)
+## 5. HTTPS for the phone, and SSH from the laptop, with Tailscale (Jithin)
 
-Do step 6 first, then `cd ~/english-tutor/server` and edit with `nano .env`. Never paste these into chat. Values and reasons are in
-`deploy-railway.md` ("Variables"); the ones that differ here:
-
-| Variable | Value |
-|---|---|
-| `API_TOKEN` | new: `openssl rand -hex 32`. It replaces the laptop's owner token; enter it in the app |
-| `ANTHROPIC_API_KEY` | your key (Jithin only) |
-| `CLAUDE_MODEL` and the four `CLAUDE_PRICE_*` | `claude-sonnet-5-5` and `2.00`, `0.10`, `2.50`, `10.00` (not the `.env.example` default) |
-| `BACKUP_KEY` | `docker compose run --rm api python -m app.backup keygen`; **save a copy in a password manager** |
-| `PUBLIC_URL` | the `https://…ts.net` address from step 6 (invite links and QR codes use it) |
-| `ADMIN_ENABLED` | `false` for now |
-| `API_DOMAIN`, `API_BIND` | leave empty and default |
-
-Then `docker compose up -d --build` and `docker compose ps` (api and kokoro running). The first
-spoken turn is slow while Whisper downloads.
-
-## 6. HTTPS for the phone, and SSH from the laptop, with Tailscale (Jithin)
-
-Do this **before** step 5, so the address exists. Same as `deploy.md`, "Option A", on the server:
+Do this before the settings, so the address exists. Same as `deploy.md`, "Option A", on the server:
 `curl -fsSL https://tailscale.com/install.sh | sh`,
 `sudo tailscale up --ssh --operator=$USER --hostname=tutor-gcp` (`--ssh` lets the laptop log in over
 the tailnet, which the backups in step 8 need), open the printed link on any device to
 sign in with the account the phone uses, then `tailscale serve --bg 8000`. When it prints the
 link to enable Serve, **untick Funnel** and enable HTTPS, and run the command again. Check:
 `tailscale funnel status` must not say "Funnel on". The address is `https://tutor-gcp.<tailnet>.ts.net`.
-On the phone, enter that address and the new `API_TOKEN` in Settings. Remember the laptop's
+The phone needs the Tailscale app signed in to the same account. Remember the laptop's
 NetBird note in `deploy.md` applies to the phone, not to this server.
 
 Then test from the laptop: `ssh <your-VM-user>@tutor-gcp` (find the user name with `whoami` on the
@@ -131,7 +112,30 @@ Console, **VPC network**, **Firewall**, delete the rule `default-allow-ssh` (the
 stops working; re-create the rule temporarily if Tailscale is ever down). If Tailscale SSH does not work,
 use `gcloud compute ssh tutor-gcp --zone <zone>` and `gcloud compute scp` instead, after installing
 the `gcloud` CLI on the laptop (<https://cloud.google.com/sdk/docs/install>) and `gcloud auth login`.
-After the settings are saved, set `PUBLIC_URL` and run `docker compose up -d` again.
+The address works only once the app runs (step 6); `tailscale serve` can be set up first.
+
+## 6. Settings and secrets (Jithin types them on the server)
+
+Now `cd ~/english-tutor/server` and edit with `nano .env`. Never paste these into chat. Values and reasons are in
+`deploy-railway.md` ("Variables"); the ones that differ here:
+
+| Variable | Value |
+|---|---|
+| `API_TOKEN` | new: `openssl rand -hex 32`. It replaces the laptop's owner token; enter it in the app |
+| `ANTHROPIC_API_KEY` | your key (Jithin only) |
+| `CLAUDE_MODEL` and the four `CLAUDE_PRICE_*` | `claude-sonnet-5-5` and `2.00`, `0.10`, `2.50`, `10.00` (not the `.env.example` default) |
+| `BACKUP_KEY` | made as described below; **save a copy in a password manager** |
+| `PUBLIC_URL` | the `https://…ts.net` address from step 5 (invite links and QR codes use it) |
+| `ADMIN_ENABLED` | `false` for now |
+| `API_DOMAIN`, `API_BIND` | leave empty and default |
+
+Make the backup key after the first start (it needs the built image), then restart:
+`docker compose up -d --build`, `docker compose run --rm api python -m app.backup keygen`, put the
+printed key in `.env` as `BACKUP_KEY`, then `docker compose up -d` again. Check `docker compose ps`
+(api and kokoro running). The first spoken turn is slow while Whisper downloads.
+
+Finally, on the phone, open the app's Settings and enter the `https://tutor-gcp…ts.net` address and
+the `API_TOKEN` (read it once on your own screen with `grep ^API_TOKEN ~/english-tutor/server/.env`).
 
 ## 7. Check it and compare with the laptop (Jithin runs, Srinath reads)
 
