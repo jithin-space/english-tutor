@@ -30,7 +30,7 @@ sealed interface ChatMessage {
 }
 
 /** Short hints that are not server errors. */
-enum class Notice { TooShort, MicPermissionDenied, MicUnavailable }
+enum class Notice { TooShort, MicPermissionDenied, MicUnavailable, Cancelled }
 
 /** What "Retry" does after a failure. */
 enum class RetryAction { StartSession, SendTurn, EndSession }
@@ -40,6 +40,13 @@ data class ConversationUiState(
     val phase: Phase = Phase.Idle,
     val messages: List<ChatMessage> = emptyList(),
     val isRecording: Boolean = false,
+    /** True when the learner tapped to start: the recording stays on until a second tap sends it (or Cancel). */
+    val tapMode: Boolean = false,
+    /**
+     * The words of the streamed reply spoken so far: a sentence is added when its sound starts, so the text is never
+     * ahead of the voice. Null when nothing is being revealed (then the whole message shows).
+     */
+    val liveText: String? = null,
     /** When the learner's turn started waiting for a reply (monotonic ms), or null when nothing is pending. */
     val sendingSinceMillis: Long? = null,
     val playingMessageId: Long? = null,
@@ -49,8 +56,6 @@ data class ConversationUiState(
     val summary: SessionSummary? = null,
     /** The id of the session [summary] is about; feedback on the Summary belongs to it. */
     val summarySessionId: String? = null,
-    /** The corrected sentence the learner chose to repeat; shown in the status line until they speak. */
-    val sayAgain: String? = null,
     /** True when a turn has been waiting a long time, so the status line can mention the network. */
     val slowNetwork: Boolean = false,
     /** Monotonic ms when the tutor's greeting arrived; the session timer counts from here. */
@@ -93,3 +98,11 @@ data class ConversationUiState(
 internal fun monotonicMillis(): Long = System.nanoTime() / NANOS_PER_MILLI
 
 private const val NANOS_PER_MILLI = 1_000_000L
+
+/** The [index]th sentence of [text], used when the server did not send the sentence with its audio. */
+internal fun sentenceAt(
+    text: String,
+    index: Int,
+): String? = if (text.isBlank()) null else text.trim().split(SENTENCE_BREAK).getOrNull(index)
+
+private val SENTENCE_BREAK = Regex("(?<=[.!?])\\s+")

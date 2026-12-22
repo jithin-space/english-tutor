@@ -9,7 +9,7 @@ complexity:
     ignoreAnnotated: ['Composable']
   # ViewModels expose one function per user action, and Compose screens are built from many small functions.
   TooManyFunctions:
-    thresholdInClasses: 20
+    thresholdInClasses: 25
     thresholdInFiles: 20
 style:
   MagicNumber:

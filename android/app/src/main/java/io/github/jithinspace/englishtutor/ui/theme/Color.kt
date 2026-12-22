@@ -28,10 +28,6 @@ internal object Accent {
     /** Filled accent while pressed. */
     val pressedLight = Color(0xFF8A1A42)
     val pressedDark = Color(0xFFF07FAA)
-
-    /** Highlight to shadow ramp for the talk button (stops at 0, 0.3, 0.72 and 1). */
-    val rampLight = listOf(Color(0xFFF6CFDC), Color(0xFFDC6C97), light, Color(0xFF5E1030))
-    val rampDark = listOf(Color(0xFFF8CCDD), dark, Color(0xFFB83A6C), Color(0xFF6B1D3C))
 }
 
 private val PaperLight = Color(0xFFF4F3F0)
@@ -129,8 +125,6 @@ data class TutorColors(
     val barMuted: Color,
     /** Chart and progress tracks. */
     val track: Color,
-    /** Talk-button gradient stops at 0, 0.3, 0.72 and 1. */
-    val orbRamp: List<Color>,
 )
 
 internal val LightTutorColors =
@@ -144,7 +138,6 @@ internal val LightTutorColors =
         correctionBorder = Color(0xFFB9CDE6),
         barMuted = Color(0xFFC9C5BF),
         track = SurfaceLight,
-        orbRamp = Accent.rampLight,
     )
 
 internal val DarkTutorColors =
@@ -158,7 +151,6 @@ internal val DarkTutorColors =
         correctionBorder = Color(0xFF34506F),
         barMuted = Color(0xFF3A4440),
         track = SurfaceDark,
-        orbRamp = Accent.rampDark,
     )
 
 internal val LocalTutorColors = staticCompositionLocalOf { LightTutorColors }

@@ -7,8 +7,10 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -16,6 +18,10 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -23,6 +29,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -60,10 +67,11 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.Correction
-import io.github.jithinspace.englishtutor.ui.components.Orb
 import io.github.jithinspace.englishtutor.ui.components.OrbState
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
+import io.github.jithinspace.englishtutor.ui.components.TalkButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
+import io.github.jithinspace.englishtutor.ui.components.talkLabel
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.LearnerWordsStyle
 import io.github.jithinspace.englishtutor.ui.theme.NoteShape
@@ -78,6 +86,7 @@ import kotlinx.coroutines.delay
 /** Above this system font scale, "Earlier in this session" moves into the overflow menu (token sheet). */
 private const val LARGE_TEXT_SCALE = 1.3f
 private const val ORB_ZONE_MIN_DP = 200
+private const val MAX_TAP_MILLIS = 60_000L
 
 @Composable
 internal fun PracticeTopBar(
@@ -150,14 +159,15 @@ private fun EarlierSheet(
 internal fun PracticeBody(
     state: ConversationUiState,
     onReplay: (Long) -> Unit,
-    onSayAgain: (Correction) -> Unit,
     topicActions: TopicActions,
 ) {
     val largeText = LocalConfiguration.current.fontScale > LARGE_TEXT_SCALE
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.l), modifier = Modifier.padding(top = Spacing.m)) {
         if (state.phase == Phase.Active) TopicBar(state, topicActions)
         val question = state.question
-        if (question == null) {
+        // A streamed reply shows its words sentence by sentence as they are spoken; never ahead of the voice.
+        val questionText = state.liveText ?: question?.text
+        if (questionText == null) {
             // First turn: the tutor is getting ready.
             Text(
                 stringResource(R.string.practice_getting_ready, tutorName()),
@@ -167,8 +177,8 @@ internal fun PracticeBody(
             )
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s), modifier = Modifier.entrance(0)) {
-                Text(question.text, style = TutorQuestionStyle, color = MaterialTheme.colorScheme.onBackground)
-                if (question.audio != null) {
+                Text(questionText, style = TutorQuestionStyle, color = MaterialTheme.colorScheme.onBackground)
+                if (question?.audio != null && state.liveText == null) {
                     TextButton(
                         onClick = { onReplay(question.id) },
                         enabled = state.playingMessageId != question.id,
@@ -181,10 +191,25 @@ internal fun PracticeBody(
             }
         }
         state.yourWords?.let { words ->
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.m), modifier = Modifier.entrance(1)) {
-                Eyebrow(stringResource(R.string.you_label), MaterialTheme.colorScheme.primary)
-                Text(words.transcript, style = LearnerWordsStyle, color = MaterialTheme.colorScheme.onBackground)
-                words.corrections.forEach { CorrectionNote(it, onSayAgain = { onSayAgain(it) }) }
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s), modifier = Modifier.entrance(1)) {
+                Eyebrow(stringResource(R.string.you_label), MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(modifier = Modifier.height(IntrinsicSize.Min)) {
+                    Box(
+                        Modifier
+                            .width(3.dp)
+                            .fillMaxHeight()
+                            .background(MaterialTheme.colorScheme.primary)
+                            .clearAndSetSemantics {},
+                    )
+                    Text(
+                        words.transcript,
+                        style = LearnerWordsStyle,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.padding(start = Spacing.m),
+                    )
+                }
+                // One quiet line, after Lily has finished speaking. Nothing to tap: the rest goes to the summary.
+                if (state.playingMessageId == null) words.corrections.firstOrNull()?.let { QuietCorrection(it) }
             }
         }
         if (!largeText && state.earlier.isNotEmpty()) {
@@ -235,50 +260,15 @@ private fun EarlierLine(
     }
 }
 
-/** Blue note under your sentence: the wrong words underlined, the fix, why, and "Say it again". */
+/** One quiet line under your words, like "went, not go". It never asks for anything. */
 @Composable
-private fun CorrectionNote(
-    correction: Correction,
-    onSayAgain: () -> Unit,
-) {
-    val blue = MaterialTheme.colorScheme.tertiary
-    val line =
-        buildAnnotatedString {
-            withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) { append(correction.original) }
-            append("  →  ")
-            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(correction.corrected) }
-        }
-    Column(
-        verticalArrangement = Arrangement.spacedBy(Spacing.s),
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.tertiaryContainer, NoteShape)
-                .border(BorderStroke(1.dp, TutorTheme.colors.correctionBorder), NoteShape)
-                .padding(Spacing.m),
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalAlignment = Alignment.Top) {
-            Icon(
-                painterResource(R.drawable.ic_pencil_simple),
-                contentDescription = stringResource(R.string.correction_label),
-                tint = blue,
-                modifier = Modifier.size(24.dp),
-            )
-            Text(line, style = MaterialTheme.typography.bodyMedium, color = blue)
-        }
-        if (correction.explanation.isNotBlank()) {
-            Text(correction.explanation, style = SecondaryStyle, color = blue)
-        }
-        TextButton(onClick = onSayAgain, modifier = Modifier.heightIn(min = 48.dp)) {
-            Icon(
-                painterResource(R.drawable.ic_arrow_counter_clockwise),
-                contentDescription = null,
-                tint = blue,
-                modifier = Modifier.size(20.dp),
-            )
-            Text(stringResource(R.string.say_it_again), color = blue, modifier = Modifier.padding(start = Spacing.s))
-        }
-    }
+private fun QuietCorrection(correction: Correction) {
+    Text(
+        text = stringResource(R.string.correction_quiet, correction.corrected, correction.original),
+        style = SecondaryStyle,
+        fontWeight = FontWeight.Medium,
+        color = MaterialTheme.colorScheme.tertiary,
+    )
 }
 
 /** The fixed bottom zone: status line and the orb you hold to speak. */
@@ -289,7 +279,9 @@ internal fun OrbZone(
     hasMic: Boolean,
     onAskForMic: () -> Unit,
     onPress: () -> Unit,
+    onTapStart: () -> Unit,
     onRelease: () -> Unit,
+    onCancel: () -> Unit,
     onEnd: () -> Unit,
     onCancelAndEnd: () -> Unit,
 ) {
@@ -321,15 +313,45 @@ internal fun OrbZone(
                 state.playingMessageId != null -> OrbState.Speaking
                 else -> OrbState.Idle
             }
+        // A tap-mode recording nobody ends is sent after a minute, so the microphone never stays on.
+        LaunchedEffect(state.tapMode) {
+            if (state.tapMode) {
+                delay(MAX_TAP_MILLIS)
+                onRelease()
+            }
+        }
         StatusLine(orbState, state)
         WaveStrip(listening = orbState == OrbState.Listening, level = level)
-        HoldToSpeakOrb(
-            orbState = orbState,
+        TalkButton(
+            state = orbState,
+            tapMode = state.tapMode,
             enabled = state.canTalk,
             onPress = onPress,
+            onTapStart = onTapStart,
             onRelease = onRelease,
+            onCancel = onCancel,
         )
-        Spacer(Modifier.height(Spacing.m))
+        val label = talkLabel(orbState, state.tapMode)
+        Text(
+            text = stringResource(label.text),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(top = Spacing.s).clearAndSetSemantics {},
+        )
+        if (orbState == OrbState.Listening) {
+            if (state.tapMode) {
+                CancelRecordingButton(onCancel)
+            } else {
+                Text(
+                    text = stringResource(R.string.talk_slide_hint),
+                    style = SecondaryStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.clearAndSetSemantics {},
+                )
+            }
+        }
+        // Cancel and End session are kept far apart, so an accidental tap cannot end the session.
+        Spacer(Modifier.height(if (orbState == OrbState.Listening) 48.dp else Spacing.m))
         EndSessionButton(state, onEnd = onEnd, onCancelAndEnd = onCancelAndEnd)
     }
 }
@@ -354,9 +376,7 @@ private fun StatusLine(
             OrbState.Thinking ->
                 stringResource(if (state.slowNetwork) R.string.status_slow else R.string.status_thinking)
             OrbState.Speaking -> stringResource(R.string.status_speaking, tutor)
-            OrbState.Idle ->
-                state.sayAgain?.let { stringResource(R.string.status_say_again, it) }
-                    ?: stringResource(R.string.status_hold)
+            OrbState.Idle -> stringResource(R.string.status_hold)
         }
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
         Text(
@@ -379,47 +399,15 @@ private fun StatusLine(
 }
 
 @Composable
-private fun HoldToSpeakOrb(
-    orbState: OrbState,
-    enabled: Boolean,
-    onPress: () -> Unit,
-    onRelease: () -> Unit,
-) {
-    val currentOnPress by rememberUpdatedState(onPress)
-    val currentOnRelease by rememberUpdatedState(onRelease)
-    val description = stringResource(R.string.hold_to_speak)
-    val toggleLabel = stringResource(R.string.talkback_toggle_recording)
-    val gestures =
-        if (enabled) {
-            Modifier.pointerInput(Unit) {
-                detectTapGestures(
-                    onPress = {
-                        currentOnPress()
-                        try {
-                            tryAwaitRelease()
-                        } finally {
-                            // Also runs if the gesture is cancelled, so the microphone never stays on.
-                            currentOnRelease()
-                        }
-                    },
-                )
-            }
-        } else {
-            Modifier
-        }
-    Orb(
-        state = orbState,
-        modifier =
-            Modifier
-                .semantics {
-                    contentDescription = description
-                    role = Role.Button
-                    if (!enabled) disabled()
-                    // TalkBack cannot hold a press: a double tap starts recording and the next one sends it.
-                    onClick(label = toggleLabel) {
-                        if (orbState == OrbState.Listening) currentOnRelease() else currentOnPress()
-                        true
-                    }
-                }.then(gestures),
-    )
+private fun CancelRecordingButton(onCancel: () -> Unit) {
+    val description = stringResource(R.string.talk_cancel_semantics)
+    OutlinedButton(
+        onClick = onCancel,
+        shape = CircleShape,
+        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+        modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 96.dp).semantics { contentDescription = description },
+    ) {
+        Text(stringResource(R.string.talk_cancel), fontWeight = FontWeight.SemiBold)
+    }
 }
