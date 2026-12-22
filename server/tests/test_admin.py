@@ -96,7 +96,7 @@ def test_signed_in_sees_the_dashboard(browser):
     sign_in(browser)
     page = browser.get("/admin")
     assert page.status_code == 200
-    assert "English Tutor admin" in page.text
+    assert "Lilibo admin" in page.text
     assert "Sign out" in page.text
 
 

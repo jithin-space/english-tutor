@@ -1,6 +1,6 @@
 # Server
 
-FastAPI backend for the English Tutor. One spoken turn at a time:
+FastAPI backend for Lilibo. One spoken turn at a time:
 WAV upload → faster-whisper → Claude (reply + up to two corrections) → Kokoro voice.
 See [ADR 0001](../docs/adr/0001-turn-based-http-before-pipecat.md) for why.
 

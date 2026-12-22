@@ -1,4 +1,4 @@
-# English Tutor: design token sheet v3 (Arjun, 12 Dec 2026)
+# Lilibo: design token sheet v3 (Arjun, 12 Dec 2026)
 Replaces v2. Jithin chose: graphite + terracotta, Schibsted Grotesk (option C, 12 Dec). Mockups (bottom rows, "Home v4" and "All screens"): https://claude.ai/artifact/DFMnMGxqHB1DLJzo1T6FZe . Map into `ui/theme` (Color.kt, Type.kt, Shape.kt, Motion.kt). Dynamic colour OFF. Follow system light/dark.
 
 ## Colour (light / dark)

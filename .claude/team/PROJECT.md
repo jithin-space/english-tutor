@@ -1,4 +1,4 @@
-# Project facts: English Tutor
+# Project facts: Lilibo
 
 Agent files stay reusable by keeping project facts here and in `CLAUDE.md`. Replace this file when the team kit is used in another project.
 
