@@ -60,7 +60,7 @@ color:var(--bg);border:0;font:inherit;font-weight:600;cursor:pointer}
 BASE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>{% block title %}English Tutor admin{% endblock %}</title>
+<title>{% block title %}Lilibo admin{% endblock %}</title>
 <style>{{ css|safe }}</style></head><body>{% block body %}{% endblock %}</body></html>"""
 
 LOGIN = """{% extends "base" %}{% block title %}Admin sign in{% endblock %}{% block body %}
@@ -72,7 +72,7 @@ LOGIN = """{% extends "base" %}{% block title %}Admin sign in{% endblock %}{% bl
 <button class="primary" type="submit">Sign in</button></form></main>{% endblock %}"""
 
 DASHBOARD = """{% extends "base" %}{% block body %}<main>
-<header><h1>English Tutor admin</h1><div class="right"><span>Updated {{ updated }}</span>
+<header><h1>Lilibo admin</h1><div class="right"><span>Updated {{ updated }}</span>
 <form class="inline" method="post" action="/admin/logout"><button class="link" type="submit">
 Sign out</button></form></div></header>
 <nav class="range" aria-label="Range">

@@ -1,4 +1,4 @@
-"""HTTP API for the English Tutor: one spoken turn at a time."""
+"""HTTP API for Lilibo: one spoken turn at a time."""
 
 import asyncio
 import base64
@@ -207,7 +207,7 @@ def create_app(
 
     docs = settings.enable_api_docs
     app = FastAPI(
-        title="English Tutor",
+        title="Lilibo",
         version="0.1.0",
         lifespan=lifespan,
         docs_url="/docs" if docs else None,
@@ -546,7 +546,7 @@ def create_app(
         """Everything kept about the caller, as one JSON file."""
         return JSONResponse(
             request.state.store.export_data(),
-            headers={"Content-Disposition": 'attachment; filename="english-tutor-export.json"'},
+            headers={"Content-Disposition": 'attachment; filename="lilibo-export.json"'},
         )
 
     @app.delete("/me", dependencies=[Depends(require_user)], status_code=204)

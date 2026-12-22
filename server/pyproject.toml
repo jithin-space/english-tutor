@@ -1,7 +1,7 @@
 [project]
 name = "english-tutor-server"
 version = "0.1.0"
-description = "Self-hosted backend for the English Tutor app"
+description = "Self-hosted backend for the Lilibo app"
 license = "AGPL-3.0-or-later"
 requires-python = ">=3.12"
 dependencies = [

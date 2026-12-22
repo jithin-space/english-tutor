@@ -1,6 +1,6 @@
 # Deploying the server
 
-Two ways to run the English Tutor server:
+Two ways to run the Lilibo server:
 
 - **[Run on your own computer](#run-on-your-own-computer)**: no VPS or domain
   needed. Best for development and first phone tests.
@@ -145,15 +145,15 @@ curl --resolve <computer-name>.<tailnet>.ts.net:443:$(tailscale ip -4) \
 ### Install the app on the phone
 
 1. Get the APK: a tagged release from the repository's *Releases* page, or the
-   `english-tutor-debug-apk` artifact of the latest *Android* workflow run on
-   `main` (`gh run download <run-id> -n english-tutor-debug-apk`).
+   `lilibo-debug-apk` artifact of the latest *Android* workflow run on
+   `main` (`gh run download <run-id> -n lilibo-debug-apk`).
 2. Copy it to the phone. One way is to share it over the tailnet for a few
    minutes (port proxies need no `sudo` once you are the operator):
    ```sh
-   mkdir -p /tmp/tutor-share && cp app-debug.apk /tmp/tutor-share/english-tutor.apk
+   mkdir -p /tmp/tutor-share && cp app-debug.apk /tmp/tutor-share/lilibo.apk
    python3 -m http.server 8090 --bind 127.0.0.1 --directory /tmp/tutor-share &
    tailscale serve --bg --https=8443 8090
-   # on the phone: https://<computer-name>.<tailnet>.ts.net:8443/english-tutor.apk
+   # on the phone: https://<computer-name>.<tailnet>.ts.net:8443/lilibo.apk
    tailscale serve --https=8443 off && pkill -f "http.server 8090" && rm -r /tmp/tutor-share   # afterwards
    ```
    Put only the files you mean to share in that folder.

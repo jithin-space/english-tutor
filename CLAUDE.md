@@ -5,7 +5,7 @@ Read `CONTRIBUTING.md` for the full conventions; this file is the short version.
 
 ## Project
 
-English Tutor: a self-hosted, speaking-first English coach.
+Lilibo (repo: english-tutor): a self-hosted, speaking-first English coach.
 - `server/`: Python 3.12, FastAPI, SQLAlchemy + Alembic, SQLite (PostgreSQL later).
 - `android/`: Kotlin, Jetpack Compose, MVVM, Hilt, Coroutines + Flow.
 - `docs/adr/`: architecture decision records. Read them before changing architecture.
