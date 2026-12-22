@@ -1,0 +1,12 @@
+English Tutor is licensed under the GNU AGPL-3.0-or-later (see LICENSE). Some data files in it
+come from other works and keep their own licences:
+
+server/app/data/common_words.txt
+  The 1,000 most common English words, derived from wordfreq 3.1.1
+  (https://github.com/rspeer/wordfreq, Robyn Speer; wordfreq's data is CC BY-SA 4.0).
+  wordfreq's data includes Google Books Ngrams (https://books.google.com/ngrams),
+  OpenSubtitles 2018 and SUBTLEX (Brysbaert et al.; SUBTLEX is freely available).
+  Licence of this file: Creative Commons Attribution-ShareAlike 4.0 International,
+  https://creativecommons.org/licenses/by-sa/4.0/
+  Changes: filtered (letters and inner apostrophes only; single letters other than "a" and
+  "i" dropped), cut to the first 1,000 words, and a comment header added.

@@ -95,6 +95,8 @@ def test_the_data_files_are_easy_to_edit_and_load():
     assert load_common("# note\nThe\n\n  a  \n") == frozenset({"the", "a"})
     lists = default_lists()
     assert "force" in lists.variants["foss"] and {"many", "has", "companies"} <= lists.common
+    assert len(lists.common) == 1000  # the sourced wordfreq list, see NOTICE
+    assert not {"geospatial", "foss", "computing"} & lists.common  # the words we want to catch
 
 
 def test_a_word_in_a_hint_cannot_carry_markup_or_instructions():
