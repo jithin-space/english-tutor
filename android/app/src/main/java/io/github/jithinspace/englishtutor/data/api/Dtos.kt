@@ -150,3 +150,16 @@ data class FeedbackDto(
     @SerialName("device_model") val deviceModel: String,
     val network: String,
 )
+
+/** One line of the NDJSON stream from `POST /sessions/{id}/turns/stream` (ADR 0005); unknown types are ignored. */
+@Serializable
+data class StreamLineDto(
+    val type: String,
+    @SerialName("turn_id") val turnId: Int = 0,
+    val transcript: String = "",
+    val reply: String = "",
+    val corrections: List<CorrectionDto> = emptyList(),
+    val index: Int = -1,
+    val format: String? = null,
+    @SerialName("audio_base64") val audioBase64: String? = null,
+)

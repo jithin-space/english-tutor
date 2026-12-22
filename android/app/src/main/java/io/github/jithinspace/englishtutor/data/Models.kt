@@ -1,5 +1,7 @@
 package io.github.jithinspace.englishtutor.data
 
+import kotlinx.coroutines.flow.Flow
+
 /** Spoken audio returned by the server, for example an MP3 of the tutor's reply. */
 class ReplyAudio(
     val bytes: ByteArray,
@@ -36,6 +38,13 @@ data class TurnResult(
     val audio: ReplyAudio?,
     /** The server's id of this turn; the first-sound report names it. */
     val turnId: Int = 0,
+    /**
+     * The reply, spoken sentence by sentence, as the server sends it (null: use [audio], one file). The flow
+     * ends when the stream ends, also when it breaks: the text is already complete, so no error is raised.
+     */
+    val chunks: Flow<ReplyAudio>? = null,
+    /** Closes the connection behind [chunks]. Safe to call more than once, also when the flow never ran. */
+    val release: () -> Unit = {},
 )
 
 /** One practice day from GET /stats; [sessions] counts practice sessions started that day. */
@@ -97,4 +106,11 @@ data class SessionSummary(
     val practisedToday: Boolean = false,
 ) {
     val hasSpeech: Boolean get() = learnerWords + tutorWords > 0
+}
+
+/** The sentences as one file for "replay", or null when the formats differ (then the replay stays silent). */
+fun List<ReplyAudio>.joined(): ReplyAudio? {
+    val format = firstOrNull()?.format ?: return null
+    if (any { it.format != format }) return null
+    return ReplyAudio(fold(ByteArray(0)) { all, part -> all + part.bytes }, format)
 }

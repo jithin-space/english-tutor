@@ -8,6 +8,7 @@ import io.github.jithinspace.englishtutor.data.api.SessionEndDto
 import io.github.jithinspace.englishtutor.data.api.SessionRequestDto
 import io.github.jithinspace.englishtutor.data.api.StatsDto
 import io.github.jithinspace.englishtutor.data.api.TopicRequestDto
+import io.github.jithinspace.englishtutor.data.api.TurnDto
 import io.github.jithinspace.englishtutor.data.api.TutorApi
 import io.github.jithinspace.englishtutor.data.api.TutorApiFactory
 import io.github.jithinspace.englishtutor.data.auth.AuthState
@@ -15,6 +16,7 @@ import io.github.jithinspace.englishtutor.data.focus.FocusRepository
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -23,7 +25,10 @@ import kotlinx.serialization.json.jsonObject
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
+import okhttp3.ResponseBody
+import okhttp3.ResponseBody.Companion.toResponseBody
 import retrofit2.HttpException
+import retrofit2.Response
 import java.io.File
 import java.io.IOException
 import java.net.SocketTimeoutException
@@ -78,6 +83,7 @@ class DefaultTutorRepository
         private val authState: AuthState,
     ) : TutorRepository {
         private val errorJson = Json { ignoreUnknownKeys = true }
+        private val turnStream = TurnStream(errorJson)
 
         override suspend fun startSession(topic: String?): Outcome<SessionStart> =
             call { api ->
@@ -127,15 +133,26 @@ class DefaultTutorRepository
             audio: MultipartBody.Part,
         ): Outcome<TurnResult> =
             call { api ->
-                val dto = api.takeTurn(sessionId, idempotencyKey, audio)
-                TurnResult(
-                    transcript = dto.transcript,
-                    reply = dto.reply,
-                    corrections = dto.corrections.map(CorrectionDto::toModel),
-                    audio = decodeAudio(dto.audioBase64, dto.audioFormat),
-                    turnId = dto.turnId,
-                )
+                val response = api.streamTurn(sessionId, idempotencyKey, audio)
+                val body = response.body()
+                when {
+                    !response.isSuccessful || body == null -> throw HttpException(response)
+                    turnStream.isStream(body) -> turnStream.open(body)
+                    else -> body.use { wholeTurn(errorJson.decodeFromString<TurnDto>(it.string())) }
+                }
             }
+
+        private suspend fun wholeTurn(dto: TurnDto): TurnResult {
+            val audio = decodeAudio(dto.audioBase64, dto.audioFormat)
+            return TurnResult(
+                transcript = dto.transcript,
+                reply = dto.reply,
+                corrections = dto.corrections.map(CorrectionDto::toModel),
+                audio = audio,
+                turnId = dto.turnId,
+                chunks = audio?.let { flowOf(it) },
+            )
+        }
 
         private fun audioPart(
             wav: File,
@@ -256,7 +273,7 @@ class DefaultTutorRepository
         }
     }
 
-private fun CorrectionDto.toModel() = Correction(original, corrected, explanation)
+internal fun CorrectionDto.toModel() = Correction(original, corrected, explanation)
 
 private fun SessionEndDto.toModel() =
     SessionSummary(
