@@ -103,7 +103,10 @@ internal fun NextTimeSection(summary: SessionSummary) {
 }
 
 /** The first few words of a focus line, for a title when the server sent none. */
-internal fun shortTitle(text: String): String = text.trim().split(Regex("\\s+")).take(TITLE_WORDS).joinToString(" ")
+internal fun shortTitle(text: String): String {
+    val words = text.trim().split(Regex("\\s+"))
+    return words.take(TITLE_WORDS).joinToString(" ")
+}
 
 /** Who did the talking: the tutor's name comes from the server. */
 @Composable
