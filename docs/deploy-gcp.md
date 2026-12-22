@@ -1,0 +1,175 @@
+# Deploying on Google Cloud (Mumbai), free trial, personal use
+
+Jithin chose this on 22 Dec 2026 for his own practice while the free trial lasts. It is **not**
+the beta host (the trial ends after 90 days); see "When the trial ends". Everything here is a
+plain Docker Compose server, so the same steps move to any other VPS (`deploy.md`, "Run on a VPS").
+
+Screens and prices change. The click paths are from Google's pages of Oct to Dec 2026 and must be
+checked on screen; correct this page after the first run. Nothing here is tested on Google yet.
+
+## What the trial gives and costs
+
+From [Google's trial FAQ](https://cloud.google.com/signup-faqs?hl=en): **$300 of credit, valid 90
+days**. A card is asked for to verify identity. You are **not charged** unless you press "Upgrade"
+yourself. When the credit is spent or 90 days pass, servers stop; you can still recover them for 30
+days by upgrading, after which they are deleted.
+
+Estimated cost per month, Mumbai (`asia-south1`):
+
+| Item | Price | Source |
+|---|---|---|
+| `e2-standard-4` (4 vCPU, 16 GB) | $117.51 | third-party price tracker; Google's own page showed no regional table |
+| `e2-standard-2` (2 vCPU, 8 GB) | about $58.75 (half) | derived |
+| 50 GB balanced disk | about $5 (balanced is $0.10 per GB-month) | [Google disk prices](https://cloud.google.com/compute/disks-image-pricing) |
+| External IPv4 address | about $3.65 ($0.005 per hour) | [Google network prices](https://cloud.google.com/vpc/network-pricing) |
+| Traffic out (reply audio) | under $1 (first 1 GiB free, then $0.12 per GiB; incoming is free) | same |
+
+So 4 vCPU, 16 GB costs about **$127 a month and the $300 lasts about 70 days, not 90**. Plan:
+start on `e2-standard-4` for the speed and load tests (about 2 weeks, about $60), then resize to
+`e2-standard-2` (about $67 a month) if replies are fast enough and `docker stats` shows memory
+to spare. That lands near $235 for 90 days. The v0.2 pronunciation scorer needs about 2.5 GB more
+(issue #74, plan for at least 8 GB): check memory before downsizing. Stopping the server when it is
+not needed stops the compute charge (the disk still bills).
+
+## Order of steps (who does what)
+
+**Jithin does these, in order (about 45 minutes):**
+1. Create the Google Cloud trial account (step 1).
+2. Set the budget alert (step 2).
+3. Create the server (step 3) and log in with the browser SSH button.
+4. Type the secrets into `.env` on the server himself (step 5).
+5. Sign in to Tailscale on the server and enable HTTPS, no Funnel (step 6).
+6. Add a calendar reminder for day 80 (step 10).
+7. Say "go" when the tests have passed and he wants the laptop data moved (step 9).
+
+Srinath writes the commands and reads the numbers Jithin pastes. Srinath never sees `API_TOKEN`,
+`ANTHROPIC_API_KEY` or `BACKUP_KEY`. Jimmy runs the load test with a non-owner test invite.
+
+## 1. Sign up for the trial (Jithin)
+
+1. Open <https://cloud.google.com/free>, sign in with a Google account, click **Get started for free**.
+2. Choose country India, accept, enter name, address and a card. A small pending authorization may
+   show for a few days; it is not a charge.
+3. Do **not** click **Upgrade** anywhere. Use a personal Google account, not the startup's, until
+   the startup's use is decided.
+
+## 2. Budget alert (Jithin)
+
+1. Console menu, **Billing**, **Budgets & alerts**, **Create budget**. Name `tutor-trial`.
+2. Scope: all services. Amount: **$130** per month. Alert thresholds: 50%, 90%, 100%, email to Jithin.
+3. Check on screen whether the budget counts usage before credits. If it does, the alerts show
+   how fast the $300 is used, which is what we want. A budget only warns; it does not stop spending.
+   The trial stopping at $300 is the real limit, because no upgrade means no billing.
+
+## 3. Create the server (Jithin)
+
+1. Console, **Compute Engine**, **VM instances**, enable the API when asked, **Create instance**.
+2. Name `tutor-gcp`. Region **asia-south1 (Mumbai)**, any zone.
+3. Machine: General purpose, **E2**, `e2-standard-4`.
+4. Boot disk: Debian 12, **Balanced persistent disk, 50 GB**.
+5. Firewall (checkboxes): leave HTTP and HTTPS **off**. The phone reaches the server through
+   Tailscale, so no web port is opened to the internet.
+6. Create. Click **SSH** in the list for a browser terminal (no key setup).
+7. Optional: in the instance's Observability, enable the default alert for CPU if offered.
+
+## 4. Prepare the server (Jithin pastes, Srinath wrote)
+
+```sh
+sudo apt-get update && sudo apt-get install -y git sqlite3
+curl -fsSL https://get.docker.com | sh
+sudo usermod -aG docker "$USER"          # then close and reopen the SSH window
+sudo systemctl enable --now docker
+git clone https://github.com/jithin-space/english-tutor.git
+cd english-tutor/server && cp .env.example .env && chmod 600 .env
+```
+
+The only open port is SSH. Docker publishes the API on `127.0.0.1:8000` only; keep it that way
+(see the Docker and ufw note in `deploy.md`). Do not use `--profile https`: Caddy is not needed
+because Tailscale gives the HTTPS address.
+
+## 5. Settings and secrets (Jithin types them on the server)
+
+Edit with `nano .env`. Never paste these into chat. Values and reasons are in
+`deploy-railway.md` ("Variables"); the ones that differ here:
+
+| Variable | Value |
+|---|---|
+| `API_TOKEN` | new: `openssl rand -hex 32`. It replaces the laptop's owner token; enter it in the app |
+| `ANTHROPIC_API_KEY` | your key (Jithin only) |
+| `CLAUDE_MODEL` and the four `CLAUDE_PRICE_*` | `claude-sonnet-5-5` and `2.00`, `0.10`, `2.50`, `10.00` (not the `.env.example` default) |
+| `BACKUP_KEY` | `docker compose run --rm api python -m app.backup keygen`; **save a copy in a password manager** |
+| `PUBLIC_URL` | the `https://…ts.net` address from step 6 |
+| `ADMIN_ENABLED` | `false` for now |
+| `API_DOMAIN`, `API_BIND` | leave empty and default |
+
+Then `docker compose up -d --build` and `docker compose ps` (api and kokoro running). The first
+spoken turn is slow while Whisper downloads.
+
+## 6. HTTPS for the phone with Tailscale (Jithin)
+
+Same as `deploy.md`, "Option A", on the server: `curl -fsSL https://tailscale.com/install.sh | sh`,
+`sudo tailscale up --operator=$USER --hostname=tutor-gcp`, open the printed link on any device to
+sign in with the account the phone uses, then `tailscale serve --bg 8000`. When it prints the
+link to enable Serve, **untick Funnel** and enable HTTPS, and run the command again. Check:
+`tailscale funnel status` must not say "Funnel on". The address is `https://tutor-gcp.<tailnet>.ts.net`.
+On the phone, enter that address and the new `API_TOKEN` in Settings. Remember the laptop's
+NetBird note in `deploy.md` applies to the phone, not to this server.
+
+## 7. Check it and compare with the laptop (Jithin runs, Srinath reads)
+
+1. `cd ~/english-tutor/server && API_TOKEN=<token> scripts/smoke.sh https://tutor-gcp.<tailnet>.ts.net`
+   (and the spoken form with a WAV). Paste the output to the thread.
+2. Practise 5 real turns on the phone on GCP, then 5 on the laptop at the same time of day.
+3. Compare `GET /metrics/performance` medians and 95th percentiles. Targets: median first sound
+   under 4 s, p95 under 8 s. Note the phone's network: Tailscale may relay and add delay.
+4. `docker stats --no-stream` during a turn: write down api and kokoro memory.
+
+**Load test (Jimmy):** after step 7.3 Srinath makes a non-owner test invite
+(`docker compose exec api python -m app.admin invite "load test" --server <address>`), and Jimmy
+runs three parallel sessions with it and reports medians and CPU use. Resize only after this.
+
+## 8. Backups kept off the server, and the scratch restore test (before any real data moves)
+
+1. Nightly encrypted backups run on the server once `BACKUP_KEY` is set (`deploy.md`, "Nightly
+   encrypted backups"). They sit on the same disk, so also copy them away. Weekly, on the laptop:
+   ```sh
+   ssh tutor-gcp 'cd ~/english-tutor/server && rm -rf ~/out && docker compose cp api:/app/data/backups ~/out'
+   rsync -av tutor-gcp:out/ ~/tutor-backups/
+   ```
+   (Tailscale SSH, or `gcloud compute scp`.) Keep the laptop copy after the trial ends.
+2. Second layer inside Google: Compute Engine, **Snapshots**, **Create snapshot schedule**: daily,
+   keep 7 days, region asia-south1 (about $0.05 per GB-month). This disappears with the trial.
+3. **Scratch restore test:** make one test turn, run `docker compose exec api python -m app.backup run`,
+   then run the full restore from `deploy.md` ("Restore (tested)": stop api, restore into a new
+   file, swap, start, `python -m app.admin list`) with that backup. Check the test session is back.
+   Then restore once from the copy that came back from the laptop. Write down what differed and
+   correct this page. Nothing from the laptop moves before this passes.
+
+## 9. Moving the laptop data (Jithin's go-ahead first)
+
+Only after steps 7 and 8, and Jithin's "go". On the laptop, stop the server, copy the database with
+SQLite's online backup (`deploy-railway.md`, "Migrating the laptop's data"), send `copy.db` to the
+VM (`scp`), then on the VM:
+
+```sh
+cd ~/english-tutor/server && docker compose stop api
+docker run --rm -v english-tutor_tutor-data:/data -v "$HOME":/in alpine sh -c \
+  'cd /data && mv tutor.db tutor.db.broken; rm -f tutor.db-wal tutor.db-shm; cp /in/copy.db tutor.db && chown 1000:1000 tutor.db'
+docker compose start api && docker compose exec api python -m app.admin list
+```
+
+Then enter the new address and token in the app. The laptop's own `tutor.db` is never changed, so
+until the first real session on GCP, going back costs nothing; afterwards it loses those sessions.
+Keep the laptop stack stopped, not deleted, for two weeks.
+
+## 10. Reminder and leaving Google (Jithin)
+
+- **Reminder:** add a calendar event on **day 80** after sign-up (10 days before the trial ends):
+  "Trial ends in 10 days: back up and move the tutor". Also one for day 60.
+- **Before the end:** run a backup, copy `~/tutor-backups` to the laptop, then choose: (a) the
+  beta host (a ₹1,099 VPS, see the hosting comparison, or Railway) following `deploy.md`, "Run on a
+  VPS"; restore the newest backup there with the same restore steps; install Tailscale or Caddy;
+  enter the new address in the app. (b) Upgrade the Google account on purpose, only if the cost is
+  accepted.
+- **If you do nothing:** servers stop at the end, you can recover for 30 days by upgrading, then they
+  are deleted and nothing is billed. Delete the budget, snapshots and VM yourself once data is safe.
