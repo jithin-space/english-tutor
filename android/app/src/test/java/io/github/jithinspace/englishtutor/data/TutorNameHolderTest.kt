@@ -16,4 +16,14 @@ class TutorNameHolderTest {
         holder.set(" Asha ")
         assertEquals("Asha", holder.name.value)
     }
+
+    @Test
+    fun `clear forgets the name`() {
+        val holder = TutorNameHolder()
+        holder.set("Asha")
+
+        holder.clear()
+
+        assertNull(holder.name.value)
+    }
 }
