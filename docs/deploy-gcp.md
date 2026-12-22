@@ -54,13 +54,13 @@ Srinath writes the commands and reads the numbers Jithin pastes. Srinath never s
    says a prepayment (typically 500 to 1000 INR) is needed before UPI can be used, and automatic
    payments use a UPI mandate. Google's docs do **not** say whether this keeps the account on the free
    trial, and do not state the mandate's maximum amount. Prefer a card if you have one. If the
-   sign-up shows a UPI payment or a large "paid successfully" amount (for example 15,000 INR), **stop
+   sign-up shows a UPI payment or a large "paid successfully" amount, **stop
    and do not create a server** until you have checked:
    - Console, **Billing**, **Overview**: the account must say **Free Trial account** (not "Paid account")
      and show the $300 free credit with an **Activate** button. See [free trial docs](https://docs.cloud.google.com/free/docs/free-cloud-features).
    - Your bank app: was money debited, or is it only a mandate limit (a maximum Google may charge later)?
    - Billing, **Transactions** and **How you pay**: look for any payment or balance.
-   If it is a paid account or money was taken: Billing, **How you pay**, **Request a refund** (only a
+   If it is a paid account or money was taken (refund rules from Google's [billing issues page](https://docs.cloud.google.com/billing/docs/how-to/resolve-issues), checked 22 Dec 2026): Billing, **How you pay**, **Request a refund** (only a
    Billing Administrator sees it, only when unused funds exist; refunds return to the original payment
    method). Authorization holds and unused promotional credit are not refunded, and holds are released
    by themselves. Write to Cloud Billing Support (free) from the Billing page for anything else.
