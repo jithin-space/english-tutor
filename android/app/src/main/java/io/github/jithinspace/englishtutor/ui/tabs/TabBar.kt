@@ -28,7 +28,7 @@ import io.github.jithinspace.englishtutor.ui.theme.PillShape
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 
 /**
- * Bottom tabs: icon and label, and a 3 dp terracotta bar on the active one. It keeps clear of the system
+ * Bottom tabs: icon and label, and a 3 dp accent bar on the active one. It keeps clear of the system
  * navigation bar (gesture or three buttons) with navigationBarsPadding, so nothing interactive sits under it.
  */
 @Composable
@@ -38,7 +38,7 @@ fun TabBar(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Row(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
             Tab.entries.forEach { tab ->
                 TabItem(tab, active = tab == selected, onClick = { onSelect(tab) }, modifier = Modifier.weight(1f))

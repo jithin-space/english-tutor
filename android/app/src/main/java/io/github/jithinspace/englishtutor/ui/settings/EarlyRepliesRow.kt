@@ -29,7 +29,7 @@ import io.github.jithinspace.englishtutor.ui.theme.Spacing
 @Composable
 internal fun EarlyRepliesRow(viewModel: EarlyRepliesViewModel = hiltViewModel()) {
     val enabled by viewModel.enabled.collectAsStateWithLifecycle()
-    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.m),

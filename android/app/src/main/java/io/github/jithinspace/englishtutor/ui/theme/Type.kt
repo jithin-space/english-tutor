@@ -23,7 +23,7 @@ private fun variable(weight: Int) =
     )
 
 val SchibstedGrotesk =
-    FontFamily(variable(400), variable(500), variable(600), variable(700))
+    FontFamily(variable(400), variable(500), variable(600), variable(700), variable(800))
 
 private fun grotesk(
     size: Int,
@@ -39,13 +39,13 @@ private fun grotesk(
 )
 
 /** Home title and the summary focus line. */
-val DisplayStyle = grotesk(34, 38, FontWeight.SemiBold, (-0.02).em)
+val DisplayStyle = grotesk(34, 36, FontWeight.ExtraBold, (-0.035).em)
 
 /** The tutor's question. */
-val TutorQuestionStyle = grotesk(24, 31, FontWeight.Medium)
+val TutorQuestionStyle = grotesk(34, 36, FontWeight.ExtraBold, (-0.035).em)
 
 /** The learner's own words. */
-val LearnerWordsStyle = grotesk(18, 27)
+val LearnerWordsStyle = grotesk(17, 26)
 
 /** List row title. */
 val RowTitleStyle = grotesk(17, 22, FontWeight.SemiBold)
@@ -53,8 +53,8 @@ val RowTitleStyle = grotesk(17, 22, FontWeight.SemiBold)
 /** Secondary text. */
 val SecondaryStyle = grotesk(15, 22)
 
-/** Small caps heading above a section, in terracotta. Apply uppercase to the text itself. */
-val EyebrowStyle = grotesk(13, 16, FontWeight.SemiBold, 0.08.em)
+/** Small caps heading above a section, in the accent colour. Apply uppercase to the text itself. */
+val EyebrowStyle = grotesk(12, 16, FontWeight.ExtraBold, 0.1.em)
 
 // Scale from the token sheet (sp / line height). Body is never below 16, nothing below 12.
 val TutorTypography =
@@ -62,16 +62,16 @@ val TutorTypography =
         displayLarge = DisplayStyle,
         displayMedium = DisplayStyle,
         displaySmall = DisplayStyle,
-        headlineLarge = grotesk(24, 30, FontWeight.SemiBold),
-        headlineMedium = grotesk(24, 30, FontWeight.SemiBold),
+        headlineLarge = grotesk(30, 32, FontWeight.Bold),
+        headlineMedium = grotesk(24, 30, FontWeight.Bold),
         headlineSmall = grotesk(21, 26, FontWeight.SemiBold),
-        titleLarge = grotesk(24, 30, FontWeight.SemiBold),
+        titleLarge = grotesk(30, 32, FontWeight.Bold),
         titleMedium = RowTitleStyle,
-        titleSmall = grotesk(14, 20, FontWeight.SemiBold),
+        titleSmall = grotesk(13, 18, FontWeight.SemiBold),
         bodyLarge = LearnerWordsStyle,
         bodyMedium = grotesk(16, 24),
         bodySmall = SecondaryStyle,
-        labelLarge = grotesk(14, 20, FontWeight.SemiBold),
-        labelMedium = grotesk(14, 20, FontWeight.SemiBold),
+        labelLarge = grotesk(13, 18, FontWeight.SemiBold),
+        labelMedium = grotesk(13, 18, FontWeight.SemiBold),
         labelSmall = grotesk(12, 16),
     )

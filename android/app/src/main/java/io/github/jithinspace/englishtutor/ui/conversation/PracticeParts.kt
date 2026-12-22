@@ -207,7 +207,7 @@ private fun Eyebrow(
 
 @Composable
 private fun EarlierList(earlier: List<ChatMessage>) {
-    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     earlier.forEach { message ->
         when (message) {
             is ChatMessage.TopicChange ->
@@ -220,7 +220,7 @@ private fun EarlierList(earlier: List<ChatMessage>) {
             is ChatMessage.Tutor -> EarlierLine(tutorName(), message.text)
             is ChatMessage.Learner -> EarlierLine(stringResource(R.string.you_label), message.transcript)
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 
