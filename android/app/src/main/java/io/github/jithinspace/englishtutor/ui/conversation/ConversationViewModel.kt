@@ -50,6 +50,7 @@ class ConversationViewModel
         private var pendingKey = UUID.randomUUID().toString()
         private var playJob: Job? = null
         private var turnJob: Job? = null
+        private var textJob: Job? = null
         private var nextMessageId = 0L
         private var requestedTopic: String? = null
 
@@ -64,6 +65,7 @@ class ConversationViewModel
             val phase = _state.value.phase
             if (phase != Phase.Idle && phase != Phase.Ended) return
             sessionId = null
+            textJob?.cancel()
             requestedTopic = topic
             _state.value = ConversationUiState(isConfigured = _state.value.isConfigured, phase = Phase.Starting)
             viewModelScope.launch {
@@ -291,22 +293,28 @@ class ConversationViewModel
             val tutorId = nextMessageId++
             val timing = EarlyFirstSound(viewModelScope, repository, sessionId, sentAtMillis)
             play(ChatMessage.Tutor(tutorId, "", null), turn.chunks, timing::soundStarted, turn.release)
-            viewModelScope.launch {
-                when (val text = later.await()) {
-                    is Outcome.Success -> {
-                        discardPending()
-                        val shown = text.value
-                        val learner = ChatMessage.Learner(nextMessageId++, shown.transcript, shown.corrections)
-                        val tutor = ChatMessage.Tutor(tutorId, shown.reply, null)
-                        _state.update { it.copy(sendingSinceMillis = null, messages = it.messages + learner + tutor) }
-                        timing.turnKnown(shown.turnId)
-                    }
-                    is Outcome.Failure -> {
-                        stopPlayback()
-                        fail(text.error, RetryAction.SendTurn, turnFailurePhase(text.error))
+            textJob =
+                viewModelScope.launch {
+                    when (val text = later.await()) {
+                        is Outcome.Success -> {
+                            discardPending()
+                            val shown = text.value
+                            val learner = ChatMessage.Learner(nextMessageId++, shown.transcript, shown.corrections)
+                            val tutor = ChatMessage.Tutor(tutorId, shown.reply, null)
+                            _state.update {
+                                it.copy(
+                                    sendingSinceMillis = null,
+                                    messages = it.messages + learner + tutor,
+                                )
+                            }
+                            timing.turnKnown(shown.turnId)
+                        }
+                        is Outcome.Failure -> {
+                            stopPlayback()
+                            fail(text.error, RetryAction.SendTurn, turnFailurePhase(text.error))
+                        }
                     }
                 }
-            }
         }
 
         private fun fail(

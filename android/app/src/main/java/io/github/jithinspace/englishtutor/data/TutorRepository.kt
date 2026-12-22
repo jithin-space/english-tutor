@@ -15,7 +15,9 @@ import io.github.jithinspace.englishtutor.data.auth.AuthState
 import io.github.jithinspace.englishtutor.data.focus.FocusRepository
 import io.github.jithinspace.englishtutor.data.settings.EarlyReplies
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withContext
@@ -85,7 +87,9 @@ class DefaultTutorRepository
         private val earlyReplies: EarlyReplies,
     ) : TutorRepository {
         private val errorJson = Json { ignoreUnknownKeys = true }
-        private val turnStream = TurnStream(errorJson) { code -> codedError(code) ?: TutorError.Server(0, null) }
+        private val readerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        private val turnStream =
+            TurnStream(errorJson, readerScope) { code -> codedError(code) ?: TutorError.Server(0, null) }
 
         override suspend fun startSession(topic: String?): Outcome<SessionStart> =
             call { api ->

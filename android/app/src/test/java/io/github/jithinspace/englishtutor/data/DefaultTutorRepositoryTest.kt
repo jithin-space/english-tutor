@@ -254,12 +254,15 @@ class DefaultTutorRepositoryTest {
     }
 
     @Test
-    fun `releasing an early stream that never ran fails it`() {
-        val turn = earlyTurn(audioLine(0, byteArrayOf(1)), turnLine)
+    fun `an early stream is read to its turn line even when nobody plays the sound`() {
+        val turn =
+            earlyTurn(audioLine(0, byteArrayOf(1)), audioLine(1, byteArrayOf(2)), turnLine, """{"type":"done"}""")
 
+        // The sound is never collected, as when the learner starts a replay: the turn must still arrive.
         turn.release()
 
-        assertTrue(runBlocking { turn.textLater!!.await() } is Outcome.Failure)
+        val text = (runBlocking { turn.textLater!!.await() } as Outcome.Success).value
+        assertEquals("Nice! Tell me more.", text.reply)
     }
 
     @Test

@@ -553,6 +553,25 @@ class ConversationViewModelTest {
     }
 
     @Test
+    fun `stopping the sound of an early reply does not lose its text`() {
+        val later = CompletableDeferred<Outcome<TurnResult>>()
+        startActiveSession()
+        repository.turnResults += Outcome.Success(earlyTurn(later).copy(chunks = flow { awaitCancellation() }))
+        speak()
+
+        viewModel.replay(
+            viewModel.state.value.messages
+                .first()
+                .id,
+        )
+        later.complete(Outcome.Success(turn.copy(chunks = null)))
+
+        val state = viewModel.state.value
+        assertNull(state.error)
+        assertEquals("Which office?", (state.messages.last() as ChatMessage.Tutor).text)
+    }
+
+    @Test
     fun `an early reply that fails after the sound shows the error and can be retried`() {
         val later = CompletableDeferred<Outcome<TurnResult>>()
         startActiveSession()
