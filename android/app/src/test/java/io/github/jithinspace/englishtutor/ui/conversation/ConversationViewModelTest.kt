@@ -297,6 +297,47 @@ class ConversationViewModelTest {
     }
 
     @Test
+    fun `a tap starts a recording that stays on until the next tap sends it`() {
+        startActiveSession()
+
+        viewModel.onTalkPressed()
+        viewModel.onTapModeStarted()
+
+        assertTrue(viewModel.state.value.isRecording)
+        assertTrue(viewModel.state.value.tapMode)
+
+        viewModel.onTalkReleased()
+
+        assertFalse(viewModel.state.value.tapMode)
+        assertEquals(1, repository.sentFiles.size)
+    }
+
+    @Test
+    fun `cancelling a recording sends nothing and returns to idle`() {
+        startActiveSession()
+        viewModel.onTalkPressed()
+        viewModel.onTapModeStarted()
+
+        viewModel.onTalkCancelled()
+
+        val state = viewModel.state.value
+        assertFalse(state.isRecording)
+        assertFalse(state.tapMode)
+        assertEquals(Notice.Cancelled, state.notice)
+        assertTrue(repository.sentFiles.isEmpty())
+        assertTrue(state.canTalk)
+    }
+
+    @Test
+    fun `cancel does nothing when nothing is recording`() {
+        startActiveSession()
+
+        viewModel.onTalkCancelled()
+
+        assertNull(viewModel.state.value.notice)
+    }
+
+    @Test
     fun `an unavailable microphone shows a notice`() {
         startActiveSession()
         recorder.available = false
@@ -613,19 +654,6 @@ class ConversationViewModelTest {
         assertEquals("Third?", state.question?.text)
         assertEquals("Second", state.yourWords?.transcript)
         assertEquals(listOf("Hi there!", "I goed to office", "Which office?"), state.earlier.map(::textOf))
-    }
-
-    @Test
-    fun `say it again shows the corrected sentence until the next turn`() {
-        startActiveSession()
-        repository.turnResults += Outcome.Success(turn)
-        speak()
-
-        viewModel.onSayAgain(turn.corrections.first())
-        assertEquals("went", viewModel.state.value.sayAgain)
-
-        viewModel.onTalkPressed()
-        assertNull(viewModel.state.value.sayAgain)
     }
 
     private fun textOf(message: ChatMessage) =

@@ -130,7 +130,6 @@ private fun ConversationBody(
                     PracticeBody(
                         state = state,
                         onReplay = viewModel::replay,
-                        onSayAgain = viewModel::onSayAgain,
                         topicActions =
                             TopicActions(
                                 onAnother = { changingTopic = true },
@@ -163,7 +162,9 @@ private fun ConversationBody(
                 hasMic = hasMic,
                 onAskForMic = { askForMic.launch(Manifest.permission.RECORD_AUDIO) },
                 onPress = viewModel::onTalkPressed,
+                onTapStart = viewModel::onTapModeStarted,
                 onRelease = viewModel::onTalkReleased,
+                onCancel = viewModel::onTalkCancelled,
                 onEnd = viewModel::endSession,
                 onCancelAndEnd = viewModel::cancelTurnAndEnd,
             )
@@ -278,6 +279,7 @@ private fun NoticeCard(
                         Notice.TooShort -> R.string.notice_too_short
                         Notice.MicPermissionDenied -> R.string.notice_mic_denied
                         Notice.MicUnavailable -> R.string.notice_mic_unavailable
+                        Notice.Cancelled -> R.string.notice_cancelled
                     },
                 ),
             )

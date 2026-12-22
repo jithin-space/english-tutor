@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.Flow
 class ReplyAudio(
     val bytes: ByteArray,
     val format: String,
+    /** The sentence this clip speaks, when the server sends it (streamed replies); null for the "Mm-hm" clip. */
+    val text: String? = null,
 )
 
 data class SessionStart(

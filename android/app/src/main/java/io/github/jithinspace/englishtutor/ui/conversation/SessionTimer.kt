@@ -13,6 +13,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import io.github.jithinspace.englishtutor.R
 import kotlinx.coroutines.delay
 
@@ -43,9 +44,10 @@ internal fun SessionTimer(
     val spoken = stringResource(R.string.session_time_spoken, minutes.toInt(), rest.toInt())
     Text(
         text = stringResource(R.string.session_time, minutes.toInt(), rest.toInt()),
-        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        // Big enough to read at a glance: 30 sp, heavy, tabular figures so the digits do not jiggle.
+        style = MaterialTheme.typography.headlineSmall.copy(fontSize = 30.sp, fontFeatureSettings = "tnum"),
+        fontWeight = FontWeight.ExtraBold,
+        color = MaterialTheme.colorScheme.onSurface,
         modifier = modifier.clearAndSetSemantics { contentDescription = spoken },
     )
 }

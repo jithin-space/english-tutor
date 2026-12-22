@@ -126,7 +126,6 @@ class ConversationViewModel
                         notice = null,
                         error = null,
                         retryAction = null,
-                        sayAgain = null,
                         topicFailed = null,
                     )
                 }
@@ -135,10 +134,22 @@ class ConversationViewModel
             }
         }
 
+        /** A short tap started the recording: it stays on until the next tap sends it, or Cancel discards it. */
+        fun onTapModeStarted() {
+            if (_state.value.isRecording) _state.update { it.copy(tapMode = true) }
+        }
+
+        /** Throws the recording away without sending anything (Cancel in tap mode, a slide away in hold mode). */
+        fun onTalkCancelled() {
+            if (!_state.value.isRecording) return
+            recorder.cancel()
+            _state.update { it.copy(isRecording = false, tapMode = false, notice = Notice.Cancelled) }
+        }
+
         fun onTalkReleased() {
             if (!_state.value.isRecording) return
             // Busy until the file is finished, so a quick second press cannot start a new recording.
-            _state.update { it.copy(isRecording = false, sendingSinceMillis = monotonicMillis()) }
+            _state.update { it.copy(isRecording = false, tapMode = false, sendingSinceMillis = monotonicMillis()) }
             turnJob =
                 viewModelScope.launch {
                     val recording = recorder.stop()
@@ -167,6 +178,7 @@ class ConversationViewModel
                 it.copy(
                     phase = Phase.Ending,
                     isRecording = false,
+                    tapMode = false,
                     error = null,
                     retryAction = null,
                     frozenElapsedMillis = it.timerStartMillis?.let { start -> monotonicMillis() - start },
@@ -207,11 +219,6 @@ class ConversationViewModel
         fun dismissError() {
             discardPending()
             _state.update { it.copy(error = null, retryAction = null) }
-        }
-
-        /** "Say it again": the learner will repeat the corrected sentence; the status line shows it. */
-        fun onSayAgain(correction: Correction) {
-            _state.update { it.copy(sayAgain = correction.corrected) }
         }
 
         fun dismissNotice() {
@@ -354,12 +361,23 @@ class ConversationViewModel
                     _state.update { it.copy(playingMessageId = message.id) }
                     val heard = mutableListOf<ReplyAudio>()
                     var started = false
+                    var spoken = 0
                     try {
                         sentences.buffer(Channel.UNLIMITED).collect { sentence ->
                             heard += sentence
+                            val index = spoken++
+                            // Streamed replies show their words sentence by sentence, as each one starts to be heard.
+                            val words = if (chunks != null) sentence.text ?: sentenceAt(message.text, index) else null
                             player.play(sentence) {
                                 if (!started) onStarted()
                                 started = true
+                                if (words != null) {
+                                    _state.update {
+                                        it.copy(
+                                            liveText = listOfNotNull(it.liveText, words).joinToString(" "),
+                                        )
+                                    }
+                                }
                             }
                         }
                     } finally {
@@ -367,6 +385,7 @@ class ConversationViewModel
                         val whole = heard.joined()
                         _state.update { state ->
                             state.copy(
+                                liveText = null,
                                 playingMessageId = state.playingMessageId.takeIf { it != message.id },
                                 messages =
                                     if (message.audio == null && whole != null) {
