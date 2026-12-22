@@ -221,8 +221,6 @@ clears it). The optional body `{"answered": ["name", ...], "skipped": ["age_grou
 (`welcome_done`), never the answers. People who existed before this field have `welcomed_at`
 and `age_group` empty.
 
-### Privacy: consent, export, erase, notes, recordings, daily limit
-
 ### Session length and saying goodbye
 
 - `GET /me` lists `session_minutes` (the lengths to offer; the `SESSION_MINUTES` setting, default `5,10,15`).
@@ -230,6 +228,8 @@ and `age_group` empty.
 - In the last two minutes the tutor winds down without a new topic. When time is up, the reply is a short goodbye with no question.
 - A reply (`POST /sessions/{id}/turns`, and the `turn` line of the stream) carries `end_session: true` when it is a goodbye, whether the learner asked to stop ("let's wrap up", "that's all for today") or the time is up. The app plays it, then calls `POST /sessions/{id}/end`. The learner is never cut off: the flag arrives with the goodbye, not before.
 - Check it with real replies: `docker compose exec -T api python - < scripts/wrapup_check.py`.
+
+### Privacy: consent, export, erase, notes, recordings, daily limit
 
 - `POST /me/consent {"version": 1, "adult_confirmed": true}` (204) stores the notice version,
   the time and the 18+ confirmation. `REQUIRE_CONSENT` is on by default: until then every route

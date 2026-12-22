@@ -44,6 +44,7 @@ def test_the_note_winds_down_in_the_last_two_minutes_and_keeps_the_question():
 def test_when_time_is_up_the_reply_is_a_goodbye_with_no_question(left):
     note = coaching_note(SIGNALS, [], minutes_left=left)
     assert "This reply is the goodbye" in note and "end_session to true" in note
+    assert "answer it in one short sentence first" in note
     assert "open follow-up question" not in note  # it replaces the usual last line
 
 

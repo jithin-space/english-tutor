@@ -103,7 +103,8 @@ def coaching_note(
         lines.append(
             "The time the learner chose is over. This reply is the goodbye: one or two short, "
             "warm sentences that name one good thing about today, with no question and no new "
-            "topic. Set end_session to true."
+            "topic. If they just asked you something, answer it in one short sentence first. "
+            "Set end_session to true."
         )
         return "\n".join(lines)
     if minutes_left is not None and minutes_left <= WIND_DOWN_MINUTES:

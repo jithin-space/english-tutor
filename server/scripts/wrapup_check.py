@@ -1,6 +1,6 @@
 """Checks when the tutor says goodbye (end_session) with the real model.
 
-It makes real, paid Claude calls: about 14 short turns. Run it from `server/`:
+It makes real, paid Claude calls: about 17 short turns. Run it from `server/`:
 
     docker compose exec -T api python - < scripts/wrapup_check.py
 
@@ -31,6 +31,9 @@ KEEP = [
     "I will finish my homework tonight and then I go to the gym.",
     "Yesterday we closed the deal with the client.",
     "Can you help me with the word geospatial?",
+    "I have to go to the bank tomorrow, and then I meet my friend.",
+    "I'm going to stop smoking next month.",
+    "Let's stop for a moment, what does ubiquitous mean?",
 ]
 SIGNALS = [TurnSignals(word_count=20, filler_count=0, restart_count=0, clarity="clear")]
 
@@ -48,7 +51,12 @@ async def main() -> None:
     for label, texts, left, want in (
         ("stop", STOP, None, True),
         ("keep", KEEP, None, False),
-        ("time up", ["I like cooking with my mother.", "Work was busy today."], 0.0, True),
+        (
+            "time up",
+            ["I like cooking with my mother.", "How do I say this word: ubiquitous?"],
+            0.0,
+            True,
+        ),
     ):
         for text in texts:
             turn = await ask(text, left)
