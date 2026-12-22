@@ -11,6 +11,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -30,7 +31,6 @@ import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 
 private const val INTRO_LINES = 3
-private const val LONG_INTRO_CHARS = 150
 
 /** End of a session (spec v2, #39): intro, who spoke, streak, what went well, what to fix, what is next. */
 @Composable
@@ -79,6 +79,8 @@ private fun Intro(
     modifier: Modifier = Modifier,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
+    // Only a text that is really cut off gets "Show more".
+    var cutOff by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s), modifier = modifier) {
         Text(
             stringResource(R.string.summary_done_eyebrow).uppercase(),
@@ -95,8 +97,9 @@ private fun Intro(
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = if (expanded) Int.MAX_VALUE else INTRO_LINES,
             overflow = TextOverflow.Ellipsis,
+            onTextLayout = { if (!expanded) cutOff = it.hasVisualOverflow },
         )
-        if (summary.summary.length > LONG_INTRO_CHARS) {
+        if (cutOff || expanded) {
             TextButton(onClick = { expanded = !expanded }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(stringResource(if (expanded) R.string.summary_show_less else R.string.summary_show_more))
             }

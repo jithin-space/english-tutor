@@ -34,6 +34,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -47,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.ErrorNote
 import io.github.jithinspace.englishtutor.data.SessionSummary
@@ -63,6 +65,9 @@ private val RingSize = 96.dp
 private val RingStroke = 10.dp
 private val DotSize = 10.dp
 private val Tight = 4.dp
+private const val LARGE_TEXT_SCALE = 1.3f
+private const val MAX_RING_SCALE = 1.5f
+private val RingTextStyle = RowTitleStyle.copy(fontSize = 21.sp, lineHeight = 26.sp)
 private const val START_ANGLE = -90f
 private const val FULL_CIRCLE = 360f
 
@@ -71,16 +76,29 @@ internal fun SpokeSection(summary: SessionSummary) {
     val percent = summary.sharePercent()
     val tutor = tutorName()
     val a11y = stringResource(R.string.summary_spoke_a11y, percent, summary.learnerWords, tutor, summary.tutorWords)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.l),
-        modifier = Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = a11y },
-    ) {
-        ShareRing(summary.learnerWordShare.coerceIn(0f, 1f), percent)
-        Column(verticalArrangement = Arrangement.spacedBy(Tight), modifier = Modifier.weight(1f)) {
+    val ring: @Composable () -> Unit = { ShareRing(summary.learnerWordShare.coerceIn(0f, 1f), percent) }
+    val counts: @Composable (Modifier) -> Unit = { modifier ->
+        Column(verticalArrangement = Arrangement.spacedBy(Tight), modifier = modifier) {
             Text(stringResource(R.string.summary_you_spoke, percent), style = RowTitleStyle)
             WordCount(stringResource(R.string.summary_words_you, summary.learnerWords), solid = true)
             WordCount(tutorWordsLabel(summary.tutorWords), solid = false)
+        }
+    }
+    val semantics = Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = a11y }
+    if (LocalConfiguration.current.fontScale > LARGE_TEXT_SCALE) {
+        // Large text: the ring sits above the counts, so the labels get the full width.
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.m), modifier = semantics) {
+            ring()
+            counts(Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.l),
+            modifier = semantics,
+        ) {
+            ring()
+            counts(Modifier.weight(1f))
         }
     }
 }
@@ -95,10 +113,12 @@ private fun ShareRing(
     LaunchedEffect(share, reduceMotion) {
         if (reduceMotion) progress.snapTo(share) else progress.animateTo(share, Motion.entrance())
     }
+    // The ring grows with the text size, so the percentage always fits inside it.
+    val ringSize = RingSize * LocalConfiguration.current.fontScale.coerceIn(1f, MAX_RING_SCALE)
     val track = TutorTheme.colors.track
     val arc = MaterialTheme.colorScheme.primary
-    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(RingSize)) {
-        Canvas(Modifier.size(RingSize)) {
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(ringSize)) {
+        Canvas(Modifier.size(ringSize)) {
             val stroke = RingStroke.toPx()
             val inset = stroke / 2
             val box = Size(size.width - stroke, size.height - stroke)
@@ -113,7 +133,7 @@ private fun ShareRing(
                 style = Stroke(stroke, cap = StrokeCap.Butt),
             )
         }
-        Text("$percent%", style = RowTitleStyle, color = MaterialTheme.colorScheme.onBackground)
+        Text("$percent%", style = RingTextStyle, color = MaterialTheme.colorScheme.onBackground)
     }
 }
 
@@ -149,27 +169,45 @@ internal fun StreakRow(
             practisedToday -> stringResource(R.string.summary_streak_start)
             else -> stringResource(R.string.summary_streak_none)
         }
+    // "Practised today" repeats the title when a new streak starts today, so it is left out then.
+    val showToday = !(days == 0 && practisedToday)
     Column {
         HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics(mergeDescendants = true) {},
+        FlowRow(
+            verticalArrangement = Arrangement.spacedBy(Tight),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .padding(vertical = Spacing.s)
+                    .semantics(mergeDescendants = true) {},
         ) {
-            Icon(painterResource(R.drawable.ic_calendar_check), null, tint = success, modifier = Modifier.size(22.dp))
-            Text(
-                title,
-                style = RowTitleStyle,
-                color = if (days > 0) success else muted,
-                modifier = Modifier.weight(1f),
-            )
-            if (practisedToday) {
-                Icon(painterResource(R.drawable.ic_check), null, tint = success, modifier = Modifier.size(16.dp))
-                Text(stringResource(R.string.summary_practised_today), style = SecondaryStyle, color = success)
-            } else {
-                Box(Modifier.size(DotSize).border(2.dp, muted, CircleShape))
-                Text(stringResource(R.string.summary_not_yet_today), style = SecondaryStyle, color = muted)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+            ) {
+                Icon(painterResource(R.drawable.ic_calendar_check), null, tint = success, modifier = Modifier.size(22.dp))
+                Text(title, style = RowTitleStyle, color = if (days > 0) success else muted)
             }
+            if (showToday) TodayMark(practisedToday, success, muted)
+        }
+    }
+}
+
+@Composable
+private fun TodayMark(
+    practisedToday: Boolean,
+    success: Color,
+    muted: Color,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        if (practisedToday) {
+            Icon(painterResource(R.drawable.ic_check), null, tint = success, modifier = Modifier.size(16.dp))
+            Text(stringResource(R.string.summary_practised_today), style = SecondaryStyle, color = success)
+        } else {
+            Box(Modifier.size(DotSize).border(2.dp, muted, CircleShape))
+            Text(stringResource(R.string.summary_not_yet_today), style = SecondaryStyle, color = muted)
         }
     }
 }
