@@ -229,5 +229,9 @@ Keep the laptop stack stopped, not deleted, for two weeks.
   VPS"; restore the newest backup there with the same restore steps; install Tailscale or Caddy;
   enter the new address in the app. (b) Upgrade the Google account on purpose, only if the cost is
   accepted.
+- **If you paid with UPI:** when you leave Google Cloud, or the trial ends and you do not upgrade,
+  cancel the UPI mandate yourself (Google Pay, profile picture, **Autopay**, **Live**, the Google Cloud
+  mandate, **Cancel autopay**) and check Billing, **Transactions** for any last charge. Add it to
+  the day-80 reminder: "cancel the Google Cloud UPI mandate".
 - **If you do nothing:** servers stop at the end, you can recover for 30 days by upgrading, then they
   are deleted and nothing is billed. Delete the budget, snapshots and VM yourself once data is safe.
