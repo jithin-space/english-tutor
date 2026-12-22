@@ -74,11 +74,17 @@ Srinath writes the commands and reads the numbers Jithin pastes. Srinath never s
 ## 2. Budget alert (Jithin)
 
 1. Console menu, **Billing**, **Budgets & alerts**, **Create budget**. Name `tutor-trial`.
-2. Scope: all services. Amount: **$130** per month. Alert thresholds: 50%, 90%, 100%, email to Jithin.
-3. Check on screen whether the budget counts usage before credits. If it does, the alerts show
-   how fast the $300 is used, which is what we want. A budget only warns; it does not stop spending.
-   The trial stopping at $300 is the real limit, because no upgrade means no billing. Emails go
-   to the billing admin (Jithin) only; he pastes the amounts into the thread for Srinath to read.
+2. Scope: all services. Amount: **₹11,500** per month (about $130; the billing account shows rupees,
+   so enter rupees. If your account shows dollars, enter $130). Alert thresholds: 50%, 90%, 100% of
+   actual spend, email to billing admins (Jithin).
+3. **Exclude the credits.** In the budget's **Savings** section, untick **every** box (including **Free
+   tier credits** and **Promotional credits**). All are ticked by default, and then the $300 trial credit
+   would hide the spend and the alerts would never fire
+   ([Google's budget docs](https://docs.cloud.google.com/billing/docs/how-to/budgets)). With them
+   unticked, the budget counts the full cost before credits, so the alerts show how fast the $300
+   is being used, which is what we want. A budget only warns; it does not stop spending. The trial
+   stopping at $300 is the real limit, because no upgrade means no billing. Emails go to the billing
+   admin (Jithin) only; he pastes the amounts into the thread for Srinath to read.
 
 ## 3. Create the server (Jithin)
 
