@@ -299,6 +299,7 @@ class ConversationViewModelTest {
     @Test
     fun `a tap starts a recording that stays on until the next tap sends it`() {
         startActiveSession()
+        repository.turnResults += Outcome.Success(turn)
 
         viewModel.onTalkPressed()
         viewModel.onTapModeStarted()
