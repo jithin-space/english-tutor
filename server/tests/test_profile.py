@@ -132,6 +132,18 @@ def test_the_profile_tutor_name_is_used_unless_the_app_sends_one(client, fakes):
         assert fakes[1].names[-1] == expected
 
 
+def test_the_app_can_read_which_tutor_name_is_in_use(client):
+    me = client.get("/me").json()
+    assert me["default_tutor_name"] == "Lily"  # TUTOR_NAME; the owner's profile starts with it
+    assert client.post("/sessions").json()["tutor_name"] == "Lily"  # the server default
+    put(client, tutor_name="Maya")
+    assert client.get("/me").json()["tutor_name"] == "Maya"
+    assert client.post("/sessions").json()["tutor_name"] == "Maya"  # the profile
+    sent = client.post("/sessions", json={"tutor_name": "Dev"}).json()
+    assert sent["tutor_name"] == "Dev"  # the app's own choice wins
+    assert client.get("/me").json()["tutor_name"] == "Maya"  # and does not change the profile
+
+
 def test_the_request_to_claude_has_the_count_and_style():
     tutor, messages = make_tutor("claude-opus-5-5", ok_response())
     history = [Message(role="learner", text="hello")]
