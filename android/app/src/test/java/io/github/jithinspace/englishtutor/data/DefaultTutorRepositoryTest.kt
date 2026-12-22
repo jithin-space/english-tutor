@@ -8,7 +8,9 @@ import io.github.jithinspace.englishtutor.testing.FakeFocusRepository
 import io.github.jithinspace.englishtutor.testing.FakeSettingsRepository
 import io.github.jithinspace.englishtutor.testing.FixedRequestInfo
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -137,7 +139,7 @@ class DefaultTutorRepositoryTest {
             assertEquals(listOf(Correction("goed", "went", "Irregular past tense.")), result.value.corrections)
             assertNull(result.value.audio)
             val request = server.takeRequest()
-            assertEquals("/api/sessions/abc/turns", request.path)
+            assertEquals("/api/sessions/abc/turns/stream", request.path)
             assertEquals("key-1", request.getHeader("Idempotency-Key"))
             assertEquals("1.2.3", request.getHeader("X-App-Version"))
             assertEquals("wifi", request.getHeader("X-Network-Type"))
@@ -145,6 +147,112 @@ class DefaultTutorRepositoryTest {
             assertTrue(body.contains("name=\"audio\"; filename=\"turn.wav\""))
             assertTrue(body.contains("Content-Type: audio/wav"))
             assertTrue(body.contains("RIFF-test"))
+        }
+
+    private fun ndjson(vararg lines: String) =
+        MockResponse()
+            .setHeader("Content-Type", "application/x-ndjson")
+            .setBody(lines.joinToString("\n", postfix = "\n"))
+
+    private fun audioLine(
+        index: Int,
+        bytes: ByteArray,
+    ) = """{"type":"audio","index":$index,"format":"mp3","audio_base64":"${Base64.getEncoder().encodeToString(
+        bytes,
+    )}"}"""
+
+    private val turnLine =
+        """{"type":"turn","turn_id":7,"transcript":"I goed home","reply":"Nice! Tell me more.",""" +
+            """"corrections":[{"original":"goed","corrected":"went","explanation":"Irregular.",""" +
+            """"pattern":"past_tense"}]}"""
+
+    private fun streamed(vararg lines: String): TurnResult {
+        server.enqueue(ndjson(*lines))
+        val wav = folder.newFile().apply { writeBytes("RIFF-test".toByteArray()) }
+        return (runBlocking { repository.sendTurn("abc", wav, "key") } as Outcome.Success).value
+    }
+
+    @Test
+    fun `a streamed turn gives the text first and the sentences in order`() {
+        val turn =
+            streamed(
+                turnLine,
+                audioLine(0, byteArrayOf(1)),
+                audioLine(1, byteArrayOf(2, 3)),
+                """{"type":"done"}""",
+            )
+
+        assertEquals("Nice! Tell me more.", turn.reply)
+        assertEquals(7, turn.turnId)
+        assertEquals(listOf(Correction("goed", "went", "Irregular.")), turn.corrections)
+        val sentences = runBlocking { turn.chunks!!.toList() }
+        assertEquals(listOf(listOf<Byte>(1), listOf<Byte>(2, 3)), sentences.map { it.bytes.toList() })
+        assertEquals("/api/sessions/abc/turns/stream", server.takeRequest().path)
+    }
+
+    @Test
+    fun `a repeated or lower index is skipped`() {
+        val turn =
+            streamed(turnLine, audioLine(0, byteArrayOf(1)), audioLine(0, byteArrayOf(9)), audioLine(1, byteArrayOf(2)))
+
+        val sentences = runBlocking { turn.chunks!!.toList() }
+
+        assertEquals(listOf(1.toByte(), 2.toByte()), sentences.map { it.bytes.single() })
+    }
+
+    @Test
+    fun `audio_error ends the audio and keeps the text`() {
+        val turn =
+            streamed(turnLine, audioLine(0, byteArrayOf(1)), """{"type":"audio_error"}""", audioLine(1, byteArrayOf(2)))
+
+        assertEquals("Nice! Tell me more.", turn.reply)
+        assertEquals(1, runBlocking { turn.chunks!!.toList() }.size)
+    }
+
+    @Test
+    fun `a stream cut short or with a broken line still ends quietly`() {
+        val turn = streamed(turnLine, audioLine(0, byteArrayOf(1)), "{not json")
+
+        assertEquals(1, runBlocking { turn.chunks!!.toList() }.size)
+    }
+
+    @Test
+    fun `a stream that does not start with a turn line is a network failure`() {
+        server.enqueue(ndjson(audioLine(0, byteArrayOf(1))))
+        val wav = folder.newFile().apply { writeBytes("RIFF-test".toByteArray()) }
+
+        val result = runBlocking { repository.sendTurn("abc", wav, "key") }
+
+        assertEquals(TutorError.Network, (result as Outcome.Failure).error)
+    }
+
+    @Test
+    fun `a server error before the stream keeps its normal error`() {
+        server.enqueue(json("""{"detail":"Down","code":"tutor_unreachable"}""", 503))
+        val wav = folder.newFile().apply { writeBytes("RIFF-test".toByteArray()) }
+
+        val result = runBlocking { repository.sendTurn("abc", wav, "key") }
+
+        assertEquals(TutorError.TutorUnreachable, (result as Outcome.Failure).error)
+    }
+
+    @Test
+    fun `a plain JSON answer from a proxy still works, with the audio as one sentence`() =
+        runTest {
+            val audio = Base64.getEncoder().encodeToString(byteArrayOf(5))
+            server.enqueue(
+                json(
+                    """{"turn_id":2,"transcript":"Hi","reply":"Hello!","audio_format":"mp3",
+                    |"audio_base64":"$audio","corrections":[]}
+                    """.trimMargin(),
+                ),
+            )
+            val wav = folder.newFile("turn.wav").apply { writeBytes("RIFF-test".toByteArray()) }
+
+            val turn = (repository.sendTurn("abc", wav, "key") as Outcome.Success).value
+
+            assertEquals(1, turn.chunks!!.toList().size)
+            assertArrayEquals(byteArrayOf(5), turn.audio?.bytes)
         }
 
     @Test

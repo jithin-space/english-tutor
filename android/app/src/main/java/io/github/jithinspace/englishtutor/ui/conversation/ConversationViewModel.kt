@@ -12,12 +12,17 @@ import io.github.jithinspace.englishtutor.data.ReplyAudio
 import io.github.jithinspace.englishtutor.data.TutorError
 import io.github.jithinspace.englishtutor.data.TutorRepository
 import io.github.jithinspace.englishtutor.data.isRetryable
+import io.github.jithinspace.englishtutor.data.joined
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.buffer
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -251,7 +256,15 @@ class ConversationViewModel
                     val learner = ChatMessage.Learner(newId(), turn.transcript, turn.corrections)
                     val tutor = ChatMessage.Tutor(newId(), turn.reply, turn.audio)
                     _state.update { it.copy(sendingSinceMillis = null, messages = it.messages + learner + tutor) }
-                    play(tutor) { viewModelScope.reportFirstSound(repository, id, turn.turnId, sentAtMillis) }
+                    val onStarted: () -> Unit = {
+                        viewModelScope.reportFirstSound(
+                            repository,
+                            id,
+                            turn.turnId,
+                            sentAtMillis,
+                        )
+                    }
+                    play(tutor, turn.chunks, onStarted, turn.release)
                 }
                 is Outcome.Failure -> {
                     if (!result.error.isRetryable) discardPending()
@@ -278,29 +291,58 @@ class ConversationViewModel
             }
         }
 
+        /**
+         * Plays the reply: one file, or the sentences of a streamed reply back to back ([chunks]). The flow is
+         * buffered, so the next sentence keeps downloading while one is playing. When a streamed reply ends, its
+         * sentences become the message's audio for "replay".
+         */
         private fun play(
             message: ChatMessage.Tutor,
+            chunks: Flow<ReplyAudio>? = null,
             onStarted: () -> Unit = {},
+            release: () -> Unit = {},
         ) {
-            val audio: ReplyAudio = message.audio ?: return
+            val sentences = chunks ?: message.audio?.let { flowOf(it) } ?: return
             stopPlayback()
             playJob =
                 viewModelScope.launch {
                     _state.update { it.copy(playingMessageId = message.id) }
+                    val heard = mutableListOf<ReplyAudio>()
+                    var started = false
                     try {
-                        player.play(audio, onStarted)
-                    } finally {
-                        _state.update {
-                            if (it.playingMessageId ==
-                                message.id
-                            ) {
-                                it.copy(playingMessageId = null)
-                            } else {
-                                it
+                        sentences.buffer(Channel.UNLIMITED).collect { sentence ->
+                            heard += sentence
+                            player.play(sentence) {
+                                if (!started) onStarted()
+                                started = true
                             }
+                        }
+                    } finally {
+                        // Also when playback was cut short: "replay" then plays the sentences that were downloaded.
+                        val whole = heard.joined()
+                        _state.update { state ->
+                            state.copy(
+                                playingMessageId = state.playingMessageId.takeIf { it != message.id },
+                                messages =
+                                    if (message.audio == null && whole != null) {
+                                        state.messages.map {
+                                            if (it.id ==
+                                                message.id
+                                            ) {
+                                                message.copy(audio = whole)
+                                            } else {
+                                                it
+                                            }
+                                        }
+                                    } else {
+                                        state.messages
+                                    },
+                            )
                         }
                     }
                 }
+            // A job cancelled before its first line never runs the flow, so the connection is closed here.
+            playJob?.invokeOnCompletion { release() }
         }
 
         private fun stopPlayback() {

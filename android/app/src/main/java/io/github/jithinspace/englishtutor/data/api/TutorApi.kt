@@ -1,6 +1,8 @@
 package io.github.jithinspace.englishtutor.data.api
 
 import okhttp3.MultipartBody
+import okhttp3.ResponseBody
+import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Header
@@ -9,6 +11,7 @@ import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Part
 import retrofit2.http.Path
+import retrofit2.http.Streaming
 
 /** The English Tutor server API (see server/README.md). Every call needs a bearer token. */
 interface TutorApi {
@@ -20,13 +23,18 @@ interface TutorApi {
         @Body body: SessionRequestDto,
     ): SessionDto
 
+    /**
+     * One spoken turn, answered as NDJSON: the `turn` line first, then one `audio` line per sentence.
+     * `@Streaming` keeps Retrofit from reading the whole body before returning, which would lose the gain.
+     */
+    @Streaming
     @Multipart
-    @POST("sessions/{sessionId}/turns")
-    suspend fun takeTurn(
+    @POST("sessions/{sessionId}/turns/stream")
+    suspend fun streamTurn(
         @Path("sessionId") sessionId: String,
         @Header("Idempotency-Key") idempotencyKey: String,
         @Part audio: MultipartBody.Part,
-    ): TurnDto
+    ): Response<ResponseBody>
 
     /** Answers 204 with no body; 404 `turn_not_found` can mean the turn's metric is not saved yet. */
     @POST("sessions/{sessionId}/turns/{turnId}/first-sound")

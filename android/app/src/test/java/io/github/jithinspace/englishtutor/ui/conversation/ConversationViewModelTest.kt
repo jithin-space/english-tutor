@@ -14,6 +14,10 @@ import io.github.jithinspace.englishtutor.testing.FakeSettingsRepository
 import io.github.jithinspace.englishtutor.testing.FakeTutorRepository
 import io.github.jithinspace.englishtutor.testing.MainDispatcherRule
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -389,6 +393,132 @@ class ConversationViewModelTest {
         viewModel.replay(messages.last().id)
 
         assertEquals(1, repository.firstSounds.size)
+    }
+
+    @Test
+    fun `a streamed reply plays its sentences in order and reports the first sound once`() {
+        val first = ReplyAudio(byteArrayOf(11), "mp3")
+        val second = ReplyAudio(byteArrayOf(12), "mp3")
+        startActiveSession()
+        repository.turnResults += Outcome.Success(turn.copy(audio = null, chunks = flowOf(first, second)))
+
+        speak()
+
+        assertEquals(listOf(greetingAudio, first, second), player.played)
+        assertEquals(
+            "Which office?",
+            (
+                viewModel.state.value.messages
+                    .last() as ChatMessage.Tutor
+            ).text,
+        )
+        assertEquals(1, repository.firstSounds.size)
+        assertNull(viewModel.state.value.playingMessageId)
+    }
+
+    @Test
+    fun `replaying a streamed reply plays all its sentences as one file`() {
+        startActiveSession()
+        repository.turnResults +=
+            Outcome.Success(
+                turn.copy(
+                    audio = null,
+                    chunks = flowOf(ReplyAudio(byteArrayOf(11), "mp3"), ReplyAudio(byteArrayOf(12), "mp3")),
+                ),
+            )
+        speak()
+        val replyId =
+            viewModel.state.value.messages
+                .last()
+                .id
+
+        viewModel.replay(replyId)
+
+        assertEquals(
+            listOf<Byte>(11, 12),
+            player.played
+                .last()
+                .bytes
+                .toList(),
+        )
+        assertEquals(1, repository.firstSounds.size)
+    }
+
+    @Test
+    fun `a streamed reply with no audio still shows its text`() {
+        startActiveSession()
+        repository.turnResults += Outcome.Success(turn.copy(audio = null, chunks = emptyFlow()))
+
+        speak()
+
+        assertEquals(
+            "Which office?",
+            (
+                viewModel.state.value.messages
+                    .last() as ChatMessage.Tutor
+            ).text,
+        )
+        assertEquals(listOf(greetingAudio), player.played)
+        assertNull(viewModel.state.value.error)
+    }
+
+    @Test
+    fun `a streamed reply closes its connection when it ends, and when it is cut before it ran`() {
+        var closed = 0
+        startActiveSession()
+        repository.turnResults +=
+            Outcome.Success(turn.copy(audio = null, chunks = flowOf(replyAudio), release = { closed++ }))
+        speak()
+        assertEquals(1, closed)
+
+        repository.turnResults +=
+            Outcome.Success(turn.copy(audio = null, chunks = flow { awaitCancellation() }, release = { closed++ }))
+        speak()
+        assertEquals(1, closed)
+        viewModel.replay(
+            viewModel.state.value.messages
+                .first()
+                .id,
+        )
+
+        assertEquals(2, closed)
+    }
+
+    @Test
+    fun `replay after playback was cut short plays the sentences that were downloaded`() {
+        val first = ReplyAudio(byteArrayOf(11), "mp3")
+        startActiveSession()
+        repository.turnResults +=
+            Outcome.Success(
+                turn.copy(
+                    audio = null,
+                    chunks =
+                        flow {
+                            emit(first)
+                            awaitCancellation()
+                        },
+                ),
+            )
+        speak()
+        val replyId =
+            viewModel.state.value.messages
+                .last()
+                .id
+        viewModel.replay(
+            viewModel.state.value.messages
+                .first()
+                .id,
+        )
+
+        viewModel.replay(replyId)
+
+        assertEquals(
+            listOf<Byte>(11),
+            player.played
+                .last()
+                .bytes
+                .toList(),
+        )
     }
 
     @Test
