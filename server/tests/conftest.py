@@ -156,6 +156,13 @@ class FakeSpeaker:
         return b"ID3fake-mp3"
 
 
+@pytest.fixture(autouse=True)
+def consent_off_unless_a_test_asks(monkeypatch):
+    """REQUIRE_CONSENT is on by default; most tests are about something else, so they run with it
+    off. The consent tests pass require_consent=True to their settings."""
+    monkeypatch.setenv("REQUIRE_CONSENT", "false")
+
+
 @pytest.fixture
 def fakes():
     return FakeTranscriber(), FakeTutor(), FakeSpeaker()

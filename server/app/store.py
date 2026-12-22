@@ -1052,6 +1052,15 @@ class Store:
             row = db.get(UserProfileRow, self._uid)
             return row.consent_version if row else None
 
+    def withdraw_consent(self) -> None:
+        """Takes the consent back: routes that process the person's words refuse again."""
+        with self._db() as db, db.begin():
+            row = db.get(UserProfileRow, self._uid)
+            if row is not None:
+                row.consent_version = None
+                row.consent_at = None
+                row.adult_confirmed_at = None
+
     def record_consent(self, version: int, now: datetime) -> None:
         """Stores which notice the person accepted, and when, with the 18+ confirmation."""
         with self._db() as db, db.begin():
