@@ -472,6 +472,7 @@ class ProfileIn(BaseModel):
     native_language: str | None = None
     interests: list[str] = Field(default_factory=list)
     daily_target_minutes: int | None = Field(default=None, ge=5, le=60)
+    age_group: Literal["18_24", "25_34", "35_44", "45_plus", "prefer_not_to_say"] | None = None
 
     @field_validator("display_name")
     @classmethod
@@ -521,6 +522,20 @@ class ProfileOut(BaseModel):
     consent_version: int | None
     consent_at: str | None
     adult_confirmed_at: str | None
+    age_group: str | None
+    welcomed_at: str | None  # null until the welcome flow is done: a new phone skips it if set
+
+
+class WelcomeIn(BaseModel):
+    """Which welcome steps the person answered and which they skipped: only the step names,
+    never what they said. The server logs counts."""
+
+    answered: list[Literal["name", "goals", "work", "level", "age_group", "talk_guide"]] = Field(
+        default_factory=list, max_length=6
+    )
+    skipped: list[Literal["name", "goals", "work", "level", "age_group", "talk_guide"]] = Field(
+        default_factory=list, max_length=6
+    )
 
 
 class ConsentIn(BaseModel):

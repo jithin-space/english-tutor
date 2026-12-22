@@ -161,3 +161,58 @@ def test_the_request_to_claude_has_the_count_and_style():
     system = messages.kwargs["system"][0]["text"]
     assert "at most one corrections" in system.replace("one corrections", "one corrections")
     assert "Be gentle" in system and "advanced" in system
+
+
+# --- Age group and the welcome-done marker (issue 180) ---------------------------------
+
+
+def test_age_group_is_saved_cleared_by_a_put_without_it_and_refused_when_unknown(client):
+    assert client.get("/me").json()["age_group"] is None
+    assert put(client, age_group="25_34").status_code == 200
+    assert client.get("/me").json()["age_group"] == "25_34"
+    put(client, level="beginner")  # PUT replaces: a field left out is cleared
+    assert client.get("/me").json()["age_group"] is None
+    for bad in ("30", "teen", "25_34 ", ""):
+        assert put(client, age_group=bad).status_code == 422
+
+
+def test_the_tutor_hears_a_real_age_group_only(client, fakes):
+    sid = client.post("/sessions").json()["session_id"]
+    for group, expected in (
+        ("25_34", True),
+        ("45_plus", True),
+        ("prefer_not_to_say", False),
+        (None, False),
+    ):
+        put(client, age_group=group)
+        client.post(f"/sessions/{sid}/turns", data={"text": "hello"})
+        _, notes = fakes[1].calls[-1]
+        assert ("Age group" in notes) is expected, group
+    put(client, age_group="25_34")
+    client.post(f"/sessions/{sid}/turns", data={"text": "hello"})
+    assert '- Age group: "25 to 34"' in fakes[1].calls[-1][1]
+
+
+def test_welcome_done_is_kept_once_and_a_put_does_not_clear_it(client):
+    assert client.get("/me").json()["welcomed_at"] is None
+    first = client.post("/me/welcome").json()["welcomed_at"]
+    assert first is not None
+    put(client, level="beginner")  # the app saves the profile later: the marker stays
+    assert client.get("/me").json()["welcomed_at"] == first
+    assert client.post("/me/welcome").json()["welcomed_at"] == first  # a repeat changes nothing
+
+
+def test_welcome_logs_counts_of_steps_and_no_answers(client, caplog):
+    import logging
+
+    put(client, goals="my private goal", age_group="25_34")
+    body = {"answered": ["name", "goals"], "skipped": ["age_group"]}
+    with caplog.at_level(logging.INFO, logger="english_tutor"):
+        client.post("/me/welcome", json=body)
+        client.post("/me/welcome", json=body)  # a repeat is not counted twice
+    lines = [r.getMessage() for r in caplog.records if r.getMessage().startswith("welcome_done")]
+    assert lines == [
+        "welcome_done answered=2 skipped=1 answered_steps=name,goals skipped_steps=age_group"
+    ]
+    assert "private" not in lines[0]
+    assert client.post("/me/welcome", json={"skipped": ["birth_date"]}).status_code == 422

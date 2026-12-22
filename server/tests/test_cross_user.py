@@ -195,6 +195,12 @@ def _(w):
     assert w.b.get("/me").json()["consent_version"] is None
 
 
+@case("POST", "/me/welcome")
+def _(w):
+    assert w.b.post("/me/welcome").status_code == 200
+    assert w.a.get("/me").json()["welcomed_at"] is None
+
+
 @case("POST", "/me/consent")
 def _(w):
     assert w.b.post("/me/consent", json={"version": 1, "adult_confirmed": True}).status_code == 204
