@@ -20,6 +20,9 @@
         <intent>
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
         </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
     </queries>
 
     <!-- No backups: the token's key lives in the Android Keystore and cannot be restored anyway. -->
@@ -35,7 +38,12 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:windowSoftInputMode="adjustResize">
+            android:windowSoftInputMode="adjustResize" />
+        <!-- Throwaway speech test build: this is the only launcher entry. Not for merging. -->
+        <activity
+            android:name=".speechtest.SpeechTestActivity"
+            android:exported="true"
+            android:label="Speech test">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

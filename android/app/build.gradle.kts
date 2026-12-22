@@ -43,6 +43,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Throwaway speech test: installs next to Lilibo without an uninstall.
+            applicationIdSuffix = ".speechtest"
+        }
         release {
             isMinifyEnabled = false
             signingConfig =
