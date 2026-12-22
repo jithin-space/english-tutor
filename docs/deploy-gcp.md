@@ -24,7 +24,7 @@ Estimated cost per month, Mumbai (`asia-south1`):
 | External IPv4 address | about $3.65 ($0.005 per hour) | [Google network prices](https://cloud.google.com/vpc/network-pricing) |
 | Traffic out (reply audio) | under $1 (first 1 GiB free, then $0.12 per GiB; incoming is free) | same |
 
-**Use `t2d-standard-4`, not E2.** Measured on Jithin's server on 22 Dec 2026 with one fixed sentence sent to
+**Use `t2d-standard-4`, not E2.** Seen on 22 Dec 2026 on Jithin's server (one afternoon, not a rule for every account) with one fixed sentence sent to
 Kokoro (the text-to-speech service): on `e2-standard-4` (Intel Xeon 2.2 GHz, 2 cores with 2 threads each, CPU steal
 0 to 2 percent) it took 4.7 to 5.1 s for 5.35 s of audio (four runs, ratio 0.88 to 0.96, so replies lag and sentences gap); on
 `t2d-standard-4` (AMD EPYC 7B13, 4 cores, 1 thread each) it took 1.6 to 1.8 s (four runs, ratio 0.29 to 0.34). E2 is also dearer.
@@ -114,7 +114,7 @@ Srinath writes the commands and reads the numbers Jithin pastes. Srinath never s
 2. Name it as you like; this is the **instance name** that the `gcloud` commands below call `<instance-name>`. The guide uses `tutor-gcp` only for the Tailscale name. Region **asia-south1 (Mumbai)**, any zone.
 3. Machine: General purpose, **T2D** (AMD), `t2d-standard-4`. If the console does not offer T2D for your
    zone, pick another zone in asia-south1; if it still fails, a quota message is the cause (trial accounts may not be able to raise
-   quotas) and `c2d-standard-4` is a possible next choice, **not measured and not price-checked**: run the timing below and check the console price before using it. Avoid E2 (too slow, see above). Check the price shown on the right
+   quotas) and `c2d-standard-4` is a possible next choice, **not measured and not price-checked** (look at the console price; C2D may need its own quota): run the timing below first, target a ratio well under 0.5, before putting data on it. Avoid E2 (too slow, see above). Check the price shown on the right
    (about $0.11 an hour) before pressing Create. After creating, check the Management section: **Automatic restart**
    on and **On host maintenance** (T2D may offer only Terminate; then the server restarts after Google maintenance).
 4. Boot disk: click **Change**: Debian 12 or 13, **Balanced persistent disk**, size **50 GB**.
