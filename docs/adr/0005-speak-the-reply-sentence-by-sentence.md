@@ -181,3 +181,24 @@ queued sentences.
   the sound and shows the generic server message, with a retry that runs normally (nothing was saved). A
   retry whose key already has an answer comes in the phase 1 order, which the app also reads. Switch it on
   by default only after the laptop measurement.
+
+## As built: acknowledgement clip (22 Dec, `EARLY_ACK`, off by default)
+
+First phone test on Google (13 turns): speech-to-text 2.3 s, then Claude's first sentence 1.6 s
+and Kokoro 0.85 s, so first audio came at a median of 5.2 s. Only the "Faster replies" path is
+affected. With `EARLY_ACK=true` the server makes six short clips at start ("Mm-hm.", "Okay.",
+"I see.", "Alright.", "Hmm, okay.", "Let me think.") with the tutor's voice and sends one the
+moment speech-to-text has finished. None judges the answer, because Claude has not read it yet.
+
+- The clip is the first `audio` line: `index` 0, `"ack": true`, no `text`. The real sentences
+  start at index 1. The app already plays `audio` lines in index order and ignores `text`, so no
+  app change is needed to hear it. `turn` still has the real reply and transcript only.
+- Not played for a transcript under three words, so "Yes" or "Hello" gets none. Never the same
+  clip twice in a row.
+- A tutor failure before the first sentence can no longer be an HTTP error, because the stream
+  has begun: it is an `error` line after the clip (the app handles that as after the first
+  sentence; nothing is saved and a retry runs normally).
+- `first_audio_ms` still means the first real sentence; the clip's time is `ack_ms` in the
+  `turn_timing` log line. The app's own first-sound report will now measure the clip.
+- Known gap: the app's Replay plays the downloaded audio lines, so it will start with the clip.
+  Fix with Kiran if the clip is kept (skip lines with `"ack": true` when saving for replay).

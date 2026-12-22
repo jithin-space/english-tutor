@@ -19,6 +19,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from . import admin, auth, backup, cost, metrics, streaming, turns
+from .ack import Acknowledger
 from .config import Settings, get_settings
 from .db import OWNER_ID
 from .profile import Profile
@@ -196,8 +197,15 @@ def create_app(
         app.state.speaker = speaker or KokoroSpeaker(
             settings.tts_url, settings.tts_voice, settings.tts_speed
         )
+        app.state.acknowledger = None
+        ack_task = None
+        if settings.early_ack:
+            app.state.acknowledger = Acknowledger(app.state.speaker)
+            ack_task = asyncio.create_task(app.state.acknowledger.prepare())
         yield
         prune_task.cancel()
+        if ack_task is not None:
+            ack_task.cancel()
         if warm_task is not None:
             warm_task.cancel()
         if backup_task is not None:
@@ -975,14 +983,18 @@ def create_app(
                 queue.put_nowait(None)
 
         producer = asyncio.create_task(produce())
-        first = await queue.get()
-        if first is None:  # the tutor ended without saying anything
-            first = streaming.TurnFailed(TutorRefused("Claude gave no reply"))
-        if isinstance(first, streaming.TurnFailed):
-            await producer
-            if isinstance(first.error, TutorRefused | TutorUnavailable):
-                raise tutor_error(first.error) from first.error
-            raise first.error
+        acknowledger: Acknowledger | None = state.acknowledger
+        ack = acknowledger.pick(heard.transcript) if acknowledger else None
+        first: streaming.Sentence | turns.TurnResult | streaming.TurnFailed | None = None
+        if ack is None:
+            first = await queue.get()
+            if first is None:  # the tutor ended without saying anything
+                first = streaming.TurnFailed(TutorRefused("Claude gave no reply"))
+            if isinstance(first, streaming.TurnFailed):
+                await producer
+                if isinstance(first.error, TutorRefused | TutorUnavailable):
+                    raise tutor_error(first.error) from first.error
+                raise first.error
         recorder.stage = "tts"
         return StreamingResponse(
             streaming.stream_turn_early(
@@ -995,6 +1007,8 @@ def create_app(
                 stt_ms=(heard.heard_at - started) * 1000,
                 recorder=recorder,
                 store=store,
+                ack=ack,
+                ack_format=acknowledger.audio_format if acknowledger else "mp3",
             ),
             media_type="application/x-ndjson",
             headers=headers,

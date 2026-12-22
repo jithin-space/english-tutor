@@ -1,16 +1,21 @@
 import asyncio
 import json
 import logging
+import time
 from datetime import datetime
 
 import pytest
+from fastapi.testclient import TestClient
 
+from app.ack import PHRASES, Acknowledger
+from app.config import Settings
+from app.main import create_app
 from app.schemas import Correction
 from app.streaming import split_sentences, stream_turn
 from app.turns import TurnResult
 from app.tutor import TutorUnavailable
 
-from .conftest import FakeSpeaker
+from .conftest import TOKEN, FakeSpeaker
 
 # --- Sentence splitter ---------------------------------------------------------------
 
@@ -331,3 +336,106 @@ def test_early_stream_a_refusal_after_speech_is_tutor_refused(client, fakes):
     from app.tutor import TutorRefused
 
     assert error_code(TutorRefused("no")) == "tutor_refused"
+
+
+# --- Acknowledgement clip before the first sentence (EARLY_ACK) -----------------------
+
+
+@pytest.fixture
+def ack_client(tmp_path, fakes):
+    transcriber, tutor, speaker = fakes
+    settings = Settings(api_token=TOKEN, data_dir=tmp_path, early_ack=True)
+    app = create_app(settings, transcriber=transcriber, tutor=tutor, speaker=speaker)
+    with TestClient(app, headers={"Authorization": f"Bearer {TOKEN}"}) as c:
+        for _ in range(100):  # the clips are made in the background at start
+            if len(app.state.acknowledger._clips) == len(PHRASES):
+                break
+            time.sleep(0.02)
+        yield c
+
+
+def test_ack_clip_comes_first_then_the_real_sentences_from_index_one(ack_client, fakes):
+    session_id = new_session(ack_client)
+    got = lines(early(ack_client, session_id, text="yesterday I go to office"))
+    assert [line["type"] for line in got] == ["audio", "audio", "audio", "turn", "done"]
+    clip, *sentences = got[:3]
+    assert clip["index"] == 0 and clip["ack"] is True and "text" not in clip
+    assert [(s["index"], s["text"]) for s in sentences] == [
+        (1, "Nice!"),
+        (2, "What did you talk about with your manager?"),
+    ]
+    # The saved turn has the real reply only: the clip is not part of the transcript.
+    assert got[3]["reply"] == "Nice! What did you talk about with your manager?"
+    assert got[3]["transcript"] == "yesterday I go to office"
+
+
+def test_ack_is_off_by_default(client):
+    session_id = new_session(client)
+    got = lines(early(client, session_id, text="yesterday I go to office"))
+    assert [line["type"] for line in got] == ["audio", "audio", "turn", "done"]
+    assert not any(line.get("ack") for line in got)
+
+
+def test_ack_skips_very_short_turns(ack_client):
+    session_id = new_session(ack_client)
+    got = lines(early(ack_client, session_id, text="Yes please"))
+    assert not any(line.get("ack") for line in got)
+    assert [line["index"] for line in got if line["type"] == "audio"] == [0, 1]
+
+
+def test_ack_then_tutor_failure_ends_with_an_error_line(ack_client, fakes):
+    fakes[1].error = TutorUnavailable("Claude API error: APIConnectionError")
+    session_id = new_session(ack_client)
+    response = early(ack_client, session_id, text="yesterday I go to office")
+    assert response.status_code == 200  # the clip had already started the stream
+    got = lines(response)
+    assert got[0]["ack"] is True
+    assert got[-1] == {"type": "error", "code": "tutor_unavailable"}
+    fakes[1].error = None
+    # The same turn can be tried again and runs normally.
+    again = lines(early(ack_client, session_id, text="yesterday I go to office"))
+    assert again[-2]["type"] == "turn"
+
+
+def test_ack_keeps_first_audio_for_the_first_real_sentence_and_logs_the_clip(ack_client, caplog):
+    session_id = new_session(ack_client)
+    with caplog.at_level(logging.INFO, logger="english_tutor"):
+        early(ack_client, session_id, text="yesterday I go to office")
+    [line] = [r.getMessage() for r in caplog.records if r.getMessage().startswith("turn_timing")]
+    assert "ack_ms=" in line and "ack_ms=none" not in line
+    assert "first_sentence_words=1" in line  # the real first sentence, "Nice!", not the clip
+
+
+def test_a_failed_clip_is_skipped_and_made_again_later():
+    class Flaky:
+        audio_format = "mp3"
+
+        def __init__(self) -> None:
+            self.fail = True
+
+        async def speak(self, text: str) -> bytes:
+            if self.fail:
+                raise RuntimeError("starting")
+            return text.encode()
+
+    flaky = Flaky()
+    ack = Acknowledger(flaky, phrases=("Mm-hm.", "Okay."))
+    assert ack.pick("one two three four") is None  # no clips yet
+    flaky.fail = False
+    asyncio.run(ack.prepare())
+    assert ack.pick("one two three four") in (b"Mm-hm.", b"Okay.")
+
+
+def test_ack_never_repeats_the_same_clip_twice_in_a_row():
+    class Quick:
+        audio_format = "mp3"
+
+        async def speak(self, text: str) -> bytes:
+            return text.encode()
+
+    ack = Acknowledger(Quick())
+    asyncio.run(ack.prepare())
+    picks = [ack.pick("one two three four") for _ in range(200)]
+    assert all(a != b for a, b in zip(picks, picks[1:], strict=False))
+    assert len(set(picks)) == len(PHRASES)
+    assert ack.pick("Hello") is None and ack.pick("") is None
