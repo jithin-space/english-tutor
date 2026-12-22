@@ -18,18 +18,40 @@ Estimated cost per month, Mumbai (`asia-south1`):
 
 | Item | Price | Source |
 |---|---|---|
-| `e2-standard-4` (4 vCPU, 16 GB) | $117.51 | third-party price tracker; Google's own page showed no regional table |
-| `e2-standard-2` (2 vCPU, 8 GB) | about $58.75 (half) | derived |
+| `t2d-standard-4` (4 vCPU, 16 GB, AMD) | about $81.42 | third-party price tracker (hourly x 730); Google's own page showed no regional table; check the console price before saving |
+| `e2-standard-4` (4 vCPU, 16 GB) | $117.51 | same tracker. **Too slow for the voice, see below** |
 | 50 GB balanced disk | about $5 (balanced is $0.10 per GB-month) | [Google disk prices](https://cloud.google.com/compute/disks-image-pricing) |
 | External IPv4 address | about $3.65 ($0.005 per hour) | [Google network prices](https://cloud.google.com/vpc/network-pricing) |
 | Traffic out (reply audio) | under $1 (first 1 GiB free, then $0.12 per GiB; incoming is free) | same |
 
-So 4 vCPU, 16 GB costs about **$127 a month and the $300 lasts about 70 days, not 90**. Plan:
-start on `e2-standard-4` for the speed and load tests (about 2 weeks, about $60), then resize to
-`e2-standard-2` (about $67 a month) if replies are fast enough and `docker stats` shows memory
-to spare. That lands near $235 for 90 days. The v0.2 pronunciation scorer needs about 2.5 GB more
-(issue #74, plan for at least 8 GB): check memory before downsizing. Stopping the server when it is
-not needed stops the compute charge (the disk still bills).
+**Use `t2d-standard-4`, not E2.** Seen on 22 Dec 2026 on Jithin's server (one afternoon, not a rule for every account) with one fixed sentence sent to
+Kokoro (the text-to-speech service): on `e2-standard-4` (Intel Xeon 2.2 GHz, 2 cores with 2 threads each, CPU steal
+0 to 2 percent) it took 4.7 to 5.1 s for 5.35 s of audio (four runs, ratio 0.88 to 0.96, so replies lag and sentences gap); on
+`t2d-standard-4` (AMD EPYC 7B13, 4 cores, 1 thread each) it took 1.6 to 1.8 s (four runs, ratio 0.29 to 0.34). E2 is also dearer.
+Text-to-speech was the slow stage (7.5 s median on E2), so the cores, not the Whisper or Claude settings, were
+the problem.
+
+With disk and address (about $8.65) the server costs about **$90 a month (about 8,000 INR at 88.5 INR per dollar)** and the $300 credit lasts
+about 100 days, longer than the 90-day trial. So keep 4 vCPU and do **not** shrink the server: fewer cores would
+slow the voice, and the v0.2 pronunciation scorer needs about 2.5 GB more memory (issue #74, at least 8 GB). Stopping
+the server when it is not needed stops the compute charge (the disk still bills).
+
+To time any machine type the same way, run this on the server in `~/english-tutor/server` (it changes nothing and
+needs no secrets; read runs 2 to 4, the first is a cold start). A ratio under about 0.7 is fine; above 1 the voice has gaps:
+
+```
+docker compose exec -T api python - <<'PY'
+import time, httpx
+t = "That is a good start. Tell me about your week, and I will help with the words you are not sure of."
+c = httpx.Client(base_url="http://kokoro:8880", timeout=60)
+for i in range(4):
+    s = time.monotonic()
+    r = c.post("/v1/audio/speech", json={"model": "kokoro", "input": t, "voice": "af_heart", "speed": 0.95, "response_format": "wav"})
+    e = time.monotonic() - s
+    secs = (len(r.content) - 44) / 48000
+    print(f"run {i}: {e:.2f} s to make {secs:.2f} s of audio, ratio {e/secs:.2f}")
+PY
+```
 
 ## Order of steps (who does what)
 
@@ -90,7 +112,11 @@ Srinath writes the commands and reads the numbers Jithin pastes. Srinath never s
 
 1. Console, **Compute Engine**, **VM instances**, enable the API when asked, **Create instance**.
 2. Name it as you like; this is the **instance name** that the `gcloud` commands below call `<instance-name>`. The guide uses `tutor-gcp` only for the Tailscale name. Region **asia-south1 (Mumbai)**, any zone.
-3. Machine: General purpose, **E2**, `e2-standard-4`.
+3. Machine: General purpose, **T2D** (AMD), `t2d-standard-4`. If the console does not offer T2D for your
+   zone, pick another zone in asia-south1; if it still fails, a quota message is the cause (trial accounts may not be able to raise
+   quotas) and `c2d-standard-4` is a possible next choice, **not measured and not price-checked** (look at the console price; C2D may need its own quota): run the timing below first, target a ratio well under 0.5, before putting data on it. Avoid E2 (too slow, see above). Check the price shown on the right
+   (about $0.11 an hour) before pressing Create. After creating, check the Management section: **Automatic restart**
+   on and **On host maintenance** (T2D may offer only Terminate; then the server restarts after Google maintenance).
 4. Boot disk: click **Change**: Debian 12 or 13, **Balanced persistent disk**, size **50 GB**.
    **Trap seen on 22 Dec:** the form keeps the default size of **10 GB** unless you change it here, and the
    first Docker build can then run out of space.
@@ -100,7 +126,9 @@ Srinath writes the commands and reads the numbers Jithin pastes. Srinath never s
 6. **Identity and API access:** choose **No service account**. The default one has Editor rights on
    the whole Google project and any container could use it through the metadata server; the tutor
    needs none. Under Management, check that **Automatic restart** is on and **On host maintenance**
-   is **Migrate VM instance** (the E2 default), so the server comes back after Google maintenance.
+   is **Migrate VM instance** if the console offers it (E2 does; T2D may offer only **Terminate**, see step 3). With
+   Terminate plus Automatic restart the server restarts after maintenance and Docker brings the app back
+   (`restart: unless-stopped`). Both settings are still to be checked on Jithin's `t2d-standard-4` server.
    Under Metadata, add `enable-oslogin` = `TRUE`. **Trap seen on 22 Dec:** the service account is
    pre-set to the Compute Engine default and is easy to leave. After creating, open the server's page,
    **Security and access**, and check it says no service account. If not: stop the server, **Edit**, change it,
@@ -193,7 +221,7 @@ the `API_TOKEN` (read it once on your own screen with `grep ^API_TOKEN ~/english
 
 **Load test (Jimmy):** after step 7.3 Srinath makes a non-owner test invite
 (`docker compose exec api python -m app.admin invite "load test" --server <address>`), and Jimmy
-runs three parallel sessions with it and reports medians and CPU use. Resize only after this.
+runs three parallel sessions with it and reports medians and CPU use.
 
 ## 8. Backups kept off the server, and the scratch restore test (before any real data moves)
 
