@@ -521,6 +521,53 @@ class ConversationViewModelTest {
         )
     }
 
+    private fun earlyTurn(later: CompletableDeferred<Outcome<TurnResult>>) =
+        turn.copy(
+            transcript = "",
+            reply = "",
+            corrections = emptyList(),
+            audio = null,
+            chunks = flowOf(replyAudio),
+            textLater = later,
+        )
+
+    @Test
+    fun `an early reply plays at once and the text follows with the turn`() {
+        val later = CompletableDeferred<Outcome<TurnResult>>()
+        startActiveSession()
+        repository.turnResults += Outcome.Success(earlyTurn(later))
+
+        speak()
+
+        assertEquals(listOf(greetingAudio, replyAudio), player.played)
+        assertEquals(1, viewModel.state.value.messages.size)
+        assertTrue(repository.firstSounds.isEmpty())
+
+        later.complete(Outcome.Success(turn.copy(chunks = null)))
+
+        val messages = viewModel.state.value.messages
+        assertEquals("Which office?", (messages.last() as ChatMessage.Tutor).text)
+        assertEquals("I goed to office", (messages[1] as ChatMessage.Learner).transcript)
+        assertEquals(7, repository.firstSounds.single().second)
+        assertNull(viewModel.state.value.sendingSinceMillis)
+    }
+
+    @Test
+    fun `an early reply that fails after the sound shows the error and can be retried`() {
+        val later = CompletableDeferred<Outcome<TurnResult>>()
+        startActiveSession()
+        repository.turnResults += Outcome.Success(earlyTurn(later))
+        speak()
+
+        later.complete(Outcome.Failure(TutorError.Server(0, null)))
+
+        val state = viewModel.state.value
+        assertEquals(TutorError.Server(0, null), state.error)
+        assertEquals(1, state.messages.size)
+        assertEquals(1, repository.sentFiles.size)
+        assertTrue(repository.firstSounds.isEmpty())
+    }
+
     @Test
     fun `replay plays the tutor's audio again`() {
         startActiveSession()

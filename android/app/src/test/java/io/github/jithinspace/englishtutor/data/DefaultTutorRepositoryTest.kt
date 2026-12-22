@@ -4,6 +4,7 @@ import io.github.jithinspace.englishtutor.audio.CompressedAudio
 import io.github.jithinspace.englishtutor.data.api.RetrofitTutorApiFactory
 import io.github.jithinspace.englishtutor.data.auth.AuthState
 import io.github.jithinspace.englishtutor.testing.FakeAudioCompressor
+import io.github.jithinspace.englishtutor.testing.FakeEarlyReplies
 import io.github.jithinspace.englishtutor.testing.FakeFocusRepository
 import io.github.jithinspace.englishtutor.testing.FakeSettingsRepository
 import io.github.jithinspace.englishtutor.testing.FixedRequestInfo
@@ -40,6 +41,7 @@ class DefaultTutorRepositoryTest {
     private val focus = FakeFocusRepository()
     private val compressor = FakeAudioCompressor()
     private val authState = AuthState()
+    private val early = FakeEarlyReplies()
     private lateinit var repository: DefaultTutorRepository
 
     @Before
@@ -54,6 +56,7 @@ class DefaultTutorRepositoryTest {
                 focus,
                 compressor,
                 authState,
+                early,
             )
     }
 
@@ -201,6 +204,62 @@ class DefaultTutorRepositoryTest {
         val sentences = runBlocking { turn.chunks!!.toList() }
         assertEquals(listOf(listOf<Byte>(1), listOf<Byte>(2, 3)), sentences.map { it.bytes.toList() })
         assertEquals("/api/sessions/abc/turns/stream", server.takeRequest().path)
+    }
+
+    private fun earlyTurn(vararg lines: String): TurnResult {
+        runBlocking { early.setEnabled(true) }
+        return streamed(*lines)
+    }
+
+    @Test
+    fun `an early stream plays first and the turn line follows`() {
+        val turn =
+            earlyTurn(audioLine(0, byteArrayOf(1)), audioLine(1, byteArrayOf(2)), turnLine, """{"type":"done"}""")
+
+        assertEquals("", turn.reply)
+        val sentences = runBlocking { turn.chunks!!.toList() }
+        val text = (runBlocking { turn.textLater!!.await() } as Outcome.Success).value
+        assertEquals(2, sentences.size)
+        assertEquals("Nice! Tell me more.", text.reply)
+        assertEquals(7, text.turnId)
+        assertEquals("/api/sessions/abc/turns/stream?early=true", server.takeRequest().path)
+    }
+
+    @Test
+    fun `an early stream that fails after the first sentence gives a failure, not a turn`() {
+        val turn = earlyTurn(audioLine(0, byteArrayOf(1)), """{"type":"error","code":"internal_error"}""")
+
+        runBlocking { turn.chunks!!.toList() }
+
+        val failure = runBlocking { turn.textLater!!.await() } as Outcome.Failure
+        assertEquals(TutorError.Server(0, null), failure.error)
+    }
+
+    @Test
+    fun `an early stream keeps the tutor's own error codes`() {
+        val turn = earlyTurn(audioLine(0, byteArrayOf(1)), """{"type":"error","code":"tutor_timeout"}""")
+
+        runBlocking { turn.chunks!!.toList() }
+
+        assertEquals(TutorError.TutorTimeout, (runBlocking { turn.textLater!!.await() } as Outcome.Failure).error)
+    }
+
+    @Test
+    fun `an early stream cut before the turn line is a network failure`() {
+        val turn = earlyTurn(audioLine(0, byteArrayOf(1)))
+
+        runBlocking { turn.chunks!!.toList() }
+
+        assertEquals(TutorError.Network, (runBlocking { turn.textLater!!.await() } as Outcome.Failure).error)
+    }
+
+    @Test
+    fun `releasing an early stream that never ran fails it`() {
+        val turn = earlyTurn(audioLine(0, byteArrayOf(1)), turnLine)
+
+        turn.release()
+
+        assertTrue(runBlocking { turn.textLater!!.await() } is Outcome.Failure)
     }
 
     @Test
@@ -521,6 +580,7 @@ class DefaultTutorRepositoryTest {
                     FakeFocusRepository(),
                     FakeAudioCompressor(),
                     AuthState(),
+                    FakeEarlyReplies(),
                 )
 
             assertEquals(Outcome.Failure(TutorError.NotConfigured), unconfigured.startSession())

@@ -155,6 +155,7 @@ data class StreamLineDto(
     val reply: String = "",
     val corrections: List<CorrectionDto> = emptyList(),
     val index: Int = -1,
+    val code: String? = null,
     val format: String? = null,
     @SerialName("audio_base64") val audioBase64: String? = null,
 )

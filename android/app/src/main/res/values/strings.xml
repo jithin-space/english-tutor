@@ -182,6 +182,8 @@
     <string name="feedback_write_first">Write a few words first</string>
     <string name="feedback_back">Back to settings</string>
     <string name="settings_send_feedback">Send feedback</string>
+    <string name="settings_early_replies">Faster replies (experimental)</string>
+    <string name="settings_early_replies_hint">The tutor starts speaking before it has finished its corrections. Needs an up-to-date server.</string>
     <string name="settings_your_profile">Your profile</string>
     <string name="profile_title">Your profile</string>
     <string name="profile_back">Back to settings</string>
