@@ -165,4 +165,6 @@ data class StreamLineDto(
     @SerialName("audio_base64") val audioBase64: String? = null,
     /** The sentence an `audio` line speaks, when the server sends it. */
     val text: String? = null,
+    /** True for the "Mm-hm" clip, which has no text. */
+    val ack: Boolean = false,
 )

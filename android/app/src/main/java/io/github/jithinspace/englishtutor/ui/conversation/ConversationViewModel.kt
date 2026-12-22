@@ -51,6 +51,7 @@ class ConversationViewModel
         private var playJob: Job? = null
         private var turnJob: Job? = null
         private var textJob: Job? = null
+        private var tapLimitJob: Job? = null
         private var nextMessageId = 0L
         private var requestedTopic: String? = null
 
@@ -123,6 +124,7 @@ class ConversationViewModel
                 _state.update {
                     it.copy(
                         isRecording = true,
+                        liveText = null,
                         notice = null,
                         error = null,
                         retryAction = null,
@@ -134,20 +136,35 @@ class ConversationViewModel
             }
         }
 
-        /** A short tap started the recording: it stays on until the next tap sends it, or Cancel discards it. */
+        /**
+         * A short tap started the recording: it stays on until the next tap sends it, or Cancel discards it. A
+         * recording nobody ends is sent after [MAX_TAP_MILLIS], so the microphone never stays on.
+         */
         fun onTapModeStarted() {
-            if (_state.value.isRecording) _state.update { it.copy(tapMode = true) }
+            if (!_state.value.isRecording) return
+            _state.update { it.copy(tapMode = true) }
+            tapLimitJob?.cancel()
+            tapLimitJob =
+                viewModelScope.launch {
+                    delay(MAX_TAP_MILLIS)
+                    onTalkReleased()
+                }
         }
+
+        /** The app left the screen: a recording is thrown away rather than kept running in the background. */
+        fun onAppStopped() = onTalkCancelled()
 
         /** Throws the recording away without sending anything (Cancel in tap mode, a slide away in hold mode). */
         fun onTalkCancelled() {
             if (!_state.value.isRecording) return
+            tapLimitJob?.cancel()
             recorder.cancel()
             _state.update { it.copy(isRecording = false, tapMode = false, notice = Notice.Cancelled) }
         }
 
         fun onTalkReleased() {
             if (!_state.value.isRecording) return
+            tapLimitJob?.cancel()
             // Busy until the file is finished, so a quick second press cannot start a new recording.
             _state.update { it.copy(isRecording = false, tapMode = false, sendingSinceMillis = monotonicMillis()) }
             turnJob =
@@ -312,6 +329,7 @@ class ConversationViewModel
                                 it.copy(
                                     sendingSinceMillis = null,
                                     messages = it.messages + learner + tutor,
+                                    liveText = it.liveText.takeIf { _ -> it.playingMessageId != null },
                                 )
                             }
                             timing.turnKnown(shown.turnId)
@@ -334,6 +352,7 @@ class ConversationViewModel
             _state.update {
                 it.copy(
                     sendingSinceMillis = null,
+                    liveText = null,
                     phase = phase,
                     error = error,
                     retryAction = action.takeIf { error.isRetryable },
@@ -365,7 +384,8 @@ class ConversationViewModel
                     try {
                         sentences.buffer(Channel.UNLIMITED).collect { sentence ->
                             heard += sentence
-                            val index = spoken++
+                            // The "Mm-hm" clip has no sentence, so it does not move the position in the reply.
+                            val index = if (sentence.ack) spoken else spoken++
                             // Streamed replies show their words sentence by sentence, as each one starts to be heard.
                             val words = if (chunks != null) sentence.text ?: sentenceAt(message.text, index) else null
                             player.play(sentence) {
@@ -385,7 +405,8 @@ class ConversationViewModel
                         val whole = heard.joined()
                         _state.update { state ->
                             state.copy(
-                                liveText = null,
+                                // An early reply has no text yet: keep the spoken words until the text arrives.
+                                liveText = state.liveText.takeIf { message.text.isBlank() },
                                 playingMessageId = state.playingMessageId.takeIf { it != message.id },
                                 messages =
                                     if (message.audio == null && whole != null) {
@@ -423,6 +444,7 @@ class ConversationViewModel
             fun turnFailurePhase(error: TutorError) = if (error == TutorError.SessionGone) Phase.Idle else Phase.Active
 
             const val MIN_TURN_MILLIS = 400L
+            const val MAX_TAP_MILLIS = 60_000L
             const val SLOW_HINT_MILLIS = 8_000L
         }
     }

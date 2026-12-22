@@ -9,6 +9,8 @@ class ReplyAudio(
     val format: String,
     /** The sentence this clip speaks, when the server sends it (streamed replies); null for the "Mm-hm" clip. */
     val text: String? = null,
+    /** True for the short "Mm-hm" clip that plays while the tutor thinks. It is not part of the reply text. */
+    val ack: Boolean = false,
 )
 
 data class SessionStart(

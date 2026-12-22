@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.ui.theme.rememberReduceMotion
+import kotlinx.coroutines.CancellationException
 
 private val ButtonSize = 140.dp
 private const val RING_DP = 2f
@@ -177,7 +178,14 @@ private suspend fun AwaitPointerEventScope.runTalkGesture(
     }
     tick()
     talk.actions.onPress()
-    val up = trackPointer(down.id)
+    val up =
+        try {
+            trackPointer(down.id)
+        } catch (cancelled: CancellationException) {
+            // The gesture was cut off (the screen went away): never leave the microphone on.
+            talk.actions.onRelease()
+            throw cancelled
+        }
     when {
         (up.position - down.position).getDistance() > slidePx -> {
             tick()

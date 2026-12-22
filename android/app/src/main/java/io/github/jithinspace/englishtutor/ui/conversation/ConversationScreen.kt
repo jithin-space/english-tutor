@@ -86,6 +86,8 @@ private fun ConversationBody(
     val context = LocalContext.current
     var hasMic by remember { mutableStateOf(context.hasMicPermission()) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { hasMic = context.hasMicPermission() }
+    // Leaving the app never leaves the microphone on.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.onAppStopped() }
     val askForMic =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             hasMic = granted

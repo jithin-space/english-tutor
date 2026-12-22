@@ -329,6 +329,19 @@ class ConversationViewModelTest {
     }
 
     @Test
+    fun `leaving the app throws a recording away`() {
+        startActiveSession()
+        viewModel.onTalkPressed()
+        viewModel.onTapModeStarted()
+
+        viewModel.onAppStopped()
+
+        assertFalse(viewModel.state.value.isRecording)
+        assertFalse(recorder.isRecording)
+        assertTrue(repository.sentFiles.isEmpty())
+    }
+
+    @Test
     fun `cancel does nothing when nothing is recording`() {
         startActiveSession()
 
