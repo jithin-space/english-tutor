@@ -2,7 +2,7 @@
 Supersedes `design-tokens-v4-DRAFT.md` and `docs/design-tokens.md` v3. Look: type-led, neutral surfaces, one accent, the drawn lily as signature, stable Material 3 parts. Images: lilibo-practice/home/summary/settings-v1.png, colour-options.png.
 
 ## One accent, one place
-Change the accent in **one place** (`Accent` in `Color.kt`). Everything below that says "accent" derives from it. `onAccent` is white on light, #121615 on dark; re-check with the table if the accent changes. The lily art (bud fill, petals, icon foreground) also reads `Accent`, so a new accent recolours them.
+Change the accent in **one place** (`Accent` in `Color.kt`). Everything below that says "accent" derives from it. `onAccent` is white on light, #121615 on dark; re-check with the table if the accent changes. The lily art (bud fill, petals, icon foreground) also reads `Accent`, so a new accent recolours them. Exception: the launcher icon and the splash icon are fixed colours (`ic_launcher_*` drawables and `ic_launcher_background`), so a new accent also needs a hand edit there.
 
 | Accent option | Light / Dark | On background | Text on accent |
 |---|---|---|---|
