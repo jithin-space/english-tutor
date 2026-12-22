@@ -1,8 +1,10 @@
-# English Tutor
+# Lilibo
 
 A self-hosted, speaking-first English coach. You talk; the tutor listens to your
 raw audio, replies by voice, gives one or two light corrections per turn, and
 remembers your goals and recurring mistakes across sessions.
+
+Lilibo is the app's name; the repository is still called `english-tutor`.
 
 > Status: early MVP work. Expect things to change quickly.
 
@@ -45,7 +47,7 @@ for workflow and coding conventions, and [CLAUDE.md](CLAUDE.md) for a short vers
 
 ## Licence
 
-English Tutor is free software, released under the
+Lilibo is free software, released under the
 [GNU Affero General Public License v3.0 or later](LICENSE).
 If you run a modified version of the server for other people, the AGPL asks you
 to offer them its source code (section 13).

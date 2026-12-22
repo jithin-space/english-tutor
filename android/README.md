@@ -1,7 +1,7 @@
 # Android client
 
 Native Kotlin app (Jetpack Compose, Material 3) for speaking practice with the
-English Tutor server: hold the button to talk, release to send, hear the tutor's
+Lilibo server: hold the button to talk, release to send, hear the tutor's
 reply and see your corrections.
 
 ## Use it
