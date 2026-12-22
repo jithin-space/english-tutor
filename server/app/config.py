@@ -81,6 +81,11 @@ class Settings(BaseSettings):
     # KEEP_AUDIO_DAYS above 0 takes precedence.
     keep_audio_until_end: bool = False
     user_daily_turn_limit: int = Field(default=200, ge=0)
+    # v0.2 pronunciation (issues 74 to 77). Off: sessions and summaries work exactly as before.
+    # The scorer is a separate service (its own container); this is where to reach it.
+    pronunciation_enabled: bool = False
+    pronunciation_url: str | None = None
+    pronunciation_timeout_seconds: float = Field(default=120.0, gt=0, le=1800)
     # Nightly encrypted backups (docs/deploy.md). Off until BACKUP_KEY is set; make one with
     # `python -m app.backup keygen`. Keep a copy of the key away from the server.
     backup_key: str | None = None
