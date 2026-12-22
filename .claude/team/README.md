@@ -19,7 +19,7 @@ The `tools` field lists built-in tools only. MCP tools (hearthbot messages, memo
 | divya | Business, market | sonnet | read, write, web |
 | arjun | UI/UX designer | sonnet | read, write, edit, web |
 | jimmy | Technical researcher | sonnet | read, bash, write, web |
-| srinath | Server administrator | sonnet | read, bash, edit, web |
+| srinath | Server administrator | sonnet | read, bash, edit, write, web |
 
 ## Skill map
 Each agent lists its repo skills in `skill_map` in its frontmatter; CI (`scripts/check_team.py`) fails if a listed skill is missing from `.claude/skills/`, if a `skill_map_pending` skill now exists (move it to `skill_map`), if a name differs from its file name, or if a list cannot be read. Skills stay flat in `.claude/skills/`; the platform has no per-agent folders. Skills marked `disable-model-invocation` cannot be preloaded or called by an agent, so the agent reads their `SKILL.md` with `Read` when needed.

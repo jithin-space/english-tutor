@@ -140,8 +140,8 @@ service actually uses, so these are estimates until the first week's usage page:
 
 | Item | Assumption | About |
 |---|---|---|
-| `api` RAM | 1.5 GB average (Whisper `small.en` stays loaded) | $15 |
-| `kokoro` RAM | 1.5 GB average | $15 |
+| `api` RAM | 1.5 GB average billed (limit plan: 2 GB) (Whisper `small.en` stays loaded) | $15 |
+| `kokoro` RAM | 1.5 GB average billed (limit plan: 2 GB) | $15 |
 | CPU, both | 0.2 vCPU average, more during turns | $4 to $8 |
 | Volume | 5 GB | $0.75 |
 | Egress | reply audio, small for a few users | under $1 |
@@ -159,11 +159,41 @@ and a service shares a host's cores. The laptop gives 9 to 12 s per turn before 
 then read `GET /metrics/performance` against the targets (median first sound under 4 s, p95
 under 8 s). If STT is the slow part, try `base.en` first, then the Mumbai VM from the plan.
 
-**Rollback.** Nothing on the laptop changes during the move, so the laptop stack stays the
-fallback: the app only needs its server address changed in Settings. On Railway, a bad
-deploy is undone from the service's Deployments tab (redeploy the previous one); a bad
-migration is undone by restoring the last nightly backup (`deploy.md`). Keep the laptop
-stack stopped, not deleted, for two weeks after the switch.
+**Restore or replace the database on Railway (the api service must not run).** Railway has
+no "stop" button for a deploy that you can SSH into, and swapping `tutor.db` under a running
+server leaves it on the old file. Use this order:
+1. Service, Settings, Deploy, Custom Start Command: `sleep infinity`. Redeploy. The app is down now.
+2. `railway ssh` into `api`. Decrypt a backup (`python -m app.backup restore /app/data/backups/FILE.db.enc --to /app/data/restored.db`),
+   or upload the laptop copy to `/app/data/restored.db` as worked out in the data-move section.
+3. `cd /app/data && mv tutor.db tutor.db.broken && rm -f tutor.db-wal tutor.db-shm && mv restored.db tutor.db`
+4. Check ownership with `ls -l`: the file must belong to uid 1000, or to root if `RAILWAY_RUN_UID=0` is set. Fix with `chown 1000:1000 tutor.db` when needed.
+5. Remove the custom start command (back to the Dockerfile's), redeploy, then `python -m app.admin list` over `railway ssh`.
+
+This has **not been tried yet**. Srinath runs it once on a scratch service with a backup made
+on Railway before any beta user joins, and corrects this page with what actually happens.
+
+**Rollback to the laptop.** The laptop `tutor.db` is never touched by the move. Going back
+before the first real session on Railway loses nothing. After that the laptop copy is stale,
+so going back drops every session since the move, unless you copy the Railway database back
+with the steps above. Jithin should decide this within the first days, not weeks. Also: on first
+start Railway's `API_TOKEN` becomes the owner token and any earlier env owner token in a
+copied database is revoked (`ensure_owner_token`). Jithin must enter the new token in the app's
+Settings, and the old laptop token stops working on the Railway copy (it still works on the
+laptop's own database). Per-phone tokens from invites keep working. Keep the laptop stack
+stopped, not deleted, for two weeks after the switch.
+
+**Who runs what (Srinath never sees `API_TOKEN`).** Jithin runs `server/scripts/smoke.sh` and the
+real turns with his own token and reads `/metrics/performance`; Srinath reads the numbers Jithin pastes
+or, better, a test user: Jithin runs `railway ssh` then `python -m app.admin invite "Srinath test" --server https://<domain>`
+and gives Srinath the code. That user has no owner rights, and Srinath can run turns and read his own
+numbers with it. Srinath has no Railway seat. He writes exact commands, and Jithin runs them in his own
+`railway` CLI session (or approves a Remote Control session on his laptop).
+
+**Backups before beta users (required).** The server's nightly backups (`BACKUP_DIR`, default
+`/app/data/backups`) sit on the same volume as the database, so losing the volume loses them. Before
+any beta user joins: (1) turn on Railway volume backups for `api` and write down their retention;
+(2) copy the newest encrypted backup off Railway now and then (`railway ssh`, then download);
+(3) restore one backup made on Railway, using the steps above, into a scratch service.
 
 **Monitoring.** Set a free external uptime check (for example UptimeRobot) on
 `https://<domain>/health` with an email alert to Jithin. Railway's own deploy-failure
@@ -172,12 +202,12 @@ backup restore into a scratch service once before beta users join.
 
 **Move order.** 1) Jithin creates the account and sets a usage limit. 2) Deploy with a fresh
 database and run the checks above. 3) Jithin practises on it for a few days. 4) Only then
-copy `tutor.db` from the laptop (steps above), flip the app's server address, keep the laptop
-as fallback.
+copy `tutor.db` from the laptop using the stop-first steps above (never over a running server),
+enter the new token in Settings, keep the laptop stack stopped as a short-term fallback.
 
 **Only Jithin can do:**
 1. Create the Railway account, add a card, choose Hobby, and set a monthly usage limit (suggest $50).
 2. Approve the cost above.
 3. Put `ANTHROPIC_API_KEY` and `API_TOKEN` into Railway Variables himself (Srinath must not see them), and keep `BACKUP_KEY` somewhere outside Railway.
-4. Invite Srinath's work to the project, or run the steps above with Srinath's checklist.
+4. Run the `railway` commands Srinath writes, from your own Railway CLI session (Srinath has no Railway seat).
 5. Say when to switch, and when to stop the laptop server.
