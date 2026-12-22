@@ -107,11 +107,22 @@ The phone needs the Tailscale app signed in to the same account. Remember the la
 NetBird note in `deploy.md` applies to the phone, not to this server.
 
 Then test from the laptop: `ssh <your-VM-user>@tutor-gcp` (find the user name with `whoami` on the
-server; Tailscale may ask you to confirm in the browser). When that works, close the open door:
-Console, **VPC network**, **Firewall**, delete the rule `default-allow-ssh` (the browser SSH button
-stops working; re-create the rule temporarily if Tailscale is ever down). If Tailscale SSH does not work,
-use `gcloud compute ssh tutor-gcp --zone <zone>` and `gcloud compute scp` instead, after installing
-the `gcloud` CLI on the laptop (<https://cloud.google.com/sdk/docs/install>) and `gcloud auth login`.
+server; Tailscale may ask you to confirm in the browser).
+
+**Closing port 22 (only if Tailscale SSH works):**
+1. From the laptop, `ssh <your-VM-user>@tutor-gcp` logs in, and `sudo reboot` followed by a new login
+   after a minute also works (Tailscale must come back by itself after a restart).
+2. Console, **VPC network**, **Firewall**, open `default-allow-ssh` and delete it. The browser SSH button
+   stops working.
+3. **To get back in** if Tailscale is ever down: Firewall, **Create firewall rule**, name `allow-ssh-temp`,
+   direction ingress, action allow, targets all instances, **source IPv4 range `<your-IP>/32`**
+   (search "what is my IP"), protocols **tcp:22**, create. Use `0.0.0.0/0` only briefly if the browser
+   SSH button will not connect from your IP, and delete the rule again afterwards.
+
+**If Tailscale SSH does not work, do not delete the rule.** The fallback
+`gcloud compute ssh tutor-gcp --zone <zone>` and `gcloud compute scp` also need tcp:22. Install the
+`gcloud` CLI on the laptop (<https://cloud.google.com/sdk/docs/install>), run `gcloud auth login`, and
+instead restrict `default-allow-ssh` to `<your-IP>/32` (edit the rule, change the source range).
 The address works only once the app runs (step 6); `tailscale serve` can be set up first.
 
 ## 6. Settings and secrets (Jithin types them on the server)
@@ -161,7 +172,7 @@ runs three parallel sessions with it and reports medians and CPU use. Resize onl
    ssh <vm-user>@tutor-gcp 'cd ~/english-tutor/server && rm -rf ~/out && docker compose cp api:/app/data/backups ~/out'
    rsync -av <vm-user>@tutor-gcp:out/ ~/tutor-backups/
    ```
-   (Tailscale SSH, or `gcloud compute scp`.) Keep the laptop copy after the trial ends.
+   (Tailscale SSH, or `gcloud compute scp --recurse tutor-gcp:out ~/tutor-backups --zone <zone>`.) Keep the laptop copy after the trial ends.
 2. Second layer inside Google: Compute Engine, **Snapshots**, **Create snapshot schedule**: daily,
    keep 7 days, region asia-south1 (about $0.05 per GB-month). This disappears with the trial.
 3. **Scratch restore test:** make one test turn, run `docker compose exec api python -m app.backup run`,
@@ -174,7 +185,7 @@ runs three parallel sessions with it and reports medians and CPU use. Resize onl
 
 Only after steps 7 and 8, and Jithin's "go". On the laptop, stop the server, copy the database with
 SQLite's online backup (`deploy-railway.md`, "Migrating the laptop's data"), send `copy.db` to the
-VM (`scp`), then on the VM:
+VM with `scp copy.db <vm-user>@tutor-gcp:~/` (or `gcloud compute scp copy.db tutor-gcp:~/ --zone <zone>`), then on the VM:
 
 ```sh
 cd ~/english-tutor/server && docker compose stop api
