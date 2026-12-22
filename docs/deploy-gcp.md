@@ -50,7 +50,25 @@ Srinath writes the commands and reads the numbers Jithin pastes. Srinath never s
 1. Open <https://cloud.google.com/free>, sign in with a Google account, click **Get started for free**.
 2. Choose country India, accept, enter name, address and a card. A small pending authorization may
    show for a few days; it is not a charge.
-3. Do **not** click **Upgrade** anywhere. Use a personal Google account, not the startup's, until
+3. **Paying from India with UPI:** Google's [UPI page](https://docs.cloud.google.com/billing/docs/resources/upi-payment-india)
+   says a prepayment (typically 500 to 1000 INR) is needed before UPI can be used, and automatic
+   payments use a UPI mandate. Google's docs do **not** say whether this keeps the account on the free
+   trial, and do not state the mandate's maximum amount. Prefer a card if you have one. If the
+   sign-up shows a UPI payment or a large "paid successfully" amount (for example 15,000 INR), **stop
+   and do not create a server** until you have checked:
+   - Console, **Billing**, **Overview**: the account must say **Free Trial account** (not "Paid account")
+     and show the $300 free credit with an **Activate** button. See [free trial docs](https://docs.cloud.google.com/free/docs/free-cloud-features).
+   - Your bank app: was money debited, or is it only a mandate limit (a maximum Google may charge later)?
+   - Billing, **Transactions** and **How you pay**: look for any payment or balance.
+   If it is a paid account or money was taken: Billing, **How you pay**, **Request a refund** (only a
+   Billing Administrator sees it, only when unused funds exist; refunds return to the original payment
+   method). Authorization holds and unused promotional credit are not refunded, and holds are released
+   by themselves. Write to Cloud Billing Support (free) from the Billing page for anything else.
+   To stop the mandate: in Google Pay (or your UPI app), profile picture, **Autopay**, **Live** tab, tap
+   the Google Cloud mandate, **Cancel autopay**, enter the UPI PIN
+   ([Google Pay help](https://support.google.com/pay/india/answer/10840624?hl=en-IN)).
+   Never paste bank or UPI details into GitHub or the thread; describe amounts only.
+4. Do **not** click **Upgrade** anywhere. Use a personal Google account, not the startup's, until
    the startup's use is decided.
 
 ## 2. Budget alert (Jithin)
