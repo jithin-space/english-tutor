@@ -1,0 +1,10 @@
+{
+  "_note": "Words a listener would accept in more than one way. Heard text that is listed here for a word counts as a correct take, so it is never flagged in lenient mode. Add a word by adding an entry; no code change. Strict mode is out of scope and needs its own variant data when a learner asks for it (issue 76).",
+  "variants": [
+    {
+      "word": "foss",
+      "accepted": ["force", "fos", "foss"],
+      "note": "An acronym with no single standard. /fɒs/ and /fɔːs/ are both normal across English varieties (Jimmy, 13 Dec 2026)."
+    }
+  ]
+}
