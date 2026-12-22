@@ -82,14 +82,14 @@ private fun CameraOff(context: Context) {
 @Composable
 private fun OrDivider() {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline, modifier = Modifier.weight(1f))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.weight(1f))
         Text(
             stringResource(R.string.join_or),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(vertical = Spacing.s),
         )
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline, modifier = Modifier.weight(1f))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.weight(1f))
     }
 }
 

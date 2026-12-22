@@ -6,37 +6,72 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-// Values come from the design token sheet (docs/design-tokens.md, v3).
-// One colour, one meaning: terracotta = act, blue = correction, green = streak and progress.
+// Values come from the design token sheet (docs/design-tokens.md, v4, the Lilibo look).
+// One colour, one meaning: accent = act and voice, blue = correction, green = progress.
 // Red is only for real errors and the live mic.
+// Material "outline" is the control edge (3:1); hairline dividers use "outlineVariant".
+
+/**
+ * The one place the accent colour is defined. Jithin is still choosing between rose, deep green and plum, so every
+ * other colour in the app is derived from here or from the neutral tokens. To try another accent, change only this
+ * object (and re-run ContrastTest).
+ */
+internal object Accent {
+    // Rose (design-tokens v4 draft). Contrast on the page background: 6.6 light, 5.3 dark.
+    val light = Color(0xFFA3214F)
+    val dark = Color(0xFFE5568F)
+
+    /** Text and icons on a filled accent area. */
+    val onLight = Color(0xFFFFFFFF)
+    val onDark = Color(0xFF121615)
+
+    /** Filled accent while pressed. */
+    val pressedLight = Color(0xFF8A1A42)
+    val pressedDark = Color(0xFFF07FAA)
+
+    /** Highlight to shadow ramp for the talk button (stops at 0, 0.3, 0.72 and 1). */
+    val rampLight = listOf(Color(0xFFF6CFDC), Color(0xFFDC6C97), light, Color(0xFF5E1030))
+    val rampDark = listOf(Color(0xFFF8CCDD), dark, Color(0xFFB83A6C), Color(0xFF6B1D3C))
+}
+
+private val PaperLight = Color(0xFFF4F3F0)
+private val SurfaceLight = Color(0xFFE9E7E3)
+private val DividerLight = Color(0xFFD9D6D1)
+private val InkLight = Color(0xFF17191A)
+private val InkSoftLight = Color(0xFF55595B)
+private val PaperDark = Color(0xFF121615)
+private val SurfaceDark = Color(0xFF1D2321)
+private val DividerDark = Color(0xFF2A312F)
+private val InkDark = Color(0xFFECEFED)
+private val InkSoftDark = Color(0xFFA9B2AE)
 
 internal val LightColors =
     lightColorScheme(
-        primary = Color(0xFFAE5129),
-        onPrimary = Color(0xFFFFFFFF),
-        primaryContainer = Color(0xFFEFEBE7),
-        onPrimaryContainer = Color(0xFF211F1C),
-        secondary = Color(0xFF67615B),
+        primary = Accent.light,
+        onPrimary = Accent.onLight,
+        primaryContainer = SurfaceLight,
+        onPrimaryContainer = InkLight,
+        secondary = InkSoftLight,
         onSecondary = Color(0xFFFFFFFF),
-        secondaryContainer = Color(0xFFEFEBE7),
-        onSecondaryContainer = Color(0xFF211F1C),
+        secondaryContainer = SurfaceLight,
+        onSecondaryContainer = InkLight,
         tertiary = Color(0xFF2A5FA0),
         onTertiary = Color(0xFFFFFFFF),
-        tertiaryContainer = Color(0xFFE6EEF8),
+        tertiaryContainer = Color(0xFFDDE8F7),
         onTertiaryContainer = Color(0xFF2A5FA0),
-        background = Color(0xFFF7F5F3),
-        onBackground = Color(0xFF211F1C),
-        surface = Color(0xFFF7F5F3),
-        onSurface = Color(0xFF211F1C),
-        surfaceVariant = Color(0xFFEFEBE7),
-        onSurfaceVariant = Color(0xFF67615B),
-        surfaceContainerLowest = Color(0xFFF7F5F3),
-        surfaceContainerLow = Color(0xFFF7F5F3),
-        surfaceContainer = Color(0xFFEFEBE7),
-        surfaceContainerHigh = Color(0xFFEFEBE7),
-        surfaceContainerHighest = Color(0xFFEFEBE7),
-        outline = Color(0xFFDAD4CD),
-        outlineVariant = Color(0xFFDAD4CD),
+        background = PaperLight,
+        onBackground = InkLight,
+        surface = PaperLight,
+        onSurface = InkLight,
+        surfaceVariant = SurfaceLight,
+        onSurfaceVariant = InkSoftLight,
+        surfaceContainerLowest = PaperLight,
+        surfaceContainerLow = PaperLight,
+        surfaceContainer = SurfaceLight,
+        surfaceContainerHigh = SurfaceLight,
+        surfaceContainerHighest = SurfaceLight,
+        outline = Color(0xFF807C77),
+        outlineVariant = DividerLight,
         error = Color(0xFFB3382C),
         onError = Color(0xFFFFFFFF),
         errorContainer = Color(0xFFFFDAD6),
@@ -45,31 +80,31 @@ internal val LightColors =
 
 internal val DarkColors =
     darkColorScheme(
-        primary = Color(0xFFF0A27A),
-        onPrimary = Color(0xFF141416),
-        primaryContainer = Color(0xFF1D1D21),
-        onPrimaryContainer = Color(0xFFEDEBE8),
-        secondary = Color(0xFFAAA6A2),
-        onSecondary = Color(0xFF141416),
-        secondaryContainer = Color(0xFF1D1D21),
-        onSecondaryContainer = Color(0xFFEDEBE8),
+        primary = Accent.dark,
+        onPrimary = Accent.onDark,
+        primaryContainer = SurfaceDark,
+        onPrimaryContainer = InkDark,
+        secondary = InkSoftDark,
+        onSecondary = PaperDark,
+        secondaryContainer = SurfaceDark,
+        onSecondaryContainer = InkDark,
         tertiary = Color(0xFF8DB8E8),
-        onTertiary = Color(0xFF141416),
+        onTertiary = PaperDark,
         tertiaryContainer = Color(0xFF1C2B3D),
         onTertiaryContainer = Color(0xFF8DB8E8),
-        background = Color(0xFF141416),
-        onBackground = Color(0xFFEDEBE8),
-        surface = Color(0xFF141416),
-        onSurface = Color(0xFFEDEBE8),
-        surfaceVariant = Color(0xFF1D1D21),
-        onSurfaceVariant = Color(0xFFAAA6A2),
-        surfaceContainerLowest = Color(0xFF141416),
-        surfaceContainerLow = Color(0xFF141416),
-        surfaceContainer = Color(0xFF1D1D21),
-        surfaceContainerHigh = Color(0xFF1D1D21),
-        surfaceContainerHighest = Color(0xFF1D1D21),
-        outline = Color(0xFF2C2C31),
-        outlineVariant = Color(0xFF2C2C31),
+        background = PaperDark,
+        onBackground = InkDark,
+        surface = PaperDark,
+        onSurface = InkDark,
+        surfaceVariant = SurfaceDark,
+        onSurfaceVariant = InkSoftDark,
+        surfaceContainerLowest = PaperDark,
+        surfaceContainerLow = PaperDark,
+        surfaceContainer = SurfaceDark,
+        surfaceContainerHigh = SurfaceDark,
+        surfaceContainerHighest = SurfaceDark,
+        outline = Color(0xFF86918C),
+        outlineVariant = DividerDark,
         error = Color(0xFFFFB4AB),
         onError = Color(0xFF690003),
         errorContainer = Color(0xFF5C1A14),
@@ -94,32 +129,36 @@ data class TutorColors(
     val barMuted: Color,
     /** Chart and progress tracks. */
     val track: Color,
+    /** Talk-button gradient stops at 0, 0.3, 0.72 and 1. */
+    val orbRamp: List<Color>,
 )
 
 internal val LightTutorColors =
     TutorColors(
         success = Color(0xFF216348),
         recording = Color(0xFFB3382C),
-        micFill = Color(0xFFAE5129),
-        onMicFill = Color(0xFFFFFFFF),
-        disabled = Color(0xFFE6E1DA),
-        primaryPressed = Color(0xFF9A4421),
+        micFill = Accent.light,
+        onMicFill = Accent.onLight,
+        disabled = Color(0xFFE1DEDA),
+        primaryPressed = Accent.pressedLight,
         correctionBorder = Color(0xFFB9CDE6),
-        barMuted = Color(0xFFCFC8BF),
-        track = Color(0xFFE6E1DA),
+        barMuted = Color(0xFFC9C5BF),
+        track = SurfaceLight,
+        orbRamp = Accent.rampLight,
     )
 
 internal val DarkTutorColors =
     TutorColors(
         success = Color(0xFF7CD3A0),
         recording = Color(0xFFFFB4AB),
-        micFill = Color(0xFFF0A27A),
-        onMicFill = Color(0xFF141416),
-        disabled = Color(0xFF2C2C31),
-        primaryPressed = Color(0xFFF5B896),
+        micFill = Accent.dark,
+        onMicFill = Accent.onDark,
+        disabled = DividerDark,
+        primaryPressed = Accent.pressedDark,
         correctionBorder = Color(0xFF34506F),
-        barMuted = Color(0xFF3A3A40),
-        track = Color(0xFF2C2C31),
+        barMuted = Color(0xFF3A4440),
+        track = SurfaceDark,
+        orbRamp = Accent.rampDark,
     )
 
 internal val LocalTutorColors = staticCompositionLocalOf { LightTutorColors }

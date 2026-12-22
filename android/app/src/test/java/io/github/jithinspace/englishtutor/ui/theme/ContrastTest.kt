@@ -62,6 +62,9 @@ class ContrastTest {
         check("$label white on pressed CTA", colors.onPrimary, extra.primaryPressed, LARGE)
         check("$label correction on note", colors.tertiary, colors.tertiaryContainer, TEXT)
         check("$label correction on background", colors.tertiary, colors.background, TEXT)
+        check("$label control edge on background", colors.outline, colors.background, LARGE)
+        check("$label control edge on surface", colors.outline, colors.surface, LARGE)
+        check("$label accent on fields", colors.primary, colors.surfaceVariant, LARGE)
         check("$label mic label while disabled", colors.onSurfaceVariant, extra.disabled, TEXT)
     }
 

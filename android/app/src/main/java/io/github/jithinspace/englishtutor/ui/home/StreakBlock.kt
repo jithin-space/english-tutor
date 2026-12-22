@@ -75,7 +75,7 @@ internal fun StreakBlock(
         }
     val toggleLabel = stringResource(R.string.home_streak_how)
     Column(modifier = modifier.fillMaxWidth()) {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Column(
             verticalArrangement = Arrangement.spacedBy(Spacing.m),
             modifier =
@@ -102,7 +102,7 @@ internal fun StreakBlock(
                 )
             }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 
@@ -146,7 +146,7 @@ private fun DayStrip(days: List<PracticeDay>) {
     }
 }
 
-/** A check in a filled circle when practised, an empty ring otherwise; today's ring is terracotta. */
+/** A check in a filled circle when practised, an empty ring otherwise; today's ring is accent. */
 @Composable
 private fun DayCircle(
     day: PracticeDay,

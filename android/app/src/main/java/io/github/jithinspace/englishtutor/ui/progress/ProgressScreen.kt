@@ -134,7 +134,7 @@ private fun ProgressBody(stats: PracticeStats) {
         Column(modifier = Modifier.entrance(2)) {
             Eyebrow(stringResource(R.string.progress_numbers))
             Spacer(Modifier.height(Spacing.s))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             StatRow(R.string.progress_streak, stats.currentStreakDays, TutorTheme.colors.success)
             StatRow(R.string.progress_longest, stats.longestStreakDays)
             StatRow(R.string.progress_days_30, stats.practiceDaysLast30)
@@ -143,7 +143,7 @@ private fun ProgressBody(stats: PracticeStats) {
         Column(modifier = Modifier.entrance(3)) {
             Eyebrow(stringResource(R.string.progress_speaking))
             Spacer(Modifier.height(Spacing.s))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             TrendRow(R.string.progress_fillers, trendOf(stats.lastWeek.fillersPer100, stats.thisWeek.fillersPer100))
             TrendRow(R.string.progress_restarts, trendOf(stats.lastWeek.restartsPer100, stats.thisWeek.restartsPer100))
         }
@@ -162,7 +162,7 @@ private fun Eyebrow(text: String) {
 
 private const val BAR_AREA_DP = 96
 
-/** Sessions per day for the last seven days: muted bars, today in terracotta, day letters under them. */
+/** Sessions per day for the last seven days: muted bars, today in accent, day letters under them. */
 @Composable
 private fun WeekBars(days: List<PracticeDay>) {
     val most = (days.maxOfOrNull { it.sessions } ?: 0).coerceAtLeast(1)
@@ -223,7 +223,7 @@ private fun StatRow(
         )
         Text(value.toString(), style = RowTitleStyle, color = valueColor)
     }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 /** The trend is always in words, never only a colour or an arrow. */
@@ -251,5 +251,5 @@ private fun TrendRow(
         )
         Text(stringResource(text), style = RowTitleStyle, color = color)
     }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }
