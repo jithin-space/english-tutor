@@ -6,17 +6,24 @@ deliver its first `audio` line. Typed text skips speech-to-text, so the numbers 
 plus Kokoro, which is what `early` changes; add the laptop's STT time (about 2 to 4 s) to
 think in terms of a spoken turn.
 
-It makes real, paid Claude calls (about 2 x N short turns, default 12) and real Kokoro
-calls. It starts two new sessions and ends them at the end; it does not touch your profile.
-It sends nothing to anything but the server you point it at, and prints no token or text of
-what was said.
+It runs as a throwaway person, never as you: the sentences contain made-up facts, and ending
+a session adds facts to a profile, mistakes to the error log and a day to the streak. So make
+an invite code for a new person first, inside the server's container:
 
-Run it on any machine that can reach the server (the laptop, or the phone's network):
+    docker compose exec api python -m app.admin invite "Speed test"
 
-    API_TOKEN=... python scripts/early_compare.py https://debian.tail688b23.ts.net [N]
+(it prints the code once; note the user id it prints). Then, from any machine that can reach
+the server (needs `httpx`, installed with the server's dependencies):
 
-Needs `httpx` (installed with the server's dependencies). If the server uses an invite
-token instead of API_TOKEN, put that token in API_TOKEN.
+    INVITE_CODE=<code> python scripts/early_compare.py https://debian.tail688b23.ts.net [N]
+
+The code is used once and the script prints no token, no code and none of the sentences.
+Afterwards turn that person off: `docker compose exec api python -m app.admin disable <id>`.
+
+It makes real, paid Claude calls (about 2 x N short turns, default 12) and real Kokoro calls.
+The turns do appear in the admin numbers (`/metrics/performance`, `/metrics/cost`, the
+dashboard) under that person; the script prints its user id and both session ids, so filter
+with `?user_id=<id>` or `?session_id=<id>`, or leave them out when reading the real numbers.
 
 Read the result with the medians, not one run: Claude and Kokoro times vary. It prints, per
 mode, the time to the first audio line and to `done` for each turn, then median, min and max.
@@ -59,6 +66,7 @@ def timed_turn(client: httpx.Client, base: str, session: str, text: str, early: 
     ok = False
     with client.stream("POST", url, data={"text": text}) as response:
         if response.status_code != 200:
+            print(f"  (the server answered HTTP {response.status_code})")
             return None, time.monotonic() - started, 0, False
         for line in response.iter_lines():
             if not line:
@@ -86,21 +94,34 @@ def summary(name: str, rows: list[Row]) -> None:
     )
 
 
+def sign_in(client: httpx.Client, base: str, code: str) -> tuple[str, int]:
+    """Trades the one-time invite code for this script's own token."""
+    reply = client.post(f"{base}/auth/redeem", json={"code": code, "device_name": "speed test"})
+    if reply.status_code != 200:
+        print(f"The invite code was refused (HTTP {reply.status_code}). Make a new one.")
+        raise SystemExit(1)
+    body = reply.json()
+    return body["token"], body["user_id"]
+
+
 def main() -> int:
-    if len(sys.argv) < 2 or "API_TOKEN" not in os.environ:
+    if len(sys.argv) < 2 or "INVITE_CODE" not in os.environ:
         print(__doc__)
         return 2
     base = sys.argv[1].rstrip("/")
     count = min(int(sys.argv[2]) if len(sys.argv) > 2 else 12, len(SENTENCES))
-    headers = {"Authorization": f"Bearer {os.environ['API_TOKEN']}"}
     results: dict[str, list[Row]] = {"plain": [], "early": []}
-    with httpx.Client(headers=headers, timeout=httpx.Timeout(120.0)) as client:
-        sessions = {}
-        for mode in results:
-            reply = client.post(f"{base}/sessions")
-            reply.raise_for_status()
-            sessions[mode] = reply.json()["session_id"]
+    sessions: dict[str, str] = {}
+    with httpx.Client(timeout=httpx.Timeout(120.0)) as client:
+        token, user_id = sign_in(client, base, os.environ["INVITE_CODE"])
+        client.headers["Authorization"] = f"Bearer {token}"
+        print(f"Throwaway person: user {user_id}")
         try:
+            for mode in results:
+                reply = client.post(f"{base}/sessions")
+                reply.raise_for_status()
+                sessions[mode] = reply.json()["session_id"]
+            print(f"Sessions: plain {sessions['plain']}, early {sessions['early']}\n")
             print("turn  plain first/done      early first/done")
             for number, text in enumerate(SENTENCES[:count]):
                 # Alternate who goes first, so a warm cache does not always favour one mode.
@@ -112,7 +133,9 @@ def main() -> int:
                 cells = []
                 for mode in ("plain", "early"):
                     first, total, _, ok = got[mode]
-                    shown = f"{first:5.2f} / {total:5.2f}" if first and ok else "   failed    "
+                    shown = (
+                        f"{first:5.2f} / {total:5.2f}" if first is not None and ok else "  failed  "
+                    )
                     cells.append(shown)
                 print(f"{number + 1:3}   {cells[0]}        {cells[1]}")
         finally:
