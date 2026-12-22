@@ -181,7 +181,7 @@ All commands in this section run on the VPS unless noted.
 
 ### What you need
 
-- A VPS with Debian 12 / Ubuntu 24.04 (or similar), **4 GB RAM or more**
+- A VPS with Debian 12 or 13 / Ubuntu 24.04 (or similar), **4 GB RAM or more**
   (faster-whisper `small.en` plus Kokoro on CPU), about 10 GB free disk.
 - A domain or subdomain (for example `tutor.example.org`) with an A/AAAA
   record pointing at the VPS.
