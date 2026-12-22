@@ -54,6 +54,8 @@ PROFILE_EXPORT_FIELDS = (
     "consent_version",
     "consent_at",
     "adult_confirmed_at",
+    "age_group",
+    "welcomed_at",
 )
 SERVER_DIR = Path(__file__).resolve().parent.parent
 # An error pattern absent for this many sessions in a row counts as fixed.
@@ -586,6 +588,8 @@ class Store:
                 adult_confirmed_at=(
                     row.adult_confirmed_at.isoformat() if row and row.adult_confirmed_at else None
                 ),
+                age_group=row.age_group if row else None,
+                welcomed_at=row.welcomed_at.isoformat() if row and row.welcomed_at else None,
             )
 
     def save_profile(self, profile: Profile) -> None:
@@ -608,6 +612,18 @@ class Store:
             row.native_language = profile.native_language
             row.interests = json.dumps(profile.interests, ensure_ascii=False)
             row.daily_target_minutes = profile.daily_target_minutes
+            row.age_group = profile.age_group
+
+    def mark_welcomed(self, now: datetime) -> None:
+        """Remembers that the welcome flow is done. The first time is kept: a second phone or
+        a repeat changes nothing."""
+        with self._db() as db, db.begin():
+            row = db.get(UserProfileRow, self._uid)
+            if row is None:
+                row = UserProfileRow(user_id=self._uid)
+                db.add(row)
+            if row.welcomed_at is None:
+                row.welcomed_at = now
 
     def learner_notes(self) -> str:
         """What the tutor knows about the learner, read at the start of every turn."""

@@ -10,6 +10,16 @@ from dataclasses import dataclass, field
 
 LEVELS = ("beginner", "intermediate", "advanced")
 STRICTNESS = ("gentle", "normal", "strict")
+# A fixed list, no birth date and no free text. The tutor only hears the real buckets.
+AGE_GROUPS = ("18_24", "25_34", "35_44", "45_plus", "prefer_not_to_say")
+_AGE_GROUP_WORDS = {
+    "18_24": "18 to 24",
+    "25_34": "25 to 34",
+    "35_44": "35 to 44",
+    "45_plus": "45 or older",
+}
+# The steps of the welcome flow, for the counts of who answered or skipped each one.
+WELCOME_STEPS = ("name", "goals", "work", "level", "age_group", "talk_guide")
 DEFAULT_LEVEL = "intermediate"
 DEFAULT_STRICTNESS = "normal"
 
@@ -60,6 +70,8 @@ class Profile:
     consent_version: int | None = None
     consent_at: str | None = None
     adult_confirmed_at: str | None = None
+    age_group: str | None = None
+    welcomed_at: str | None = None
 
 
 def max_corrections(strictness: str | None) -> int:
@@ -85,6 +97,8 @@ def render_profile(profile: Profile) -> str:
             rows.append((label, value))
     if profile.interests:
         rows.append(("Interests", ", ".join(profile.interests)))
+    if profile.age_group in _AGE_GROUP_WORDS:  # prefer_not_to_say and empty add nothing
+        rows.append(("Age group", _AGE_GROUP_WORDS[profile.age_group]))
     if not rows:
         return ""
     quoted = "\n".join(

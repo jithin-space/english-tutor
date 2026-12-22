@@ -48,6 +48,7 @@ from .schemas import (
     TopicIn,
     TopicOut,
     TurnOut,
+    WelcomeIn,
 )
 from .stats import compute_stats
 from .store import FeedbackRecord, Store
@@ -543,6 +544,24 @@ def create_app(
                 **{**body.model_dump(), "display_name": body.display_name or current.display_name}
             )
         )
+        return profile_out(request.state.user, store)
+
+    @app.post("/me/welcome", dependencies=[Depends(require_user)], response_model=ProfileOut)
+    async def finish_welcome(request: Request, body: WelcomeIn | None = None) -> ProfileOut:
+        """The welcome flow is done (or skipped to the end). The first time is kept, so the
+        flow does not repeat on a reinstall or a second phone. The optional body names the
+        steps answered and skipped; they are logged as counts, never as answers."""
+        store: Store = request.state.store
+        first = store.get_profile().welcomed_at is None
+        store.mark_welcomed(now())
+        if first and body:
+            log.info(
+                "welcome_done answered=%d skipped=%d answered_steps=%s skipped_steps=%s",
+                len(body.answered),
+                len(body.skipped),
+                ",".join(body.answered) or "none",
+                ",".join(body.skipped) or "none",
+            )
         return profile_out(request.state.user, store)
 
     @app.post("/me/consent", dependencies=[Depends(require_user)], status_code=204)

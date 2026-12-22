@@ -79,6 +79,8 @@ class UserProfileRow(Base):
     consent_version: Mapped[int | None]
     consent_at: Mapped[datetime | None]
     adult_confirmed_at: Mapped[datetime | None]
+    age_group: Mapped[str | None] = mapped_column(String(20))
+    welcomed_at: Mapped[datetime | None]  # when the welcome flow was finished or skipped
 
 
 def user_fk() -> Mapped[int]:

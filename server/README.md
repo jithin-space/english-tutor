@@ -199,8 +199,9 @@ People are managed from the command line inside the container (see `docs/deploy.
 What the learner says about themselves: `display_name` (50 characters), `tutor_name`,
 `level` (`beginner`, `intermediate`, `advanced`), `strictness` (`gentle`, `normal`, `strict`),
 `goals` and `job_domain` (200 characters each), `native_language` (50), `interests` (up to 10
-tags of 30) and `daily_target_minutes` (5 to 60). `GET` also shows the consent fields
-(read only). `PUT` replaces the whole profile: a field left out is cleared, except
+tags of 30), `daily_target_minutes` (5 to 60) and `age_group` (`18_24`, `25_34`, `35_44`,
+`45_plus` or `prefer_not_to_say`; optional, no birth date and no free text, anything else is
+422). `GET` also shows the consent fields and `welcomed_at` (read only). `PUT` replaces the whole profile: a field left out is cleared, except
 `display_name`. Too long or wrong values answer 422. Control characters are removed and line
 breaks become spaces.
 
@@ -210,7 +211,15 @@ instructions inside it. `strictness` sets the corrections per turn (gentle 1, no
 strict 2 and the tutor asks them to repeat the corrected sentence); `level` sets the
 difficulty. `tutor_name` is used for new sessions unless the app sends its own name in
 `POST /sessions`; `TUTOR_NAME` is the last fallback, and `GET /me` shows it as `default_tutor_name`. `POST /sessions` returns the name the session uses. `display_name` is for the admin's lists
-and is not sent to the tutor.
+and is not sent to the tutor. A real `age_group` bucket is quoted to the tutor as "Age group"
+for examples and pace; `prefer_not_to_say` and empty add nothing.
+
+`POST /me/welcome` marks the welcome flow as done and returns the profile with `welcomed_at`.
+The first time is kept, so a reinstall or a second phone can skip the flow (`PUT /me` never
+clears it). The optional body `{"answered": ["name", ...], "skipped": ["age_group", ...]}`
+(steps: `name`, `goals`, `work`, `level`, `age_group`, `talk_guide`) is logged once as counts
+(`welcome_done`), never the answers. People who existed before this field have `welcomed_at`
+and `age_group` empty.
 
 ### Privacy: consent, export, erase, notes, recordings, daily limit
 
