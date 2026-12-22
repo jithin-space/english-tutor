@@ -245,6 +245,14 @@ def test_prompt_limits_the_spoken_reply_to_about_forty_words():
     assert "40 words" in SYSTEM_PROMPT
 
 
+def test_prompt_asks_for_a_very_short_real_first_sentence():
+    """The first sentence is spoken first, and its length is part of the wait (issue 28)."""
+    from app.tutor import SYSTEM_PROMPT
+
+    assert "very short first sentence of two to five words" in SYSTEM_PROMPT
+    assert "no filler" in SYSTEM_PROMPT
+
+
 def test_name_goes_into_the_system_prompt_as_a_label_for_turns_and_greeting():
     tutor, messages = make_tutor("claude-opus-5-5", ok_response())
     asyncio.run(tutor.respond(SESSION, "", "", session_id="s1", tutor_name="Maya"))
