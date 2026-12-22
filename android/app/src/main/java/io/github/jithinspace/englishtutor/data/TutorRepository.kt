@@ -265,6 +265,11 @@ private fun SessionEndDto.toModel() =
         errors = errors.map { ErrorNote(it.pattern, it.example, it.fix) },
         focusNext = focusNext,
         focusTitles = focusTitles,
+        learnerWords = learnerWords,
+        tutorWords = tutorWords,
+        learnerWordShare = learnerWordShare,
+        currentStreakDays = currentStreakDays,
+        practisedToday = practisedToday,
     )
 
 private fun StatsDto.toModel() =

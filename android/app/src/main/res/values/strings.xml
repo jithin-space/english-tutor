@@ -58,13 +58,31 @@
 
     <string name="summary_title">Session summary</string>
     <string name="summary_default_focus">Good session.</string>
-    <string name="summary_no_corrections">No corrections this time. Nicely done.</string>
     <string name="practise_again">Practise again</string>
     <string name="back_to_home">Back to Home</string>
     <string name="summary_strengths">What went well</string>
-    <string name="summary_errors">Patterns to work on</string>
-    <string name="summary_error_line">“%1$s”: %2$s</string>
-    <string name="summary_focus">Focus next time</string>
+    <string name="summary_focus">Next time</string>
+    <string name="summary_done_eyebrow">Session done</string>
+    <string name="summary_show_more">Show more</string>
+    <string name="summary_show_less">Show less</string>
+    <string name="summary_you_spoke">You spoke %1$d%% of the time</string>
+    <string name="summary_words_you">You: %1$d words</string>
+    <string name="summary_words_tutor">%1$s: %2$d words</string>
+    <string name="summary_too_short">Too short to measure. Try a longer session.</string>
+    <string name="summary_spoke_a11y">You spoke %1$d percent of the time, %2$d words. %3$s spoke %4$d words.</string>
+    <string name="summary_streak_none">No streak yet</string>
+    <string name="summary_streak_start">Start a streak: you practised today</string>
+    <string name="summary_practised_today">Practised today</string>
+    <string name="summary_not_yet_today">Not yet today</string>
+    <string name="summary_well_empty">Every session is practice. Keep going.</string>
+    <string name="summary_more_chips">+%1$d more</string>
+    <string name="summary_worth_fixing">Worth fixing</string>
+    <string name="summary_show_more_errors">Show %1$d more</string>
+    <string name="summary_you_said">You said</string>
+    <string name="summary_better">Better</string>
+    <string name="summary_error_a11y">Pattern %1$s. You said: %2$s. Better: %3$s.</string>
+    <string name="summary_no_errors">No errors to fix this time.</string>
+    <string name="summary_streak_days">%1$d-day streak</string>
 
     <string name="error_not_configured">Add the server URL and token in settings first.</string>
     <string name="error_unauthorized">The server did not accept the API token. Check it in settings.</string>

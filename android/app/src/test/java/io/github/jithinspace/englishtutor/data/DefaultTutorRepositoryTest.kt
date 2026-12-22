@@ -235,6 +235,26 @@ class DefaultTutorRepositoryTest {
         }
 
     @Test
+    fun `reads who spoke and the streak from a finished session`() =
+        runTest {
+            server.enqueue(
+                json(
+                    """{"session_id":"abc","summary":"Good.","learner_words":412,"tutor_words":253,
+                    |"learner_word_share":0.62,"current_streak_days":5,"practised_today":true}
+                    """.trimMargin(),
+                ),
+            )
+
+            val result = (repository.endSession("abc") as Outcome.Success).value
+
+            assertEquals(412, result.learnerWords)
+            assertEquals(253, result.tutorWords)
+            assertEquals(0.62f, result.learnerWordShare, 0.001f)
+            assertEquals(5, result.currentStreakDays)
+            assertTrue(result.practisedToday)
+        }
+
+    @Test
     fun `keeps the focus areas of a finished session for the home screen`() =
         runTest {
             server.enqueue(

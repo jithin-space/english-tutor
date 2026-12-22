@@ -89,4 +89,12 @@ data class SessionSummary(
     val focusNext: List<String>,
     /** A title of at most 3 words for each entry of [focusNext], same order; empty from an old server. */
     val focusTitles: List<String> = emptyList(),
-)
+    val learnerWords: Int = 0,
+    val tutorWords: Int = 0,
+    /** The learner's share of all words spoken, 0 to 1. */
+    val learnerWordShare: Float = 0f,
+    val currentStreakDays: Int = 0,
+    val practisedToday: Boolean = false,
+) {
+    val hasSpeech: Boolean get() = learnerWords + tutorWords > 0
+}

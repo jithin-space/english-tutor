@@ -89,6 +89,11 @@ data class SessionEndDto(
     val errors: List<ErrorPatternDto> = emptyList(),
     @SerialName("focus_next") val focusNext: List<String> = emptyList(),
     @SerialName("focus_titles") val focusTitles: List<String> = emptyList(),
+    @SerialName("learner_words") val learnerWords: Int = 0,
+    @SerialName("tutor_words") val tutorWords: Int = 0,
+    @SerialName("learner_word_share") val learnerWordShare: Float = 0f,
+    @SerialName("current_streak_days") val currentStreakDays: Int = 0,
+    @SerialName("practised_today") val practisedToday: Boolean = false,
 )
 
 @Serializable

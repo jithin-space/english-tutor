@@ -141,6 +141,7 @@ private fun ConversationBody(
                     state.summary?.let {
                         SummaryPanel(
                             summary = it,
+                            topic = state.topic,
                             sessionId = state.summarySessionId,
                             feedback = feedback,
                             onNewSession = {
