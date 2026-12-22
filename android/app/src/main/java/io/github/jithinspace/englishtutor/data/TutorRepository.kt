@@ -13,8 +13,11 @@ import io.github.jithinspace.englishtutor.data.api.TutorApi
 import io.github.jithinspace.englishtutor.data.api.TutorApiFactory
 import io.github.jithinspace.englishtutor.data.auth.AuthState
 import io.github.jithinspace.englishtutor.data.focus.FocusRepository
+import io.github.jithinspace.englishtutor.data.settings.EarlyReplies
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withContext
@@ -81,9 +84,12 @@ class DefaultTutorRepository
         private val focus: FocusRepository,
         private val compressor: AudioCompressor,
         private val authState: AuthState,
+        private val earlyReplies: EarlyReplies,
     ) : TutorRepository {
         private val errorJson = Json { ignoreUnknownKeys = true }
-        private val turnStream = TurnStream(errorJson)
+        private val readerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        private val turnStream =
+            TurnStream(errorJson, readerScope) { code -> codedError(code) ?: TutorError.Server(0, null) }
 
         override suspend fun startSession(topic: String?): Outcome<SessionStart> =
             call { api ->
@@ -133,7 +139,13 @@ class DefaultTutorRepository
             audio: MultipartBody.Part,
         ): Outcome<TurnResult> =
             call { api ->
-                val response = api.streamTurn(sessionId, idempotencyKey, audio)
+                val response =
+                    api.streamTurn(
+                        sessionId,
+                        idempotencyKey,
+                        audio,
+                        early = true.takeIf { earlyReplies.isEnabled() },
+                    )
                 val body = response.body()
                 when {
                     !response.isSuccessful || body == null -> throw HttpException(response)

@@ -9,11 +9,13 @@ import io.github.jithinspace.englishtutor.audio.Recording
 import io.github.jithinspace.englishtutor.data.Correction
 import io.github.jithinspace.englishtutor.data.Outcome
 import io.github.jithinspace.englishtutor.data.ReplyAudio
+import io.github.jithinspace.englishtutor.data.TurnResult
 import io.github.jithinspace.englishtutor.data.TutorError
 import io.github.jithinspace.englishtutor.data.TutorRepository
 import io.github.jithinspace.englishtutor.data.isRetryable
 import io.github.jithinspace.englishtutor.data.joined
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -48,6 +50,7 @@ class ConversationViewModel
         private var pendingKey = UUID.randomUUID().toString()
         private var playJob: Job? = null
         private var turnJob: Job? = null
+        private var textJob: Job? = null
         private var nextMessageId = 0L
         private var requestedTopic: String? = null
 
@@ -62,13 +65,14 @@ class ConversationViewModel
             val phase = _state.value.phase
             if (phase != Phase.Idle && phase != Phase.Ended) return
             sessionId = null
+            textJob?.cancel()
             requestedTopic = topic
             _state.value = ConversationUiState(isConfigured = _state.value.isConfigured, phase = Phase.Starting)
             viewModelScope.launch {
                 when (val result = repository.startSession(topic)) {
                     is Outcome.Success -> {
                         sessionId = result.value.sessionId
-                        val greeting = ChatMessage.Tutor(newId(), result.value.greeting, result.value.audio)
+                        val greeting = ChatMessage.Tutor(nextMessageId++, result.value.greeting, result.value.audio)
                         _state.update {
                             it.copy(
                                 phase = Phase.Active,
@@ -95,9 +99,9 @@ class ConversationViewModel
                 when (val result = repository.changeTopic(id, topic)) {
                     is Outcome.Success -> {
                         val change = result.value
-                        val tutor = ChatMessage.Tutor(newId(), change.reply, change.audio)
+                        val tutor = ChatMessage.Tutor(nextMessageId++, change.reply, change.audio)
                         _state.update {
-                            val divider = ChatMessage.TopicChange(newId(), change.topic)
+                            val divider = ChatMessage.TopicChange(nextMessageId++, change.topic)
                             it.copy(
                                 changingTopic = false,
                                 topic = change.topic,
@@ -252,10 +256,15 @@ class ConversationViewModel
                 }
             when (result) {
                 is Outcome.Success -> {
-                    discardPending()
                     val turn = result.value
-                    val learner = ChatMessage.Learner(newId(), turn.transcript, turn.corrections)
-                    val tutor = ChatMessage.Tutor(newId(), turn.reply, turn.audio)
+                    val later = turn.textLater
+                    if (later != null) {
+                        playEarly(turn, later, id, sentAtMillis)
+                        return
+                    }
+                    discardPending()
+                    val learner = ChatMessage.Learner(nextMessageId++, turn.transcript, turn.corrections)
+                    val tutor = ChatMessage.Tutor(nextMessageId++, turn.reply, turn.audio)
                     _state.update { it.copy(sendingSinceMillis = null, messages = it.messages + learner + tutor) }
                     val onStarted: () -> Unit = {
                         viewModelScope.reportFirstSound(
@@ -267,13 +276,45 @@ class ConversationViewModel
                     }
                     play(tutor, turn.chunks, onStarted, turn.release)
                 }
-                is Outcome.Failure -> {
-                    if (!result.error.isRetryable) discardPending()
-                    val phase = if (result.error == TutorError.SessionGone) Phase.Idle else Phase.Active
-                    _state.update { it.copy(sendingSinceMillis = null) }
-                    fail(result.error, RetryAction.SendTurn, phase)
-                }
+                is Outcome.Failure -> fail(result.error, RetryAction.SendTurn, turnFailurePhase(result.error))
             }
+        }
+
+        /**
+         * An early reply (ADR 0005, phase 2): the sound starts first and the text follows with the `turn` line. The
+         * recording stays until then, because a tutor failure after the first sentence means nothing was saved.
+         */
+        private fun playEarly(
+            turn: TurnResult,
+            later: Deferred<Outcome<TurnResult>>,
+            sessionId: String,
+            sentAtMillis: Long,
+        ) {
+            val tutorId = nextMessageId++
+            val timing = EarlyFirstSound(viewModelScope, repository, sessionId, sentAtMillis)
+            play(ChatMessage.Tutor(tutorId, "", null), turn.chunks, timing::soundStarted, turn.release)
+            textJob =
+                viewModelScope.launch {
+                    when (val text = later.await()) {
+                        is Outcome.Success -> {
+                            discardPending()
+                            val shown = text.value
+                            val learner = ChatMessage.Learner(nextMessageId++, shown.transcript, shown.corrections)
+                            val tutor = ChatMessage.Tutor(tutorId, shown.reply, null)
+                            _state.update {
+                                it.copy(
+                                    sendingSinceMillis = null,
+                                    messages = it.messages + learner + tutor,
+                                )
+                            }
+                            timing.turnKnown(shown.turnId)
+                        }
+                        is Outcome.Failure -> {
+                            stopPlayback()
+                            fail(text.error, RetryAction.SendTurn, turnFailurePhase(text.error))
+                        }
+                    }
+                }
         }
 
         private fun fail(
@@ -281,8 +322,11 @@ class ConversationViewModel
             action: RetryAction,
             phase: Phase,
         ) {
+            // A turn that cannot be retried gives up its recording.
+            if (action == RetryAction.SendTurn && !error.isRetryable) discardPending()
             _state.update {
                 it.copy(
+                    sendingSinceMillis = null,
                     phase = phase,
                     error = error,
                     retryAction = action.takeIf { error.isRetryable },
@@ -356,9 +400,9 @@ class ConversationViewModel
             pendingRecording = null
         }
 
-        private fun newId(): Long = nextMessageId++
-
         private companion object {
+            fun turnFailurePhase(error: TutorError) = if (error == TutorError.SessionGone) Phase.Idle else Phase.Active
+
             const val MIN_TURN_MILLIS = 400L
             const val SLOW_HINT_MILLIS = 8_000L
         }

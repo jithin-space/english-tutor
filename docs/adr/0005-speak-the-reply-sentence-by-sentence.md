@@ -1,6 +1,6 @@
 # 0005. Speak the reply sentence by sentence
 
-- Status: accepted (phase 1 built on the server and in the app; phase 2 server side built, opt-in with `?early=true`, not used by the app yet)
+- Status: accepted (phase 1 built on the server and in the app; phase 2 built on the server, opt-in with `?early=true`, and in the app behind the Settings switch "Faster replies (experimental)", off by default)
 - Date: 2026-12-11
 
 ## Context
@@ -175,3 +175,9 @@ queued sentences.
   on the laptop before the app depends on it.
 - Reply text can reach the phone as audio before the corrections exist; the app should show
   the `turn` line when it arrives, not wait for it before playing.
+- **App side (Kiran):** the Settings switch "Faster replies (experimental)" adds `?early=true`. The first
+  `audio` line starts playback at once; the learner's words and the tutor's text appear when the `turn` line
+  arrives, and the first-sound report waits for its `turn_id`. An `error` line after the first sentence stops
+  the sound and shows the generic server message, with a retry that runs normally (nothing was saved). A
+  retry whose key already has an answer comes in the phase 1 order, which the app also reads. Switch it on
+  by default only after the laptop measurement.

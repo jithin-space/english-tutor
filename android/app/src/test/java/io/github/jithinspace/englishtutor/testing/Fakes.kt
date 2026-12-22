@@ -28,6 +28,7 @@ import io.github.jithinspace.englishtutor.data.focus.FocusRepository
 import io.github.jithinspace.englishtutor.data.focus.focusAreasOf
 import io.github.jithinspace.englishtutor.data.profile.Profile
 import io.github.jithinspace.englishtutor.data.profile.ProfileRepository
+import io.github.jithinspace.englishtutor.data.settings.EarlyReplies
 import io.github.jithinspace.englishtutor.data.settings.ServerSettings
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
 import io.github.jithinspace.englishtutor.data.settings.TokenCipher
@@ -35,6 +36,7 @@ import io.github.jithinspace.englishtutor.data.topic.MAX_RECENT_TOPICS
 import io.github.jithinspace.englishtutor.data.topic.RecentTopics
 import io.github.jithinspace.englishtutor.data.topic.cleanTopic
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import java.io.File
@@ -135,6 +137,19 @@ class FakeProfileRepository : ProfileRepository {
     override suspend fun save(profile: Profile): Outcome<Profile> {
         saved += profile
         return saveError?.let { Outcome.Failure(it) } ?: Outcome.Success(profile)
+    }
+}
+
+class FakeEarlyReplies(
+    initial: Boolean = false,
+) : EarlyReplies {
+    private val value = MutableStateFlow(initial)
+    override val enabled: Flow<Boolean> = value
+
+    override suspend fun isEnabled(): Boolean = value.value
+
+    override suspend fun setEnabled(value: Boolean) {
+        this.value.value = value
     }
 }
 

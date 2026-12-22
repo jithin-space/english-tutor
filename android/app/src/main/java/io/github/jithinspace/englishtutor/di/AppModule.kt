@@ -37,7 +37,9 @@ import io.github.jithinspace.englishtutor.data.focus.DataStoreFocusRepository
 import io.github.jithinspace.englishtutor.data.focus.FocusRepository
 import io.github.jithinspace.englishtutor.data.profile.DefaultProfileRepository
 import io.github.jithinspace.englishtutor.data.profile.ProfileRepository
+import io.github.jithinspace.englishtutor.data.settings.DataStoreEarlyReplies
 import io.github.jithinspace.englishtutor.data.settings.DataStoreSettingsRepository
+import io.github.jithinspace.englishtutor.data.settings.EarlyReplies
 import io.github.jithinspace.englishtutor.data.settings.KeystoreTokenCipher
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
 import io.github.jithinspace.englishtutor.data.settings.TokenCipher
@@ -91,6 +93,9 @@ abstract class BindingsModule {
 
     @Binds
     abstract fun inviteRedeemer(impl: ApiInviteRedeemer): InviteRedeemer
+
+    @Binds
+    abstract fun earlyReplies(impl: DataStoreEarlyReplies): EarlyReplies
 
     @Binds
     abstract fun recentTopics(impl: DataStoreRecentTopics): RecentTopics

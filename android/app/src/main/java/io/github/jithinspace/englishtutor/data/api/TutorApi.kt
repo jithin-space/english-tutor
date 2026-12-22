@@ -11,6 +11,7 @@ import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Part
 import retrofit2.http.Path
+import retrofit2.http.Query
 import retrofit2.http.Streaming
 
 /** The English Tutor server API (see server/README.md). Every call needs a bearer token. */
@@ -26,6 +27,7 @@ interface TutorApi {
     /**
      * One spoken turn, answered as NDJSON: the `turn` line first, then one `audio` line per sentence.
      * `@Streaming` keeps Retrofit from reading the whole body before returning, which would lose the gain.
+     * With [early] true the server speaks the first sentence while the tutor is still writing (ADR 0005, phase 2).
      */
     @Streaming
     @Multipart
@@ -34,6 +36,7 @@ interface TutorApi {
         @Path("sessionId") sessionId: String,
         @Header("Idempotency-Key") idempotencyKey: String,
         @Part audio: MultipartBody.Part,
+        @Query("early") early: Boolean? = null,
     ): Response<ResponseBody>
 
     /** Answers 204 with no body; 404 `turn_not_found` can mean the turn's metric is not saved yet. */

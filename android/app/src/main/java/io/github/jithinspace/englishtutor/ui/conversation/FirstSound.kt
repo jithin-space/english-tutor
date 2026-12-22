@@ -13,7 +13,41 @@ internal fun CoroutineScope.reportFirstSound(
     sessionId: String,
     turnId: Int,
     sentAtMillis: Long,
+    soundAtMillis: Long = monotonicMillis(),
 ) {
-    val waited = (monotonicMillis() - sentAtMillis).coerceAtLeast(0)
+    val waited = (soundAtMillis - sentAtMillis).coerceAtLeast(0)
     launch { repository.reportFirstSound(sessionId, turnId, waited) }
+}
+
+/**
+ * In an early reply (ADR 0005, phase 2) the sound can start before the turn is known, so the report waits for both:
+ * the moment the first sound started, and the turn's id from the `turn` line.
+ */
+internal class EarlyFirstSound(
+    private val scope: CoroutineScope,
+    private val repository: TutorRepository,
+    private val sessionId: String,
+    private val sentAtMillis: Long,
+) {
+    private var soundAtMillis: Long? = null
+    private var turnId: Int? = null
+    private var reported = false
+
+    fun soundStarted() {
+        if (soundAtMillis == null) soundAtMillis = monotonicMillis()
+        reportWhenKnown()
+    }
+
+    fun turnKnown(id: Int) {
+        turnId = id
+        reportWhenKnown()
+    }
+
+    private fun reportWhenKnown() {
+        val sound = soundAtMillis
+        val id = turnId
+        if (reported || sound == null || id == null) return
+        reported = true
+        scope.reportFirstSound(repository, sessionId, id, sentAtMillis, sound)
+    }
 }

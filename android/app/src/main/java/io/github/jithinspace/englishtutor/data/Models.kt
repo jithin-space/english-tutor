@@ -1,5 +1,6 @@
 package io.github.jithinspace.englishtutor.data
 
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.Flow
 
 /** Spoken audio returned by the server, for example an MP3 of the tutor's reply. */
@@ -45,6 +46,11 @@ data class TurnResult(
     val chunks: Flow<ReplyAudio>? = null,
     /** Closes the connection behind [chunks]. Safe to call more than once, also when the flow never ran. */
     val release: () -> Unit = {},
+    /**
+     * Set for an early stream (ADR 0005, phase 2): the sound starts before the text, so [transcript] and [reply] are
+     * empty here and the real turn arrives later, or a failure when the tutor failed after the first sentence.
+     */
+    val textLater: Deferred<Outcome<TurnResult>>? = null,
 )
 
 /** One practice day from GET /stats; [sessions] counts practice sessions started that day. */
