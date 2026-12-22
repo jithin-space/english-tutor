@@ -215,8 +215,13 @@ and is not sent to the tutor.
 ### Privacy: consent, export, erase, notes, recordings, daily limit
 
 - `POST /me/consent {"version": 1, "adult_confirmed": true}` (204) stores the notice version,
-  the time and the 18+ confirmation. With `REQUIRE_CONSENT=true` the two turn routes answer 403
-  `consent_required` until then (default off; the owner is already recorded as consented).
+  the time and the 18+ confirmation. `REQUIRE_CONSENT` is on by default: until then every route
+  that records, stores or sends a person's words answers 403 `consent_required`: `POST /sessions`,
+  both turn routes (and the stream), `/end`, `/topic`, both feedback routes and `PUT /me`.
+  `GET /me`, `/me/consent`, export, erase and the notes routes stay open. The owner is recorded as
+  consented (version 0) and is never asked. A notice older than `CONSENT_VERSION` (default 1) asks
+  again, so raise it when the text changes. `DELETE /me/consent` (204) withdraws consent without
+  erasing anything.
 - `GET /me/export` is one JSON file: profile (with consent), sessions with turns and
   corrections and summaries, the tutor's notes, the error log and feedback. Nothing of
   anyone else.

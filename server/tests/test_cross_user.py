@@ -186,6 +186,15 @@ def _(w):
     same_answer(w, lambda sid: w.b.post(f"/sessions/{sid}/topic", json={"topic": "x"}))
 
 
+@case("DELETE", "/me/consent")
+def _(w):
+    w.a.post("/me/consent", json={"version": 1, "adult_confirmed": True})
+    w.b.post("/me/consent", json={"version": 1, "adult_confirmed": True})
+    assert w.b.delete("/me/consent").status_code == 204
+    assert w.a.get("/me").json()["consent_version"] == 1
+    assert w.b.get("/me").json()["consent_version"] is None
+
+
 @case("POST", "/me/consent")
 def _(w):
     assert w.b.post("/me/consent", json={"version": 1, "adult_confirmed": True}).status_code == 204
