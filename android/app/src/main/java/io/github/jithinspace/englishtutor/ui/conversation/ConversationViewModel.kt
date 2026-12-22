@@ -51,7 +51,6 @@ class ConversationViewModel
         private var playJob: Job? = null
         private var turnJob: Job? = null
         private var textJob: Job? = null
-        private var tapLimitJob: Job? = null
         private var nextMessageId = 0L
         private var requestedTopic: String? = null
 
@@ -136,19 +135,9 @@ class ConversationViewModel
             }
         }
 
-        /**
-         * A short tap started the recording: it stays on until the next tap sends it, or Cancel discards it. A
-         * recording nobody ends is sent after [MAX_TAP_MILLIS], so the microphone never stays on.
-         */
+        /** A short tap started the recording: it stays on until the next tap sends it, or Cancel discards it. */
         fun onTapModeStarted() {
-            if (!_state.value.isRecording) return
-            _state.update { it.copy(tapMode = true) }
-            tapLimitJob?.cancel()
-            tapLimitJob =
-                viewModelScope.launch {
-                    delay(MAX_TAP_MILLIS)
-                    onTalkReleased()
-                }
+            if (_state.value.isRecording) _state.update { it.copy(tapMode = true) }
         }
 
         /** The app left the screen: a recording is thrown away rather than kept running in the background. */
@@ -157,14 +146,12 @@ class ConversationViewModel
         /** Throws the recording away without sending anything (Cancel in tap mode, a slide away in hold mode). */
         fun onTalkCancelled() {
             if (!_state.value.isRecording) return
-            tapLimitJob?.cancel()
             recorder.cancel()
             _state.update { it.copy(isRecording = false, tapMode = false, notice = Notice.Cancelled) }
         }
 
         fun onTalkReleased() {
             if (!_state.value.isRecording) return
-            tapLimitJob?.cancel()
             // Busy until the file is finished, so a quick second press cannot start a new recording.
             _state.update { it.copy(isRecording = false, tapMode = false, sendingSinceMillis = monotonicMillis()) }
             turnJob =
@@ -444,7 +431,6 @@ class ConversationViewModel
             fun turnFailurePhase(error: TutorError) = if (error == TutorError.SessionGone) Phase.Idle else Phase.Active
 
             const val MIN_TURN_MILLIS = 400L
-            const val MAX_TAP_MILLIS = 60_000L
             const val SLOW_HINT_MILLIS = 8_000L
         }
     }

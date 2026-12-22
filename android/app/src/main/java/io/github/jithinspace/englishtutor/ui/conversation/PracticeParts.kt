@@ -86,6 +86,7 @@ import kotlinx.coroutines.delay
 /** Above this system font scale, "Earlier in this session" moves into the overflow menu (token sheet). */
 private const val LARGE_TEXT_SCALE = 1.3f
 private const val ORB_ZONE_MIN_DP = 200
+private const val MAX_TAP_MILLIS = 60_000L
 
 @Composable
 internal fun PracticeTopBar(
@@ -312,6 +313,13 @@ internal fun OrbZone(
                 state.playingMessageId != null -> OrbState.Speaking
                 else -> OrbState.Idle
             }
+        // A tap-mode recording nobody ends is sent after a minute, so the microphone never stays on.
+        LaunchedEffect(state.tapMode) {
+            if (state.tapMode) {
+                delay(MAX_TAP_MILLIS)
+                onRelease()
+            }
+        }
         StatusLine(orbState, state)
         WaveStrip(listening = orbState == OrbState.Listening, level = level)
         TalkButton(
