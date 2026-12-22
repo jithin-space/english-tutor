@@ -37,9 +37,10 @@ not needed stops the compute charge (the disk still bills).
 1. Create the Google Cloud trial account (step 1).
 2. Set the budget alert (step 2).
 3. Create the server (step 3) and log in with the browser SSH button.
+   Set up Tailscale first (step 6 comes before the settings in step 5 for the address).
 4. Type the secrets into `.env` on the server himself (step 5).
 5. Sign in to Tailscale on the server and enable HTTPS, no Funnel (step 6).
-6. Add a calendar reminder for day 80 (step 10).
+6. Add calendar reminders for day 60 and day 80 (step 10).
 7. Say "go" when the tests have passed and he wants the laptop data moved (step 9).
 
 Srinath writes the commands and reads the numbers Jithin pastes. Srinath never sees `API_TOKEN`,
@@ -59,7 +60,8 @@ Srinath writes the commands and reads the numbers Jithin pastes. Srinath never s
 2. Scope: all services. Amount: **$130** per month. Alert thresholds: 50%, 90%, 100%, email to Jithin.
 3. Check on screen whether the budget counts usage before credits. If it does, the alerts show
    how fast the $300 is used, which is what we want. A budget only warns; it does not stop spending.
-   The trial stopping at $300 is the real limit, because no upgrade means no billing.
+   The trial stopping at $300 is the real limit, because no upgrade means no billing. Emails go
+   to the billing admin (Jithin) only; he pastes the amounts into the thread for Srinath to read.
 
 ## 3. Create the server (Jithin)
 
@@ -68,14 +70,20 @@ Srinath writes the commands and reads the numbers Jithin pastes. Srinath never s
 3. Machine: General purpose, **E2**, `e2-standard-4`.
 4. Boot disk: Debian 12, **Balanced persistent disk, 50 GB**.
 5. Firewall (checkboxes): leave HTTP and HTTPS **off**. The phone reaches the server through
-   Tailscale, so no web port is opened to the internet.
-6. Create. Click **SSH** in the list for a browser terminal (no key setup).
-7. Optional: in the instance's Observability, enable the default alert for CPU if offered.
+   Tailscale, so no web port is opened to the internet. Note that the default network still opens
+   port 22 (SSH) to the whole internet; step 6 closes that once Tailscale SSH works.
+6. **Identity and API access:** choose **No service account**. The default one has Editor rights on
+   the whole Google project and any container could use it through the metadata server; the tutor
+   needs none. Under Management, check that **Automatic restart** is on and **On host maintenance**
+   is **Migrate VM instance** (the E2 default), so the server comes back after Google maintenance.
+   Under Metadata, add `enable-oslogin` = `TRUE`.
+7. Create. Click **SSH** in the list for a browser terminal (no key setup).
+8. Optional: in the instance's Observability, enable the default alert for CPU if offered.
 
 ## 4. Prepare the server (Jithin pastes, Srinath wrote)
 
 ```sh
-sudo apt-get update && sudo apt-get install -y git sqlite3
+sudo apt-get update && sudo apt-get install -y git sqlite3 jq
 curl -fsSL https://get.docker.com | sh
 sudo usermod -aG docker "$USER"          # then close and reopen the SSH window
 sudo systemctl enable --now docker
@@ -89,7 +97,7 @@ because Tailscale gives the HTTPS address.
 
 ## 5. Settings and secrets (Jithin types them on the server)
 
-Edit with `nano .env`. Never paste these into chat. Values and reasons are in
+Do step 6 first, then `cd ~/english-tutor/server` and edit with `nano .env`. Never paste these into chat. Values and reasons are in
 `deploy-railway.md` ("Variables"); the ones that differ here:
 
 | Variable | Value |
@@ -98,27 +106,40 @@ Edit with `nano .env`. Never paste these into chat. Values and reasons are in
 | `ANTHROPIC_API_KEY` | your key (Jithin only) |
 | `CLAUDE_MODEL` and the four `CLAUDE_PRICE_*` | `claude-sonnet-5-5` and `2.00`, `0.10`, `2.50`, `10.00` (not the `.env.example` default) |
 | `BACKUP_KEY` | `docker compose run --rm api python -m app.backup keygen`; **save a copy in a password manager** |
-| `PUBLIC_URL` | the `https://…ts.net` address from step 6 |
+| `PUBLIC_URL` | the `https://…ts.net` address from step 6 (invite links and QR codes use it) |
 | `ADMIN_ENABLED` | `false` for now |
 | `API_DOMAIN`, `API_BIND` | leave empty and default |
 
 Then `docker compose up -d --build` and `docker compose ps` (api and kokoro running). The first
 spoken turn is slow while Whisper downloads.
 
-## 6. HTTPS for the phone with Tailscale (Jithin)
+## 6. HTTPS for the phone, and SSH from the laptop, with Tailscale (Jithin)
 
-Same as `deploy.md`, "Option A", on the server: `curl -fsSL https://tailscale.com/install.sh | sh`,
-`sudo tailscale up --operator=$USER --hostname=tutor-gcp`, open the printed link on any device to
+Do this **before** step 5, so the address exists. Same as `deploy.md`, "Option A", on the server:
+`curl -fsSL https://tailscale.com/install.sh | sh`,
+`sudo tailscale up --ssh --operator=$USER --hostname=tutor-gcp` (`--ssh` lets the laptop log in over
+the tailnet, which the backups in step 8 need), open the printed link on any device to
 sign in with the account the phone uses, then `tailscale serve --bg 8000`. When it prints the
 link to enable Serve, **untick Funnel** and enable HTTPS, and run the command again. Check:
 `tailscale funnel status` must not say "Funnel on". The address is `https://tutor-gcp.<tailnet>.ts.net`.
 On the phone, enter that address and the new `API_TOKEN` in Settings. Remember the laptop's
 NetBird note in `deploy.md` applies to the phone, not to this server.
 
+Then test from the laptop: `ssh <your-VM-user>@tutor-gcp` (find the user name with `whoami` on the
+server; Tailscale may ask you to confirm in the browser). When that works, close the open door:
+Console, **VPC network**, **Firewall**, delete the rule `default-allow-ssh` (the browser SSH button
+stops working; re-create the rule temporarily if Tailscale is ever down). If Tailscale SSH does not work,
+use `gcloud compute ssh tutor-gcp --zone <zone>` and `gcloud compute scp` instead, after installing
+the `gcloud` CLI on the laptop (<https://cloud.google.com/sdk/docs/install>) and `gcloud auth login`.
+After the settings are saved, set `PUBLIC_URL` and run `docker compose up -d` again.
+
 ## 7. Check it and compare with the laptop (Jithin runs, Srinath reads)
 
-1. `cd ~/english-tutor/server && API_TOKEN=<token> scripts/smoke.sh https://tutor-gcp.<tailnet>.ts.net`
-   (and the spoken form with a WAV). Paste the output to the thread.
+1. Without leaving the token in shell history:
+   `read -rs API_TOKEN && export API_TOKEN` (type the token, Enter), then
+   `cd ~/english-tutor/server && scripts/smoke.sh https://tutor-gcp.<tailnet>.ts.net`
+   (and the spoken form with a WAV). `smoke.sh` does not print the token, so the output is safe to
+   paste to the thread. Use the same `read -rs` form anywhere else the token is typed.
 2. Practise 5 real turns on the phone on GCP, then 5 on the laptop at the same time of day.
 3. Compare `GET /metrics/performance` medians and 95th percentiles. Targets: median first sound
    under 4 s, p95 under 8 s. Note the phone's network: Tailscale may relay and add delay.
@@ -133,8 +154,8 @@ runs three parallel sessions with it and reports medians and CPU use. Resize onl
 1. Nightly encrypted backups run on the server once `BACKUP_KEY` is set (`deploy.md`, "Nightly
    encrypted backups"). They sit on the same disk, so also copy them away. Weekly, on the laptop:
    ```sh
-   ssh tutor-gcp 'cd ~/english-tutor/server && rm -rf ~/out && docker compose cp api:/app/data/backups ~/out'
-   rsync -av tutor-gcp:out/ ~/tutor-backups/
+   ssh <vm-user>@tutor-gcp 'cd ~/english-tutor/server && rm -rf ~/out && docker compose cp api:/app/data/backups ~/out'
+   rsync -av <vm-user>@tutor-gcp:out/ ~/tutor-backups/
    ```
    (Tailscale SSH, or `gcloud compute scp`.) Keep the laptop copy after the trial ends.
 2. Second layer inside Google: Compute Engine, **Snapshots**, **Create snapshot schedule**: daily,
@@ -158,13 +179,17 @@ docker run --rm -v english-tutor_tutor-data:/data -v "$HOME":/in alpine sh -c \
 docker compose start api && docker compose exec api python -m app.admin list
 ```
 
+When `list` shows the people, delete the plain-text copies of the learner's data: on the VM
+`rm ~/copy.db` and `docker run --rm -v english-tutor_tutor-data:/data alpine rm /data/tutor.db.broken`,
+and on the laptop delete the `copy.db` you sent. Keep only the encrypted backups.
+
 Then enter the new address and token in the app. The laptop's own `tutor.db` is never changed, so
 until the first real session on GCP, going back costs nothing; afterwards it loses those sessions.
 Keep the laptop stack stopped, not deleted, for two weeks.
 
 ## 10. Reminder and leaving Google (Jithin)
 
-- **Reminder:** add a calendar event on **day 80** after sign-up (10 days before the trial ends):
+- **Reminders:** add a calendar event on **day 80** after sign-up (10 days before the trial ends):
   "Trial ends in 10 days: back up and move the tutor". Also one for day 60.
 - **Before the end:** run a backup, copy `~/tutor-backups` to the laptop, then choose: (a) the
   beta host (a ₹1,099 VPS, see the hosting comparison, or Railway) following `deploy.md`, "Run on a
