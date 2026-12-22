@@ -3,6 +3,7 @@
 import json
 import logging
 import time
+from collections.abc import AsyncIterator
 from typing import Literal, Protocol, TypeVar
 
 import anthropic
@@ -17,6 +18,7 @@ from anthropic.types.beta import (
 from pydantic import BaseModel
 
 from .metrics import TokenUsage, report_usage
+from .replystream import ReplyEnd, ReplyFieldReader
 from .schemas import Greeting, Message, SessionReview, TutorTurn
 
 SYSTEM_PROMPT_TEMPLATE = """\
@@ -182,6 +184,21 @@ class Tutor(Protocol):
         topic: str | None = None,
     ) -> TutorTurn: ...
 
+    def respond_stream(
+        self,
+        history: list[Message],
+        learner_notes: str,
+        coaching: str,
+        *,
+        session_id: str,
+        tutor_name: str,
+        style: str = "",
+        max_corrections: int = 2,
+        topic: str | None = None,
+    ) -> AsyncIterator[str | ReplyEnd | TutorTurn]:
+        """Like `respond`, but yields the reply's text as it is written, then the whole turn."""
+        ...
+
     async def summarize(
         self, history: list[Message], known_facts: str, *, session_id: str
     ) -> SessionReview: ...
@@ -303,18 +320,17 @@ class ClaudeTutor:
             raise TutorRefused(f"Claude did not answer (stop_reason={response.stop_reason})")
         return parsed
 
-    async def respond(
+    def _turn_request(
         self,
         history: list[Message],
         learner_notes: str,
         coaching: str,
         *,
-        session_id: str,
         tutor_name: str,
-        style: str = "",
-        max_corrections: int = 2,
-        topic: str | None = None,
-    ) -> TutorTurn:
+        style: str,
+        max_corrections: int,
+        topic: str | None,
+    ) -> tuple[list[BetaTextBlockParam], list[BetaMessageParam]]:
         """Lays the request out so that each turn reads the cache the previous one wrote.
 
         In order: the system prompt and the learner notes (both stable for the whole
@@ -345,7 +361,29 @@ class ClaudeTutor:
         messages[-1] = {"role": "user", "content": latest_blocks}
         if coaching and self._system_messages:
             messages.append({"role": "system", "content": coaching})
+        return system, messages
 
+    async def respond(
+        self,
+        history: list[Message],
+        learner_notes: str,
+        coaching: str,
+        *,
+        session_id: str,
+        tutor_name: str,
+        style: str = "",
+        max_corrections: int = 2,
+        topic: str | None = None,
+    ) -> TutorTurn:
+        system, messages = self._turn_request(
+            history,
+            learner_notes,
+            coaching,
+            tutor_name=tutor_name,
+            style=style,
+            max_corrections=max_corrections,
+            topic=topic,
+        )
         return await self._parse(
             system=system,
             messages=messages,
@@ -354,6 +392,66 @@ class ClaudeTutor:
             call="turn",
             session_id=session_id,
         )
+
+    async def respond_stream(
+        self,
+        history: list[Message],
+        learner_notes: str,
+        coaching: str,
+        *,
+        session_id: str,
+        tutor_name: str,
+        style: str = "",
+        max_corrections: int = 2,
+        topic: str | None = None,
+    ) -> AsyncIterator[str | ReplyEnd | TutorTurn]:
+        """Streams Claude's answer: the reply's text as it is written (str), a ReplyEnd
+        when the reply is complete, then the whole validated turn (TutorTurn) last.
+        Same errors as `respond`. The saved reply is the validated one; the text yielded
+        earlier is only for speaking."""
+        system, messages = self._turn_request(
+            history,
+            learner_notes,
+            coaching,
+            tutor_name=tutor_name,
+            style=style,
+            max_corrections=max_corrections,
+            topic=topic,
+        )
+        reader = ReplyFieldReader()
+        started = time.monotonic()
+        try:
+            async with self._client.beta.messages.stream(
+                model=self._model,
+                max_tokens=16000,
+                system=system,
+                messages=messages,
+                output_config={"effort": self._turn_effort},
+                output_format=TutorTurn,
+                betas=[_FALLBACK_BETA] if self._use_fallbacks else omit,
+                fallbacks="default" if self._use_fallbacks else omit,
+            ) as stream:
+                async for text in stream.text_stream:
+                    was_done = reader.done
+                    piece = reader.feed(text)
+                    if piece:
+                        yield piece
+                    if reader.done and not was_done:
+                        yield ReplyEnd()
+                response = await stream.get_final_message()
+        except anthropic.APIError as exc:
+            raise TutorUnavailable(
+                f"Claude API error: {type(exc).__name__}", _unavailable_code(exc)
+            ) from exc
+        except pydantic.ValidationError as exc:
+            raise TutorRefused(
+                f"Claude's reply did not match the schema: {exc.error_count()} errors"
+            ) from exc
+        _log_usage("turn", session_id, response.model, response.usage, time.monotonic() - started)
+        parsed = response.parsed_output
+        if response.stop_reason == "refusal" or parsed is None:
+            raise TutorRefused(f"Claude did not answer (stop_reason={response.stop_reason})")
+        yield parsed
 
     async def summarize(
         self, history: list[Message], known_facts: str, *, session_id: str

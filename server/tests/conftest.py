@@ -1,3 +1,4 @@
+import asyncio
 import io
 import wave
 from pathlib import Path
@@ -8,8 +9,10 @@ from fastapi.testclient import TestClient
 from app.config import Settings
 from app.main import create_app
 from app.metrics import TokenUsage, report_usage
+from app.replystream import ReplyEnd
 from app.schemas import Correction, ErrorPattern, FactUpdate, Message, SessionReview, TutorTurn
 from app.stt import UnreadableAudio
+from app.tutor import TutorUnavailable
 
 TOKEN = "test-token-0123456789"
 
@@ -48,6 +51,8 @@ class FakeTutor:
         self.topics: list[str | None] = []
         self.greets: list[tuple[str | None, bool]] = []
         self.names: list[str] = []  # tutor_name of each respond/greet call
+        self.events: list[str] = []
+        self.fail_after_reply = False
 
     async def respond(
         self,
@@ -82,6 +87,20 @@ class FakeTutor:
                 Correction(original="x", corrected="y", explanation="z", pattern="word_choice"),
             ],
         )
+
+    async def respond_stream(self, history, learner_notes, coaching, **kwargs):
+        """The reply in small pieces, a ReplyEnd, then the turn. `events` records the order in
+        which things happened, `fail_after_reply` makes the tutor fail once the reply is out."""
+        turn = await self.respond(history, learner_notes, coaching, **kwargs)
+        for i in range(0, len(turn.reply), 7):
+            yield turn.reply[i : i + 7]
+        yield ReplyEnd()
+        await asyncio.sleep(0.05)  # corrections take a while: the first sentence can be spoken
+        self.events.append("reply_written")
+        if self.fail_after_reply:
+            raise TutorUnavailable("Claude API error: APIConnectionError")
+        self.events.append("turn_written")
+        yield turn
 
     async def summarize(
         self, history: list[Message], known_facts: str, *, session_id: str
@@ -125,8 +144,13 @@ class FakeSpeaker:
 
     def __init__(self) -> None:
         self.fail = False
+        self.spoken: list[str] = []
+        self.log: list[str] | None = None  # shared with the tutor's events, to check order
 
     async def speak(self, text: str) -> bytes:
+        self.spoken.append(text)
+        if self.log is not None:
+            self.log.append(f"spoke:{text}")
         if self.fail:
             raise RuntimeError("TTS down")
         return b"ID3fake-mp3"

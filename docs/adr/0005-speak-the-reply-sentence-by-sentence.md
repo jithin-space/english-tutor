@@ -1,6 +1,6 @@
 # 0005. Speak the reply sentence by sentence
 
-- Status: accepted (phase 1; phase 2 needs a spike first)
+- Status: accepted (phase 1 built; phase 2 server side built, opt-in with `?early=true`)
 - Date: 2026-12-11
 
 ## Context
@@ -149,3 +149,29 @@ queued sentences.
   shared (Neha agrees); revisit if the route gets hard to read.
 - Phase 1 before the phase 2 spike? Yes: it helps today and does not constrain
   phase 2 (Neha agrees).
+
+## As built: phase 2 (server side, 16 Dec)
+
+- **Opt-in:** `POST /sessions/{id}/turns/stream?early=true`. Without it the phase 1 order
+  (`turn`, then `audio` lines) is unchanged, so the app can switch when it is ready.
+- **How:** `ClaudeTutor.respond_stream` streams the structured answer. `ReplyFieldReader`
+  (`app/replystream.py`) decodes the `reply` field out of the partial JSON (escapes and
+  surrogate pairs included, any chunk size). `early_events` cuts it into sentences: one is
+  finished when a space follows its closing mark, or when the reply's closing quote arrives.
+  Each sentence goes to Kokoro as soon as it is finished, one after the other, while Claude
+  is still writing the corrections.
+- **Wire order with `early=true`:** `audio` lines (each has `index`, `text`, `format`,
+  `audio_base64`), then `turn` (same fields as before, sent once Claude has finished and the
+  turn is saved), then `done`. `audio_error` appears once if speech fails; the text is still in
+  `turn`. After the first sentence a tutor failure ends the stream with
+  `{"type":"error","code"}` and nothing is saved. Before the first sentence it is an ordinary
+  HTTP error with the usual codes.
+- **The saved reply is the validated one.** The final answer is checked against the schema as
+  a whole; if it holds more than was already spoken, the rest is spoken too.
+- **Retry with an Idempotency-Key** that already has an answer is served in the usual order
+  (`turn`, then audio), with no new Claude call.
+- **If the app disconnects** mid-stream the Claude call is cancelled and the turn is not saved.
+- **Not yet measured on real hardware.** Compare `first_audio_ms` with and without `early`
+  on the laptop before the app depends on it.
+- Reply text can reach the phone as audio before the corrections exist; the app should show
+  the `turn` line when it arrives, not wait for it before playing.
