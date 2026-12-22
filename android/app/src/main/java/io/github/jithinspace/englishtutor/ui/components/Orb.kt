@@ -40,7 +40,7 @@ private const val ARC_SWEEP = 100f
 private const val RING_STROKE_DP = 1.5f
 
 /**
- * The signature element: a accent orb with a glow and one thin ring. It breathes when idle, is a little larger
+ * The signature element: an accent orb with a glow and one thin ring. It breathes when idle, is a little larger
  * while listening (the wave strip shows the microphone level), shows a slow arc while thinking and ripples while
  * speaking. With reduce motion it stays still; the state is then only in the text beside it.
  */
@@ -132,8 +132,7 @@ private fun DrawScope.drawBody(
             Brush.radialGradient(
                 colorStops = ORB_STOPS.zip(ramp).toTypedArray(),
                 center = highlight,
-                radius =
-                    radius * 1.5f,
+                radius = radius * 1.5f,
             ),
         radius = radius,
         center = center,
