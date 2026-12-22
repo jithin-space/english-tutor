@@ -177,6 +177,7 @@ class TopicOut(BaseModel):
 
 class SessionOut(BaseModel):
     session_id: str
+    tutor_name: str  # the name this session uses: the app's, else the profile's, else TUTOR_NAME
     topic: str | None = None
     greeting: str
     audio_format: str | None = None
@@ -508,7 +509,8 @@ class ProfileIn(BaseModel):
 class ProfileOut(BaseModel):
     user_id: int
     display_name: str
-    tutor_name: str | None
+    tutor_name: str | None  # what the learner chose; null when they have not chosen one
+    default_tutor_name: str  # TUTOR_NAME: the name a session gets when tutor_name is null
     level: str | None
     strictness: str | None
     goals: str | None

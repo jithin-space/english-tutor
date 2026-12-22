@@ -518,7 +518,7 @@ def create_app(
 
     def profile_out(user: auth.AuthUser, store: Store) -> ProfileOut:
         p = store.get_profile()
-        return ProfileOut(user_id=user.id, **asdict(p))
+        return ProfileOut(user_id=user.id, default_tutor_name=settings.tutor_name, **asdict(p))
 
     @app.get("/me", dependencies=[Depends(require_user)], response_model=ProfileOut)
     async def get_me(request: Request) -> ProfileOut:
@@ -593,6 +593,7 @@ def create_app(
         audio_format, audio_b64 = await speak(request, greeting)
         return SessionOut(
             session_id=session_id,
+            tutor_name=name,
             topic=topic,
             greeting=greeting,
             audio_format=audio_format,
