@@ -67,7 +67,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.Correction
-import io.github.jithinspace.englishtutor.ui.components.Orb
 import io.github.jithinspace.englishtutor.ui.components.OrbState
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.TalkButton

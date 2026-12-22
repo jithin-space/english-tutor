@@ -42,8 +42,6 @@ data class TopicChangeDto(
     val reply: String,
     @SerialName("audio_format") val audioFormat: String? = null,
     @SerialName("audio_base64") val audioBase64: String? = null,
-    /** The sentence an `audio` line speaks, when the server sends it. */
-    val text: String? = null,
 )
 
 /** The body of POST /sessions: a topic of the learner's own, or the tutor's pick. */
@@ -165,4 +163,6 @@ data class StreamLineDto(
     val code: String? = null,
     val format: String? = null,
     @SerialName("audio_base64") val audioBase64: String? = null,
+    /** The sentence an `audio` line speaks, when the server sends it. */
+    val text: String? = null,
 )
