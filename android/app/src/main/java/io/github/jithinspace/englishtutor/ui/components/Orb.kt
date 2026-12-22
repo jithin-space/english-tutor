@@ -8,7 +8,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
@@ -25,6 +24,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.jithinspace.englishtutor.ui.theme.TutorTheme
 import io.github.jithinspace.englishtutor.ui.theme.rememberReduceMotion
 
 private val RestSize = 96.dp
@@ -32,37 +32,15 @@ private val ListeningSize = 108.dp
 private val RingGap = 12.dp
 private val GlowReach = 12.dp
 private val RippleReach = 20.dp
+private val ORB_STOPS = listOf(0f, 0.3f, 0.72f, 1f)
 private const val BREATHE_MS = 4000
 private const val RIPPLE_MS = 1600
 private const val ARC_MS = 2200
 private const val ARC_SWEEP = 100f
 private const val RING_STROKE_DP = 1.5f
 
-private class OrbPalette(
-    val stops: Array<Pair<Float, Color>>,
-)
-
-private val LightOrb =
-    OrbPalette(
-        arrayOf(
-            0f to Color(0xFFF7D6C3),
-            0.3f to Color(0xFFDE8A5F),
-            0.72f to Color(0xFFAE5129),
-            1f to Color(0xFF6B2F14),
-        ),
-    )
-private val DarkOrb =
-    OrbPalette(
-        arrayOf(
-            0f to Color(0xFFFAD9C6),
-            0.3f to Color(0xFFF0A27A),
-            0.72f to Color(0xFFC0653B),
-            1f to Color(0xFF7A3518),
-        ),
-    )
-
 /**
- * The signature element: a terracotta orb with a glow and one thin ring. It breathes when idle, is a little larger
+ * The signature element: an accent orb with a glow and one thin ring. It breathes when idle, is a little larger
  * while listening (the wave strip shows the microphone level), shows a slow arc while thinking and ripples while
  * speaking. With reduce motion it stays still; the state is then only in the text beside it.
  */
@@ -72,7 +50,7 @@ fun Orb(
     modifier: Modifier = Modifier,
 ) {
     val reduceMotion = rememberReduceMotion()
-    val palette = if (isSystemInDarkTheme()) DarkOrb else LightOrb
+    val ramp = TutorTheme.colors.orbRamp
     val accent = MaterialTheme.colorScheme.primary
     val transition = rememberInfiniteTransition(label = "orb")
     val breathe by transition.animateFloat(
@@ -109,7 +87,7 @@ fun Orb(
             drawGlow(center, radius, accent)
             drawRing(center, radius + RingGap.toPx(), accent)
             if (!reduceMotion && state == OrbState.Speaking) drawRipples(center, radius, accent, ripple)
-            drawBody(center, radius, palette)
+            drawBody(center, radius, ramp)
             if (!reduceMotion && state == OrbState.Thinking) {
                 drawThinkingArc(center, radius + RingGap.toPx(), accent, arc)
             }
@@ -145,12 +123,17 @@ private fun DrawScope.drawRing(
 private fun DrawScope.drawBody(
     center: Offset,
     radius: Float,
-    palette: OrbPalette,
+    ramp: List<Color>,
 ) {
     // The highlight sits at 35% / 30% of the orb, so the light seems to come from the upper left.
     val highlight = Offset(center.x - radius + radius * 2 * 0.35f, center.y - radius + radius * 2 * 0.30f)
     drawCircle(
-        brush = Brush.radialGradient(colorStops = palette.stops, center = highlight, radius = radius * 1.5f),
+        brush =
+            Brush.radialGradient(
+                colorStops = ORB_STOPS.zip(ramp).toTypedArray(),
+                center = highlight,
+                radius = radius * 1.5f,
+            ),
         radius = radius,
         center = center,
     )

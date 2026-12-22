@@ -20,7 +20,7 @@ import io.github.jithinspace.englishtutor.ui.theme.PillShape
 import io.github.jithinspace.englishtutor.ui.theme.TutorTheme
 import io.github.jithinspace.englishtutor.ui.theme.rememberReduceMotion
 
-/** The one main action on a screen: terracotta pill, 56 dp high (or taller with large text), full width. */
+/** The one main action on a screen: accent pill, 56 dp high (or taller with large text), full width. */
 @Composable
 fun PrimaryButton(
     text: String,

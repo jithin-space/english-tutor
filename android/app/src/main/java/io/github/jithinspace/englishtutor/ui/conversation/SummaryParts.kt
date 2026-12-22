@@ -172,7 +172,7 @@ internal fun StreakRow(
     // "Practised today" repeats the title when a new streak starts today, so it is left out then.
     val showToday = !(days == 0 && practisedToday)
     Column {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         FlowRow(
             verticalArrangement = Arrangement.spacedBy(Tight),
             horizontalArrangement = Arrangement.spacedBy(Spacing.m),
@@ -293,7 +293,7 @@ internal fun ErrorItem(note: ErrorNote) {
             SaidLine(stringResource(R.string.summary_you_said), diff.said, better = false)
             SaidLine(stringResource(R.string.summary_better), diff.better, better = true)
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 

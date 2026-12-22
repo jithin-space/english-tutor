@@ -37,7 +37,7 @@ internal fun FeedbackBlock(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val editable = state.status == FeedbackStatus.Editing || state.status == FeedbackStatus.Saved
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Text(
             stringResource(R.string.feedback_title).uppercase(),
             style = EyebrowStyle,
