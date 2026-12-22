@@ -15,6 +15,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -30,6 +31,7 @@ import androidx.navigation.navArgument
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.jithinspace.englishtutor.ui.TutorNameViewModel
 import io.github.jithinspace.englishtutor.ui.connect.ConnectScreen
+import io.github.jithinspace.englishtutor.ui.consent.ConsentScreen
 import io.github.jithinspace.englishtutor.ui.conversation.ConversationScreen
 import io.github.jithinspace.englishtutor.ui.feedback.FeedbackScreen
 import io.github.jithinspace.englishtutor.ui.home.HomeScreen
@@ -40,6 +42,7 @@ import io.github.jithinspace.englishtutor.ui.tabs.Tab
 import io.github.jithinspace.englishtutor.ui.tabs.TabBar
 import io.github.jithinspace.englishtutor.ui.theme.EnglishTutorTheme
 import io.github.jithinspace.englishtutor.ui.theme.LocalTutorName
+import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -66,6 +69,7 @@ private const val ROUTE_CONNECT = "connect"
 private const val ROUTE_TOKEN = "token"
 private const val ROUTE_FEEDBACK = "feedback"
 private const val ROUTE_PROFILE = "profile"
+private const val ROUTE_CONSENT = "consent"
 
 @Composable
 private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
@@ -80,6 +84,15 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
             navController.navigate(ROUTE_CONNECT) { popUpTo(navController.graph.id) { inclusive = true } }
         }
     }
+    // The server wants the learner's consent (#114): show the page, and come back to where they were.
+    LaunchedEffect(Unit) {
+        root.consentRequired.collect {
+            if (navController.currentDestination?.route != ROUTE_CONSENT) {
+                navController.navigate(ROUTE_CONSENT) { launchSingleTop = true }
+            }
+        }
+    }
+    val scope = rememberCoroutineScope()
     val route by navController.currentBackStackEntryAsState()
     val tab = Tab.entries.find { it.route == route?.destination?.route }
     Scaffold(
@@ -117,11 +130,29 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
             }
             composable(ROUTE_PROFILE) { ProfileScreen(onBack = { navController.popBackStack() }) }
             composable(ROUTE_FEEDBACK) { FeedbackScreen(onBack = { navController.popBackStack() }) }
+            composable(ROUTE_CONSENT) {
+                ConsentScreen(
+                    onDone = {
+                        if (navController.previousBackStackEntry?.destination?.route == ROUTE_CONNECT) {
+                            // First time, after joining: leave Connect for good, as after a join without this page.
+                            navController.navigate(Tab.Home.route) { popUpTo(ROUTE_CONNECT) { inclusive = true } }
+                        } else {
+                            navController.popBackStack()
+                        }
+                    },
+                )
+            }
             composable(ROUTE_CONNECT) {
                 ConnectScreen(
                     onJoined = {
-                        // Leave Connect for good: Back from Home exits the app instead of returning here.
-                        navController.navigate(Tab.Home.route) { popUpTo(ROUTE_CONNECT) { inclusive = true } }
+                        scope.launch {
+                            // Before any question: a new learner agrees first. Back from that page is Connect.
+                            if (root.needsConsent()) {
+                                navController.navigate(ROUTE_CONSENT)
+                            } else {
+                                navController.navigate(Tab.Home.route) { popUpTo(ROUTE_CONNECT) { inclusive = true } }
+                            }
+                        }
                     },
                     onUseToken = { navController.navigate(ROUTE_TOKEN) },
                 )

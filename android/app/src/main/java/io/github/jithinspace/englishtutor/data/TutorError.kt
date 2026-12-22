@@ -8,6 +8,9 @@ sealed interface TutorError {
     /** HTTP 401: the token is wrong. */
     data object Unauthorized : TutorError
 
+    /** HTTP 403 `consent_required`: the learner has not agreed to the data notice (#114). */
+    data object ConsentRequired : TutorError
+
     data object Timeout : TutorError
 
     /** No connection, DNS failure, TLS error and similar. */
@@ -75,6 +78,7 @@ val TutorError.isRetryable: Boolean
             is TutorError.Server,
             -> true
             TutorError.Unauthorized -> true // after the learner fixes the token in settings
+            TutorError.ConsentRequired -> true // after the learner agrees on the consent page
             TutorError.NotConfigured,
             TutorError.SessionGone,
             TutorError.RecordingTooLong,
