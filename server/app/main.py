@@ -284,15 +284,34 @@ def create_app(
         key = idempotency_key(request)
         if key and turns.stored_turn(store, session_id, key):
             return
+        if store.completed_turns_since(start_of_today()) >= limit:
+            raise daily_limit_error()
+
+    def start_of_today() -> datetime:
         tz = settings.timezone
         today = now().astimezone(tz).date()
-        start = datetime(today.year, today.month, today.day, tzinfo=tz).astimezone(UTC)
-        if store.completed_turns_since(start) >= limit:
-            raise TurnError(
-                status.HTTP_429_TOO_MANY_REQUESTS,
-                "daily_limit",
-                "That is all for today. Come back tomorrow.",
-            )
+        return datetime(today.year, today.month, today.day, tzinfo=tz).astimezone(UTC)
+
+    def daily_limit_error() -> TurnError:
+        return TurnError(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "daily_limit",
+            "That is all for today. Come back tomorrow.",
+        )
+
+    def allow_claude_call(request: Request) -> None:
+        """For the routes that make a Claude call without being a turn (a new session's greeting,
+        a topic change): consent, the person's turn limit, and a hard cap on sessions per day.
+        Ending a session is not checked here, so the summary of a session is never lost."""
+        store: Store = request.state.store
+        require_consent(store)
+        start = start_of_today()
+        limit = store.daily_limit(settings.user_daily_turn_limit)
+        if limit and store.completed_turns_since(start) >= limit:
+            raise daily_limit_error()
+        cap = settings.user_daily_session_limit
+        if cap and request.url.path == "/sessions" and store.sessions_started_since(start) >= cap:
+            raise daily_limit_error()
 
     def open_session(
         request: Request, session_id: str, _user: auth.AuthUser = Depends(require_user)
@@ -614,7 +633,7 @@ def create_app(
 
     @app.post(
         "/sessions",
-        dependencies=[Depends(require_user), Depends(needs_consent)],
+        dependencies=[Depends(require_user), Depends(allow_claude_call)],
         response_model=SessionOut,
     )
     async def start_session(request: Request, body: SessionIn | None = None) -> SessionOut:
@@ -642,7 +661,7 @@ def create_app(
 
     @app.post(
         "/sessions/{session_id}/topic",
-        dependencies=[Depends(require_user)],
+        dependencies=[Depends(require_user), Depends(allow_claude_call)],
         response_model=TopicOut,
     )
     async def change_topic(

@@ -219,7 +219,7 @@ def test_logout_with_the_owners_env_token_changes_nothing(app):
 
 
 def test_changing_api_token_replaces_the_owners_key(tmp_path, fakes):
-    old, new = "old-token-0123456789", "new-token-9876543210"
+    old, new = "old-token-0123456789-abcdefghijklmnop", "new-token-9876543210-zyxwvutsrqponm"
     with TestClient(make_app(tmp_path, fakes, token=old), headers=bearer(old)) as client:
         sid = client.post("/sessions").json()["session_id"]
     with TestClient(make_app(tmp_path, fakes, token=new)) as client:

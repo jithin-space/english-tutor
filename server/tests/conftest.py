@@ -14,7 +14,7 @@ from app.schemas import Correction, ErrorPattern, FactUpdate, Message, SessionRe
 from app.stt import UnreadableAudio
 from app.tutor import TutorUnavailable
 
-TOKEN = "test-token-0123456789"
+TOKEN = "test-token-0123456789-abcdefghijklmnop"
 
 
 class FakeTranscriber:

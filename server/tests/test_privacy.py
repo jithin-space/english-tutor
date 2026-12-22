@@ -464,3 +464,50 @@ def test_the_owner_keeps_working_when_the_notice_version_goes_up(tmp_path, fakes
 def test_consent_is_required_by_default(tmp_path, monkeypatch):
     monkeypatch.delenv("REQUIRE_CONSENT")
     assert Settings(api_token=TOKEN, data_dir=tmp_path).require_consent is True
+
+
+# --- Calls to Claude that are not turns: the same checks (security review) -----------------
+
+
+def test_a_person_at_the_daily_limit_cannot_start_a_session_or_change_topic_but_can_end(
+    tmp_path, fakes
+):
+    app = make_app(tmp_path, fakes, user_daily_turn_limit=1)
+    with TestClient(app) as _:
+        _, c, _ = signed_in(app, "Asha")
+        sid = c.post("/sessions").json()["session_id"]
+        assert say(c, sid).status_code == 200  # the one turn of the day
+        calls = len(fakes[1].calls) + len(fakes[1].greets)
+        for refused in (
+            c.post("/sessions"),
+            c.post(f"/sessions/{sid}/topic", json={"topic": "travel"}),
+            say(c, sid),
+        ):
+            assert refused.status_code == 429 and refused.json()["code"] == "daily_limit"
+        assert len(fakes[1].calls) + len(fakes[1].greets) == calls  # Claude was not called
+        ended = c.post(f"/sessions/{sid}/end")  # the summary is never lost
+        assert ended.status_code == 200 and ended.json()["summary"]
+
+
+def test_a_person_cannot_start_unlimited_sessions_even_with_no_turns(tmp_path, fakes):
+    app = make_app(tmp_path, fakes, user_daily_session_limit=3)
+    with TestClient(app) as _:
+        _, c, _ = signed_in(app, "Asha")
+        for _ in range(3):
+            assert c.post("/sessions").status_code == 200
+        refused = c.post("/sessions")
+        assert refused.status_code == 429 and refused.json()["code"] == "daily_limit"
+        _, other, _ = signed_in(app, "Ben")
+        assert other.post("/sessions").status_code == 200  # their own count
+
+
+def test_error_messages_never_carry_the_values_of_a_query(tmp_path, fakes):
+    from sqlalchemy import text
+    from sqlalchemy.exc import SQLAlchemyError
+
+    app = make_app(tmp_path, fakes)
+    with TestClient(app) as _:
+        engine = app.state.store._engine
+        with pytest.raises(SQLAlchemyError) as caught, engine.begin() as conn:
+            conn.execute(text("INSERT INTO no_such_table VALUES (:v)"), {"v": "my private words"})
+        assert "private" not in str(caught.value)
