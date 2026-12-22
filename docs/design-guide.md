@@ -8,7 +8,7 @@ Source of truth for tokens: `docs/design-tokens.md` (v3). Specs per screen live 
 
 **Space and shape.** Steps 8, 13, 21, 34 dp; page padding 24 dp. Pills for buttons, 12 dp for fields and notes, 28 dp sheet top corners. Touch targets at least 48 dp; the main button is 56 dp, full width. Lists use hairline dividers, not cards. Bottom bars use `navigationBarsPadding()` plus 16 dp and `imePadding()`; nothing interactive in the system nav zone. Every screen body scrolls between a fixed top bar and fixed bottom bar.
 
-**Components.** Orb (hold or double-tap to talk, one per screen, 96-108 dp on Practice), `PrimaryButton`, secondary outline pill, text button, chips (48 dp target), bottom sheet, status banner (icon + words, live region), correction note (blue container), week strip, ring, tabs (Home / Progress / Settings, 3 dp terracotta bar on the active one). Icons: Phosphor Regular, 24 dp, one stroke weight, always with a content description unless decorative next to text.
+**Components.** Orb (hold or double-tap to talk, one per screen, 96-108 dp on Practice), `PrimaryButton`, secondary outline pill, text button, chips (48 dp target), bottom sheet, status banner (icon + words, live region), correction note (blue container), week strip, ring, tabs (Home / Progress / Settings, 3 dp terracotta bar on the active one). Icons: Phosphor Regular, 24 dp, 1.75 stroke, always with a content description unless decorative next to text.
 
 **Motion.** Entrance 260 ms ease-out (opacity + 8 dp rise, 40 ms stagger); accordion 220 ms; press 0.97 for 120 ms. None on tab switches. Everything off with reduce motion, and state is then shown in text.
 
@@ -16,4 +16,4 @@ Source of truth for tokens: `docs/design-tokens.md` (v3). Specs per screen live 
 
 **Copy.** Plain words, short lines, one idea each. Errors say what happened and what to do next; no stack traces, codes or raw URLs. Empty states are written, not blank.
 
-**Checks before review (Neha).** Contrast light and dark; 200% font; TalkBack order and live regions; 3-button and gesture nav; reduce motion; long names; empty states; rotation.
+**Checks before review (Neha).** Contrast light and dark; 200% font; first-launch Connect screen and QR scan; TalkBack order and live regions; 3-button and gesture nav; reduce motion; long names; empty states; rotation.

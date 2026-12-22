@@ -30,7 +30,7 @@ Pills (full round) for buttons, 12 dp for notes and fields, 28 dp sheet top corn
 
 ## Layout rules
 - Home: greeting + monogram, week strip (streak), one next step (full-width CTA, "Another topic"), "Your focus areas" (3 rows, tap to expand, one open), bottom tabs Home / Progress / Settings (icon + label, active has a 3 dp terracotta bar).
-- Practice: top bar "Lily", streak link, overflow. One exchange in focus, correction note under your sentence with "Say it again" (48 dp). Orb zone 262 dp at the bottom, orb 138 dp (150 while listening), status above, "Earlier in this session" below.
+- Practice: top bar "Lily", streak link, overflow. One exchange in focus, correction note under your sentence with "Say it again" (48 dp). Orb zone about 200 dp at the bottom, orb 96 dp (108 while listening), wave strip above it, End session below (shipped size, 22 Dec), status above, "Earlier in this session" below.
 - Bottom bars: navigationBarsPadding() + 16 dp, imePadding(). Nothing interactive in the system nav zone.
 - Lists scroll inside the screen (200% text); the bottom bar and CTA stay fixed.
 
