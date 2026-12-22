@@ -18,4 +18,20 @@ class ServerUrlTest {
         assertNull(ServerUrl.normalize("tutor.example.org"))
         assertNull(ServerUrl.normalize(""))
     }
+
+    @Test
+    fun `join refuses a user name or password in the address`() {
+        assertNull(ServerUrl.normalizeForJoin("https://tutor.example.org@evil.example.net"))
+        assertNull(ServerUrl.normalizeForJoin("https://user:pw@tutor.example.org"))
+        assertEquals("https://tutor.example.org/", ServerUrl.normalizeForJoin("https://tutor.example.org"))
+    }
+
+    @Test
+    fun `the shown host keeps punycode and a non-standard port`() {
+        assertEquals("tutor.example.org", ServerUrl.displayHost("https://tutor.example.org/"))
+        assertEquals("xn--tutr-bra.example.org:8443", ServerUrl.displayHost("https://xn--tutr-bra.example.org:8443/"))
+        val long = "a".repeat(60) + ".example.org"
+        assertEquals(long, ServerUrl.displayHost("https://$long/"))
+        assertNull(ServerUrl.displayHost("not a url"))
+    }
 }

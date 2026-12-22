@@ -44,6 +44,8 @@ data class ConnectUiState(
     /** True after the camera permission was refused: the page says so and offers the typed way. */
     val cameraDenied: Boolean = false,
     val status: JoinStatus = JoinStatus.Idle,
+    /** A join waiting for the learner's one tap, or null. Nothing is sent to the server until it is confirmed. */
+    val pending: PendingJoin? = null,
     /** Seconds left before Join works again after "too many tries"; 0 when there is no wait. */
     val cooldownSeconds: Int = 0,
     /** True when the success screen is done and the app should go to Home. */
@@ -52,6 +54,16 @@ data class ConnectUiState(
     val checking: Boolean get() = status is JoinStatus.Checking
     val canJoin: Boolean get() = !checking && cooldownSeconds == 0 && address.isNotBlank() && code.isNotBlank()
 }
+
+/** The server and code the learner is about to join with, and how they got here. */
+data class PendingJoin(
+    /** The host as shown in "Join as a learner at ...?". */
+    val host: String,
+    val serverUrl: String,
+    val code: String,
+    /** True when the address came from a QR code, so Cancel goes back to the camera. */
+    val fromScan: Boolean,
+)
 
 internal const val MAX_CODE_CHARS = 64
 internal const val COOLDOWN_SECONDS = 300
@@ -95,7 +107,7 @@ class ConnectViewModel
         private fun idleAfterEdit(state: ConnectUiState): JoinStatus =
             if (state.checking) state.status else JoinStatus.Idle
 
-        /** A valid invite QR code was read: fill both fields and join straight away. */
+        /** A valid invite QR code was read: fill both fields and ask for one tap before joining. */
         fun onScanned(link: InviteLink) {
             _state.update {
                 it.copy(
@@ -106,21 +118,54 @@ class ConnectViewModel
                     status = JoinStatus.Idle,
                 )
             }
-            join()
+            requestJoin(fromScan = true)
         }
 
         fun onCameraDenied() {
             _state.update { it.copy(cameraDenied = true) }
         }
 
-        fun join() {
+        /** The Join button: shows the host once, unless it is the server this phone already uses. */
+        fun join() = requestJoin(fromScan = false)
+
+        private fun requestJoin(fromScan: Boolean) {
             val current = _state.value
-            if (!current.canJoin) return
-            val url = ServerUrl.normalize(current.address)
-            if (url == null) {
+            if (!current.canJoin || current.pending != null) return
+            val url = ServerUrl.normalizeForJoin(current.address)
+            val host = url?.let(ServerUrl::displayHost)
+            if (url == null || host == null) {
                 _state.update { it.copy(addressInvalid = true) }
                 return
             }
+            _state.update { it.copy(addressInvalid = false) }
+            viewModelScope.launch {
+                val saved = settings.serverUrl()?.let(ServerUrl::displayHost)
+                if (saved == host) {
+                    start(url, current.code)
+                } else {
+                    _state.update { it.copy(pending = PendingJoin(host, url, current.code, fromScan)) }
+                }
+            }
+        }
+
+        /** "Join" in the confirmation. Returns nothing; the status line shows the progress. */
+        fun confirmJoin() {
+            val pending = _state.value.pending ?: return
+            _state.update { it.copy(pending = null) }
+            start(pending.serverUrl, pending.code)
+        }
+
+        /** "Cancel" in the confirmation: nothing was sent. Returns true when the learner came from the camera. */
+        fun cancelJoin(): Boolean {
+            val pending = _state.value.pending ?: return false
+            _state.update { it.copy(pending = null) }
+            return pending.fromScan
+        }
+
+        private fun start(
+            url: String,
+            code: String,
+        ) {
             _state.update { it.copy(status = JoinStatus.Checking(), addressInvalid = false) }
             val slow =
                 viewModelScope.launch {
@@ -128,7 +173,7 @@ class ConnectViewModel
                     _state.update { if (it.checking) it.copy(status = JoinStatus.Checking(slow = true)) else it }
                 }
             viewModelScope.launch {
-                val result = redeemer.redeem(url, current.code)
+                val result = redeemer.redeem(url, code)
                 slow.cancel()
                 when (result) {
                     is JoinResult.Joined -> succeed(result)

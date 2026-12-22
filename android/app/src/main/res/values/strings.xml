@@ -279,4 +279,6 @@
     <string name="scan_close">Close</string>
     <string name="scan_torch_on">Torch on</string>
     <string name="scan_torch_off">Torch off</string>
+    <string name="join_confirm_title">Join as a learner at %1$s?</string>
+    <string name="join_confirm_body">Your voice and your words will be sent to this server. Only join one that you know and trust.</string>
 </resources>
