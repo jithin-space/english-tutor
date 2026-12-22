@@ -47,6 +47,9 @@ class Settings(BaseSettings):
 
     # Interactive API docs at /docs. Off by default on a public server.
     enable_api_docs: bool = False
+    # Proxies whose X-Forwarded-For is believed (only for counting wrong invite codes): the
+    # local Caddy or Tailscale. A connection from anywhere else is counted by its own address.
+    trusted_proxies: str = "127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
 
     # Daily practice streak: a day counts when a session that day has at least this
     # many learner turns. Days are calendar days in the learner's time zone.

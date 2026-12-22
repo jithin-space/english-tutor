@@ -22,6 +22,7 @@ from . import admin, auth, backup, cost, metrics, streaming, turns
 from .ack import Acknowledger
 from .config import Settings, get_settings
 from .db import OWNER_ID
+from .limits import MAX_AUDIO_BYTES, RequestGuard, client_ip, parse_networks
 from .profile import Profile
 from .schemas import (
     AppFeedbackIn,
@@ -57,7 +58,6 @@ from .tutor import ClaudeTutor, Tutor, TutorRefused, TutorUnavailable
 
 log = logging.getLogger("english_tutor")
 
-MAX_AUDIO_BYTES = 20 * 1024 * 1024  # about 10 minutes of 16 kHz mono WAV
 # "Another topic" makes a Claude call, so a session may change its topic this often.
 MAX_TOPIC_CHANGES = 10
 TOPIC_SWITCH = "Sure, let's talk about {topic}. What would you like to say about it?"
@@ -224,6 +224,8 @@ def create_app(
     )
     app.add_exception_handler(TurnError, turn_error_handler)
     app.add_middleware(ReceivedAtMiddleware)
+    app.add_middleware(RequestGuard)  # added last, so it runs first
+    trusted_proxies = parse_networks(settings.trusted_proxies)
     if settings.admin_enabled:
         app.include_router(admin.build_router(settings, now))
     bearer = HTTPBearer(auto_error=False)
@@ -484,7 +486,11 @@ def create_app(
     async def redeem_invite(request: Request, body: RedeemIn) -> RedeemOut:
         """Pairs a phone with a person: a one-time invite code in, that phone's own token out.
         Public, so it is rate limited, and a wrong code waits a moment before it answers."""
-        ip = request.client.host if request.client else "unknown"
+        ip = client_ip(
+            request.client.host if request.client else None,
+            request.headers.get("x-forwarded-for"),
+            trusted_proxies,
+        )
         token = auth.new_token()
         result = request.app.state.store.redeem_invite(
             auth.hash_invite_code(body.code), auth.hash_secret(token), body.device_name, now()
