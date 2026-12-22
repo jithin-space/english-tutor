@@ -66,8 +66,8 @@ class ProgressViewModelTest {
         repository.statsResult = Outcome.Success(empty.copy(totalSessions = 2))
         model.refresh()
 
-        val total = model.state.value.stats?.totalSessions
-        assertEquals(2, total)
+        val shown = model.state.value
+        assertEquals(2, shown.stats?.totalSessions)
         assertFalse(model.state.value.loading)
     }
 }
