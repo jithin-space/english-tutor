@@ -223,6 +223,14 @@ and `age_group` empty.
 
 ### Privacy: consent, export, erase, notes, recordings, daily limit
 
+### Session length and saying goodbye
+
+- `GET /me` lists `session_minutes` (the lengths to offer; the `SESSION_MINUTES` setting, default `5,10,15`).
+- `POST /sessions {"minutes": 10}` sets the length. A value that is not offered is 422 `minutes_not_allowed`. Without `minutes` a session never ends by itself.
+- In the last two minutes the tutor winds down without a new topic. When time is up, the reply is a short goodbye with no question.
+- A reply (`POST /sessions/{id}/turns`, and the `turn` line of the stream) carries `end_session: true` when it is a goodbye, whether the learner asked to stop ("let's wrap up", "that's all for today") or the time is up. The app plays it, then calls `POST /sessions/{id}/end`. The learner is never cut off: the flag arrives with the goodbye, not before.
+- Check it with real replies: `docker compose exec -T api python - < scripts/wrapup_check.py`.
+
 - `POST /me/consent {"version": 1, "adult_confirmed": true}` (204) stores the notice version,
   the time and the 18+ confirmation. `REQUIRE_CONSENT` is on by default: until then every route
   that records, stores or sends a person's words answers 403 `consent_required`: `POST /sessions`,

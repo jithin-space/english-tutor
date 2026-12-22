@@ -100,6 +100,21 @@ class Settings(BaseSettings):
     backup_hour_utc: int = Field(default=21, ge=0, le=23)
     # The tutor's name when the app does not send one. The learner can change it in the app.
     tutor_name: str = "Lily"
+    # The session lengths the app may offer, in minutes (comma separated). Change this list to
+    # change the choices: no code needs to change.
+    session_minutes: str = "5,10,15"
+
+    @property
+    def session_length_options(self) -> list[int]:
+        return [int(part) for part in self.session_minutes.split(",") if part.strip()]
+
+    @field_validator("session_minutes")
+    @classmethod
+    def _valid_minutes(cls, value: str) -> str:
+        parts = [part.strip() for part in value.split(",") if part.strip()]
+        if not parts or not all(p.isdigit() and 1 <= int(p) <= 120 for p in parts):
+            raise ValueError("SESSION_MINUTES is a comma separated list of 1 to 120, e.g. 5,10,15")
+        return value
 
     @field_validator("api_token")
     @classmethod

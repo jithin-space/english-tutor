@@ -564,7 +564,12 @@ def create_app(
 
     def profile_out(user: auth.AuthUser, store: Store) -> ProfileOut:
         p = store.get_profile()
-        return ProfileOut(user_id=user.id, default_tutor_name=settings.tutor_name, **asdict(p))
+        return ProfileOut(
+            user_id=user.id,
+            default_tutor_name=settings.tutor_name,
+            session_minutes=settings.session_length_options,
+            **asdict(p),
+        )
 
     @app.get("/me", dependencies=[Depends(require_user)], response_model=ProfileOut)
     async def get_me(request: Request) -> ProfileOut:
@@ -665,12 +670,20 @@ def create_app(
             or settings.tutor_name
         )
         topic = body.topic if body and body.topic_mode == "free" else None
-        session_id = store.create_session(tutor_name=name, topic=topic)
+        minutes = body.minutes if body else None
+        if minutes is not None and minutes not in settings.session_length_options:
+            raise TurnError(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "minutes_not_allowed",
+                "Choose one of: " + ", ".join(str(m) for m in settings.session_length_options),
+            )
+        session_id = store.create_session(tutor_name=name, topic=topic, target_minutes=minutes)
         greeting = await opening_line(request, store, session_id, name, topic)
         store.add_turn(session_id, "tutor", greeting)
         audio_format, audio_b64 = await speak(request, greeting)
         return SessionOut(
             session_id=session_id,
+            minutes=minutes,
             tutor_name=name,
             topic=topic,
             greeting=greeting,
@@ -940,6 +953,7 @@ def create_app(
             transcript=result.transcript,
             reply=result.reply,
             corrections=result.corrections,
+            end_session=result.end_session,
             audio_format=audio_format,
             audio_base64=audio_b64,
         )

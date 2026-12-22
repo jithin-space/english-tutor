@@ -53,6 +53,7 @@ class FakeTutor:
         self.names: list[str] = []  # tutor_name of each respond/greet call
         self.events: list[str] = []
         self.fail_after_reply = False
+        self.goodbye = False  # the fake tutor sets end_session on its replies
 
     async def respond(
         self,
@@ -75,6 +76,7 @@ class FakeTutor:
             raise self.error
         report_usage(TokenUsage("fake-model", 120, 900, 0, 35))
         return TutorTurn(
+            end_session=self.goodbye,
             reply="Nice! What did you talk about with your manager?",
             corrections=[
                 Correction(
