@@ -187,7 +187,12 @@ internal fun StreakRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Spacing.s),
             ) {
-                Icon(painterResource(R.drawable.ic_calendar_check), null, tint = success, modifier = Modifier.size(22.dp))
+                Icon(
+                    painterResource(R.drawable.ic_calendar_check),
+                    null,
+                    tint = success,
+                    modifier = Modifier.size(22.dp),
+                )
                 Text(title, style = RowTitleStyle, color = if (days > 0) success else muted)
             }
             if (showToday) TodayMark(practisedToday, success, muted)

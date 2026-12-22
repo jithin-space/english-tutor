@@ -5,22 +5,34 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.jithinspace.englishtutor.data.TutorNameHolder
 import io.github.jithinspace.englishtutor.data.profile.ProfileRepository
+import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** Loads the learner's profile once, so every screen can show the tutor's real name. */
+/** Keeps the tutor's real name in step with who is connected, so every screen can show it. */
 @HiltViewModel
 class TutorNameViewModel
     @Inject
     constructor(
-        holder: TutorNameHolder,
-        profiles: ProfileRepository,
+        private val holder: TutorNameHolder,
+        private val profiles: ProfileRepository,
+        settings: SettingsRepository,
     ) : ViewModel() {
         val name: StateFlow<String?> = holder.name
 
         init {
-            // A failure is fine: the screens keep the built-in name. The repository fills the holder on success.
-            viewModelScope.launch { profiles.load() }
+            viewModelScope.launch {
+                // Signed out or token refused: forget the name. Connected (again): load this person's own.
+                settings.isConfigured.distinctUntilChanged().collect { configured ->
+                    if (configured) {
+                        // A failure is fine: the screens keep the built-in name.
+                        profiles.load()
+                    } else {
+                        holder.clear()
+                    }
+                }
+            }
         }
     }
