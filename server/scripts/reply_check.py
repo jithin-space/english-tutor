@@ -65,6 +65,7 @@ async def main(model: str) -> None:
             print(f"      - {c.original!r} -> {c.corrected!r} ({c.pattern})")
     print(
         f"\n{model}: mean {statistics.mean(words):.0f} words (max {max(words)}), "
+        f"first sentence mean {statistics.mean(first_words):.1f} words (max {max(first_words)}), "
         f"mean {statistics.mean(seconds):.1f}s per turn"
     )
 
