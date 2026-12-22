@@ -59,6 +59,17 @@ Only `api` gets a public domain. `kokoro` stays private.
    | `WHISPER_MODEL`, `WHISPER_DEVICE`, `WHISPER_COMPUTE_TYPE` | `small.en`, `cpu`, `int8` |
    | `CLAUDE_PRICE_INPUT`, `_CACHE_READ`, `_CACHE_WRITE`, `_OUTPUT` | `2.00`, `0.10`, `2.50`, `10.00`: these are **Sonnet 5.5's** prices (the values in `.env.example`). They must match `CLAUDE_MODEL`, or `/metrics/cost` is wrong |
 
+   Also set these for a public server (see `.env.example` and `deploy.md`):
+
+   | Variable | Value |
+   |---|---|
+   | `PUBLIC_URL` | `https://<domain>` (used in invite links and QR codes) |
+   | `BACKUP_KEY` | `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`; keep a copy outside Railway |
+   | `ADMIN_ENABLED` | `true` only when you want the read-only `/admin` page; it has its own login |
+   | `REQUIRE_CONSENT` | `true` before any outside user joins (after the lawyer check) |
+   | `USER_DAILY_TURN_LIMIT`, `KEEP_AUDIO_DAYS` | `200`, `0` (Jithin's 15 Dec decisions) |
+   | `ENABLE_API_DOCS` | `false` |
+
    `DATA_DIR` stays the default (`data`, which is `/app/data` in the image).
 6. **Public domain for `api`.** Generate a Railway domain (Settings, Networking) or add
    your own. Railway terminates HTTPS, so the Caddy profile in `docker-compose.yml` is not
@@ -119,3 +130,54 @@ question 5).
   scale `api` out. Redeploys stop the old instance first; expect a short gap.
 - **Cost:** Railway bills by usage (memory, CPU, volume). Look at the first week's usage
   before deciding if the plan is right. Claude cost is in `GET /metrics/cost`.
+
+## Cost, speed, rollback and what only Jithin does (Srinath, 22 Dec 2026)
+
+**Monthly cost (Railway, from [its pricing page](https://docs.railway.com/pricing/plans), 22 Dec 2026).**
+Hobby is $5 a month with $5 of usage included. Usage: RAM $10 per GB-month, CPU $20 per
+vCPU-month, volume $0.15 per GB-month, egress $0.05 per GB, builds free. Railway bills what a
+service actually uses, so these are estimates until the first week's usage page:
+
+| Item | Assumption | About |
+|---|---|---|
+| `api` RAM | 1.5 GB average (Whisper `small.en` stays loaded) | $15 |
+| `kokoro` RAM | 1.5 GB average | $15 |
+| CPU, both | 0.2 vCPU average, more during turns | $4 to $8 |
+| Volume | 5 GB | $0.75 |
+| Egress | reply audio, small for a few users | under $1 |
+| Plan fee | minus $5 included credit | $0 net |
+| **Total** | | **about $35 to $40 (₹3,000 to ₹3,400)** |
+
+That is roughly three times the ₹1,099 Hostinger 4 vCPU box in Jimmy's brief, and the box
+would have more CPU. Railway is chosen for no server work, not for price. Claude API cost is
+separate (about $0.08 per 10-minute session). Idle RAM is the main cost; `WHISPER_MODEL=base.en`
+saves about 0.5 GB but hurts corrections, so keep `small.en`.
+
+**Will replies be fast enough?** Unknown until measured. Railway does not publish CPU models,
+and a service shares a host's cores. The laptop gives 9 to 12 s per turn before streaming
+(#28 phase 2 should improve it). First check: run `server/scripts/smoke.sh` and 5 real turns,
+then read `GET /metrics/performance` against the targets (median first sound under 4 s, p95
+under 8 s). If STT is the slow part, try `base.en` first, then the Mumbai VM from the plan.
+
+**Rollback.** Nothing on the laptop changes during the move, so the laptop stack stays the
+fallback: the app only needs its server address changed in Settings. On Railway, a bad
+deploy is undone from the service's Deployments tab (redeploy the previous one); a bad
+migration is undone by restoring the last nightly backup (`deploy.md`). Keep the laptop
+stack stopped, not deleted, for two weeks after the switch.
+
+**Monitoring.** Set a free external uptime check (for example UptimeRobot) on
+`https://<domain>/health` with an email alert to Jithin. Railway's own deploy-failure
+emails stay on. Weekly: look at Railway's usage page and `/metrics/performance`, and test one
+backup restore into a scratch service once before beta users join.
+
+**Move order.** 1) Jithin creates the account and sets a usage limit. 2) Deploy with a fresh
+database and run the checks above. 3) Jithin practises on it for a few days. 4) Only then
+copy `tutor.db` from the laptop (steps above), flip the app's server address, keep the laptop
+as fallback.
+
+**Only Jithin can do:**
+1. Create the Railway account, add a card, choose Hobby, and set a monthly usage limit (suggest $50).
+2. Approve the cost above.
+3. Put `ANTHROPIC_API_KEY` and `API_TOKEN` into Railway Variables himself (Srinath must not see them), and keep `BACKUP_KEY` somewhere outside Railway.
+4. Invite Srinath's work to the project, or run the steps above with Srinath's checklist.
+5. Say when to switch, and when to stop the laptop server.
