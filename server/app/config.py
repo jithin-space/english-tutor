@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     whisper_beam_size: int = Field(default=5, ge=1, le=10)
     # Load the model and run it once at start-up, so the first turn is not the slow one.
     whisper_warmup: bool = True
+    # Plays a short "Mm-hm" at once while the tutor thinks, in early turns (off until tried by ear).
+    early_ack: bool = False
 
     # Text-to-speech (Kokoro-FastAPI, OpenAI-compatible endpoint).
     tts_url: str = "http://kokoro:8880"

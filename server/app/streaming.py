@@ -206,7 +206,7 @@ def _turn_line(result: TurnResult) -> bytes:
 
 
 async def stream_turn_early(
-    first: Sentence | TurnResult | TurnFailed,
+    first: Sentence | TurnResult | TurnFailed | None,
     queue: "asyncio.Queue[Sentence | TurnResult | TurnFailed | None]",
     producer: "asyncio.Task[None]",
     speaker: Speaker,
@@ -216,8 +216,16 @@ async def stream_turn_early(
     stt_ms: float,
     recorder: TurnRecorder | None = None,
     store: Store | None = None,
+    ack: bytes | None = None,
+    ack_format: str = "mp3",
 ) -> AsyncIterator[bytes]:
     """Speaks each sentence as the tutor finishes writing it.
+
+    With `ack` (a short clip such as "Mm-hm.") the stream starts with it at once, as `audio`
+    index 0 with `"ack": true` and no text, and `first` is None: the stream has not waited for
+    the tutor, so a tutor failure before its first sentence comes as an `error` line after the
+    clip, not as an HTTP error. The real sentences then start at index 1. `first_audio_ms`
+    still means the first real sentence; the clip's time is logged as `ack_ms`.
 
     Lines: `audio` (index, text, audio_base64) for each sentence as soon as it is spoken,
     `turn` (the saved turn with the corrections) when the tutor has finished and the turn is
@@ -227,6 +235,7 @@ async def stream_turn_early(
     Idempotency-Key runs normally.
     """
     first_audio_ms: float | None = None
+    ack_ms: float | None = None
     first_ready_ms: float | None = None  # first sentence finished by the tutor
     first_speak_ms: float | None = None  # Kokoro time for that sentence
     first_words = 0
@@ -235,6 +244,21 @@ async def stream_turn_early(
     failed_code: str | None = None
     item: Sentence | TurnResult | TurnFailed | None = first
     try:
+        if ack is not None:
+            ack_ms = (time.monotonic() - started) * 1000
+            yield ndjson(
+                {
+                    "type": "audio",
+                    "index": index,
+                    "ack": True,
+                    "format": ack_format,
+                    "audio_base64": base64.b64encode(ack).decode(),
+                }
+            )
+            index += 1
+            item = await queue.get()
+            if item is None:  # the tutor ended without saying anything
+                item = TurnFailed(TutorRefused("Claude gave no reply"))
         while item is not None:
             if isinstance(item, Sentence):
                 if speaking:
@@ -290,7 +314,7 @@ async def stream_turn_early(
             recorder.save(store)
         log.info(
             "turn_timing session=%s stt_ms=%d first_audio_ms=%s total_ms=%d early=1 "
-            "first_sentence_ms=%s first_sentence_tts_ms=%s first_sentence_words=%d",
+            "first_sentence_ms=%s first_sentence_tts_ms=%s first_sentence_words=%d ack_ms=%s",
             session_id,
             stt_ms,
             _ms_or_none(first_audio_ms),
@@ -298,5 +322,6 @@ async def stream_turn_early(
             _ms_or_none(first_ready_ms),
             _ms_or_none(first_speak_ms),
             first_words,
+            _ms_or_none(ack_ms),
         )
     yield ndjson({"type": "done"})
