@@ -9,15 +9,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -69,12 +73,40 @@ fun ProgressScreen(viewModel: ProgressViewModel = hiltViewModel()) {
         Spacer(Modifier.height(Spacing.l))
         val stats = state.stats
         when {
+            stats == null && state.loading -> Loading()
             stats == null && !state.loaded -> Unit
-            stats == null -> Message(R.string.progress_unavailable)
+            stats == null -> LoadFailed(onRetry = viewModel::refresh)
             state.isFirstDay -> Message(R.string.progress_first_day)
             else -> ProgressBody(stats)
         }
         Spacer(Modifier.height(Spacing.xl))
+    }
+}
+
+@Composable
+private fun Loading() {
+    val label = stringResource(R.string.progress_loading)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = label },
+    ) {
+        CircularProgressIndicator(
+            modifier = Modifier.size(Spacing.l),
+            strokeWidth = 2.dp,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Text(label, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun LoadFailed(onRetry: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        Message(R.string.progress_unavailable)
+        TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text(stringResource(R.string.retry))
+        }
     }
 }
 

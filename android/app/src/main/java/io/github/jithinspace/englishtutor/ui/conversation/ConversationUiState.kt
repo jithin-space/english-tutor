@@ -63,6 +63,8 @@ data class ConversationUiState(
     val changingTopic: Boolean = false,
     /** The topic the server could not set; the line "Couldn't set the topic." offers to try it again. */
     val topicFailed: String? = null,
+    /** The tutor's name in this session, from the server; null until the session has started. */
+    val tutorName: String? = null,
 ) {
     val isSending: Boolean get() = sendingSinceMillis != null
 

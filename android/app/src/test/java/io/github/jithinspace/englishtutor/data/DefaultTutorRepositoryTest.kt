@@ -104,6 +104,19 @@ class DefaultTutorRepositoryTest {
         }
 
     @Test
+    fun `a session carries the tutor name the server used`() =
+        runTest {
+            server.enqueue(json("""{"session_id":"abc","greeting":"Hi!","tutor_name":"Asha"}"""))
+            server.enqueue(json("""{"session_id":"def","greeting":"Hi!"}"""))
+
+            val named = repository.startSession() as Outcome.Success
+            val unnamed = repository.startSession() as Outcome.Success
+
+            assertEquals("Asha", named.value.tutorName)
+            assertNull(unnamed.value.tutorName)
+        }
+
+    @Test
     fun `changing the topic posts it and returns the tutor's line`() =
         runTest {
             server.enqueue(json("""{"topic":"my holiday","reply":"Where did you go?"}"""))

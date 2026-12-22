@@ -10,6 +10,8 @@ data class SessionDto(
     @SerialName("audio_format") val audioFormat: String? = null,
     @SerialName("audio_base64") val audioBase64: String? = null,
     val topic: String? = null,
+    /** The name this session uses for the tutor. */
+    @SerialName("tutor_name") val tutorName: String? = null,
 )
 
 /** The body of POST /auth/redeem: the invite code and the phone's name. */
@@ -122,6 +124,8 @@ data class StatsDto(
 data class ProfileDto(
     @SerialName("display_name") val displayName: String? = null,
     @SerialName("tutor_name") val tutorName: String? = null,
+    /** The name a session gets when [tutorName] is null. Read only: the server ignores it on PUT. */
+    @SerialName("default_tutor_name") val defaultTutorName: String? = null,
     val level: String? = null,
     val strictness: String? = null,
     val goals: String? = null,

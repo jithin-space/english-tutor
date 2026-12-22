@@ -70,6 +70,7 @@ class ConversationViewModel
                                 messages = listOf(greeting),
                                 timerStartMillis = monotonicMillis(),
                                 topic = result.value.topic,
+                                tutorName = result.value.tutorName,
                             )
                         }
                         play(greeting)

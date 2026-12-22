@@ -55,4 +55,18 @@ class ProgressViewModelTest {
         assertNull(model.state.value.stats)
         assertFalse(model.state.value.isFirstDay)
     }
+
+    @Test
+    fun `retry after a failed load shows the stats and clears loading`() {
+        val model = ProgressViewModel(repository)
+        model.refresh()
+        assertNull(model.state.value.stats)
+        assertFalse(model.state.value.loading)
+
+        repository.statsResult = Outcome.Success(empty.copy(totalSessions = 2))
+        model.refresh()
+
+        assertEquals(2, model.state.value.stats?.totalSessions)
+        assertFalse(model.state.value.loading)
+    }
 }

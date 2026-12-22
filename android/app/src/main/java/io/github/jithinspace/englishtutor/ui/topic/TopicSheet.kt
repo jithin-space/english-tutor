@@ -45,6 +45,7 @@ import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.SheetShape
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
+import io.github.jithinspace.englishtutor.ui.theme.tutorName
 
 private val RowHeight = 72.dp
 private const val FIELD_LINES = 2
@@ -113,7 +114,7 @@ private fun Choice(
     )
     ChoiceRow(
         icon = R.drawable.ic_shuffle,
-        title = stringResource(R.string.topic_pick, stringResource(R.string.default_tutor_name)),
+        title = stringResource(R.string.topic_pick, tutorName()),
         detail = stringResource(R.string.topic_pick_detail),
         onClick = onTutorPick,
     )
@@ -192,7 +193,7 @@ private fun OwnTopic(
     }
     if (!ownOnly) {
         TextButton(onClick = onTutorPick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Text(stringResource(R.string.topic_skip, stringResource(R.string.default_tutor_name)))
+            Text(stringResource(R.string.topic_skip, tutorName()))
         }
     }
 }

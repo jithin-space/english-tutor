@@ -10,6 +10,7 @@ import kotlinx.serialization.SerializationException
 import retrofit2.HttpException
 import java.io.IOException
 import java.net.SocketTimeoutException
+import io.github.jithinspace.englishtutor.data.TutorNameHolder
 import javax.inject.Inject
 
 enum class Level(
@@ -32,6 +33,8 @@ enum class Strictness(
 data class Profile(
     val displayName: String = "",
     val tutorName: String = "",
+    /** The name used when [tutorName] is empty. Read only. */
+    val defaultTutorName: String = "",
     val level: Level? = null,
     val strictness: Strictness? = null,
     val goals: String = "",
@@ -53,11 +56,20 @@ class DefaultProfileRepository
     constructor(
         private val settings: SettingsRepository,
         private val apiFactory: TutorApiFactory,
+        private val tutorNames: TutorNameHolder,
     ) : ProfileRepository {
-        override suspend fun load(): Outcome<Profile> = call { it.profile().toModel() }
+        override suspend fun load(): Outcome<Profile> = call { it.profile().toModel() }.also(::remember)
 
         override suspend fun save(profile: Profile): Outcome<Profile> =
-            call { it.saveProfile(profile.toDto()).toModel() }
+            call { it.saveProfile(profile.toDto()).toModel() }.also(::remember)
+
+        /** Keeps the name the screens show in step with the profile the server just answered with. */
+        private fun remember(outcome: Outcome<Profile>) {
+            if (outcome is Outcome.Success) {
+                val profile = outcome.value
+                tutorNames.set(profile.tutorName.ifBlank { profile.defaultTutorName })
+            }
+        }
 
         private suspend fun <T> call(block: suspend (TutorApi) -> T): Outcome<T> {
             val server = settings.serverSettings() ?: return Outcome.Failure(TutorError.NotConfigured)
@@ -88,6 +100,7 @@ private fun ProfileDto.toModel() =
     Profile(
         displayName = displayName.orEmpty(),
         tutorName = tutorName.orEmpty(),
+        defaultTutorName = defaultTutorName.orEmpty(),
         level = Level.entries.firstOrNull { it.wire == level },
         strictness = Strictness.entries.firstOrNull { it.wire == strictness },
         goals = goals.orEmpty(),

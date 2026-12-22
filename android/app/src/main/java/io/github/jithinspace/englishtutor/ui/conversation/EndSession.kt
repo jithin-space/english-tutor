@@ -33,6 +33,7 @@ import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.SheetShape
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
+import io.github.jithinspace.englishtutor.ui.theme.tutorName
 import kotlinx.coroutines.delay
 
 /** After this long without a reply, "End session" becomes "Cancel and end". */
@@ -81,7 +82,7 @@ internal fun EndSessionButton(
         }
         val caption =
             when {
-                waiting -> stringResource(R.string.end_session_wait, stringResource(R.string.default_tutor_name))
+                waiting -> stringResource(R.string.end_session_wait, tutorName())
                 state.isSending -> stringResource(R.string.end_session_cancel_and_end)
                 else -> null
             }
