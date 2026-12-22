@@ -2,6 +2,7 @@ package io.github.jithinspace.englishtutor.data.profile
 
 import io.github.jithinspace.englishtutor.data.Outcome
 import io.github.jithinspace.englishtutor.data.TutorError
+import io.github.jithinspace.englishtutor.data.TutorNameHolder
 import io.github.jithinspace.englishtutor.data.api.ProfileDto
 import io.github.jithinspace.englishtutor.data.api.TutorApi
 import io.github.jithinspace.englishtutor.data.api.TutorApiFactory
@@ -10,7 +11,6 @@ import kotlinx.serialization.SerializationException
 import retrofit2.HttpException
 import java.io.IOException
 import java.net.SocketTimeoutException
-import io.github.jithinspace.englishtutor.data.TutorNameHolder
 import javax.inject.Inject
 
 enum class Level(
