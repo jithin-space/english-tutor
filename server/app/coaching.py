@@ -56,7 +56,13 @@ def rate_turn(transcript: str) -> TurnSignals:
     return TurnSignals(len(words), fillers, restarts, clarity)
 
 
-def coaching_note(recent: list[TurnSignals], focus_patterns: list[str]) -> str:
+# With this many minutes left the tutor starts to wind down; at zero it says goodbye.
+WIND_DOWN_MINUTES = 2.0
+
+
+def coaching_note(
+    recent: list[TurnSignals], focus_patterns: list[str], minutes_left: float | None = None
+) -> str:
     """Steering instructions for the tutor's next reply.
 
     `recent` holds the learner's turns in this session, oldest first; the last
@@ -91,6 +97,21 @@ def coaching_note(recent: list[TurnSignals], focus_patterns: list[str]) -> str:
             + ", ".join(p.replace("_", " ") for p in focus_patterns)
             + ". For example, ask about past events to practise past tense. Do not "
             "announce a drill."
+        )
+    if minutes_left is not None and minutes_left <= 0:
+        # This replaces the usual closing question: the session ends with this reply.
+        lines.append(
+            "The time the learner chose is over. This reply is the goodbye: one or two short, "
+            "warm sentences that name one good thing about today, with no question and no new "
+            "topic. Set end_session to true."
+        )
+        return "\n".join(lines)
+    if minutes_left is not None and minutes_left <= WIND_DOWN_MINUTES:
+        lines.append(
+            "The learner's chosen time is nearly up (about "
+            f"{max(1, round(minutes_left))} minute left). Do not start a new topic: finish "
+            "the thought you are on and begin to close, so that the goodbye can come in your "
+            "next reply. You may say that time is almost up."
         )
     lines.append("End your reply with one open follow-up question about what they said.")
     return "\n".join(lines)
