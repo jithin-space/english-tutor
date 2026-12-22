@@ -163,7 +163,8 @@ class DefaultTutorRepositoryTest {
 
     private val turnLine =
         """{"type":"turn","turn_id":7,"transcript":"I goed home","reply":"Nice! Tell me more.",""" +
-            """"corrections":[{"original":"goed","corrected":"went","explanation":"Irregular.","pattern":"past_tense"}]}"""
+            """"corrections":[{"original":"goed","corrected":"went","explanation":"Irregular.",""" +
+            """"pattern":"past_tense"}]}"""
 
     private fun streamed(vararg lines: String): TurnResult {
         server.enqueue(ndjson(*lines))

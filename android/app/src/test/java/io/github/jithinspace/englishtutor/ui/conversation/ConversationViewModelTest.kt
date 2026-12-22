@@ -14,7 +14,9 @@ import io.github.jithinspace.englishtutor.testing.FakeSettingsRepository
 import io.github.jithinspace.englishtutor.testing.FakeTutorRepository
 import io.github.jithinspace.englishtutor.testing.MainDispatcherRule
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -458,6 +460,65 @@ class ConversationViewModelTest {
         )
         assertEquals(listOf(greetingAudio), player.played)
         assertNull(viewModel.state.value.error)
+    }
+
+    @Test
+    fun `a streamed reply closes its connection when it ends, and when it is cut before it ran`() {
+        var closed = 0
+        startActiveSession()
+        repository.turnResults +=
+            Outcome.Success(turn.copy(audio = null, chunks = flowOf(replyAudio), release = { closed++ }))
+        speak()
+        assertEquals(1, closed)
+
+        repository.turnResults +=
+            Outcome.Success(turn.copy(audio = null, chunks = flow { awaitCancellation() }, release = { closed++ }))
+        speak()
+        assertEquals(1, closed)
+        viewModel.replay(
+            viewModel.state.value.messages
+                .first()
+                .id,
+        )
+
+        assertEquals(2, closed)
+    }
+
+    @Test
+    fun `replay after playback was cut short plays the sentences that were downloaded`() {
+        val first = ReplyAudio(byteArrayOf(11), "mp3")
+        startActiveSession()
+        repository.turnResults +=
+            Outcome.Success(
+                turn.copy(
+                    audio = null,
+                    chunks =
+                        flow {
+                            emit(first)
+                            awaitCancellation()
+                        },
+                ),
+            )
+        speak()
+        val replyId =
+            viewModel.state.value.messages
+                .last()
+                .id
+        viewModel.replay(
+            viewModel.state.value.messages
+                .first()
+                .id,
+        )
+
+        viewModel.replay(replyId)
+
+        assertEquals(
+            listOf<Byte>(11),
+            player.played
+                .last()
+                .bytes
+                .toList(),
+        )
     }
 
     @Test

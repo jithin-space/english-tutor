@@ -46,6 +46,7 @@ internal class TurnStream(
             audio = null,
             turnId = line.turnId,
             chunks = audio(body),
+            release = { body.close() },
         )
     }
 

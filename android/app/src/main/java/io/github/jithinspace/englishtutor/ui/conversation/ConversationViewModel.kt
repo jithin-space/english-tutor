@@ -264,7 +264,7 @@ class ConversationViewModel
                             sentAtMillis,
                         )
                     }
-                    play(tutor, turn.chunks, onStarted)
+                    play(tutor, turn.chunks, onStarted, turn.release)
                 }
                 is Outcome.Failure -> {
                     if (!result.error.isRetryable) discardPending()
@@ -300,6 +300,7 @@ class ConversationViewModel
             message: ChatMessage.Tutor,
             chunks: Flow<ReplyAudio>? = null,
             onStarted: () -> Unit = {},
+            release: () -> Unit = {},
         ) {
             val sentences = chunks ?: message.audio?.let { flowOf(it) } ?: return
             stopPlayback()
@@ -316,29 +317,32 @@ class ConversationViewModel
                                 started = true
                             }
                         }
-                        val whole = heard.joined()
-                        if (message.audio == null && whole != null) {
-                            _state.update { state ->
-                                state.copy(
-                                    messages =
-                                        state.messages.map {
-                                            if (it.id == message.id) message.copy(audio = whole) else it
-                                        },
-                                )
-                            }
-                        }
                     } finally {
-                        _state.update {
-                            if (it.playingMessageId ==
-                                message.id
-                            ) {
-                                it.copy(playingMessageId = null)
-                            } else {
-                                it
-                            }
+                        // Also when playback was cut short: "replay" then plays the sentences that were downloaded.
+                        val whole = heard.joined()
+                        _state.update { state ->
+                            state.copy(
+                                playingMessageId = state.playingMessageId.takeIf { it != message.id },
+                                messages =
+                                    if (message.audio == null && whole != null) {
+                                        state.messages.map {
+                                            if (it.id ==
+                                                message.id
+                                            ) {
+                                                message.copy(audio = whole)
+                                            } else {
+                                                it
+                                            }
+                                        }
+                                    } else {
+                                        state.messages
+                                    },
+                            )
                         }
                     }
                 }
+            // A job cancelled before its first line never runs the flow, so the connection is closed here.
+            playJob?.invokeOnCompletion { release() }
         }
 
         private fun stopPlayback() {

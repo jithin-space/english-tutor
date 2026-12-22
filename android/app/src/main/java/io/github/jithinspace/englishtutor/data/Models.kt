@@ -41,6 +41,8 @@ data class TurnResult(
      * ends when the stream ends, also when it breaks: the text is already complete, so no error is raised.
      */
     val chunks: Flow<ReplyAudio>? = null,
+    /** Closes the connection behind [chunks]. Safe to call more than once, also when the flow never ran. */
+    val release: () -> Unit = {},
 )
 
 /** One practice day from GET /stats; [sessions] counts practice sessions started that day. */
