@@ -261,6 +261,10 @@ def _log_usage(call: Call, session_id: str, model: str, usage: BetaUsage, elapse
     )
 
 
+def _since(started: float, moment: float | None) -> str:
+    return "none" if moment is None else f"{(moment - started) * 1000:.0f}"
+
+
 class ClaudeTutor:
     def __init__(
         self,
@@ -420,6 +424,9 @@ class ClaudeTutor:
         )
         reader = ReplyFieldReader()
         started = time.monotonic()
+        first_text_at: float | None = None
+        first_piece_at: float | None = None
+        reply_end_at: float | None = None
         try:
             async with self._client.beta.messages.stream(
                 model=self._model,
@@ -432,11 +439,17 @@ class ClaudeTutor:
                 fallbacks="default" if self._use_fallbacks else omit,
             ) as stream:
                 async for text in stream.text_stream:
+                    now = time.monotonic()
+                    if first_text_at is None:
+                        first_text_at = now
                     was_done = reader.done
                     piece = reader.feed(text)
                     if piece:
+                        if first_piece_at is None:
+                            first_piece_at = now
                         yield piece
                     if reader.done and not was_done:
+                        reply_end_at = now
                         yield ReplyEnd()
                 response = await stream.get_final_message()
         except anthropic.APIError as exc:
@@ -448,6 +461,17 @@ class ClaudeTutor:
                 f"Claude's reply did not match the schema: {exc.error_count()} errors"
             ) from exc
         _log_usage("turn", session_id, response.model, response.usage, time.monotonic() - started)
+        # Where Claude's time went before the learner could hear anything. Numbers only.
+        log.info(
+            "tutor_stream_timing session=%s first_text_ms=%s first_reply_char_ms=%s "
+            "reply_end_ms=%s total_ms=%d output_tokens=%d",
+            session_id,
+            _since(started, first_text_at),
+            _since(started, first_piece_at),
+            _since(started, reply_end_at),
+            (time.monotonic() - started) * 1000,
+            response.usage.output_tokens,
+        )
         parsed = response.parsed_output
         if response.stop_reason == "refusal" or parsed is None:
             raise TutorRefused(f"Claude did not answer (stop_reason={response.stop_reason})")

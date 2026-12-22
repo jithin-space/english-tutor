@@ -11,7 +11,7 @@ import json
 import logging
 import time
 from collections.abc import AsyncIterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from .metrics import TurnRecorder, ms_since
@@ -51,6 +51,10 @@ def split_sentences(text: str) -> list[str]:
     if current:
         sentences.append(" ".join(current))
     return sentences
+
+
+def _ms_or_none(value: float | None) -> str:
+    return "none" if value is None else f"{value:.0f}"
 
 
 def ndjson(event: dict[str, Any]) -> bytes:
@@ -132,6 +136,8 @@ class Sentence:
     """One finished sentence of the reply, ready to be spoken."""
 
     text: str
+    # When it was finished (time.monotonic), only to time the turn: not part of its identity.
+    ready_at: float = field(default_factory=time.monotonic, compare=False)
 
 
 def error_code(error: BaseException) -> str:
@@ -221,6 +227,9 @@ async def stream_turn_early(
     Idempotency-Key runs normally.
     """
     first_audio_ms: float | None = None
+    first_ready_ms: float | None = None  # first sentence finished by the tutor
+    first_speak_ms: float | None = None  # Kokoro time for that sentence
+    first_words = 0
     index = 0
     speaking = True
     failed_code: str | None = None
@@ -230,6 +239,7 @@ async def stream_turn_early(
             if isinstance(item, Sentence):
                 if speaking:
                     try:
+                        speak_began = time.monotonic()
                         audio = await speaker.speak(item.text)
                     except Exception:  # a cancelled stream raises CancelledError: passes through
                         log.exception("Text-to-speech failed while streaming")
@@ -239,7 +249,11 @@ async def stream_turn_early(
                         yield ndjson({"type": "audio_error"})
                     else:
                         if first_audio_ms is None:
-                            first_audio_ms = (time.monotonic() - started) * 1000
+                            now = time.monotonic()
+                            first_audio_ms = (now - started) * 1000
+                            first_ready_ms = (item.ready_at - started) * 1000
+                            first_speak_ms = (now - speak_began) * 1000
+                            first_words = len(item.text.split())
                         yield ndjson(
                             {
                                 "type": "audio",
@@ -275,10 +289,14 @@ async def stream_turn_early(
             recorder.tts_ms = max(0, round((now - started) * 1000 - stt_ms - tutor_ms))
             recorder.save(store)
         log.info(
-            "turn_timing session=%s stt_ms=%d first_audio_ms=%s total_ms=%d early=1",
+            "turn_timing session=%s stt_ms=%d first_audio_ms=%s total_ms=%d early=1 "
+            "first_sentence_ms=%s first_sentence_tts_ms=%s first_sentence_words=%d",
             session_id,
             stt_ms,
-            "none" if first_audio_ms is None else f"{first_audio_ms:.0f}",
+            _ms_or_none(first_audio_ms),
             (time.monotonic() - started) * 1000,
+            _ms_or_none(first_ready_ms),
+            _ms_or_none(first_speak_ms),
+            first_words,
         )
     yield ndjson({"type": "done"})
