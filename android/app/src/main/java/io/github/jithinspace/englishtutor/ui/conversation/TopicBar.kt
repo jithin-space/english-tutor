@@ -27,6 +27,7 @@ import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
+import io.github.jithinspace.englishtutor.ui.theme.tutorName
 
 private const val LARGE_TEXT = 1.3f
 
@@ -47,7 +48,7 @@ internal fun TopicBar(
 ) {
     val label = stringResource(R.string.practice_topic_label)
     val topic =
-        state.topic ?: stringResource(R.string.practice_topic_tutor, stringResource(R.string.default_tutor_name))
+        state.topic ?: stringResource(R.string.practice_topic_tutor, tutorName())
     val largeText = LocalConfiguration.current.fontScale > LARGE_TEXT
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
         Row(

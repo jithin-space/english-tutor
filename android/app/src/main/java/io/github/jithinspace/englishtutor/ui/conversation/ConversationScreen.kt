@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,8 +45,11 @@ import io.github.jithinspace.englishtutor.data.SessionSummary
 import io.github.jithinspace.englishtutor.data.TutorError
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.feedback.FeedbackViewModel
+import io.github.jithinspace.englishtutor.ui.theme.LocalTutorName
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 import io.github.jithinspace.englishtutor.ui.topic.TopicSheet
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 @Composable
 fun ConversationScreen(
@@ -55,6 +59,23 @@ fun ConversationScreen(
     topic: String? = null,
     viewModel: ConversationViewModel = hiltViewModel(),
     feedback: FeedbackViewModel = hiltViewModel(),
+) {
+    // The session's own tutor name (from POST /sessions) wins over the profile's while it runs.
+    val sessionName by remember { viewModel.state.map { it.tutorName }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(initialValue = null)
+    CompositionLocalProvider(LocalTutorName provides (sessionName ?: LocalTutorName.current)) {
+        ConversationBody(onOpenSettings, onHome, startOnOpen, topic, viewModel, feedback)
+    }
+}
+
+@Composable
+private fun ConversationBody(
+    onOpenSettings: () -> Unit,
+    onHome: () -> Unit,
+    startOnOpen: Boolean,
+    topic: String?,
+    viewModel: ConversationViewModel,
+    feedback: FeedbackViewModel,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val level = viewModel.micLevel.collectAsStateWithLifecycle()

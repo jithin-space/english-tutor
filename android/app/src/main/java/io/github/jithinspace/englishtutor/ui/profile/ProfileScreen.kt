@@ -48,6 +48,7 @@ import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
+import io.github.jithinspace.englishtutor.ui.theme.tutorName
 
 private val ChipShape = RoundedCornerShape(percent = 50)
 
@@ -152,7 +153,7 @@ private fun ProfileForm(
     ) {
         Spacer(Modifier.height(Spacing.s))
         Text(
-            stringResource(R.string.profile_intro),
+            stringResource(R.string.profile_intro, tutorName()),
             style = SecondaryStyle,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

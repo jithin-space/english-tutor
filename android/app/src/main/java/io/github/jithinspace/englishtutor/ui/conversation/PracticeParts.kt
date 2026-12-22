@@ -72,6 +72,7 @@ import io.github.jithinspace.englishtutor.ui.theme.SheetShape
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 import io.github.jithinspace.englishtutor.ui.theme.TutorQuestionStyle
 import io.github.jithinspace.englishtutor.ui.theme.TutorTheme
+import io.github.jithinspace.englishtutor.ui.theme.tutorName
 import kotlinx.coroutines.delay
 
 /** Above this system font scale, "Earlier in this session" moves into the overflow menu (token sheet). */
@@ -93,7 +94,7 @@ internal fun PracticeTopBar(
         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = Spacing.page, end = Spacing.s),
     ) {
         Text(
-            text = stringResource(R.string.default_tutor_name),
+            text = tutorName(),
             style = MaterialTheme.typography.headlineSmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -159,7 +160,7 @@ internal fun PracticeBody(
         if (question == null) {
             // First turn: the tutor is getting ready.
             Text(
-                stringResource(R.string.practice_getting_ready, stringResource(R.string.default_tutor_name)),
+                stringResource(R.string.practice_getting_ready, tutorName()),
                 style = TutorQuestionStyle,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.entrance(0),
@@ -216,7 +217,7 @@ private fun EarlierList(earlier: List<ChatMessage>) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = Spacing.s),
                 )
-            is ChatMessage.Tutor -> EarlierLine(stringResource(R.string.default_tutor_name), message.text)
+            is ChatMessage.Tutor -> EarlierLine(tutorName(), message.text)
             is ChatMessage.Learner -> EarlierLine(stringResource(R.string.you_label), message.transcript)
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outline)
@@ -346,7 +347,7 @@ private fun StatusLine(
             seconds++
         }
     }
-    val tutor = stringResource(R.string.default_tutor_name)
+    val tutor = tutorName()
     val text =
         when (orbState) {
             OrbState.Listening -> stringResource(R.string.status_listening)

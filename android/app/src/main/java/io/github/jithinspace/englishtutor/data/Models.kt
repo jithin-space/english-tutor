@@ -14,6 +14,8 @@ data class SessionStart(
     val audio: ReplyAudio?,
     /** The topic the learner chose, or null when the tutor picked. */
     val topic: String? = null,
+    /** The tutor's name in this session, or null when the server did not say. */
+    val tutorName: String? = null,
 )
 
 /** The tutor's line after the learner changed the topic of a running session. */

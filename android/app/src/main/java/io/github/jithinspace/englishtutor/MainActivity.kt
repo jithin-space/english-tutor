@@ -11,11 +11,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -25,6 +27,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import dagger.hilt.android.AndroidEntryPoint
+import io.github.jithinspace.englishtutor.ui.TutorNameViewModel
 import io.github.jithinspace.englishtutor.ui.connect.ConnectScreen
 import io.github.jithinspace.englishtutor.ui.conversation.ConversationScreen
 import io.github.jithinspace.englishtutor.ui.feedback.FeedbackScreen
@@ -35,6 +38,7 @@ import io.github.jithinspace.englishtutor.ui.settings.SettingsScreen
 import io.github.jithinspace.englishtutor.ui.tabs.Tab
 import io.github.jithinspace.englishtutor.ui.tabs.TabBar
 import io.github.jithinspace.englishtutor.ui.theme.EnglishTutorTheme
+import io.github.jithinspace.englishtutor.ui.theme.LocalTutorName
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -43,7 +47,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             EnglishTutorTheme {
-                TutorNavigation()
+                val tutorName by hiltViewModel<TutorNameViewModel>().name.collectAsStateWithLifecycle()
+                CompositionLocalProvider(LocalTutorName provides tutorName) {
+                    TutorNavigation()
+                }
             }
         }
     }

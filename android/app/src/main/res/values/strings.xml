@@ -135,6 +135,7 @@
     <string name="status_say_again">Hold and say: “%1$s”</string>
 
     <string name="settings_intro">Where your tutor server is, and the token that lets this app in.</string>
+    <string name="progress_loading">Loading your progress…</string>
     <string name="progress_unavailable">Your progress could not be loaded. Check the server settings and try again.</string>
     <string name="progress_first_day">Your progress will show here after your first session.</string>
     <string name="progress_this_week">This week</string>
@@ -184,7 +185,7 @@
     <string name="settings_your_profile">Your profile</string>
     <string name="profile_title">Your profile</string>
     <string name="profile_back">Back to settings</string>
-    <string name="profile_intro">Lily uses this to fit the practice to you. Everything is optional, and you can change it any time.</string>
+    <string name="profile_intro">%1$s uses this to fit the practice to you. Everything is optional, and you can change it any time.</string>
     <string name="profile_loading">Loading your profile…</string>
     <string name="profile_retry">Try again</string>
     <string name="profile_name">Your name</string>

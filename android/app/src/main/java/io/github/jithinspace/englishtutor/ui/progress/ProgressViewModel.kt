@@ -34,6 +34,8 @@ data class ProgressUiState(
     /** Null until the first answer, and after a failed load. */
     val stats: PracticeStats? = null,
     val loaded: Boolean = false,
+    /** True while a load is running, so the screen can show it instead of an empty page. */
+    val loading: Boolean = false,
 ) {
     val isFirstDay: Boolean get() = loaded && stats != null && stats.totalSessions == 0
 }
@@ -49,10 +51,13 @@ class ProgressViewModel
 
         /** Called whenever the screen comes into view; a failure keeps what is shown. */
         fun refresh() {
+            if (_state.value.loading) return
+            _state.update { it.copy(loading = true) }
             viewModelScope.launch {
                 when (val result = repository.stats()) {
-                    is Outcome.Success -> _state.update { it.copy(stats = result.value, loaded = true) }
-                    is Outcome.Failure -> _state.update { it.copy(loaded = true) }
+                    is Outcome.Success ->
+                        _state.update { it.copy(stats = result.value, loaded = true, loading = false) }
+                    is Outcome.Failure -> _state.update { it.copy(loaded = true, loading = false) }
                 }
             }
         }

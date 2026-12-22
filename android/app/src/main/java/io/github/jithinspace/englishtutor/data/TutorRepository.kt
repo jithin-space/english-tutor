@@ -88,7 +88,8 @@ class DefaultTutorRepository
         override suspend fun startSession(topic: String?): Outcome<SessionStart> =
             call { api ->
                 val dto = api.startSession(sessionRequest(topic))
-                SessionStart(dto.sessionId, dto.greeting, decodeAudio(dto.audioBase64, dto.audioFormat), dto.topic)
+                val audio = decodeAudio(dto.audioBase64, dto.audioFormat)
+                SessionStart(dto.sessionId, dto.greeting, audio, dto.topic, dto.tutorName)
             }
 
         override suspend fun sendTurn(
