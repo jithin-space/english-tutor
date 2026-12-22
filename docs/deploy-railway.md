@@ -162,15 +162,17 @@ under 8 s). If STT is the slow part, try `base.en` first, then the Mumbai VM fro
 **Restore or replace the database on Railway (the api service must not run).** Railway has
 no "stop" button for a deploy that you can SSH into, and swapping `tutor.db` under a running
 server leaves it on the old file. Use this order:
-1. Service, Settings, Deploy, Custom Start Command: `sleep infinity`. Redeploy. The app is down now.
+1. Service, Settings, Deploy: clear the health check path (a `sleep infinity` deployment never answers `/health`, so Railway would mark it failed and keep the old, running deployment live). Set Custom Start Command to `sleep infinity`. Redeploy. Confirm that `curl https://<domain>/health` now fails before going on; if it still answers, the old server is running and you must not swap the file.
 2. `railway ssh` into `api`. Decrypt a backup (`python -m app.backup restore /app/data/backups/FILE.db.enc --to /app/data/restored.db`),
-   or upload the laptop copy to `/app/data/restored.db` as worked out in the data-move section.
+   or put the laptop copy at `/app/data/restored.db` (how to get the file there is still open and is settled in the scratch test).
 3. `cd /app/data && mv tutor.db tutor.db.broken && rm -f tutor.db-wal tutor.db-shm && mv restored.db tutor.db`
 4. Check ownership with `ls -l`: the file must belong to uid 1000, or to root if `RAILWAY_RUN_UID=0` is set. Fix with `chown 1000:1000 tutor.db` when needed.
-5. Remove the custom start command (back to the Dockerfile's), redeploy, then `python -m app.admin list` over `railway ssh`.
+5. Remove the custom start command (back to the Dockerfile's), put the health check path `/health` back, redeploy, then `python -m app.admin list` over `railway ssh`.
 
-This has **not been tried yet**. Srinath runs it once on a scratch service with a backup made
-on Railway before any beta user joins, and corrects this page with what actually happens.
+This has **not been tried yet**, and the data move uses the same sequence. So it is run once on a
+scratch service, with a backup made on Railway (including the health-check check in step 1), and
+this page is corrected with what actually happens, **before** step 4 of the move order. If the test
+fails, the laptop copy is still the only real data and untouched.
 
 **Rollback to the laptop.** The laptop `tutor.db` is never touched by the move. Going back
 before the first real session on Railway loses nothing. After that the laptop copy is stale,
@@ -201,9 +203,9 @@ emails stay on. Weekly: look at Railway's usage page and `/metrics/performance`,
 backup restore into a scratch service once before beta users join.
 
 **Move order.** 1) Jithin creates the account and sets a usage limit. 2) Deploy with a fresh
-database and run the checks above. 3) Jithin practises on it for a few days. 4) Only then
+database and run the checks above. 3) Jithin practises on it for a few days. 4) Only after the scratch restore test passed and this page is corrected,
 copy `tutor.db` from the laptop using the stop-first steps above (never over a running server),
-enter the new token in Settings, keep the laptop stack stopped as a short-term fallback.
+enter the new token and the new `https://<domain>` address in the app's Settings, keep the laptop stack stopped as a short-term fallback.
 
 **Only Jithin can do:**
 1. Create the Railway account, add a card, choose Hobby, and set a monthly usage limit (suggest $50).
