@@ -289,8 +289,8 @@ class DefaultTutorRepositoryTest {
     }
 
     @Test
-    fun `a stream that does not start with a turn line is a network failure`() {
-        server.enqueue(ndjson(audioLine(0, byteArrayOf(1))))
+    fun `a stream that starts with neither a turn nor an audio line is a network failure`() {
+        server.enqueue(ndjson("""{"type":"done"}"""))
         val wav = folder.newFile().apply { writeBytes("RIFF-test".toByteArray()) }
 
         val result = runBlocking { repository.sendTurn("abc", wav, "key") }
