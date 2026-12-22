@@ -89,9 +89,11 @@ Srinath writes the commands and reads the numbers Jithin pastes. Srinath never s
 ## 3. Create the server (Jithin)
 
 1. Console, **Compute Engine**, **VM instances**, enable the API when asked, **Create instance**.
-2. Name `tutor-gcp`. Region **asia-south1 (Mumbai)**, any zone.
+2. Name it as you like; this is the **instance name** that the `gcloud` commands below call `<instance-name>`. The guide uses `tutor-gcp` only for the Tailscale name. Region **asia-south1 (Mumbai)**, any zone.
 3. Machine: General purpose, **E2**, `e2-standard-4`.
-4. Boot disk: Debian 12, **Balanced persistent disk, 50 GB**.
+4. Boot disk: click **Change**: Debian 12 or 13, **Balanced persistent disk**, size **50 GB**.
+   **Trap seen on 22 Dec:** the form keeps the default size of **10 GB** unless you change it here, and the
+   first Docker build can then run out of space.
 5. Firewall (checkboxes): leave HTTP and HTTPS **off**. The phone reaches the server through
    Tailscale, so no web port is opened to the internet. Note that the default network still opens
    port 22 (SSH) to the whole internet; step 5 closes that once Tailscale SSH works.
@@ -99,7 +101,12 @@ Srinath writes the commands and reads the numbers Jithin pastes. Srinath never s
    the whole Google project and any container could use it through the metadata server; the tutor
    needs none. Under Management, check that **Automatic restart** is on and **On host maintenance**
    is **Migrate VM instance** (the E2 default), so the server comes back after Google maintenance.
-   Under Metadata, add `enable-oslogin` = `TRUE`.
+   Under Metadata, add `enable-oslogin` = `TRUE`. **Trap seen on 22 Dec:** the service account is
+   pre-set to the Compute Engine default and is easy to leave. After creating, open the server's page,
+   **Security and access**, and check it says no service account. If not: stop the server, **Edit**, change it,
+   save, start. Also untick **Install Ops Agent** if the form offers it (nothing can be sent without a service
+   account, so as far as I know it only uses memory), and note the form attaches a snapshot schedule `default-schedule-1`
+   (step 8).
 7. Create. Click **SSH** in the list for a browser terminal (no key setup).
 8. Optional: in the instance's Observability, enable the default alert for CPU if offered.
 
@@ -144,7 +151,7 @@ server; Tailscale may ask you to confirm in the browser).
    SSH button will not connect from your IP, and delete the rule again afterwards.
 
 **If Tailscale SSH does not work, do not delete the rule.** The fallback
-`gcloud compute ssh tutor-gcp --zone <zone>` and `gcloud compute scp` also need tcp:22. Install the
+`gcloud compute ssh <instance-name> --zone <zone>` and `gcloud compute scp` also need tcp:22. Install the
 `gcloud` CLI on the laptop (<https://cloud.google.com/sdk/docs/install>), run `gcloud auth login`, and
 instead restrict `default-allow-ssh` to `<your-IP>/32` (edit the rule, change the source range).
 The address works only once the app runs (step 6); `tailscale serve` can be set up first.
@@ -196,9 +203,15 @@ runs three parallel sessions with it and reports medians and CPU use. Resize onl
    ssh <vm-user>@tutor-gcp 'cd ~/english-tutor/server && rm -rf ~/out && docker compose cp api:/app/data/backups ~/out'
    rsync -av <vm-user>@tutor-gcp:out/ ~/tutor-backups/
    ```
-   (Tailscale SSH, or `gcloud compute scp --recurse tutor-gcp:out ~/tutor-backups --zone <zone>`.) Keep the laptop copy after the trial ends.
-2. Second layer inside Google: Compute Engine, **Snapshots**, **Create snapshot schedule**: daily,
-   keep 7 days, region asia-south1 (about $0.05 per GB-month). This disappears with the trial.
+   (Tailscale SSH, or `gcloud compute scp --recurse <instance-name>:out ~/tutor-backups --zone <zone>`.) Keep the laptop copy after the trial ends.
+2. Second layer inside Google: the form already attached a snapshot schedule, `default-schedule-1`
+   (Compute Engine, **Snapshots**, **Snapshot schedules**). Do not add a second one. Open it and check
+   that it is daily and keeps **7 days or less** (change it if not), region asia-south1; storage is billed per GB
+   used, about $0.05 per GB-month, and only changed blocks are stored, so expect well under $1 a month (an estimate). A
+   snapshot holds the whole disk: the learner database in plain form, `.env` with the keys, and the backups.
+   So it counts as a copy of the data for the consent text (keep time = the schedule's days) and it
+   disappears only when its retention ends. When you leave Google, delete the schedule and all snapshots.
+   This disappears with the trial anyway.
 3. **Scratch restore test:** make one test turn, run `docker compose exec api python -m app.backup run`,
    then run the full restore from `deploy.md` ("Restore (tested)": stop api, restore into a new
    file, swap, start, `python -m app.admin list`) with that backup. Check the test session is back.
@@ -209,7 +222,7 @@ runs three parallel sessions with it and reports medians and CPU use. Resize onl
 
 Only after steps 7 and 8, and Jithin's "go". On the laptop, stop the server, copy the database with
 SQLite's online backup (`deploy-railway.md`, "Migrating the laptop's data"), send `copy.db` to the
-VM with `scp copy.db <vm-user>@tutor-gcp:~/` (or `gcloud compute scp copy.db tutor-gcp:~/ --zone <zone>`), then on the VM:
+VM with `scp copy.db <vm-user>@tutor-gcp:~/` (or `gcloud compute scp copy.db <instance-name>:~/ --zone <zone>`), then on the VM:
 
 ```sh
 cd ~/english-tutor/server && docker compose stop api
