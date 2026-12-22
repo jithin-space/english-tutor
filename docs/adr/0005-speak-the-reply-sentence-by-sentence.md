@@ -1,6 +1,6 @@
 # 0005. Speak the reply sentence by sentence
 
-- Status: accepted (phase 1 built; phase 2 server side built, opt-in with `?early=true`)
+- Status: accepted (phase 1 built on the server and in the app; phase 2 server side built, opt-in with `?early=true`, not used by the app yet)
 - Date: 2026-12-11
 
 ## Context
