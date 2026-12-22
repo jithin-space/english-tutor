@@ -26,15 +26,32 @@ Estimated cost per month, Mumbai (`asia-south1`):
 
 **Use `t2d-standard-4`, not E2.** Measured on Jithin's server on 22 Dec 2026 with one fixed sentence sent to
 Kokoro (the text-to-speech service): on `e2-standard-4` (Intel Xeon 2.2 GHz, 2 cores with 2 threads each, CPU steal
-0 to 2 percent) it took 4.7 to 5.1 s for 5.35 s of audio (ratio about 0.9, so replies lag and sentences gap); on
-`t2d-standard-4` (AMD EPYC 7B13, 4 cores, 1 thread each) it took 1.6 to 1.8 s (ratio about 0.3). E2 is also dearer.
+0 to 2 percent) it took 4.7 to 5.1 s for 5.35 s of audio (four runs, ratio 0.88 to 0.96, so replies lag and sentences gap); on
+`t2d-standard-4` (AMD EPYC 7B13, 4 cores, 1 thread each) it took 1.6 to 1.8 s (four runs, ratio 0.29 to 0.34). E2 is also dearer.
 Text-to-speech was the slow stage (7.5 s median on E2), so the cores, not the Whisper or Claude settings, were
 the problem.
 
-With disk and address (about $8.65) the server costs about **$90 a month (about 8,300 INR)** and the $300 credit lasts
+With disk and address (about $8.65) the server costs about **$90 a month (about 8,000 INR at 88.5 INR per dollar)** and the $300 credit lasts
 about 100 days, longer than the 90-day trial. So keep 4 vCPU and do **not** shrink the server: fewer cores would
 slow the voice, and the v0.2 pronunciation scorer needs about 2.5 GB more memory (issue #74, at least 8 GB). Stopping
 the server when it is not needed stops the compute charge (the disk still bills).
+
+To time any machine type the same way, run this on the server in `~/english-tutor/server` (it changes nothing and
+needs no secrets; read runs 2 to 4, the first is a cold start). A ratio under about 0.7 is fine; above 1 the voice has gaps:
+
+```
+docker compose exec -T api python - <<'PY'
+import time, httpx
+t = "That is a good start. Tell me about your week, and I will help with the words you are not sure of."
+c = httpx.Client(base_url="http://kokoro:8880", timeout=60)
+for i in range(4):
+    s = time.monotonic()
+    r = c.post("/v1/audio/speech", json={"model": "kokoro", "input": t, "voice": "af_heart", "speed": 0.95, "response_format": "wav"})
+    e = time.monotonic() - s
+    secs = (len(r.content) - 44) / 48000
+    print(f"run {i}: {e:.2f} s to make {secs:.2f} s of audio, ratio {e/secs:.2f}")
+PY
+```
 
 ## Order of steps (who does what)
 
@@ -96,8 +113,8 @@ Srinath writes the commands and reads the numbers Jithin pastes. Srinath never s
 1. Console, **Compute Engine**, **VM instances**, enable the API when asked, **Create instance**.
 2. Name it as you like; this is the **instance name** that the `gcloud` commands below call `<instance-name>`. The guide uses `tutor-gcp` only for the Tailscale name. Region **asia-south1 (Mumbai)**, any zone.
 3. Machine: General purpose, **T2D** (AMD), `t2d-standard-4`. If the console does not offer T2D for your
-   zone, pick another zone in asia-south1; if it still fails, a quota message is the cause (trial accounts cannot raise
-   quotas) and `c2d-standard-4` is the next choice. Avoid E2 (too slow, see above). Check the price shown on the right
+   zone, pick another zone in asia-south1; if it still fails, a quota message is the cause (trial accounts may not be able to raise
+   quotas) and `c2d-standard-4` is a possible next choice, **not measured and not price-checked**: run the timing below and check the console price before using it. Avoid E2 (too slow, see above). Check the price shown on the right
    (about $0.11 an hour) before pressing Create. After creating, check the Management section: **Automatic restart**
    on and **On host maintenance** (T2D may offer only Terminate; then the server restarts after Google maintenance).
 4. Boot disk: click **Change**: Debian 12 or 13, **Balanced persistent disk**, size **50 GB**.
@@ -109,7 +126,9 @@ Srinath writes the commands and reads the numbers Jithin pastes. Srinath never s
 6. **Identity and API access:** choose **No service account**. The default one has Editor rights on
    the whole Google project and any container could use it through the metadata server; the tutor
    needs none. Under Management, check that **Automatic restart** is on and **On host maintenance**
-   is **Migrate VM instance** (the E2 default), so the server comes back after Google maintenance.
+   is **Migrate VM instance** if the console offers it (E2 does; T2D may offer only **Terminate**, see step 3). With
+   Terminate plus Automatic restart the server restarts after maintenance and Docker brings the app back
+   (`restart: unless-stopped`). Both settings are still to be checked on Jithin's `t2d-standard-4` server.
    Under Metadata, add `enable-oslogin` = `TRUE`. **Trap seen on 22 Dec:** the service account is
    pre-set to the Compute Engine default and is easy to leave. After creating, open the server's page,
    **Security and access**, and check it says no service account. If not: stop the server, **Edit**, change it,
