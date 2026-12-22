@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 from datetime import datetime
 
 import pytest
@@ -154,6 +155,17 @@ def early(client, session_id, **form):
     return client.post(
         f"/sessions/{session_id}/turns/stream?early=true", data=form or {"text": "I go"}
     )
+
+
+def test_early_turn_logs_where_the_first_sound_waited_without_learner_text(client, caplog):
+    session_id = new_session(client)
+    with caplog.at_level(logging.INFO, logger="english_tutor"):
+        early(client, session_id, text="I go to office")
+    [line] = [r.getMessage() for r in caplog.records if r.getMessage().startswith("turn_timing")]
+    for part in ("first_audio_ms=", "first_sentence_ms=", "first_sentence_tts_ms="):
+        assert part in line
+    assert "first_sentence_words=1" in line  # the fake tutor's first sentence is "Nice!"
+    assert "office" not in line
 
 
 def test_early_stream_speaks_before_the_tutor_has_finished(client, fakes):

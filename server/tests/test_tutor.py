@@ -379,6 +379,19 @@ def test_respond_stream_gives_the_reply_text_then_the_end_then_the_turn():
     assert seen["output_config"] == {"effort": "low"}
 
 
+def test_respond_stream_logs_when_the_first_words_came_without_the_text(caplog):
+    raw = '{"reply": "Secret words here.", "corrections": []}'
+    tutor, _ = make_streaming_tutor(
+        [raw[:20], raw[20:]], ok_response(TutorTurn(reply="Secret words here."))
+    )
+    with caplog.at_level(logging.INFO, logger="app.tutor"):
+        asyncio.run(collect(tutor))
+    [line] = [r.getMessage() for r in caplog.records if "tutor_stream_timing" in r.getMessage()]
+    for part in ("first_text_ms=", "first_reply_char_ms=", "reply_end_ms=", "output_tokens="):
+        assert part in line
+    assert "Secret" not in line
+
+
 def test_respond_stream_maps_failures_like_respond():
     tutor, _ = make_streaming_tutor(
         ['{"reply": "Hi'],
