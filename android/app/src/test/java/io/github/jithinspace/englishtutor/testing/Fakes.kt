@@ -36,7 +36,6 @@ import io.github.jithinspace.englishtutor.data.settings.EarlyReplies
 import io.github.jithinspace.englishtutor.data.settings.ServerSettings
 import io.github.jithinspace.englishtutor.data.settings.SessionLength
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
-import io.github.jithinspace.englishtutor.data.settings.TapHint
 import io.github.jithinspace.englishtutor.data.settings.TokenCipher
 import io.github.jithinspace.englishtutor.data.topic.MAX_RECENT_TOPICS
 import io.github.jithinspace.englishtutor.data.topic.RecentTopics
@@ -165,15 +164,6 @@ class FakeSessionLength(
     override suspend fun set(minutes: Int) {
         this.minutes = minutes
     }
-}
-
-/** Says yes to the first [sessionsWithHint] sessions it counts, like the real one. */
-class FakeTapHint(
-    var sessionsWithHint: Int = TapHint.SESSIONS_WITH_HINT,
-) : TapHint {
-    var started = 0
-
-    override suspend fun sessionStarted(): Boolean = started++ < sessionsWithHint
 }
 
 class FakeConsentRepository : ConsentRepository {

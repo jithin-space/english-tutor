@@ -432,7 +432,7 @@ class DefaultTutorRepositoryTest {
                 SessionSummary(
                     summary = "Good work.",
                     strengths = listOf("Fluent"),
-                    errors = listOf(ErrorNote("articles", "I went to office", "to the office")),
+                    errors = listOf(ErrorNote("Articles", "I went to office", "to the office")),
                     focusNext = listOf("Articles"),
                 ),
                 result.value,
@@ -474,7 +474,7 @@ class DefaultTutorRepositoryTest {
             repository.endSession("abc")
 
             assertEquals(
-                listOf(FocusArea("articles", "I went to office", "to the office")),
+                listOf(FocusArea("Articles", "I went to office", "to the office")),
                 focus.areas.first(),
             )
         }

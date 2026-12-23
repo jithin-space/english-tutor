@@ -9,10 +9,13 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -30,9 +33,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -40,10 +45,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
+import io.github.jithinspace.englishtutor.data.SessionSummary
 import io.github.jithinspace.englishtutor.data.TutorError
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.feedback.FeedbackViewModel
 import io.github.jithinspace.englishtutor.ui.plan.PlanSheet
+import io.github.jithinspace.englishtutor.ui.settings.DisplayPrefsViewModel
 import io.github.jithinspace.englishtutor.ui.theme.LocalTutorName
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 import io.github.jithinspace.englishtutor.ui.topic.TopicSheet
@@ -72,6 +79,7 @@ fun ConversationScreen(
 /** What the body's buttons do, kept apart so the screen's own function stays short. */
 private class PhaseActions(
     val onChooseTopic: () -> Unit,
+    val onChangeTopic: () -> Unit,
     val onOpenSettings: () -> Unit,
     val onHome: () -> Unit,
 )
@@ -79,28 +87,25 @@ private class PhaseActions(
 @Composable
 private fun PhaseBody(
     state: ConversationUiState,
+    viewModel: ConversationViewModel,
     feedback: FeedbackViewModel,
     actions: PhaseActions,
 ) {
     when (state.phase) {
         Phase.Idle -> StartPanel(state.isConfigured, actions.onChooseTopic, actions.onOpenSettings)
-        // The session itself is the conversation list, laid out by the screen: it scrolls on its own.
-        Phase.Starting, Phase.Active, Phase.Ending -> Unit
+        Phase.Starting, Phase.Active, Phase.Ending ->
+            PracticeBody(
+                state = state,
+                onReplay = viewModel::replay,
+                topicActions = TopicActions(onAnother = actions.onChangeTopic, onRetry = viewModel::changeTopic),
+            )
         Phase.Ended ->
             state.summary?.let {
                 SummaryPanel(
                     summary = it,
-                    topic = state.topic,
+                    minutes = sessionMinutes(state.frozenElapsedMillis),
                     sessionId = state.summarySessionId,
                     feedback = feedback,
-                    onNewSession = {
-                        feedback.onLeave()
-                        actions.onChooseTopic()
-                    },
-                    onHome = {
-                        feedback.onLeave()
-                        actions.onHome()
-                    },
                 )
             }
     }
@@ -119,11 +124,11 @@ private fun ConversationBody(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val level = viewModel.micLevel.collectAsStateWithLifecycle()
+    val talkMode by hiltViewModel<DisplayPrefsViewModel>().talkMode.collectAsStateWithLifecycle()
     // Coming from Home's "Start session" button: no second tap needed once the server is set up.
     StartOnOpen(startOnOpen && state.isConfigured) { viewModel.startSession(topic, suggestionId) }
     var choosingTopic by remember { mutableStateOf(false) }
     var changingTopic by remember { mutableStateOf(false) }
-    var showingPlan by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var hasMic by remember { mutableStateOf(context.hasMicPermission()) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { hasMic = context.hasMicPermission() }
@@ -139,26 +144,23 @@ private fun ConversationBody(
         val inSession = state.phase == Phase.Active || state.phase == Phase.Starting || state.phase == Phase.Ending
         val endStuck = rememberEndStuck(state)
         // One tap asks to end; the session really ends after a 5 s "Undo" window.
-        val pendingEnd =
-            rememberPendingEnd { if (state.isSending) viewModel.cancelTurnAndEnd() else viewModel.endSession() }
+        val endNow = { if (state.isSending) viewModel.cancelTurnAndEnd() else viewModel.endSession() }
+        val pendingEnd = rememberPendingEnd(endNow)
         UndoOnTalk(state, pendingEnd)
         GoodbyeEffect(state, pendingEnd)
-        PracticeTopBar(
-            state = state,
-            onOpenSettings = onOpenSettings,
-            endButton = {
-                if (inSession) {
+        if (inSession) {
+            PracticeTopBar(
+                state = state,
+                endButton = {
                     EndSessionButton(
                         enabled = endEnabled(state, endStuck) && pendingEnd.reason == null,
                         onClick = { pendingEnd.start(EndReason.Asked) },
                         modifier = Modifier.padding(end = Spacing.s),
                     )
-                }
-            },
-        )
-        if (inSession) {
+                },
+            )
             Column(modifier = Modifier.padding(horizontal = Spacing.page)) {
-                EndBar(state, endStuck, pendingEnd, viewModel::keepPractising)
+                EndBar(state, endStuck, pendingEnd, viewModel::keepPractising, endNow)
             }
         }
         // Pinned under the top bar, so an error or notice stays visible at large text.
@@ -172,44 +174,40 @@ private fun ConversationBody(
                 onOpenSettings = onOpenSettings,
             )
         }
-        if (inSession) {
-            SessionBody(
+        val summaryShown = state.phase == Phase.Ended && state.summary != null
+        if (inSession) LilyShortcut(state.actionChip, viewModel, onOpenProgress)
+        ConversationScroll(inSession = inSession, padNav = !summaryShown, modifier = Modifier.weight(1f)) {
+            PhaseBody(
                 state = state,
                 viewModel = viewModel,
-                onChangeTopic = { changingTopic = true },
-                onChip = { chip -> useChip(chip, viewModel, onOpenProgress) { showingPlan = true } },
-                modifier = Modifier.weight(1f),
+                feedback = feedback,
+                actions =
+                    PhaseActions(
+                        onChooseTopic = { choosingTopic = true },
+                        onChangeTopic = { changingTopic = true },
+                        onOpenSettings = onOpenSettings,
+                        onHome = onHome,
+                    ),
             )
-        } else {
-            // The start and summary screens scroll as one page between the top bar and the screen's end.
-            Column(
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        // No talk button here, so the body keeps clear of the navigation bar itself.
-                        .navigationBarsPadding()
-                        .padding(start = Spacing.page, end = Spacing.page, bottom = Spacing.l),
-                verticalArrangement = Arrangement.spacedBy(Spacing.m),
-            ) {
-                PhaseBody(
-                    state = state,
-                    feedback = feedback,
-                    actions =
-                        PhaseActions(
-                            onChooseTopic = { choosingTopic = true },
-                            onOpenSettings = onOpenSettings,
-                            onHome = onHome,
-                        ),
-                )
-            }
+        }
+        if (summaryShown) {
+            SummaryButtons(
+                onNewSession = {
+                    feedback.onLeave()
+                    choosingTopic = true
+                },
+                onHome = {
+                    feedback.onLeave()
+                    onHome()
+                },
+            )
         }
         if (inSession) {
             OrbZone(
                 state = state,
                 level = level,
                 hasMic = hasMic,
+                talkMode = talkMode,
                 onAskForMic = { askForMic.launch(Manifest.permission.RECORD_AUDIO) },
                 onPress = viewModel::onTalkPressed,
                 onTapStart = viewModel::onTapModeStarted,
@@ -229,7 +227,6 @@ private fun ConversationBody(
             onDismiss = { changingTopic = false },
         )
     }
-    PlanSheetWhen(showingPlan) { showingPlan = false }
     if (choosingTopic) {
         TopicSheet(
             title = stringResource(R.string.topic_sheet_title),
@@ -243,48 +240,67 @@ private fun ConversationBody(
 }
 
 /**
- * During a session: the topic line stays at the top, then the conversation, which is the only part that scrolls.
- * The timer in the top bar and the talk button below stay put.
+ * What Lily offered to show after her last reply: one chip the learner may tap. "Show my progress" opens the Progress
+ * tab, "See my plan" opens the plan card. Nothing opens until the tap.
  */
 @Composable
-private fun SessionBody(
-    state: ConversationUiState,
-    viewModel: ConversationViewModel,
-    onChangeTopic: () -> Unit,
-    onChip: (ActionChip) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        if (state.phase == Phase.Active) {
-            Column(modifier = Modifier.padding(horizontal = Spacing.page, vertical = Spacing.s)) {
-                TopicBar(state, TopicActions(onAnother = onChangeTopic, onRetry = viewModel::changeTopic))
-            }
-        }
-        state.actionChip?.let { chip -> ActionChipRow(chip, onClick = { onChip(chip) }) }
-        ConversationList(state, onReplay = viewModel::replay, modifier = Modifier.weight(1f))
-    }
-}
-
-/** The learner tapped Lily's shortcut: Progress opens the Progress tab, Plan opens the plan card. */
-private fun useChip(
-    chip: ActionChip,
+private fun LilyShortcut(
+    chip: ActionChip?,
     viewModel: ConversationViewModel,
     onOpenProgress: () -> Unit,
-    onShowPlan: () -> Unit,
 ) {
-    viewModel.clearActionChip()
-    when (chip) {
-        ActionChip.Progress -> onOpenProgress()
-        ActionChip.Plan -> onShowPlan()
+    var showingPlan by remember { mutableStateOf(false) }
+    chip?.let {
+        ActionChipRow(
+            chip = it,
+            onClick = {
+                viewModel.clearActionChip()
+                if (it == ActionChip.Progress) onOpenProgress() else showingPlan = true
+            },
+        )
     }
+    if (showingPlan) PlanSheet(onDismiss = { showingPlan = false })
 }
 
+/**
+ * The body scrolls between the fixed top bar and the fixed orb zone (200% text). In a session it sits at the bottom,
+ * close to the talk button, and follows new text; the start and summary screens start at the top.
+ */
 @Composable
-private fun PlanSheetWhen(
-    show: Boolean,
-    onDismiss: () -> Unit,
+private fun ConversationScroll(
+    inSession: Boolean,
+    padNav: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (show) PlanSheet(onDismiss = onDismiss)
+    // Outside the scroll, so the text ends above the navigation bar instead of running under it (Summary).
+    BoxWithConstraints(
+        modifier =
+            modifier.fillMaxWidth().then(
+                if (inSession ||
+                    !padNav
+                ) {
+                    Modifier
+                } else {
+                    Modifier.navigationBarsPadding()
+                },
+            ),
+    ) {
+        val scroll = rememberScrollState()
+        LaunchedEffect(scroll.maxValue, inSession) { if (inSession) scroll.scrollTo(scroll.maxValue) }
+        val spacing = Spacing.m
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(scroll)
+                    .heightIn(min = maxHeight)
+                    .padding(start = Spacing.page, end = Spacing.page, bottom = Spacing.l),
+            verticalArrangement =
+                if (inSession) Arrangement.spacedBy(spacing, Alignment.Bottom) else Arrangement.spacedBy(spacing),
+            content = content,
+        )
+    }
 }
 
 @Composable

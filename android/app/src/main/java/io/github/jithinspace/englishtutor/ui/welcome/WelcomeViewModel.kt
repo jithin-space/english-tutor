@@ -23,6 +23,8 @@ data class WelcomeUiState(
     val step: WelcomeStep = WelcomeStep.Name,
     val name: String = "",
     val goals: List<Goal> = emptyList(),
+    /** What the learner typed for "Other" in the why step. */
+    val otherGoal: String = "",
     val work: String = "",
     val level: Level? = null,
     val age: AgeGroup? = null,
@@ -38,7 +40,7 @@ data class WelcomeUiState(
         get() =
             when (step) {
                 WelcomeStep.Name -> name.isNotBlank()
-                WelcomeStep.Why -> goals.isNotEmpty()
+                WelcomeStep.Why -> goals.isNotEmpty() && (Goal.Other !in goals || otherGoal.isNotBlank())
                 WelcomeStep.Work -> work.isNotBlank()
                 WelcomeStep.Level -> level != null
                 WelcomeStep.Age -> age != null
@@ -93,6 +95,8 @@ class WelcomeViewModel
                 it.copy(goals = next)
             }
 
+        fun onOtherGoalChange(value: String) = change { it.copy(otherGoal = value.take(MAX_OTHER)) }
+
         fun onWorkChange(value: String) = change { it.copy(work = value.take(MAX_WORK)) }
 
         /** A tap on a level. With [autoAdvance] the next step follows after a pause; a tap elsewhere cancels it. */
@@ -125,7 +129,7 @@ class WelcomeViewModel
             change {
                 val cleared =
                     when (step) {
-                        WelcomeStep.Why -> it.copy(goals = emptyList())
+                        WelcomeStep.Why -> it.copy(goals = emptyList(), otherGoal = "")
                         WelcomeStep.Work -> it.copy(work = "")
                         WelcomeStep.Level -> it.copy(level = null)
                         else -> it.copy(age = null)
@@ -199,6 +203,7 @@ class WelcomeViewModel
             handle[KEY_STEP] = state.step.ordinal
             handle[KEY_NAME] = state.name
             handle[KEY_GOALS] = ArrayList(state.goals.map { it.name })
+            handle[KEY_OTHER] = state.otherGoal
             handle[KEY_WORK] = state.work
             handle[KEY_LEVEL] = state.level?.wire
             handle[KEY_AGE] = state.age?.wire
@@ -216,6 +221,7 @@ class WelcomeViewModel
                                 n
                         }
                     },
+                otherGoal = handle[KEY_OTHER] ?: "",
                 work = handle[KEY_WORK] ?: "",
                 level = Level.entries.find { it.wire == handle.get<String>(KEY_LEVEL) },
                 age = AgeGroup.entries.find { it.wire == handle.get<String>(KEY_AGE) },
@@ -231,11 +237,13 @@ class WelcomeViewModel
             const val MAX_NAME = 50
             const val MAX_GOALS = 3
             const val MAX_WORK = 60
+            const val MAX_OTHER = 60
             const val ADVANCE_MILLIS = 600L
             const val KEY_STEP = "step"
             const val KEY_NAME = "name"
             const val KEY_GOALS = "goals"
             const val KEY_WORK = "work"
+            const val KEY_OTHER = "other_goal"
             const val KEY_LEVEL = "level"
             const val KEY_AGE = "age"
             const val KEY_SKIPPED = "skipped"
@@ -248,7 +256,7 @@ internal fun mergeInto(
     answers: WelcomeUiState,
 ) = profile.copy(
     displayName = answers.name.trim(),
-    goals = if (answers.goals.isEmpty()) profile.goals else answers.goals.joinToString(", ") { it.topic },
+    goals = if (answers.goals.isEmpty()) profile.goals else topics(answers).joinToString(", "),
     jobDomain = answers.work.trim().ifEmpty { profile.jobDomain },
     level = answers.level ?: profile.level,
     ageGroup = answers.age ?: profile.ageGroup,
@@ -271,9 +279,15 @@ internal fun skippedSteps(answers: WelcomeUiState): List<String> =
 
 /** The first session's topic, from "why" and "work"; null when "why" was skipped (Lily greets as usual). */
 internal fun firstTopic(answers: WelcomeUiState): String? {
-    val goal = answers.goals.firstOrNull()?.topic ?: return null
+    val goal = topics(answers).firstOrNull() ?: return null
     val work = answers.work.trim()
     return (if (work.isEmpty()) goal else "$goal ($work)").take(MAX_TOPIC)
 }
 
 private const val MAX_TOPIC = 100
+
+/** The topics Lily hears: each picked goal, with "Other" replaced by what the learner typed (dropped if empty). */
+internal fun topics(answers: WelcomeUiState): List<String> =
+    answers.goals.mapNotNull { goal ->
+        if (goal == Goal.Other) answers.otherGoal.trim().ifEmpty { null } else goal.topic
+    }

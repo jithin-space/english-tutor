@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.jithinspace.englishtutor.R
+import io.github.jithinspace.englishtutor.data.settings.TalkMode
 import io.github.jithinspace.englishtutor.ui.theme.rememberReduceMotion
 import kotlinx.coroutines.CancellationException
 
@@ -73,6 +74,7 @@ fun TalkButton(
     state: OrbState,
     tapMode: Boolean,
     enabled: Boolean,
+    talkMode: TalkMode = TalkMode.Both,
     onPress: () -> Unit,
     onTapStart: () -> Unit,
     onRelease: () -> Unit,
@@ -80,7 +82,7 @@ fun TalkButton(
     modifier: Modifier = Modifier,
     level: State<Float>? = null,
 ) {
-    val gesture = TalkGesture(state, tapMode, enabled, TalkActions(onPress, onTapStart, onRelease, onCancel))
+    val gesture = TalkGesture(state, tapMode, enabled, talkMode, TalkActions(onPress, onTapStart, onRelease, onCancel))
     val current by rememberUpdatedState(gesture)
     val haptics = LocalHapticFeedback.current
     val colors =
@@ -116,6 +118,7 @@ private class TalkGesture(
     val state: OrbState,
     val tapMode: Boolean,
     val enabled: Boolean,
+    val talkMode: TalkMode,
     val actions: TalkActions,
 )
 
@@ -200,6 +203,8 @@ private suspend fun AwaitPointerEventScope.runTalkGesture(
             tick()
             talk.actions.onCancel()
         }
+        talk.talkMode == TalkMode.Tap -> talk.actions.onTapStart()
+        talk.talkMode == TalkMode.Hold -> talk.actions.onRelease()
         up.uptimeMillis - down.uptimeMillis < TAP_MAX_MILLIS -> talk.actions.onTapStart()
         else -> talk.actions.onRelease()
     }

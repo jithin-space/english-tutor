@@ -325,7 +325,7 @@ private fun SessionEndDto.toModel() =
     SessionSummary(
         summary = summary,
         strengths = strengths,
-        errors = errors.map { ErrorNote(it.pattern, it.example, it.fix) },
+        errors = errors.map { ErrorNote(patternLabel(it.pattern), it.example, it.fix) },
         focusNext = focusNext,
         focusTitles = focusTitles,
         learnerWords = learnerWords,

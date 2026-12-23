@@ -28,7 +28,7 @@ import io.github.jithinspace.englishtutor.ui.theme.Spacing
 import io.github.jithinspace.englishtutor.ui.theme.tutorName
 
 private const val MAX_CHIPS = 4
-private const val MAX_ERRORS = 3
+private const val MAX_PRACTISE_ROWS = 3
 private const val MAX_FOCUS_CARDS = 2
 private const val TITLE_WORDS = 3
 
@@ -68,9 +68,13 @@ internal fun WentWellSection(strengths: List<String>) {
 
 @Composable
 internal fun FixSection(errors: List<ErrorNote>) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
     Column {
-        SectionEyebrow(stringResource(R.string.summary_worth_fixing))
+        Text(
+            stringResource(R.string.summary_practise_this),
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.semantics { heading() },
+        )
         HorizontalDivider(
             color = MaterialTheme.colorScheme.outlineVariant,
             modifier = Modifier.padding(top = Spacing.s),
@@ -83,24 +87,22 @@ internal fun FixSection(errors: List<ErrorNote>) {
                 modifier = Modifier.padding(vertical = Spacing.m),
             )
         }
-        errors.shown(MAX_ERRORS, expanded).forEach { ErrorItem(it) }
-        val hidden = errors.size - MAX_ERRORS
-        if (!expanded && hidden > 0) {
-            TextButton(onClick = { expanded = true }, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.summary_show_more_errors, hidden))
-            }
-        }
+        errors.take(MAX_PRACTISE_ROWS).forEach { ErrorItem(it) }
     }
 }
 
 @Composable
-internal fun NextTimeSection(summary: SessionSummary) {
+internal fun NextTimeSection(
+    summary: SessionSummary,
+    max: Int = MAX_FOCUS_CARDS,
+    withTip: Boolean = true,
+) {
     if (summary.focusNext.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
         SectionEyebrow(stringResource(R.string.summary_focus))
-        summary.focusNext.take(MAX_FOCUS_CARDS).forEachIndexed { index, tip ->
+        summary.focusNext.take(max).forEachIndexed { index, tip ->
             val title = summary.focusTitles.getOrNull(index)?.takeIf { it.isNotBlank() } ?: shortTitle(tip)
-            FocusCard(title = title, tip = tip)
+            FocusCard(title = title, tip = if (withTip) tip else title)
         }
     }
 }

@@ -42,12 +42,14 @@ import io.github.jithinspace.englishtutor.data.profile.ProfileRepository
 import io.github.jithinspace.englishtutor.data.settings.DataStoreEarlyReplies
 import io.github.jithinspace.englishtutor.data.settings.DataStoreSessionLength
 import io.github.jithinspace.englishtutor.data.settings.DataStoreSettingsRepository
-import io.github.jithinspace.englishtutor.data.settings.DataStoreTapHint
+import io.github.jithinspace.englishtutor.data.settings.DataStoreTalkModePreference
+import io.github.jithinspace.englishtutor.data.settings.DataStoreThemePreference
 import io.github.jithinspace.englishtutor.data.settings.EarlyReplies
 import io.github.jithinspace.englishtutor.data.settings.KeystoreTokenCipher
 import io.github.jithinspace.englishtutor.data.settings.SessionLength
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
-import io.github.jithinspace.englishtutor.data.settings.TapHint
+import io.github.jithinspace.englishtutor.data.settings.TalkModePreference
+import io.github.jithinspace.englishtutor.data.settings.ThemePreference
 import io.github.jithinspace.englishtutor.data.settings.TokenCipher
 import io.github.jithinspace.englishtutor.data.topic.DataStoreRecentTopics
 import io.github.jithinspace.englishtutor.data.topic.RecentTopics
@@ -104,10 +106,13 @@ abstract class BindingsModule {
     abstract fun earlyReplies(impl: DataStoreEarlyReplies): EarlyReplies
 
     @Binds
-    abstract fun sessionLength(impl: DataStoreSessionLength): SessionLength
+    abstract fun themePreference(impl: DataStoreThemePreference): ThemePreference
 
     @Binds
-    abstract fun tapHint(impl: DataStoreTapHint): TapHint
+    abstract fun talkModePreference(impl: DataStoreTalkModePreference): TalkModePreference
+
+    @Binds
+    abstract fun sessionLength(impl: DataStoreSessionLength): SessionLength
 
     @Binds
     abstract fun recentTopics(impl: DataStoreRecentTopics): RecentTopics

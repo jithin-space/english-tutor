@@ -24,7 +24,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.jithinspace.englishtutor.R
-import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 import io.github.jithinspace.englishtutor.ui.theme.tutorName
@@ -46,9 +45,8 @@ internal fun TopicBar(
     state: ConversationUiState,
     actions: TopicActions,
 ) {
-    val label = stringResource(R.string.practice_topic_label)
-    val topic =
-        state.topic ?: stringResource(R.string.practice_topic_tutor, tutorName())
+    // Only a topic the learner chose is shown; "Lily's choice" says nothing.
+    val topic = state.topic
     val largeText = LocalConfiguration.current.fontScale > LARGE_TEXT
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
         Row(
@@ -57,11 +55,10 @@ internal fun TopicBar(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .semantics(mergeDescendants = true) { contentDescription = "$label: $topic" },
+                    .semantics(mergeDescendants = true) {},
         ) {
-            Text(label.uppercase(), style = EyebrowStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
-                topic,
+                topic.orEmpty(),
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

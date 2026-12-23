@@ -101,8 +101,8 @@ fun ConnectScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .imePadding()
-                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = Spacing.page),
     ) {
         Spacer(Modifier.height(Spacing.xl))

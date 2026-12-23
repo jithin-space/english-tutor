@@ -13,23 +13,33 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.LearnerWordsStyle
+import io.github.jithinspace.englishtutor.ui.theme.PillShape
 import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
@@ -85,20 +95,91 @@ private fun WhyStep(
     viewModel: WelcomeViewModel,
 ) {
     StepHeader(eyebrow, stringResource(R.string.welcome_why_title), stringResource(R.string.welcome_why_help))
+    val atLimit = state.goals.size >= MAX_GOALS_SHOWN
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(Spacing.s),
         verticalArrangement = Arrangement.spacedBy(Spacing.s),
     ) {
         Goal.entries.forEach { goal ->
             val selected = goal in state.goals
-            FilterChip(
+            ChoiceChip(
                 selected = selected,
+                enabled = selected || !atLimit,
+                label = stringResource(goal.label),
                 onClick = { viewModel.toggleGoal(goal) },
-                label = { Text(stringResource(goal.label), style = LearnerWordsStyle) },
-                modifier = Modifier.heightIn(min = 48.dp),
             )
         }
     }
+    Spacer(Modifier.size(Spacing.s))
+    Text(
+        if (atLimit) {
+            stringResource(R.string.welcome_why_limit)
+        } else {
+            stringResource(R.string.welcome_why_count, state.goals.size, MAX_GOALS_SHOWN)
+        },
+        style = SecondaryStyle,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    )
+    if (Goal.Other in state.goals) {
+        Spacer(Modifier.size(Spacing.m))
+        OutlinedTextField(
+            value = state.otherGoal,
+            onValueChange = viewModel::onOtherGoalChange,
+            label = { Text(stringResource(R.string.welcome_other_label)) },
+            singleLine = true,
+            keyboardOptions =
+                KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+private const val MAX_GOALS_SHOWN = 3
+
+/** A chip whose selected state is plain to see: filled with the accent, a check mark and a border, not colour alone. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ChoiceChip(
+    selected: Boolean,
+    enabled: Boolean,
+    label: String,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        enabled = enabled,
+        label = { Text(label, style = LearnerWordsStyle) },
+        // The tick's room is always there (clear when not chosen), so a chip keeps its width and nothing moves.
+        leadingIcon = {
+            Icon(
+                painterResource(R.drawable.ic_check),
+                contentDescription = null,
+                tint = if (selected) scheme.background else Color.Transparent,
+                modifier = Modifier.size(18.dp),
+            )
+        },
+        colors =
+            FilterChipDefaults.filterChipColors(
+                selectedContainerColor = scheme.onSurface,
+                selectedLabelColor = scheme.background,
+                selectedLeadingIconColor = scheme.background,
+            ),
+        border =
+            FilterChipDefaults.filterChipBorder(
+                enabled = enabled,
+                selected = selected,
+                borderColor = scheme.outline,
+                selectedBorderColor = scheme.onSurface,
+                borderWidth = 1.dp,
+                selectedBorderWidth = 2.dp,
+            ),
+        shape = PillShape,
+        modifier = Modifier.heightIn(min = 48.dp),
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -128,11 +209,11 @@ private fun WorkStep(
         verticalArrangement = Arrangement.spacedBy(Spacing.s),
     ) {
         WorkField.entries.forEach { field ->
-            FilterChip(
+            ChoiceChip(
                 selected = state.work.equals(field.value, ignoreCase = true),
+                enabled = true,
+                label = stringResource(field.label),
                 onClick = { viewModel.onWorkChange(field.value) },
-                label = { Text(stringResource(field.label), style = LearnerWordsStyle) },
-                modifier = Modifier.heightIn(min = 48.dp),
             )
         }
     }
@@ -192,11 +273,11 @@ private fun ChoiceRow(
 ) {
     Surface(
         shape = MaterialTheme.shapes.medium,
-        color = if (selected) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.background,
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.background,
         border =
             BorderStroke(
                 if (selected) 2.dp else 1.dp,
-                if (selected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.outline,
+                if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
             ),
         modifier =
             Modifier.fillMaxWidth().selectable(
@@ -213,7 +294,11 @@ private fun ChoiceRow(
                 Text(title, style = RowTitleStyle, color = MaterialTheme.colorScheme.onBackground)
                 if (text != null) Text(text, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            RadioButton(selected = selected, onClick = null)
+            RadioButton(
+                selected = selected,
+                onClick = null,
+                colors = RadioButtonDefaults.colors(selectedColor = MaterialTheme.colorScheme.onSurface),
+            )
         }
     }
 }
