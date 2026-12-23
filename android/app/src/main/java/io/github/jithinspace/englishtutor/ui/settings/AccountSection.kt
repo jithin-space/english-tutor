@@ -30,7 +30,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
-import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 
 /**
@@ -58,9 +57,6 @@ internal fun AccountSection(
             style = RowTitleStyle,
             modifier = Modifier.padding(top = Spacing.s),
         )
-        state.host?.let {
-            Text(it, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
         HorizontalDivider(
             color = MaterialTheme.colorScheme.outlineVariant,
             modifier = Modifier.padding(top = Spacing.s),

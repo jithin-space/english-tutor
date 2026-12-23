@@ -45,6 +45,7 @@ import io.github.jithinspace.englishtutor.ui.tabs.TabBar
 import io.github.jithinspace.englishtutor.ui.theme.EnglishTutorTheme
 import io.github.jithinspace.englishtutor.ui.theme.LocalTutorName
 import io.github.jithinspace.englishtutor.ui.welcome.WelcomeScreen
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
@@ -73,6 +74,8 @@ private const val ROUTE_TOKEN = "token"
 private const val ROUTE_FEEDBACK = "feedback"
 private const val ROUTE_PROFILE = "profile"
 private const val ROUTE_SETTINGS = "settings"
+private const val ROUTE_ADVANCED = "advanced"
+private const val ROUTE_SWITCH = "switch"
 private const val ROUTE_CONSENT = "consent"
 private const val ROUTE_WELCOME = "welcome"
 
@@ -131,6 +134,8 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
                     onSaved = { navController.openTab(Tab.Home) },
                     onOpenFeedback = { navController.navigate(ROUTE_FEEDBACK) },
                     onOpenProfile = { navController.navigate(ROUTE_PROFILE) },
+                    onOpenAdvanced = { navController.navigate(ROUTE_ADVANCED) },
+                    onScanNewCode = { navController.navigate(ROUTE_SWITCH) },
                     onSignedOut = {
                         navController.navigate(ROUTE_CONNECT) {
                             popUpTo(navController.graph.id) {
@@ -141,6 +146,23 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
                     },
                 )
             }
+            composable(ROUTE_ADVANCED) {
+                SettingsScreen(
+                    advanced = true,
+                    onBack = { navController.popBackStack() },
+                    onSaved = { navController.openTab(Tab.Home) },
+                )
+            }
+            composable(ROUTE_SWITCH) {
+                // "Scan a new code": the same join as first time, after one confirm; Cancel returns to Settings.
+                ConnectScreen(
+                    switching = true,
+                    onCancelSwitch = { navController.popBackStack() },
+                    // A new server knows nothing of this person yet: ask it what is open, as on a first join.
+                    onJoined = { navController.openAfterJoin(scope, root) },
+                    onUseToken = {},
+                )
+            }
             composable(ROUTE_PROFILE) { ProfileScreen(onBack = { navController.popBackStack() }) }
             composable(ROUTE_FEEDBACK) { FeedbackScreen(onBack = { navController.popBackStack() }) }
             composable(ROUTE_CONSENT) {
@@ -149,7 +171,8 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
                         val first =
                             navController.previousBackStackEntry?.destination?.route.let {
                                 it == null ||
-                                    it == ROUTE_CONNECT
+                                    it == ROUTE_CONNECT ||
+                                    it == ROUTE_SWITCH
                             }
                         if (first) {
                             // First time: on to the welcome flow, or Home when it is done already.
@@ -171,19 +194,8 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
             }
             composable(ROUTE_CONNECT) {
                 ConnectScreen(
-                    onJoined = {
-                        scope.launch {
-                            // Before any question: a new learner agrees first. Back from that page is Connect.
-                            val status = root.onboarding()
-                            if (status.needsConsent) {
-                                navController.navigate(
-                                    ROUTE_CONSENT,
-                                )
-                            } else {
-                                navController.openFirstPage(status)
-                            }
-                        }
-                    },
+                    // Before any question: a new learner agrees first. Back from that page is Connect.
+                    onJoined = { navController.openAfterJoin(scope, root) },
                     onUseToken = { navController.navigate(ROUTE_TOKEN) },
                 )
             }
@@ -236,6 +248,16 @@ private fun NavHostController.openTab(tab: Tab) {
 }
 
 /** After joining and agreeing: the welcome flow for someone new, else Home. Connect and consent leave for good. */
+private fun NavController.openAfterJoin(
+    scope: CoroutineScope,
+    root: RootViewModel,
+) {
+    scope.launch {
+        val status = root.onboarding()
+        if (status.needsConsent) navigate(ROUTE_CONSENT) else openFirstPage(status)
+    }
+}
+
 private fun NavController.openFirstPage(status: OnboardingStatus) {
     val target = if (status.needsWelcome) ROUTE_WELCOME else Tab.Home.route
     navigate(target) { popUpTo(graph.id) { inclusive = true } }

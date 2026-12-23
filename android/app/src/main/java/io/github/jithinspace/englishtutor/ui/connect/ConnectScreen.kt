@@ -64,6 +64,8 @@ import io.github.jithinspace.englishtutor.ui.theme.TutorTheme
 fun ConnectScreen(
     onJoined: () -> Unit,
     onUseToken: () -> Unit,
+    switching: Boolean = false,
+    onCancelSwitch: () -> Unit = {},
     viewModel: ConnectViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -83,6 +85,7 @@ fun ConnectScreen(
     state.pending?.let { pending ->
         ConfirmJoin(
             pending = pending,
+            switching = switching,
             onJoin = viewModel::confirmJoin,
             onCancel = { if (viewModel.cancelJoin()) scanning = true },
         )
@@ -103,6 +106,11 @@ fun ConnectScreen(
                 .padding(horizontal = Spacing.page),
     ) {
         Spacer(Modifier.height(Spacing.xl))
+        if (switching) {
+            TextButton(onClick = onCancelSwitch, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.account_cancel), style = SecondaryStyle)
+            }
+        }
         Text(
             stringResource(R.string.join_eyebrow),
             style = EyebrowStyle,
@@ -110,14 +118,14 @@ fun ConnectScreen(
         )
         Spacer(Modifier.height(Spacing.s))
         Text(
-            stringResource(R.string.join_title),
+            stringResource(if (switching) R.string.switch_title else R.string.join_title),
             style = DisplayStyle,
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.semantics { heading() }.entrance(0),
         )
         Spacer(Modifier.height(Spacing.s))
         Text(
-            stringResource(R.string.join_body),
+            stringResource(if (switching) R.string.switch_body else R.string.join_body),
             style = SecondaryStyle,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.entrance(1),
@@ -125,7 +133,12 @@ fun ConnectScreen(
         Spacer(Modifier.height(Spacing.l))
         val signedOut by viewModel.signedOutNotice.collectAsStateWithLifecycle()
         if (signedOut) SignedOutNotice()
-        ScanButton(state.cameraDenied, onScan = { scanning = true }, onDenied = viewModel::onCameraDenied)
+        ScanButton(
+            state.cameraDenied,
+            onScan = { scanning = true },
+            onDenied = viewModel::onCameraDenied,
+            autoStart = switching,
+        )
         Spacer(Modifier.height(Spacing.m))
         JoinForm(state, viewModel)
         Spacer(Modifier.height(Spacing.m))
@@ -256,16 +269,33 @@ private fun JoinedPanel(
 @Composable
 private fun ConfirmJoin(
     pending: PendingJoin,
+    switching: Boolean,
     onJoin: () -> Unit,
     onCancel: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onCancel,
-        title = { Text(stringResource(R.string.join_confirm_title, pending.host)) },
-        text = { Text(stringResource(R.string.join_confirm_body)) },
+        title = {
+            Text(
+                if (switching) {
+                    stringResource(R.string.switch_confirm_title)
+                } else {
+                    stringResource(R.string.join_confirm_title, pending.host)
+                },
+            )
+        },
+        text = {
+            Text(
+                if (switching) {
+                    stringResource(R.string.switch_confirm_body, pending.host)
+                } else {
+                    stringResource(R.string.join_confirm_body)
+                },
+            )
+        },
         confirmButton = {
             TextButton(onClick = onJoin, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.join_button))
+                Text(stringResource(if (switching) R.string.switch_confirm_button else R.string.join_button))
             }
         },
         dismissButton = {

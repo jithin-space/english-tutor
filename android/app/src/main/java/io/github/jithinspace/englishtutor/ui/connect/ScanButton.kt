@@ -20,6 +20,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -45,16 +50,26 @@ internal fun ScanButton(
     cameraDenied: Boolean,
     onScan: () -> Unit,
     onDenied: () -> Unit,
+    autoStart: Boolean = false,
 ) {
     val context = LocalContext.current
     val ask =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) onScan() else onDenied()
         }
+    val start = { if (context.hasCamera()) onScan() else ask.launch(Manifest.permission.CAMERA) }
+    // "Scan a new code" in Settings opens the camera at once, once: coming back from it must not open it again.
+    var autoTried by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(autoStart) {
+        if (autoStart && !autoTried) {
+            autoTried = true
+            start()
+        }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
         PrimaryButton(
             text = stringResource(R.string.join_scan),
-            onClick = { if (context.hasCamera()) onScan() else ask.launch(Manifest.permission.CAMERA) },
+            onClick = start,
         )
         if (cameraDenied) CameraOff(context)
         OrDivider()

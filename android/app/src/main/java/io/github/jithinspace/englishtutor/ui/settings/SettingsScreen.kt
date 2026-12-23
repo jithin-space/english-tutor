@@ -70,11 +70,18 @@ fun SettingsScreen(
     onOpenFeedback: () -> Unit = {},
     onOpenProfile: () -> Unit = {},
     onSignedOut: () -> Unit = {},
+    onOpenAdvanced: () -> Unit = {},
+    onScanNewCode: () -> Unit = {},
     firstRun: Boolean = false,
+    advanced: Boolean = false,
     viewModel: SettingsViewModel = hiltViewModel(),
+    accountViewModel: AccountViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val testing = state.status == ConnectionStatus.Testing
+    val account by accountViewModel.state.collectAsStateWithLifecycle()
+    // The address and the token: only on the first-run Connect page and in Advanced, never in Settings itself.
+    val showFields = firstRun || advanced
     // Leaving the screen (tab switch or after saving) stops a pending success delay and clears the banner.
     // Rotation or a font change also disposes this, but the screen comes straight back: keep the test running.
     val activity = LocalContext.current.findActivity()
@@ -114,49 +121,74 @@ fun SettingsScreen(
             Spacer(Modifier.height(Spacing.s))
         }
         Text(
-            stringResource(if (firstRun) R.string.connect_title else R.string.settings_title),
+            stringResource(
+                when {
+                    firstRun -> R.string.connect_title
+                    advanced -> R.string.settings_advanced_title
+                    else -> R.string.settings_title
+                },
+            ),
             style = DisplayStyle,
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.semantics { heading() }.entrance(0),
         )
-        Spacer(Modifier.height(Spacing.s))
-        Text(
-            stringResource(if (firstRun) R.string.connect_intro else R.string.settings_intro),
-            style = SecondaryStyle,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.entrance(1),
-        )
-        Spacer(Modifier.height(Spacing.l))
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.l), modifier = Modifier.entrance(2)) {
-            UrlField(state, viewModel)
-            TokenField(state, viewModel)
-            ConnectionBanner(state.status)
-            PrimaryButton(
-                text =
-                    stringResource(
-                        when {
-                            testing -> R.string.settings_checking
-                            firstRun -> R.string.connect_button
-                            else -> R.string.settings_save_test
-                        },
-                    ),
-                onClick = viewModel::save,
-                enabled = !state.loading && !testing,
+        if (showFields) {
+            Spacer(Modifier.height(Spacing.s))
+            Text(
+                stringResource(if (firstRun) R.string.connect_intro else R.string.settings_advanced_intro),
+                style = SecondaryStyle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.entrance(1),
             )
-            if (!firstRun) {
-                TextButton(onClick = viewModel::testOnly, enabled = !testing) {
-                    Text(stringResource(R.string.settings_test_only))
-                }
-            }
-        }
-        if (!firstRun) {
             Spacer(Modifier.height(Spacing.l))
+            ConnectionFields(state, viewModel, firstRun, testing)
+        } else {
+            Spacer(Modifier.height(Spacing.l))
+        }
+        if (!showFields) {
             AccountSection(onSignedOut)
             LinkRow(R.drawable.ic_user, R.string.settings_your_profile, onOpenProfile)
             LinkRow(R.drawable.ic_chat_text, R.string.settings_send_feedback, onOpenFeedback)
             EarlyRepliesRow()
+            AboutSection(
+                advancedAvailable = account.loaded && account.displayName.isNullOrBlank(),
+                onOpenAdvanced = onOpenAdvanced,
+                onScanNewCode = onScanNewCode,
+            )
         }
         Spacer(Modifier.height(Spacing.xl))
+    }
+}
+
+/** The server address, the token, the test banner and the save buttons (first-run Connect page and Advanced). */
+@Composable
+private fun ConnectionFields(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+    firstRun: Boolean,
+    testing: Boolean,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.l), modifier = Modifier.entrance(2)) {
+        UrlField(state, viewModel)
+        TokenField(state, viewModel)
+        ConnectionBanner(state.status)
+        PrimaryButton(
+            text =
+                stringResource(
+                    when {
+                        testing -> R.string.settings_checking
+                        firstRun -> R.string.connect_button
+                        else -> R.string.settings_save_test
+                    },
+                ),
+            onClick = viewModel::save,
+            enabled = !state.loading && !testing,
+        )
+        if (!firstRun) {
+            TextButton(onClick = viewModel::testOnly, enabled = !testing) {
+                Text(stringResource(R.string.settings_test_only))
+            }
+        }
     }
 }
 

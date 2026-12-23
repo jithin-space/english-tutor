@@ -393,4 +393,17 @@
     <string name="home_start_minutes">Start a %1$d-minute session</string>
     <string name="home_start_first">Start your first session</string>
     <string name="avatar_description">Settings and account</string>
+    <!-- Settings behind the avatar (#168) -->
+    <string name="settings_about">About</string>
+    <string name="settings_version">Version %1$s</string>
+    <string name="settings_connection">Connection</string>
+    <string name="settings_connected">Connected</string>
+    <string name="settings_scan_new">Scan a new code</string>
+    <string name="settings_advanced_title">Advanced</string>
+    <string name="settings_advanced_intro">Where your tutor server is, and the token that lets this app in. Most people never need this.</string>
+    <string name="switch_title">Scan a new code</string>
+    <string name="switch_body">Point the camera at the invite code for the other server.</string>
+    <string name="switch_confirm_title">Switch to a new server?</string>
+    <string name="switch_confirm_body">Your practice here stays on the old server. New server: %1$s. Your voice and your words will be sent to it, so only switch to one you know and trust.</string>
+    <string name="switch_confirm_button">Switch</string>
 </resources>
