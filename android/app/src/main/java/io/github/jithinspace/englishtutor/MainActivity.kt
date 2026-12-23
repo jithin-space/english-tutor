@@ -73,6 +73,8 @@ private const val ROUTE_TOKEN = "token"
 private const val ROUTE_FEEDBACK = "feedback"
 private const val ROUTE_PROFILE = "profile"
 private const val ROUTE_SETTINGS = "settings"
+private const val ROUTE_ADVANCED = "advanced"
+private const val ROUTE_SWITCH = "switch"
 private const val ROUTE_CONSENT = "consent"
 private const val ROUTE_WELCOME = "welcome"
 
@@ -131,6 +133,8 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
                     onSaved = { navController.openTab(Tab.Home) },
                     onOpenFeedback = { navController.navigate(ROUTE_FEEDBACK) },
                     onOpenProfile = { navController.navigate(ROUTE_PROFILE) },
+                    onOpenAdvanced = { navController.navigate(ROUTE_ADVANCED) },
+                    onScanNewCode = { navController.navigate(ROUTE_SWITCH) },
                     onSignedOut = {
                         navController.navigate(ROUTE_CONNECT) {
                             popUpTo(navController.graph.id) {
@@ -139,6 +143,29 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
                             }
                         }
                     },
+                )
+            }
+            composable(ROUTE_ADVANCED) {
+                SettingsScreen(
+                    advanced = true,
+                    onBack = { navController.popBackStack() },
+                    onSaved = { navController.openTab(Tab.Home) },
+                )
+            }
+            composable(ROUTE_SWITCH) {
+                // "Scan a new code": the same join as first time, after one confirm; Cancel returns to Settings.
+                ConnectScreen(
+                    switching = true,
+                    onCancelSwitch = { navController.popBackStack() },
+                    onJoined = {
+                        navController.navigate(Tab.Home.route) {
+                            popUpTo(navController.graph.id) {
+                                inclusive =
+                                    true
+                            }
+                        }
+                    },
+                    onUseToken = {},
                 )
             }
             composable(ROUTE_PROFILE) { ProfileScreen(onBack = { navController.popBackStack() }) }
