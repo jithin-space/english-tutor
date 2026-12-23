@@ -1,0 +1,70 @@
+package io.github.jithinspace.englishtutor.ui.welcome
+
+import androidx.annotation.StringRes
+import io.github.jithinspace.englishtutor.R
+import io.github.jithinspace.englishtutor.data.profile.AgeGroup
+import io.github.jithinspace.englishtutor.data.profile.Level
+
+/** The welcome steps, in order. [wire] is the name the server logs for the step (names only, never answers). */
+enum class WelcomeStep(
+    val wire: String,
+) {
+    Name("name"),
+    Why("goals"),
+    Work("work"),
+    Level("level"),
+    Age("age_group"),
+    Guide("talk_guide"),
+}
+
+/** Why the learner wants better English. [topic] is what Lily hears; it stays English whatever the app language. */
+enum class Goal(
+    @StringRes val label: Int,
+    val topic: String,
+) {
+    Interviews(R.string.welcome_goal_interviews, "Job interviews"),
+    Meetings(R.string.welcome_goal_meetings, "Meetings and calls"),
+    Clients(R.string.welcome_goal_clients, "Talking to clients"),
+    Abroad(R.string.welcome_goal_abroad, "Studying abroad"),
+    Daily(R.string.welcome_goal_daily, "Daily life"),
+    Confidence(R.string.welcome_goal_confidence, "Confidence"),
+    Other(R.string.welcome_goal_other, "Other"),
+}
+
+/** Suggestions for the work step; the learner may also type their own. */
+enum class WorkField(
+    @StringRes val label: Int,
+    val value: String,
+) {
+    Software(R.string.welcome_work_software, "Software"),
+    Healthcare(R.string.welcome_work_healthcare, "Healthcare"),
+    Education(R.string.welcome_work_education, "Education"),
+    Finance(R.string.welcome_work_finance, "Finance"),
+    Sales(R.string.welcome_work_sales, "Sales and marketing"),
+    Engineering(R.string.welcome_work_engineering, "Engineering"),
+    Student(R.string.welcome_work_student, "Student"),
+    Business(R.string.welcome_work_business, "Business owner"),
+}
+
+/** How the learner describes their English; each maps to a profile [Level]. */
+enum class LevelChoice(
+    val level: Level,
+    @StringRes val title: Int,
+    @StringRes val text: Int,
+) {
+    Starting(Level.Beginner, R.string.welcome_level_starting, R.string.welcome_level_starting_text),
+    Getting(Level.Intermediate, R.string.welcome_level_getting, R.string.welcome_level_getting_text),
+    Nearly(Level.Advanced, R.string.welcome_level_nearly, R.string.welcome_level_nearly_text),
+}
+
+/** The age ranges, as the screen words them. */
+enum class AgeChoice(
+    val group: AgeGroup,
+    @StringRes val label: Int,
+) {
+    From18(AgeGroup.From18To24, R.string.welcome_age_18),
+    From25(AgeGroup.From25To34, R.string.welcome_age_25),
+    From35(AgeGroup.From35To44, R.string.welcome_age_35),
+    Over45(AgeGroup.Over45, R.string.welcome_age_45),
+    PreferNot(AgeGroup.PreferNotToSay, R.string.welcome_age_none),
+}

@@ -12,8 +12,6 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -35,21 +33,29 @@ class ConsentRepositoryTest {
     }
 
     @Test
-    fun `a learner with no consent saved needs it`() =
+    fun `a learner with no consent saved and no welcome needs both`() =
         runTest {
-            server.enqueue(profile("null"))
+            server.enqueue(profile("null", "null"))
 
-            assertTrue(repository.needsConsent())
+            assertEquals(OnboardingStatus(needsConsent = true, needsWelcome = true), repository.status())
         }
 
     @Test
-    fun `a learner who agreed, and the owner, do not need it`() =
+    fun `a learner who agreed and was welcomed, and the owner, need nothing`() =
         runTest {
-            server.enqueue(profile("1"))
-            server.enqueue(profile("0"))
+            server.enqueue(profile("1", "\"2026-12-23T01:00:00Z\""))
+            server.enqueue(profile("0", "\"2026-12-23T01:00:00Z\""))
 
-            assertFalse(repository.needsConsent())
-            assertFalse(repository.needsConsent())
+            assertEquals(OnboardingStatus(), repository.status())
+            assertEquals(OnboardingStatus(), repository.status())
+        }
+
+    @Test
+    fun `an agreed learner who has not seen the welcome flow needs only that`() =
+        runTest {
+            server.enqueue(profile("1", "null"))
+
+            assertEquals(OnboardingStatus(needsConsent = false, needsWelcome = true), repository.status())
         }
 
     @Test
@@ -57,7 +63,7 @@ class ConsentRepositoryTest {
         runTest {
             server.enqueue(MockResponse().setResponseCode(500))
 
-            assertFalse(repository.needsConsent())
+            assertEquals(OnboardingStatus(), repository.status())
         }
 
     @Test
@@ -85,8 +91,13 @@ class ConsentRepositoryTest {
             assertEquals(TutorError.Server(500, null), result.error)
         }
 
-    private fun profile(consentVersion: String) =
-        MockResponse()
-            .setHeader("Content-Type", "application/json")
-            .setBody("""{"user_id":1,"display_name":"Asha","interests":[],"consent_version":$consentVersion}""")
+    private fun profile(
+        consentVersion: String,
+        welcomedAt: String,
+    ) = MockResponse()
+        .setHeader("Content-Type", "application/json")
+        .setBody(
+            """{"user_id":1,"display_name":"Asha","interests":[],"consent_version":$consentVersion,""" +
+                """"welcomed_at":$welcomedAt}""",
+        )
 }

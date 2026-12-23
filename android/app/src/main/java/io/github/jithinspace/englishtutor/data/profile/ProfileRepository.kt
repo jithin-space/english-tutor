@@ -6,6 +6,7 @@ import io.github.jithinspace.englishtutor.data.TutorNameHolder
 import io.github.jithinspace.englishtutor.data.api.ProfileDto
 import io.github.jithinspace.englishtutor.data.api.TutorApi
 import io.github.jithinspace.englishtutor.data.api.TutorApiFactory
+import io.github.jithinspace.englishtutor.data.api.WelcomeDto
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
 import kotlinx.serialization.SerializationException
 import retrofit2.HttpException
@@ -29,6 +30,16 @@ enum class Strictness(
     Strict("strict"),
 }
 
+enum class AgeGroup(
+    val wire: String,
+) {
+    From18To24("18_24"),
+    From25To34("25_34"),
+    From35To44("35_44"),
+    Over45("45_plus"),
+    PreferNotToSay("prefer_not_to_say"),
+}
+
 /** What the learner says about themselves. Empty text means "not set". */
 data class Profile(
     val displayName: String = "",
@@ -42,6 +53,9 @@ data class Profile(
     val nativeLanguage: String = "",
     val interests: List<String> = emptyList(),
     val dailyTargetMinutes: Int? = null,
+    val ageGroup: AgeGroup? = null,
+    /** True once the welcome flow was finished (on any phone). Read only. */
+    val welcomed: Boolean = false,
 )
 
 interface ProfileRepository {
@@ -49,6 +63,12 @@ interface ProfileRepository {
 
     /** Sends the whole profile (the server clears any field left out) and returns what it kept. */
     suspend fun save(profile: Profile): Outcome<Profile>
+
+    /** Tells the server the welcome flow is done. Only step names go, never the answers. */
+    suspend fun finishWelcome(
+        answered: List<String>,
+        skipped: List<String>,
+    ): Outcome<Profile>
 }
 
 class DefaultProfileRepository
@@ -62,6 +82,11 @@ class DefaultProfileRepository
 
         override suspend fun save(profile: Profile): Outcome<Profile> =
             call { it.saveProfile(profile.toDto()).toModel() }.also(::remember)
+
+        override suspend fun finishWelcome(
+            answered: List<String>,
+            skipped: List<String>,
+        ): Outcome<Profile> = call { it.finishWelcome(WelcomeDto(answered, skipped)).toModel() }.also(::remember)
 
         /** Keeps the name the screens show in step with the profile the server just answered with. */
         private fun remember(outcome: Outcome<Profile>) {
@@ -108,6 +133,8 @@ private fun ProfileDto.toModel() =
         nativeLanguage = nativeLanguage.orEmpty(),
         interests = interests,
         dailyTargetMinutes = dailyTargetMinutes,
+        ageGroup = AgeGroup.entries.firstOrNull { it.wire == ageGroup },
+        welcomed = welcomedAt != null,
     )
 
 private fun Profile.toDto() =
@@ -121,4 +148,5 @@ private fun Profile.toDto() =
         nativeLanguage = nativeLanguage.trim().ifEmpty { null },
         interests = interests,
         dailyTargetMinutes = dailyTargetMinutes,
+        ageGroup = ageGroup?.wire,
     )

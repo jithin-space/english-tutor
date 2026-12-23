@@ -70,6 +70,12 @@ interface TutorApi {
         @Body body: ProfileDto,
     ): ProfileDto
 
+    /** Marks the welcome flow as done; the first time is kept. */
+    @POST("me/welcome")
+    suspend fun finishWelcome(
+        @Body body: WelcomeDto,
+    ): ProfileDto
+
     /** 204 once saved. Every route that processes words answers 403 `consent_required` until this is sent. */
     @POST("me/consent")
     suspend fun giveConsent(
