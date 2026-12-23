@@ -77,9 +77,11 @@ class FocusRepositoryTest {
             val repository = DataStoreFocusRepository(dataStore)
             assertEquals(emptyList<FocusArea>(), repository.areas.first())
 
-            repository.replaceWith(summary(errors = listOf(ErrorNote("question_word_order", "go to office", "the office"))))
+            val raw = ErrorNote("question_word_order", "go to office", "the office")
+            repository.replaceWith(summary(errors = listOf(raw)))
             repository.replaceWith(summary())
 
-            assertEquals(listOf(FocusArea("Question word order", "go to office", "the office")), repository.areas.first())
+            val plain = FocusArea("Question word order", "go to office", "the office")
+            assertEquals(listOf(plain), repository.areas.first())
         }
 }
