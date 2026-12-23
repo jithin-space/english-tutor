@@ -219,7 +219,8 @@ The first time is kept, so a reinstall or a second phone can skip the flow (`PUT
 clears it). The optional body `{"answered": ["name", ...], "skipped": ["age_group", ...]}`
 (steps: `name`, `goals`, `work`, `level`, `age_group`, `talk_guide`) is logged once as counts
 (`welcome_done`), never the answers. People who existed before this field have `welcomed_at`
-and `age_group` empty.
+and `age_group` empty, so the app shows them the welcome flow once after the update (it is not
+backfilled on purpose).
 
 ### Privacy: consent, export, erase, notes, recordings, daily limit
 
