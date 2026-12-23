@@ -49,6 +49,25 @@ class WelcomeViewModelTest {
     }
 
     @Test
+    fun `starts with the name the profile already has`() {
+        repository.loadResult = Outcome.Success(Profile(displayName = "Jithin"))
+
+        val model = WelcomeViewModel(repository, SavedStateHandle())
+
+        assertEquals("Jithin", model.state.value.name)
+        assertTrue(model.state.value.canContinue)
+    }
+
+    @Test
+    fun `keeps a name already typed instead of the profile's`() {
+        repository.loadResult = Outcome.Success(Profile(displayName = "Jithin"))
+
+        val model = WelcomeViewModel(repository, SavedStateHandle(mapOf("name" to "Asha")))
+
+        assertEquals("Asha", model.state.value.name)
+    }
+
+    @Test
     fun `the name cannot be skipped`() {
         viewModel.skip()
 
