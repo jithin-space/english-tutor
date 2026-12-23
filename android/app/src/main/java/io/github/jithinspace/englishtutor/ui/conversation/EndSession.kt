@@ -2,6 +2,7 @@ package io.github.jithinspace.englishtutor.ui.conversation
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -163,6 +165,7 @@ internal fun EndSessionCaption(
 internal fun EndUndoBar(
     reason: EndReason,
     onUndo: () -> Unit,
+    onEndNow: () -> Unit,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -172,6 +175,7 @@ internal fun EndUndoBar(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
+                .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
                 .padding(start = Spacing.m)
                 .semantics { liveRegion = LiveRegionMode.Polite },
     ) {
@@ -180,8 +184,13 @@ internal fun EndUndoBar(
                 if (reason == EndReason.Goodbye) R.string.end_session_goodbye else R.string.end_session_ending,
             ),
             style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f).padding(vertical = Spacing.s),
         )
+        TextButton(onClick = onEndNow, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text(stringResource(R.string.end_session_now), fontWeight = FontWeight.ExtraBold)
+        }
         TextButton(onClick = onUndo, modifier = Modifier.heightIn(min = 48.dp)) {
             Text(
                 stringResource(
@@ -229,17 +238,47 @@ internal fun EndBar(
     stuck: Boolean,
     pendingEnd: PendingEnd,
     onKeepPractising: () -> Unit,
+    onEndNow: () -> Unit,
 ) {
     val reason = pendingEnd.reason
-    if (reason == null) {
-        EndSessionCaption(state, stuck)
-    } else {
-        EndUndoBar(
-            reason,
-            onUndo = {
-                pendingEnd.undo()
-                onKeepPractising()
-            },
+    when {
+        reason != null ->
+            EndUndoBar(
+                reason,
+                onUndo = {
+                    pendingEnd.undo()
+                    onKeepPractising()
+                },
+                onEndNow = {
+                    pendingEnd.undo()
+                    onEndNow()
+                },
+            )
+        state.phase == Phase.Ending -> PreparingSummary()
+        else -> EndSessionCaption(state, stuck)
+    }
+}
+
+/** Shown from the moment the session really ends until the summary arrives, so the screen never looks stuck. */
+@Composable
+internal fun PreparingSummary() {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .padding(Spacing.m)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 3.dp)
+        Text(
+            stringResource(R.string.end_session_preparing, tutorName()),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
         )
     }
 }

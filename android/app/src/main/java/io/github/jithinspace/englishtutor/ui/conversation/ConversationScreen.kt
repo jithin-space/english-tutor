@@ -9,10 +9,12 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -30,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -141,8 +144,8 @@ private fun ConversationBody(
         val inSession = state.phase == Phase.Active || state.phase == Phase.Starting || state.phase == Phase.Ending
         val endStuck = rememberEndStuck(state)
         // One tap asks to end; the session really ends after a 5 s "Undo" window.
-        val pendingEnd =
-            rememberPendingEnd { if (state.isSending) viewModel.cancelTurnAndEnd() else viewModel.endSession() }
+        val endNow = { if (state.isSending) viewModel.cancelTurnAndEnd() else viewModel.endSession() }
+        val pendingEnd = rememberPendingEnd(endNow)
         UndoOnTalk(state, pendingEnd)
         GoodbyeEffect(state, pendingEnd)
         PracticeTopBar(
@@ -162,7 +165,7 @@ private fun ConversationBody(
         )
         if (inSession) {
             Column(modifier = Modifier.padding(horizontal = Spacing.page)) {
-                EndBar(state, endStuck, pendingEnd, viewModel::keepPractising)
+                EndBar(state, endStuck, pendingEnd, viewModel::keepPractising, endNow)
             }
         }
         // Pinned under the top bar, so an error or notice stays visible at large text.
@@ -176,31 +179,37 @@ private fun ConversationBody(
                 onOpenSettings = onOpenSettings,
             )
         }
-        // The body scrolls between the fixed top bar and the fixed orb zone (200% text).
-        Column(
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    // The orb zone keeps clear of the system bars while in a session; the start and summary
-                    // screens have no orb zone, so the body does it, or the buttons end up under the nav bar.
-                    .then(if (inSession) Modifier else Modifier.navigationBarsPadding())
-                    .padding(start = Spacing.page, end = Spacing.page, bottom = Spacing.l),
-            verticalArrangement = Arrangement.spacedBy(Spacing.m),
-        ) {
-            PhaseBody(
-                state = state,
-                viewModel = viewModel,
-                feedback = feedback,
-                actions =
-                    PhaseActions(
-                        onChooseTopic = { choosingTopic = true },
-                        onChangeTopic = { changingTopic = true },
-                        onOpenSettings = onOpenSettings,
-                        onHome = onHome,
-                    ),
-            )
+        // The body scrolls between the fixed top bar and the fixed orb zone (200% text). In a session it sits at the
+        // bottom, close to the talk button, and follows new text; the start and summary screens start at the top.
+        BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            val scroll = rememberScrollState()
+            LaunchedEffect(scroll.maxValue, inSession) { if (inSession) scroll.scrollTo(scroll.maxValue) }
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(scroll)
+                        .heightIn(min = maxHeight)
+                        // The orb zone keeps clear of the system bars while in a session; the start and summary
+                        // screens have no orb zone, so the body does it, or the buttons end up under the nav bar.
+                        .then(if (inSession) Modifier else Modifier.navigationBarsPadding())
+                        .padding(start = Spacing.page, end = Spacing.page, bottom = Spacing.l),
+                verticalArrangement =
+                    if (inSession) Arrangement.spacedBy(Spacing.m, Alignment.Bottom) else Arrangement.spacedBy(Spacing.m),
+            ) {
+                PhaseBody(
+                    state = state,
+                    viewModel = viewModel,
+                    feedback = feedback,
+                    actions =
+                        PhaseActions(
+                            onChooseTopic = { choosingTopic = true },
+                            onChangeTopic = { changingTopic = true },
+                            onOpenSettings = onOpenSettings,
+                            onHome = onHome,
+                        ),
+                )
+            }
         }
         if (inSession) {
             OrbZone(
