@@ -192,10 +192,10 @@
         <item quantity="other">%1$s: %2$d sessions</item>
     </plurals>
     <string name="progress_numbers">In numbers</string>
-    <string name="progress_streak">Current streak (days)</string>
+    <string name="progress_streak">Current streak</string>
     <string name="progress_longest">Longest streak (days)</string>
     <string name="progress_days_30">Practice days, last 30</string>
-    <string name="progress_sessions">Sessions so far</string>
+    <string name="progress_sessions">Sessions</string>
     <string name="progress_speaking">Your speaking</string>
     <string name="progress_fillers">Filler words</string>
     <string name="progress_restarts">Restarts</string>

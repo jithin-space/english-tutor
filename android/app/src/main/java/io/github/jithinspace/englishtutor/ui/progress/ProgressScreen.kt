@@ -66,19 +66,20 @@ fun ProgressScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = Spacing.page),
     ) {
+        // The title and the avatar share a row, so the title is not pushed down by a row of its own.
         Row(
-            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s),
             modifier = Modifier.fillMaxWidth().padding(top = Spacing.s),
         ) {
+            Text(
+                stringResource(R.string.tab_progress),
+                style = MaterialTheme.typography.headlineLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.weight(1f).semantics { heading() }.entrance(0),
+            )
             AvatarButton(onClick = onOpenSettings)
         }
-        Spacer(Modifier.height(Spacing.s))
-        Text(
-            stringResource(R.string.tab_progress),
-            style = MaterialTheme.typography.headlineLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.semantics { heading() }.entrance(0),
-        )
         Spacer(Modifier.height(Spacing.l))
         val stats = state.stats
         when {
@@ -135,8 +136,8 @@ private fun ProgressBody(stats: PracticeStats) {
             Eyebrow(stringResource(R.string.progress_this_week))
             Text(
                 pluralStringResource(R.plurals.progress_days_of_7, stats.practiceDaysLast7, stats.practiceDaysLast7),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onBackground,
+                style = SecondaryStyle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             WeekBars(stats.last7Days)
         }
@@ -145,16 +146,19 @@ private fun ProgressBody(stats: PracticeStats) {
             Spacer(Modifier.height(Spacing.s))
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             StatRow(R.string.progress_streak, stats.currentStreakDays, TutorTheme.colors.success)
-            StatRow(R.string.progress_longest, stats.longestStreakDays)
-            StatRow(R.string.progress_days_30, stats.practiceDaysLast30)
             StatRow(R.string.progress_sessions, stats.totalSessions)
         }
-        Column(modifier = Modifier.entrance(3)) {
-            Eyebrow(stringResource(R.string.progress_speaking))
-            Spacer(Modifier.height(Spacing.s))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            TrendRow(R.string.progress_fillers, trendOf(stats.lastWeek.fillersPer100, stats.thisWeek.fillersPer100))
-            TrendRow(R.string.progress_restarts, trendOf(stats.lastWeek.restartsPer100, stats.thisWeek.restartsPer100))
+        val fillers = trendOf(stats.lastWeek.fillersPer100, stats.thisWeek.fillersPer100)
+        val restarts = trendOf(stats.lastWeek.restartsPer100, stats.thisWeek.restartsPer100)
+        // Nothing to show until at least one of the two has a result.
+        if (fillers != Trend.Unknown || restarts != Trend.Unknown) {
+            Column(modifier = Modifier.entrance(3)) {
+                Eyebrow(stringResource(R.string.progress_speaking))
+                Spacer(Modifier.height(Spacing.s))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                TrendRow(R.string.progress_fillers, fillers)
+                TrendRow(R.string.progress_restarts, restarts)
+            }
         }
     }
 }
@@ -226,8 +230,8 @@ private fun StatRow(
     ) {
         Text(
             stringResource(label),
-            style = SecondaryStyle,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.weight(1f),
         )
         Text(value.toString(), style = RowTitleStyle, color = valueColor)
@@ -254,8 +258,8 @@ private fun TrendRow(
     ) {
         Text(
             stringResource(label),
-            style = SecondaryStyle,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.weight(1f),
         )
         Text(stringResource(text), style = RowTitleStyle, color = color)
