@@ -316,7 +316,7 @@ class ConversationViewModel
                                 it.copy(
                                     sendingSinceMillis = null,
                                     messages = it.messages + learner + tutor,
-                                    liveText = it.liveText.takeIf { _ -> it.playingMessageId != null },
+                                    liveText = if (it.playingMessageId != null) it.liveText else null,
                                 )
                             }
                             timing.turnKnown(shown.turnId)
@@ -390,27 +390,7 @@ class ConversationViewModel
                     } finally {
                         // Also when playback was cut short: "replay" then plays the sentences that were downloaded.
                         val whole = heard.joined()
-                        _state.update { state ->
-                            state.copy(
-                                // An early reply has no text yet: keep the spoken words until the text arrives.
-                                liveText = state.liveText.takeIf { message.text.isBlank() },
-                                playingMessageId = state.playingMessageId.takeIf { it != message.id },
-                                messages =
-                                    if (message.audio == null && whole != null) {
-                                        state.messages.map {
-                                            if (it.id ==
-                                                message.id
-                                            ) {
-                                                message.copy(audio = whole)
-                                            } else {
-                                                it
-                                            }
-                                        }
-                                    } else {
-                                        state.messages
-                                    },
-                            )
-                        }
+                        _state.update { state -> state.afterPlayback(message, whole) }
                     }
                 }
             // A job cancelled before its first line never runs the flow, so the connection is closed here.
@@ -434,3 +414,26 @@ class ConversationViewModel
             const val SLOW_HINT_MILLIS = 8_000L
         }
     }
+
+/**
+ * The state once the sound of [message] ended or was cut short. It looks at the message as it is in the list now:
+ * an early reply's text may have arrived while the sound played, and must not be replaced by the blank copy.
+ */
+private fun ConversationUiState.afterPlayback(
+    message: ChatMessage.Tutor,
+    whole: ReplyAudio?,
+): ConversationUiState {
+    val current = messages.firstOrNull { it.id == message.id } as? ChatMessage.Tutor
+    // An early reply has no text yet: keep the spoken words until the text arrives.
+    val textStillMissing = (current ?: message).text.isBlank()
+    return copy(
+        liveText = liveText.takeIf { textStillMissing },
+        playingMessageId = playingMessageId.takeIf { it != message.id },
+        messages =
+            if (current != null && current.audio == null && whole != null) {
+                messages.map { if (it.id == message.id) current.copy(audio = whole) else it }
+            } else {
+                messages
+            },
+    )
+}
