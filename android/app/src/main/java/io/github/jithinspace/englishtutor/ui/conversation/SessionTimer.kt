@@ -63,7 +63,7 @@ internal fun SessionTimer(
     Text(
         text = stringResource(R.string.session_time, minutes.toInt(), rest.toInt()),
         // Big enough to read at a glance: 30 sp, heavy, tabular figures so the digits do not jiggle.
-        style = MaterialTheme.typography.headlineSmall.copy(fontSize = 30.sp, fontFeatureSettings = "tnum"),
+        style = MaterialTheme.typography.headlineSmall.copy(fontSize = 30.sp),
         fontWeight = FontWeight.ExtraBold,
         color = MaterialTheme.colorScheme.onSurface,
         modifier = modifier.clearAndSetSemantics { contentDescription = spoken },

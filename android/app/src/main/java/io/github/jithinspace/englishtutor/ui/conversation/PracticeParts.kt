@@ -363,7 +363,7 @@ private fun StatusLine(
             // The timer is for the eyes only: reading it out every second would drown out the learner.
             Text(
                 text = stringResource(R.string.status_timer, seconds / 60, seconds % 60),
-                style = MaterialTheme.typography.headlineSmall.copy(fontSize = 26.sp, fontFeatureSettings = "tnum"),
+                style = MaterialTheme.typography.headlineSmall.copy(fontSize = 26.sp),
                 fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.clearAndSetSemantics {},
