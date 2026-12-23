@@ -46,7 +46,7 @@ import java.util.Locale
 private val DaySize = 24.dp
 
 /**
- * The streak and this week's minutes, with a strip of the last seven days. Tapping the block explains what counts as
+ * The streak, with a strip of the last seven days. Tapping the block explains what counts as
  * a practice day (#66). Without stats (offline, or an old server) only the short placeholder shows.
  */
 @Composable
@@ -64,7 +64,6 @@ internal fun StreakBlock(
             newLearner -> stringResource(R.string.home_streak_start)
             else -> pluralStringResource(R.plurals.home_streak_days, streak, streak)
         }
-    val week = pluralStringResource(R.plurals.home_week_minutes, minutes, minutes)
     val hint = stringResource(R.string.home_streak_hint)
     val spokenWeek = pluralStringResource(R.plurals.home_week_minutes_spoken, minutes, minutes)
     val spoken =
@@ -85,15 +84,8 @@ internal fun StreakBlock(
                     .padding(vertical = Spacing.m)
                     .semantics(mergeDescendants = true) { contentDescription = spoken },
         ) {
-            StreakTitleRow(title, week.takeIf { stats != null }, newLearner)
+            StreakTitleRow(title, newLearner)
             if (stats != null) DayStrip(stats.last7Days)
-            if (newLearner && stats != null) {
-                Text(
-                    stringResource(R.string.home_streak_start_hint),
-                    style = SecondaryStyle,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
             if (showHint) {
                 Text(
                     hint,
@@ -109,7 +101,6 @@ internal fun StreakBlock(
 @Composable
 private fun StreakTitleRow(
     title: String,
-    week: String?,
     newLearner: Boolean,
 ) {
     Row(
@@ -128,14 +119,6 @@ private fun StreakTitleRow(
             color = if (newLearner) MaterialTheme.colorScheme.onBackground else TutorTheme.colors.success,
             modifier = Modifier.weight(1f),
         )
-        if (week != null) {
-            Text(
-                text = week,
-                style = SecondaryStyle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.End,
-            )
-        }
     }
 }
 
