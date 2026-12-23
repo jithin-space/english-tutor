@@ -108,6 +108,49 @@ def _activity(row: ActivityRow) -> Activity:
 
 
 @dataclass(frozen=True)
+class PersonAccount:
+    """What the admin People page knows about an account. No profile text."""
+
+    id: int
+    display_name: str
+    is_admin: bool
+    disabled: bool
+    created_at: datetime
+    daily_limit: int | None  # None: the server default
+    consent_version: int | None
+    consent_at: datetime | None
+    phones: int  # tokens that are not revoked
+    last_seen: datetime | None  # the latest use of any of their tokens
+
+
+@dataclass(frozen=True)
+class PersonSession:
+    """One practice session of one person, as numbers only."""
+
+    user_id: int
+    activity: SessionActivity
+    last_turn_at: datetime
+
+
+@dataclass(frozen=True)
+class MistakeRecord:
+    """A mistake type of one person with its numbers. Never an example or a fix."""
+
+    pattern: str
+    count: int
+    status: str
+    first_seen: datetime
+    last_seen: datetime
+
+
+@dataclass(frozen=True)
+class SpeechTotals:
+    words: int
+    fillers: int
+    restarts: int
+
+
+@dataclass(frozen=True)
 class TokenInfo:
     """Who a token belongs to."""
 
@@ -1436,6 +1479,146 @@ class Store:
             )
             for u in users
         ]
+
+    # --- admin People page (issues #232 to #234): numbers and mistake type names only. None of
+    # these queries selects a transcript, an example, a fix or any profile text. ---
+
+    def admin_people_accounts(self) -> list[PersonAccount]:
+        with self._db() as db:
+            rows = db.execute(
+                select(UserRow, UserProfileRow.consent_version, UserProfileRow.consent_at)
+                .outerjoin(UserProfileRow, UserProfileRow.user_id == UserRow.id)
+                .order_by(UserRow.id)
+            ).all()
+            tokens = {
+                uid: (int(phones), seen)
+                for uid, phones, seen in db.execute(
+                    select(
+                        UserTokenRow.user_id,
+                        func.count(UserTokenRow.id).filter(UserTokenRow.revoked_at.is_(None)),
+                        func.max(UserTokenRow.last_used_at),
+                    ).group_by(UserTokenRow.user_id)
+                ).all()
+            }
+        return [
+            PersonAccount(
+                id=u.id,
+                display_name=u.display_name,
+                is_admin=bool(u.is_admin),
+                disabled=u.disabled_at is not None,
+                created_at=u.created_at,
+                daily_limit=u.daily_turn_limit,
+                consent_version=version,
+                consent_at=consent_at,
+                phones=tokens.get(u.id, (0, None))[0],
+                last_seen=tokens.get(u.id, (0, None))[1],
+            )
+            for u, version, consent_at in rows
+        ]
+
+    def admin_people_sessions(self, min_learner_turns: int) -> list[PersonSession]:
+        """Every person's practice sessions (at least `min_learner_turns` learner turns), with
+        words, fillers and restarts summed in SQL."""
+        learner = TurnRow.role == "learner"
+        query = (
+            select(
+                SessionRow.user_id,
+                SessionRow.started_at,
+                func.coalesce(func.sum(TurnRow.word_count), 0),
+                func.coalesce(func.sum(TurnRow.filler_count), 0),
+                func.coalesce(func.sum(TurnRow.restart_count), 0),
+                func.max(TurnRow.created_at),
+            )
+            .join(TurnRow, (TurnRow.session_id == SessionRow.id) & learner)
+            .group_by(SessionRow.id, SessionRow.user_id, SessionRow.started_at)
+            .having(func.count(TurnRow.id) >= min_learner_turns)
+            .order_by(SessionRow.started_at)
+        )
+        with self._db() as db:
+            rows = db.execute(query).all()
+        return [
+            PersonSession(
+                uid,
+                SessionActivity(
+                    started,
+                    int(words),
+                    int(fillers),
+                    int(restarts),
+                    minutes=active_minutes(started, last_turn),
+                ),
+                last_turn,
+            )
+            for uid, started, words, fillers, restarts, last_turn in rows
+        ]
+
+    def admin_learner_turns_by_person(self, start: datetime) -> dict[int, int]:
+        """Learner turns saved since `start`, per person (for the daily limit)."""
+        with self._db() as db:
+            return {
+                uid: int(count)
+                for uid, count in db.execute(
+                    select(SessionRow.user_id, func.count(TurnRow.id))
+                    .join(SessionRow, SessionRow.id == TurnRow.session_id)
+                    .where(TurnRow.role == "learner", TurnRow.created_at >= start)
+                    .group_by(SessionRow.user_id)
+                ).all()
+            }
+
+    def admin_mistake_types(self, user_id: int) -> list[MistakeRecord]:
+        """A person's mistake types, most frequent first: names and numbers, no sentences."""
+        with self._db() as db:
+            rows = db.execute(
+                select(
+                    ErrorLogRow.pattern,
+                    ErrorLogRow.count,
+                    ErrorLogRow.status,
+                    ErrorLogRow.first_seen,
+                    ErrorLogRow.last_seen,
+                )
+                .where(ErrorLogRow.user_id == user_id)
+                .order_by(ErrorLogRow.count.desc(), ErrorLogRow.last_seen.desc())
+            ).all()
+        return [MistakeRecord(*row) for row in rows]
+
+    def admin_mistake_counts(self, user_id: int, start: datetime, end: datetime) -> dict[str, int]:
+        """How often each mistake type was corrected for this person between `start` and `end`."""
+        with self._db() as db:
+            return {
+                pattern: int(count)
+                for pattern, count in db.execute(
+                    select(CorrectionRow.pattern, func.count(CorrectionRow.id))
+                    .join(TurnRow, TurnRow.id == CorrectionRow.turn_id)
+                    .join(SessionRow, SessionRow.id == TurnRow.session_id)
+                    .where(
+                        SessionRow.user_id == user_id,
+                        TurnRow.created_at >= start,
+                        TurnRow.created_at < end,
+                    )
+                    .group_by(CorrectionRow.pattern)
+                ).all()
+            }
+
+    def admin_speech_totals(self, user_id: int, start: datetime, end: datetime) -> SpeechTotals:
+        with self._db() as db:
+            words, fillers, restarts = db.execute(
+                select(
+                    func.coalesce(func.sum(TurnRow.word_count), 0),
+                    func.coalesce(func.sum(TurnRow.filler_count), 0),
+                    func.coalesce(func.sum(TurnRow.restart_count), 0),
+                )
+                .join(SessionRow, SessionRow.id == TurnRow.session_id)
+                .where(
+                    SessionRow.user_id == user_id,
+                    TurnRow.role == "learner",
+                    TurnRow.created_at >= start,
+                    TurnRow.created_at < end,
+                )
+            ).one()
+        return SpeechTotals(int(words), int(fillers), int(restarts))
+
+    def admin_feedback_of(self, user_id: int, limit: int) -> list[FeedbackRecord]:
+        """What this person wrote to us on purpose in the feedback form."""
+        return self._list_feedback(user_id, False, limit)
 
     def set_disabled(self, user_id: int, disabled: bool) -> bool:
         with self._db() as db, db.begin():
