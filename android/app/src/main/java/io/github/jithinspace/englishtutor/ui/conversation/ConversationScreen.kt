@@ -151,9 +151,6 @@ private fun ConversationBody(
         GoodbyeEffect(state, pendingEnd)
         PracticeTopBar(
             state = state,
-            showEarlierInMenu = inSession && state.messages.size > 2,
-            earlier = state.earlier,
-            onOpenSettings = onOpenSettings,
             endButton = {
                 if (inSession) {
                     EndSessionButton(
