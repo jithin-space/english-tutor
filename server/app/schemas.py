@@ -3,6 +3,7 @@
 import datetime as dt
 import re
 import unicodedata
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -34,6 +35,15 @@ class Correction(BaseModel):
     pattern: ErrorPatternName = Field(description="The error category")
 
 
+class PlanChange(BaseModel):
+    """A change to the plan that the learner asked for in words. The server checks it."""
+
+    op: Literal["set_focus", "drop_step", "add_step"]
+    value: str = Field(
+        max_length=80, description="The skill or activity, in a few words, as the learner said it"
+    )
+
+
 class TutorTurn(BaseModel):
     """What the tutor returns for one learner turn."""
 
@@ -45,6 +55,23 @@ class TutorTurn(BaseModel):
         default=False,
         description="True only when your reply is a goodbye that closes the conversation, "
         "because the learner asked to stop or the time is up. Otherwise false.",
+    )
+    action: Literal[
+        "none", "start_activity", "resume_activity", "show_progress", "show_plan", "change_plan"
+    ] = Field(
+        default="none",
+        description="none unless the coaching note names an action to use, or the learner asks "
+        "to see their progress (show_progress) or plan (show_plan)",
+    )
+    plan_change: PlanChange | None = Field(
+        default=None,
+        description="Only with action change_plan: when the learner asks to change their plan "
+        "(set_focus: 'this week I want interview practice'; drop_step: 'stop the past-tense "
+        "work'; add_step: 'add a client call'). Otherwise null.",
+    )
+    offer_declined: bool = Field(
+        default=False,
+        description="True only when the learner clearly said no to the pending offer",
     )
 
 
@@ -143,6 +170,8 @@ class SessionIn(BaseModel):
     topic_mode: Literal["free", "tutor_pick"] = "tutor_pick"
     # How long the learner wants to practise, in minutes. It must be one of SESSION_MINUTES.
     minutes: int | None = Field(default=None, ge=1, le=120)
+    # The suggestion the learner tapped, from GET /opening. Stale or unknown ids are not errors.
+    suggestion_id: str | None = Field(default=None, max_length=20)
 
     @field_validator("topic")
     @classmethod
@@ -182,7 +211,33 @@ class TopicOut(BaseModel):
     audio_base64: str | None = None
 
 
+class SuggestionOut(BaseModel):
+    id: str = Field(description="Opaque; send it back as suggestion_id")
+    type: str = Field(
+        description="topic, roleplay, mistake_practice, words or free_chat; "
+        "show an unknown type generically with the title"
+    )
+    title: str
+    why: str
+    recap: str | None = Field(default=None, description="Lily's last line, for a resume only")
+
+
+class OpeningOut(BaseModel):
+    kind: Literal["resume", "step", "free"]
+    suggestion: SuggestionOut | None = None
+    note: str | None = Field(
+        default=None, description="What Lily changed in the plan, in one sentence"
+    )
+    actions: list[str] = Field(description="The actions a turn reply may carry")
+
+
 class SessionOut(BaseModel):
+    suggestion_accepted: bool | None = Field(
+        default=None, description="null when no suggestion_id was sent"
+    )
+    suggestion: SuggestionOut | None = Field(
+        default=None, description="The offer Lily made in her greeting, if any"
+    )
     session_id: str
     minutes: int | None = None  # the length the session was started with
     tutor_name: str  # the name this session uses: the app's, else the profile's, else TUTOR_NAME
@@ -198,6 +253,8 @@ class TurnOut(BaseModel):
     reply: str
     corrections: list[Correction]
     end_session: bool = False  # the reply is a goodbye: play it, then end the session
+    action: str = "none"  # see GET /opening; unknown values must be ignored
+    topic: str | None = None  # the new topic, only when start/resume was just accepted
     audio_format: str | None = None
     audio_base64: str | None = None
 
@@ -565,3 +622,22 @@ class FactOut(BaseModel):
     category: str
     fact: str
     updated_at: str
+
+
+class PlanStepOut(BaseModel):
+    id: str = Field(description="Opaque id; send it back as is")
+    kind: str = Field(
+        description="topic, roleplay, mistake_practice, words or free_chat; "
+        "show an unknown kind generically"
+    )
+    title: str
+    why: str
+
+
+class PlanOut(BaseModel):
+    focus_skill: str | None = None
+    steps: list[PlanStepOut] = Field(default_factory=list)
+    change_note: str | None = Field(
+        default=None, description="One light sentence on what Lily changed after the last session"
+    )
+    updated_at: datetime | None = None

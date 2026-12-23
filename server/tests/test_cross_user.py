@@ -366,3 +366,41 @@ def test_a_full_session_leaves_no_text_or_token_in_the_logs(world, caplog):
         assert private not in caplog.text
     tokens = [h for h in world.b.headers.get("authorization", "").split()][-1:]
     assert all(t not in caplog.text for t in tokens)
+
+
+@case("GET", "/plan")
+def _(w):
+    store_a = w.app.state.store.for_user(1)
+    sid = store_a.create_session()
+    store_a.add_turn(sid, "learner", "hello")
+    from app.schemas import ErrorPattern, SessionReview
+
+    store_a.end_session(
+        sid,
+        SessionReview(
+            summary="ok",
+            strengths=[],
+            errors=[ErrorPattern(pattern="articles", example=SECRET, fix="x")],
+            focus_next=[SECRET],
+            profile_updates=[],
+        ),
+    )
+    assert w.a.get("/plan").json()["focus_skill"] == "Articles"
+    body = w.b.get("/plan").json()
+    assert body["focus_skill"] is None and body["steps"] == []
+
+
+@case("GET", "/opening")
+def _(w):
+    # A has an unfinished activity; B must see only a free chat.
+    store_a = w.app.state.store.for_user(1)
+    sid = store_a.create_session(topic=SECRET)
+    for _i in range(3):
+        store_a.add_exchange(
+            sid, learner_text="x", audio_path=None, corrections=[], tutor_reply=SECRET
+        )
+    a_body = w.a.get("/opening").json()
+    assert a_body["kind"] == "resume" and a_body["suggestion"]["title"] == SECRET
+    b_body = w.b.get("/opening").json()
+    assert b_body["kind"] == "free" and b_body["suggestion"] is None
+    assert SECRET not in str(b_body)

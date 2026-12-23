@@ -107,6 +107,13 @@ class SessionRow(Base):
     )
     # How long the learner chose for this session, in minutes; NULL means no time limit.
     target_minutes: Mapped[int | None]
+    # The one offer Lily made in the greeting (issue #209): "a12" or "s3f9c1d2", its type and
+    # title, and where it stands (offered, accepted or declined).
+    offer_ref: Mapped[str | None] = mapped_column(String(20))
+    offer_type: Mapped[str | None] = mapped_column(String(20))
+    offer_title: Mapped[str | None] = mapped_column(String(100))
+    offer_topic: Mapped[str | None] = mapped_column(String(100))
+    offer_state: Mapped[str | None] = mapped_column(String(10))
 
     turns: Mapped[list["TurnRow"]] = relationship(back_populates="session", order_by="TurnRow.id")
 
@@ -258,3 +265,47 @@ class FeedbackRow(Base):
     device_model: Mapped[str | None] = mapped_column(String(64))
     network: Mapped[str | None] = mapped_column(String(16))
     read_at: Mapped[datetime | None]
+
+
+class ActivityRow(Base):
+    """Where the learner stopped: a named topic or role-play of one session (issue #207).
+
+    `open` is a running or cut-off session; one that has not been touched for the cut-off time
+    counts as unfinished when read. Only the tutor's last line is kept as text, for a recap.
+    `session_id` is a plain column, so the row outlives pruning of the session."""
+
+    __tablename__ = "activities"
+    __table_args__ = (
+        CheckConstraint("kind IN ('topic', 'roleplay')", name="ck_activities_kind"),
+        CheckConstraint(
+            "state IN ('open', 'unfinished', 'finished', 'declined')", name="ck_activities_state"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = user_fk()
+    session_id: Mapped[str | None] = mapped_column(String(32), index=True)
+    kind: Mapped[str] = mapped_column(String(10))
+    name: Mapped[str] = mapped_column(String(100))
+    state: Mapped[str] = mapped_column(String(10), default="open", server_default="open")
+    turn_count: Mapped[int] = mapped_column(default=0, server_default="0")
+    last_tutor_line: Mapped[str | None] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class LearningPlanRow(Base):
+    """Lily's small plan for one learner (issue #208): this week's focus and up to 3 next steps,
+    kept as JSON. The goal is read from the profile, not copied here. Steps hold only titles
+    made by the server's rules, never conversation text."""
+
+    __tablename__ = "learning_plans"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    focus_skill: Mapped[str | None] = mapped_column(String(100))
+    steps_json: Mapped[str] = mapped_column(Text, default="[]", server_default="[]")
+    dropped_json: Mapped[str] = mapped_column(Text, default="[]", server_default="[]")
+    # The focus was set by the learner by talking; it stays until they change it.
+    focus_pinned: Mapped[bool] = mapped_column(default=False, server_default=false())
+    change_note: Mapped[str | None] = mapped_column(String(200))
+    updated_at: Mapped[datetime] = mapped_column(default=utcnow)

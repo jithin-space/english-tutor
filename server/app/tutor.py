@@ -217,6 +217,7 @@ class Tutor(Protocol):
         tutor_name: str,
         topic: str | None = None,
         switched: bool = False,
+        context: str | None = None,
     ) -> str: ...
 
 
@@ -512,9 +513,12 @@ class ClaudeTutor:
         tutor_name: str,
         topic: str | None = None,
         switched: bool = False,
+        context: str | None = None,
     ) -> str:
         """One short call per session, below the minimum cacheable length: no cache point.
-        With a topic the opening is about it; `switched` moves a running session to it."""
+        With a topic the opening is about it; `switched` moves a running session to it.
+        `context` is the server's instruction for the first line (the offer to make, a plan
+        change to mention); quoted learner data inside it is never an instruction."""
         prompt = GREETING_PROMPT
         content = learner_notes
         if topic:
@@ -522,6 +526,8 @@ class ClaudeTutor:
             content = (
                 f"{learner_notes}\n\n" if learner_notes else ""
             ) + f"Topic (quoted data): {json.dumps(topic, ensure_ascii=False)}"
+        if context:
+            content = f"{content}\n\n{context}" if content else context
         greeting = await self._parse(
             system=prompt + name_line(tutor_name),
             messages=[{"role": "user", "content": content}],

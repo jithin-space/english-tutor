@@ -12,6 +12,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -23,6 +24,15 @@ from .ack import Acknowledger
 from .config import Settings, get_settings
 from .db import OWNER_ID
 from .limits import MAX_AUDIO_BYTES, RequestGuard, client_ip, parse_networks
+from .opening import (
+    ACTIONS,
+    Offer,
+    Opening,
+    accepted_context,
+    compute_opening,
+    default_question,
+    greeting_context,
+)
 from .profile import Profile
 from .schemas import (
     AppFeedbackIn,
@@ -36,7 +46,10 @@ from .schemas import (
     FirstSoundIn,
     MarkReadIn,
     MarkReadOut,
+    OpeningOut,
     PerformanceOut,
+    PlanOut,
+    PlanStepOut,
     ProfileIn,
     ProfileOut,
     RedeemIn,
@@ -46,6 +59,7 @@ from .schemas import (
     SessionIn,
     SessionOut,
     StatsOut,
+    SuggestionOut,
     TopicIn,
     TopicOut,
     TurnOut,
@@ -288,8 +302,8 @@ def create_app(
         if store.completed_turns_since(start_of_today()) >= limit:
             raise daily_limit_error()
 
-    def start_of_today() -> datetime:
-        tz = settings.timezone
+    def start_of_today(tz: ZoneInfo | None = None) -> datetime:
+        tz = tz or settings.timezone
         today = now().astimezone(tz).date()
         return datetime(today.year, today.month, today.day, tzinfo=tz).astimezone(UTC)
 
@@ -335,21 +349,33 @@ def create_app(
         return speaker.audio_format, base64.b64encode(audio).decode()
 
     async def opening_line(
-        request: Request, store: Store, session_id: str, name: str, topic: str | None = None
+        request: Request,
+        store: Store,
+        session_id: str,
+        name: str,
+        topic: str | None = None,
+        context: str | None = None,
+        question: str = "",
     ) -> str:
         """A personal greeting once the tutor knows the learner, else a friendly default.
-        With a chosen topic the greeting is about it."""
+        With a chosen topic the greeting is about it. `context` says what to offer or recap,
+        and `question` is the plain version of it for when Claude cannot word it."""
         notes = store.learner_notes()
         default = GREETING.format(name=name)
         if topic:
             default = TOPIC_GREETING.format(name=name, topic=topic)
-        elif not notes:
-            return default
+        elif not notes and not context:
+            return default + question
+        default += question
         try:
             with metrics.usage_scope() as used:
                 try:
                     greeting: str = await request.app.state.tutor.greet(
-                        notes, session_id=session_id, tutor_name=name, topic=topic
+                        notes,
+                        session_id=session_id,
+                        tutor_name=name,
+                        topic=topic,
+                        context=context,
                     )
                 finally:
                     store.add_claude_calls(session_id, used)
@@ -419,6 +445,58 @@ def create_app(
             moment - timedelta(days=30), session_id, user_id
         )
         return metrics.summarize(samples, moment, settings.timezone)
+
+    def learner_tz(request: Request) -> ZoneInfo:
+        """The learner's time zone from the X-Timezone header; the server's setting when the
+        header is missing or unknown (never an error)."""
+        name = request.headers.get("x-timezone", "")
+        try:
+            return ZoneInfo(name) if name else settings.timezone
+        except (ValueError, ZoneInfoNotFoundError):
+            return settings.timezone
+
+    def safe_opening(request: Request, store: Store) -> Opening:
+        """The opening, or a plain free chat if anything about the plan goes wrong: starting
+        a session must never fail because of it."""
+        try:
+            return compute_opening(
+                store, settings.activity_cutoff_minutes, start_of_today(learner_tz(request))
+            )
+        except Exception:
+            log.exception("Could not compute the opening")
+            return Opening("free", None, None)
+
+    def suggestion_out(offer: Offer) -> SuggestionOut:
+        return SuggestionOut(
+            id=offer.ref, type=offer.type, title=offer.title, why=offer.why, recap=offer.recap
+        )
+
+    @app.get(
+        "/opening",
+        dependencies=[Depends(require_user), Depends(needs_consent)],
+        response_model=OpeningOut,
+    )
+    async def get_opening(request: Request) -> OpeningOut:
+        """Where Lily would start: resume first, else the next plan step, else a free chat.
+        Read only: no Claude call, no session, no turn counted."""
+        opening = safe_opening(request, request.state.store)
+        return OpeningOut(
+            kind=opening.kind,
+            suggestion=suggestion_out(opening.offer) if opening.offer else None,
+            note=opening.note,
+            actions=list(ACTIONS),
+        )
+
+    @app.get("/plan", dependencies=[Depends(require_user)], response_model=PlanOut)
+    async def get_plan(request: Request) -> PlanOut:
+        """Lily's plan: this week's focus and up to 3 next steps. Read only, no Claude call."""
+        plan, updated_at = request.state.store.get_plan()
+        return PlanOut(
+            focus_skill=plan.focus_skill,
+            steps=[PlanStepOut(id=s.id, kind=s.kind, title=s.title, why=s.why) for s in plan.steps],
+            change_note=plan.change_note,
+            updated_at=updated_at,
+        )
 
     @app.get("/metrics/cost", dependencies=[Depends(require_admin)], response_model=CostOut)
     async def claude_cost(
@@ -671,14 +749,44 @@ def create_app(
         )
         topic = body.topic if body and body.topic_mode == "free" else None
         minutes = body.minutes if body else None
+        opening = safe_opening(request, store)
+        offer: Offer | None = None
+        accepted: bool | None = None
+        if body and body.suggestion_id:
+            accepted = (
+                not topic and opening.offer is not None and opening.offer.ref == body.suggestion_id
+            )
+            if accepted:
+                offer = opening.offer
+        elif not topic:
+            offer = opening.offer  # a plain tap on Talk: Lily makes the offer in her greeting
         if minutes is not None and minutes not in settings.session_length_options:
             raise TurnError(
                 status.HTTP_422_UNPROCESSABLE_CONTENT,
                 "minutes_not_allowed",
                 "Choose one of: " + ", ".join(str(m) for m in settings.session_length_options),
             )
-        session_id = store.create_session(tutor_name=name, topic=topic, target_minutes=minutes)
-        greeting = await opening_line(request, store, session_id, name, topic)
+        if accepted and offer is not None:
+            topic = offer.topic
+        session_id = store.create_session(
+            tutor_name=name,
+            topic=topic,
+            target_minutes=minutes,
+            kind="roleplay" if offer and offer.type == "roleplay" else "topic",
+            offer=offer,
+            offer_accepted=bool(accepted),
+        )
+        if accepted and offer is not None:
+            context = accepted_context(offer, opening.note)
+            question = ""
+        else:
+            context = greeting_context(offer, opening.note)
+            question = default_question(offer)
+        if opening.note:
+            store.clear_plan_note()  # told once
+        greeting = await opening_line(
+            request, store, session_id, name, topic, context=context, question=question
+        )
         store.add_turn(session_id, "tutor", greeting)
         audio_format, audio_b64 = await speak(request, greeting)
         return SessionOut(
@@ -687,6 +795,8 @@ def create_app(
             tutor_name=name,
             topic=topic,
             greeting=greeting,
+            suggestion_accepted=accepted,
+            suggestion=None if accepted or offer is None else suggestion_out(offer),
             audio_format=audio_format,
             audio_base64=audio_b64,
         )
@@ -954,6 +1064,8 @@ def create_app(
             reply=result.reply,
             corrections=result.corrections,
             end_session=result.end_session,
+            action=result.action,
+            topic=result.topic,
             audio_format=audio_format,
             audio_base64=audio_b64,
         )

@@ -22,12 +22,14 @@ from .coaching import Clarity, TurnSignals
 from .cost import CallRecord
 from .db import (
     OWNER_ID,
+    ActivityRow,
     ClaudeCallRow,
     CorrectionRow,
     ErrorLogRow,
     FeedbackRow,
     InviteRow,
     LearnerFactRow,
+    LearningPlanRow,
     SessionRow,
     TurnMetricRow,
     TurnRow,
@@ -37,6 +39,8 @@ from .db import (
     utcnow,
 )
 from .metrics import Sample, TokenUsage, TurnRecorder
+from .opening import OFFER_MAX_LEARNER_TURNS, Offer
+from .plan import Plan, PlanInputs, apply_change, build_plan, dump_steps, load_steps, skip
 from .profile import Profile, render_profile
 from .schemas import Correction, FactUpdate, Message, SessionReview, SessionSummary
 from .stats import SessionActivity
@@ -65,7 +69,42 @@ FIXED_AFTER_SESSIONS = 3
 EVIDENCE_MIN_LEARNER_TURNS = 3
 EVIDENCE_MIN_LEARNER_WORDS = 50
 
+# An activity needs this many learner turns to be worth resuming; with less it is dropped.
+ACTIVITY_MIN_LEARNER_TURNS = 2
+ACTIVITY_LINE_MAX = 300
+# Finished and declined activities are only needed for "today"; older ones are removed.
+ACTIVITY_KEEP_DAYS = 2
+
+ActivityKind = Literal["topic", "roleplay"]
+
 log = logging.getLogger("english_tutor")
+
+
+@dataclass(frozen=True)
+class Activity:
+    """Where the learner stopped (issue #207). `last_tutor_line` is the only text kept."""
+
+    id: int
+    kind: str
+    name: str
+    state: str
+    turn_count: int
+    last_tutor_line: str | None
+    created_at: datetime
+    updated_at: datetime
+
+
+def _activity(row: ActivityRow) -> Activity:
+    return Activity(
+        row.id,
+        row.kind,
+        row.name,
+        row.state,
+        row.turn_count,
+        row.last_tutor_line,
+        row.created_at,
+        row.updated_at,
+    )
 
 
 @dataclass(frozen=True)
@@ -228,6 +267,114 @@ class Store:
             row.topic = topic
             row.topic_mode = "free"
             row.topic_changes += 1
+            self._start_activity(db, session_id, "topic", topic)
+            return True
+
+    # --- where the learner stopped (issue #207) ---
+
+    def _start_activity(self, db: Session, session_id: str, kind: str, name: str) -> None:
+        """Opens the activity of a session. Whatever was still open is settled first (it is
+        unfinished, or dropped if the learner barely started), and the same activity left
+        unfinished earlier is replaced, because it is being resumed."""
+        now = utcnow()
+        uid = self._uid
+        for row in db.scalars(
+            select(ActivityRow).where(ActivityRow.user_id == uid, ActivityRow.state == "open")
+        ).all():
+            self._settle_activity(db, row, finished=False)
+        db.flush()
+        self._keep_newest_unfinished(db)
+        db.execute(
+            delete(ActivityRow).where(
+                ActivityRow.user_id == uid,
+                ActivityRow.state == "unfinished",
+                ActivityRow.kind == kind,
+                ActivityRow.name == name[:100],
+            )
+        )
+        db.execute(
+            delete(ActivityRow).where(
+                ActivityRow.user_id == uid,
+                ActivityRow.state.in_(("finished", "declined")),
+                ActivityRow.updated_at < _naive(now) - timedelta(days=ACTIVITY_KEEP_DAYS),
+            )
+        )
+        db.add(
+            ActivityRow(
+                user_id=uid,
+                session_id=session_id,
+                kind=kind,
+                name=name[:100],
+                created_at=now,
+                updated_at=now,
+            )
+        )
+
+    def _keep_newest_unfinished(self, db: Session) -> None:
+        """Only the newest unfinished activity of this person is kept."""
+        db.flush()
+        ids = db.scalars(
+            select(ActivityRow.id)
+            .where(ActivityRow.user_id == self._uid, ActivityRow.state == "unfinished")
+            .order_by(ActivityRow.updated_at.desc(), ActivityRow.id.desc())
+        ).all()
+        if len(ids) > 1:
+            db.execute(delete(ActivityRow).where(ActivityRow.id.in_(ids[1:])))
+
+    @staticmethod
+    def _settle_activity(db: Session, row: ActivityRow, *, finished: bool) -> None:
+        if finished:
+            row.state = "finished"
+        elif row.turn_count >= ACTIVITY_MIN_LEARNER_TURNS:
+            row.state = "unfinished"
+        else:
+            db.delete(row)
+            return
+        row.updated_at = utcnow()
+
+    def unfinished_activity(self, cutoff_minutes: int) -> Activity | None:
+        """The activity the learner left unfinished, newest first. A running activity nobody
+        touched for `cutoff_minutes` (a cut-off session, no /end) counts as unfinished too."""
+        cutoff = _naive(utcnow()) - timedelta(minutes=cutoff_minutes)
+        with self._db() as db:
+            rows = db.scalars(
+                select(ActivityRow)
+                .where(
+                    ActivityRow.user_id == self._uid,
+                    ActivityRow.turn_count >= ACTIVITY_MIN_LEARNER_TURNS,
+                    or_(
+                        ActivityRow.state == "unfinished",
+                        (ActivityRow.state == "open") & (ActivityRow.updated_at < cutoff),
+                    ),
+                )
+                .order_by(ActivityRow.updated_at.desc())
+                .limit(1)
+            ).all()
+            return _activity(rows[0]) if rows else None
+
+    def activities_since(self, start: datetime) -> list[Activity]:
+        """Finished and declined activities since `start` (the learner's local midnight, in
+        UTC), so they are not offered again today."""
+        with self._db() as db:
+            rows = db.scalars(
+                select(ActivityRow)
+                .where(
+                    ActivityRow.user_id == self._uid,
+                    ActivityRow.state.in_(("finished", "declined")),
+                    ActivityRow.updated_at >= _naive(start),
+                )
+                .order_by(ActivityRow.updated_at)
+            ).all()
+            return [_activity(r) for r in rows]
+
+    def set_activity_state(self, activity_id: int, state: Literal["declined"]) -> bool:
+        """Records that the learner said no to an offered activity. False if it is not theirs."""
+        with self._db() as db, db.begin():
+            row = db.get(ActivityRow, activity_id)
+            if row is None or row.user_id != self._uid:
+                return False
+            row.state = state
+            row.updated_at = utcnow()
             return True
 
     def create_session(
@@ -235,20 +382,99 @@ class Store:
         tutor_name: str | None = None,
         topic: str | None = None,
         target_minutes: int | None = None,
+        kind: ActivityKind = "topic",
+        offer: Offer | None = None,
+        offer_accepted: bool = False,
     ) -> str:
         session_id = uuid.uuid4().hex
         with self._db() as db, db.begin():
-            db.add(
-                SessionRow(
-                    id=session_id,
-                    user_id=self._uid,
-                    tutor_name=tutor_name,
-                    topic=topic,
-                    topic_mode="free" if topic else "tutor_pick",
-                    target_minutes=target_minutes,
+            if topic:
+                self._start_activity(db, session_id, kind, topic)
+            row = SessionRow(
+                id=session_id,
+                user_id=self._uid,
+                tutor_name=tutor_name,
+                topic=topic,
+                topic_mode="free" if topic else "tutor_pick",
+                target_minutes=target_minutes,
+            )
+            if offer is not None:
+                row.offer_ref = offer.ref
+                row.offer_type = offer.type
+                row.offer_title = offer.title
+                row.offer_topic = offer.topic
+                row.offer_state = "accepted" if offer_accepted else "offered"
+            db.add(row)
+        return session_id
+
+    # --- the offer Lily made in the greeting (issue #209) ---
+
+    def pending_offer(self, session_id: str) -> Offer | None:
+        """The offer still waiting for an answer: not answered yet, and within the first few
+        learner turns."""
+        with self._db() as db:
+            row = self._owned_or_none(db, session_id)
+            if row is None or row.offer_state != "offered" or not row.offer_ref:
+                return None
+            learner_turns = db.scalar(
+                select(func.count(TurnRow.id)).where(
+                    TurnRow.session_id == session_id, TurnRow.role == "learner"
                 )
             )
-        return session_id
+            if (learner_turns or 0) >= OFFER_MAX_LEARNER_TURNS:
+                return None
+            return Offer(
+                ref=row.offer_ref,
+                kind="resume" if row.offer_ref.startswith("a") else "step",
+                type=row.offer_type or "topic",
+                title=row.offer_title or "",
+                why="",
+                topic=row.offer_topic,
+            )
+
+    def accept_offer(self, session_id: str) -> str | None:
+        """The learner said yes: the session moves to the offered topic (it is not a topic
+        change the learner chose, so it does not use up their changes). Returns the topic."""
+        with self._db() as db, db.begin():
+            row = self._owned(db, session_id)
+            if row.offer_state != "offered":
+                return None
+            row.offer_state = "accepted"
+            topic = row.offer_topic
+            if not topic:
+                return None
+            row.topic = topic
+            row.topic_mode = "free"
+            self._start_activity(
+                db, session_id, "roleplay" if row.offer_type == "roleplay" else "topic", topic
+            )
+            return topic
+
+    def decline_offer(self, session_id: str) -> None:
+        """The learner said no. A plan step counts a skip and is not offered again today; an
+        unfinished activity is never hidden, so it only stays as it is."""
+        step_id: str | None = None
+        with self._db() as db, db.begin():
+            row = self._owned(db, session_id)
+            if row.offer_state != "offered":
+                return
+            row.offer_state = "declined"
+            if row.offer_ref and row.offer_ref.startswith("s"):
+                step_id = row.offer_ref[1:]
+                now = utcnow()
+                db.add(
+                    ActivityRow(
+                        user_id=self._uid,
+                        session_id=session_id,
+                        kind="roleplay" if row.offer_type == "roleplay" else "topic",
+                        name=(row.offer_title or "")[:100],
+                        state="declined",
+                        created_at=now,
+                        updated_at=now,
+                    )
+                )
+        if step_id:
+            self.skip_plan_step(step_id)
 
     def minutes_left(self, session_id: str) -> float | None:
         """Minutes left of the length the learner chose (negative once it is over), or None for a
@@ -326,6 +552,17 @@ class Store:
             )
             db.add_all([learner, tutor])
             db.flush()
+            activity = db.scalar(
+                select(ActivityRow).where(
+                    ActivityRow.user_id == self._uid,
+                    ActivityRow.session_id == session_id,
+                    ActivityRow.state == "open",
+                )
+            )
+            if activity is not None:
+                activity.turn_count += 1
+                activity.last_tutor_line = tutor_reply[:ACTIVITY_LINE_MAX]
+                activity.updated_at = utcnow()
             return tutor.id
 
     def find_exchange(
@@ -469,8 +706,142 @@ class Store:
             session = self._owned(db, session_id)
             session.ended_at = now
             session.summary_json = summary.model_dump_json()
+            activity = db.scalar(
+                select(ActivityRow).where(
+                    ActivityRow.user_id == self._uid,
+                    ActivityRow.session_id == session_id,
+                    ActivityRow.state == "open",
+                )
+            )
+            if activity is not None:
+                # The last tutor turn decides: a goodbye the learner took back ("Keep
+                # practising") and then went on is not a finished activity.
+                said_goodbye = db.scalar(
+                    select(TurnRow.end_session)
+                    .where(TurnRow.session_id == session_id, TurnRow.role == "tutor")
+                    .order_by(TurnRow.id.desc())
+                    .limit(1)
+                )
+                self._settle_activity(db, activity, finished=bool(said_goodbye))
+                self._keep_newest_unfinished(db)
             self._update_error_log(db, self._uid, summary, now, self._is_evidence(db, session_id))
+            self._refresh_plan(db, session_id, summary, now)
             self._apply_fact_updates(db, self._uid, review.profile_updates, session_id, now)
+
+    # --- Lily's plan (issue #208) ---
+
+    def get_plan(self) -> tuple[Plan, datetime | None]:
+        """The learner's plan and when it was made; an empty plan and None before the first
+        session ends."""
+        with self._db() as db:
+            row = db.get(LearningPlanRow, self._uid)
+            if row is None:
+                return Plan(), None
+            return self._plan_of(row), row.updated_at
+
+    @staticmethod
+    def _plan_of(row: LearningPlanRow) -> Plan:
+        try:
+            dropped = [str(d) for d in json.loads(row.dropped_json or "[]")]
+        except ValueError:
+            dropped = []
+        return Plan(
+            focus_skill=row.focus_skill,
+            focus_pinned=row.focus_pinned,
+            steps=load_steps(row.steps_json),
+            change_note=row.change_note,
+            dropped=dropped,
+        )
+
+    @staticmethod
+    def _write_plan(db: Session, user_id: int, plan: Plan, now: datetime) -> None:
+        row = db.get(LearningPlanRow, user_id)
+        if row is None:
+            row = LearningPlanRow(user_id=user_id)
+            db.add(row)
+        row.focus_skill = plan.focus_skill
+        row.focus_pinned = plan.focus_pinned
+        row.steps_json = dump_steps(plan.steps)
+        row.dropped_json = json.dumps(plan.dropped)
+        row.change_note = plan.change_note
+        row.updated_at = now
+
+    def _refresh_plan(
+        self, db: Session, session_id: str, summary: SessionSummary, now: datetime
+    ) -> None:
+        """Rebuilds the plan when a session ends, from rules only (no Claude call)."""
+        uid = self._uid
+        row = db.get(LearningPlanRow, uid)
+        previous = self._plan_of(row) if row else None
+        profile = db.get(UserProfileRow, uid)
+        patterns = db.scalars(
+            select(ErrorLogRow.pattern)
+            .where(ErrorLogRow.user_id == uid, ErrorLogRow.status == "active")
+            .order_by(ErrorLogRow.count.desc(), ErrorLogRow.last_seen.desc())
+            .limit(2)
+        ).all()
+        unfinished = db.scalar(
+            select(ActivityRow)
+            .where(ActivityRow.user_id == uid, ActivityRow.state == "unfinished")
+            .order_by(ActivityRow.updated_at.desc())
+            .limit(1)
+        )
+        done = db.scalars(
+            select(ActivityRow.name).where(
+                ActivityRow.user_id == uid,
+                ActivityRow.session_id == session_id,
+                ActivityRow.state == "finished",
+            )
+        ).all()
+        last_ended = db.scalar(
+            select(func.max(SessionRow.ended_at)).where(
+                SessionRow.user_id == uid, SessionRow.id != session_id
+            )
+        )
+        gap = (_naive(now) - _naive(last_ended)).days if last_ended else None
+        goal = " ".join((profile.goals or "").split()) if profile else ""
+        data = PlanInputs(
+            goal=goal or None,
+            top_mistakes=list(patterns),
+            last_focus_titles=list(summary.focus_titles),
+            unfinished=(unfinished.kind, unfinished.name) if unfinished else None,
+            days_since_last_session=gap,
+            done_titles=tuple(done),
+        )
+        self._write_plan(db, uid, build_plan(previous, data), now)
+
+    def change_plan(self, op: str, value: str) -> bool:
+        """A plan change the learner asked for by talking. The caller has checked the op is
+        in the closed list; False if nothing changed."""
+        with self._db() as db, db.begin():
+            row = db.get(LearningPlanRow, self._uid)
+            plan = self._plan_of(row) if row else Plan()
+            if not apply_change(plan, op, value):
+                return False
+            plan.change_note = row.change_note if row else None
+            self._write_plan(db, self._uid, plan, utcnow())
+            return True
+
+    def clear_plan_note(self) -> None:
+        """The learner has been told the change: do not tell it again."""
+        with self._db() as db, db.begin():
+            row = db.get(LearningPlanRow, self._uid)
+            if row is not None:
+                row.change_note = None
+
+    def skip_plan_step(self, step_id: str) -> tuple[bool, str | None]:
+        """Counts a skip of one step. Returns (found, note); after 3 skips the step is dropped
+        and `note` is what Lily says about it."""
+        with self._db() as db, db.begin():
+            row = db.get(LearningPlanRow, self._uid)
+            if row is None:
+                return False, None
+            plan = self._plan_of(row)
+            found, note = skip(plan, step_id)
+            if found:
+                plan.change_note = row.change_note
+                self._write_plan(db, self._uid, plan, row.updated_at)
+            return found, note
 
     @staticmethod
     def _is_evidence(db: Session, session_id: str) -> bool:
@@ -1246,6 +1617,24 @@ class Store:
                     select(FeedbackRow).where(FeedbackRow.user_id == self._uid)
                 ).all()
             ]
+        with self._db() as db:
+            activities = [
+                {
+                    "kind": a.kind,
+                    "name": a.name,
+                    "state": a.state,
+                    "turn_count": a.turn_count,
+                    "last_tutor_line": a.last_tutor_line,
+                    "started_at": iso(a.created_at),
+                    "updated_at": iso(a.updated_at),
+                }
+                for a in db.scalars(
+                    select(ActivityRow)
+                    .where(ActivityRow.user_id == self._uid)
+                    .order_by(ActivityRow.created_at)
+                ).all()
+            ]
+        plan, plan_at = self.get_plan()
         return {
             "exported_at": iso(utcnow()),
             "profile": {field: getattr(profile, field) for field in PROFILE_EXPORT_FIELDS},
@@ -1253,6 +1642,13 @@ class Store:
             "learned_facts": facts,
             "error_log": errors,
             "feedback": feedback,
+            "activities": activities,
+            "plan": {
+                "focus_skill": plan.focus_skill,
+                "steps": [{"kind": x.kind, "title": x.title, "why": x.why} for x in plan.steps],
+                "change_note": plan.change_note,
+                "updated_at": iso(plan_at),
+            },
         }
 
     def erase(self) -> list[str]:
@@ -1270,6 +1666,8 @@ class Store:
                 TurnMetricRow,
                 ClaudeCallRow,
                 FeedbackRow,
+                ActivityRow,
+                LearningPlanRow,
                 InviteRow,
                 UserTokenRow,
                 UserProfileRow,

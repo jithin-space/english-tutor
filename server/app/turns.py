@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 
 from . import profile as learner_profile
 from .coaching import coaching_note, rate_turn
+from .opening import Offer, pending_note
 from .schemas import Correction, Message, TutorTurn
 from .store import Store
 from .stt import Transcriber, UnreadableAudio
@@ -46,6 +47,8 @@ class TurnResult:
     reply: str
     corrections: list[Correction]
     end_session: bool = False
+    action: str = "none"
+    topic: str | None = None
 
 
 # MP4 brands for audio (and 3GPP). Video, HEIC and QuickTime files are not sent to the decoder.
@@ -133,6 +136,7 @@ class TutorRequest:
     max_corrections: int
     topic: str | None
     time_up: bool = False  # the length the learner chose is over: this reply is the goodbye
+    offer: Offer | None = None  # Lily's offer, still waiting for the learner's answer
 
     def kwargs(self) -> dict[str, Any]:
         return {
@@ -152,6 +156,9 @@ def tutor_request(store: Store, session_id: str, transcript: str, tutor_name: st
         [*store.learner_signals(session_id), signals], store.focus_patterns(), minutes_left=left
     )
     profile = store.get_profile()
+    offer = store.pending_offer(session_id)
+    if offer is not None:
+        note = f"{note}\n{pending_note(offer)}"
     return TutorRequest(
         history=conversation_for_tutor(history, transcript),
         learner_notes=store.learner_notes(),
@@ -163,6 +170,7 @@ def tutor_request(store: Store, session_id: str, transcript: str, tutor_name: st
         max_corrections=learner_profile.max_corrections(profile.strictness),
         topic=store.session_topic(session_id),
         time_up=left is not None and left <= 0,
+        offer=offer,
     )
 
 
@@ -195,7 +203,30 @@ def save_turn(
         if idempotency_key and (stored := stored_turn(store, request.session_id, idempotency_key)):
             return stored
         raise
-    return TurnResult(tutor_turn_id, transcript, turn.reply, corrections, end_session)
+    action, topic = resolve_action(store, request, turn)
+    return TurnResult(
+        tutor_turn_id, transcript, turn.reply, corrections, end_session, action, topic
+    )
+
+
+def resolve_action(store: Store, request: TutorRequest, turn: TutorTurn) -> tuple[str, str | None]:
+    """Turns what the tutor wrote into what the server allows. Starting or resuming needs the
+    offer made in this session and the matching action; show hints pass through; everything
+    else is `none`. The learner's words never reach this: only the tutor's fixed values do."""
+    offer = request.offer
+    if offer is not None:
+        wanted = "resume_activity" if offer.kind == "resume" else "start_activity"
+        if turn.action == wanted:
+            return wanted, store.accept_offer(request.session_id)
+        if turn.offer_declined:
+            store.decline_offer(request.session_id)
+            return "none", None
+    if turn.action in ("show_progress", "show_plan"):
+        return turn.action, None
+    if turn.action == "change_plan" and turn.plan_change is not None:
+        if store.change_plan(turn.plan_change.op, turn.plan_change.value):
+            return "change_plan", None
+    return "none", None
 
 
 async def take_turn(
