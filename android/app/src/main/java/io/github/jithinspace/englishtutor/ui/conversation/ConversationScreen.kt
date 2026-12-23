@@ -308,6 +308,7 @@ private fun errorRes(error: TutorError): Int =
     when (error) {
         TutorError.NotConfigured -> R.string.error_not_configured
         TutorError.Unauthorized -> R.string.error_unauthorized
+        TutorError.ConsentRequired -> R.string.error_consent_required
         TutorError.Timeout -> R.string.error_timeout
         TutorError.Network -> R.string.error_network
         TutorError.SessionGone -> R.string.error_session_gone

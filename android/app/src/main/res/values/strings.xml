@@ -311,4 +311,17 @@
     <string name="scan_torch_off">Torch off</string>
     <string name="join_confirm_title">Join as a learner at %1$s?</string>
     <string name="join_confirm_body">Your voice and your words will be sent to this server. Only join one that you know and trust.</string>
+    <!-- Consent page (#114). Draft wording until the legal check. -->
+    <string name="consent_eyebrow">Before we start</string>
+    <string name="consent_title">How Lilibo uses your data</string>
+    <string name="consent_voice">We record your voice to turn it into text. The recording is deleted right after.</string>
+    <string name="consent_ai">The text of what you say, and your profile answers, including your age group, is sent to Anthropic\'s Claude to write Lily\'s replies.</string>
+    <string name="consent_keep">We keep your sessions, corrections and answers on our server, to coach you and show your progress.</string>
+    <string name="consent_erase">Export or erase everything any time in Settings. Erased data leaves our backups within 14 days.</string>
+    <string name="consent_adult">I am 18 or older</string>
+    <string name="consent_agree">I agree to this</string>
+    <string name="consent_continue">Continue</string>
+    <string name="consent_draft">Draft wording until the legal check.</string>
+    <string name="consent_failed">Could not save your choice. Check your connection and try again.</string>
+    <string name="error_consent_required">Please read and agree to how Lilibo uses your data first. Then try again.</string>
 </resources>

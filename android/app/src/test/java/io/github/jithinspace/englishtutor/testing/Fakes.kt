@@ -21,6 +21,7 @@ import io.github.jithinspace.englishtutor.data.TutorRepository
 import io.github.jithinspace.englishtutor.data.auth.AccountRepository
 import io.github.jithinspace.englishtutor.data.auth.InviteRedeemer
 import io.github.jithinspace.englishtutor.data.auth.JoinResult
+import io.github.jithinspace.englishtutor.data.consent.ConsentRepository
 import io.github.jithinspace.englishtutor.data.feedback.FeedbackKind
 import io.github.jithinspace.englishtutor.data.feedback.FeedbackRepository
 import io.github.jithinspace.englishtutor.data.feedback.FeedbackResult
@@ -120,6 +121,19 @@ class FakeFeedbackRepository : FeedbackRepository {
     override suspend fun flush() {
         flushes++
         waiting.value = 0
+    }
+}
+
+class FakeConsentRepository : ConsentRepository {
+    var needs = true
+    var acceptResult: Outcome<Unit> = Outcome.Success(Unit)
+    var accepts = 0
+
+    override suspend fun needsConsent(): Boolean = needs
+
+    override suspend fun accept(): Outcome<Unit> {
+        accepts++
+        return acceptResult
     }
 }
 

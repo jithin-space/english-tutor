@@ -525,6 +525,23 @@ class DefaultTutorRepositoryTest {
         }
 
     @Test
+    fun `a consent_required answer tells the app to show the consent page`() =
+        runTest {
+            var events = 0
+            val job =
+                backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                    authState.consentRequired.collect { events++ }
+                }
+            server.enqueue(json("""{"detail":"Agree first","code":"consent_required"}""", 403))
+
+            val result = repository.startSession()
+
+            assertEquals(Outcome.Failure(TutorError.ConsentRequired), result)
+            assertEquals(1, events)
+            job.cancel()
+        }
+
+    @Test
     fun `maps the server's error codes to specific errors`() =
         runTest {
             val cases =

@@ -205,7 +205,9 @@ class DefaultTutorRepository
                 if (e.code() == HTTP_UNAUTHORIZED && settings.serverSettings()?.token == current.token) {
                     authState.onTokenRefused()
                 }
-                Outcome.Failure(httpError(e))
+                val error = httpError(e)
+                if (error == TutorError.ConsentRequired) authState.onConsentRequired()
+                Outcome.Failure(error)
             } catch (_: SocketTimeoutException) {
                 Outcome.Failure(TutorError.Timeout)
             } catch (_: IOException) {
@@ -241,6 +243,7 @@ class DefaultTutorRepository
                 "tutor_refused" -> TutorError.TutorDeclined
                 "tutor_busy" -> TutorError.TutorBusy
                 "server_misconfigured" -> TutorError.ServerMisconfigured
+                "consent_required" -> TutorError.ConsentRequired
                 else -> null
             }
 
