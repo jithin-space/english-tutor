@@ -85,6 +85,7 @@ async def stream_turn(
             "transcript": result.transcript,
             "reply": result.reply,
             "corrections": [c.model_dump() for c in result.corrections],
+            "end_session": result.end_session,
         }
     )
     first_audio_ms: float | None = None
@@ -201,6 +202,7 @@ def _turn_line(result: TurnResult) -> bytes:
             "transcript": result.transcript,
             "reply": result.reply,
             "corrections": [c.model_dump() for c in result.corrections],
+            "end_session": result.end_session,
         }
     )
 

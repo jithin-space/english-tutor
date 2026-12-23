@@ -45,6 +45,7 @@ class TurnResult:
     transcript: str
     reply: str
     corrections: list[Correction]
+    end_session: bool = False
 
 
 # MP4 brands for audio (and 3GPP). Video, HEIC and QuickTime files are not sent to the decoder.
@@ -114,8 +115,8 @@ def stored_turn(store: Store, session_id: str, key: str) -> TurnResult | None:
     found = store.find_exchange(session_id, key)
     if found is None:
         return None
-    transcript, reply, corrections, turn_id = found
-    return TurnResult(turn_id, transcript, reply, corrections)
+    transcript, reply, corrections, turn_id, end_session = found
+    return TurnResult(turn_id, transcript, reply, corrections, end_session)
 
 
 @dataclass(frozen=True)
@@ -131,6 +132,7 @@ class TutorRequest:
     style: str
     max_corrections: int
     topic: str | None
+    time_up: bool = False  # the length the learner chose is over: this reply is the goodbye
 
     def kwargs(self) -> dict[str, Any]:
         return {
@@ -145,7 +147,10 @@ class TutorRequest:
 def tutor_request(store: Store, session_id: str, transcript: str, tutor_name: str) -> TutorRequest:
     history = store.history(session_id)
     signals = rate_turn(transcript)
-    note = coaching_note([*store.learner_signals(session_id), signals], store.focus_patterns())
+    left = store.minutes_left(session_id)
+    note = coaching_note(
+        [*store.learner_signals(session_id), signals], store.focus_patterns(), minutes_left=left
+    )
     profile = store.get_profile()
     return TutorRequest(
         history=conversation_for_tutor(history, transcript),
@@ -157,6 +162,7 @@ def tutor_request(store: Store, session_id: str, transcript: str, tutor_name: st
         style=learner_profile.style_rules(profile.level, profile.strictness),
         max_corrections=learner_profile.max_corrections(profile.strictness),
         topic=store.session_topic(session_id),
+        time_up=left is not None and left <= 0,
     )
 
 
@@ -171,6 +177,8 @@ def save_turn(
 ) -> TurnResult:
     """Saves the whole exchange once the tutor has answered."""
     corrections = turn.corrections[: request.max_corrections]
+    # Time up is the server's call, not only the model's: the goodbye closes the session.
+    end_session = turn.end_session or request.time_up
     try:
         tutor_turn_id = store.add_exchange(
             request.session_id,
@@ -180,13 +188,14 @@ def save_turn(
             tutor_reply=turn.reply,
             signals=request.signals,
             idempotency_key=idempotency_key,
+            end_session=end_session,
         )
     except IntegrityError:
         # Two copies of the same request ran at once and the other saved first.
         if idempotency_key and (stored := stored_turn(store, request.session_id, idempotency_key)):
             return stored
         raise
-    return TurnResult(tutor_turn_id, transcript, turn.reply, corrections)
+    return TurnResult(tutor_turn_id, transcript, turn.reply, corrections, end_session)
 
 
 async def take_turn(

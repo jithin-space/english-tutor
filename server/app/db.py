@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, String, Text
+from sqlalchemy import CheckConstraint, ForeignKey, Index, String, Text, false
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -105,6 +105,8 @@ class SessionRow(Base):
     topic_mode: Mapped[str] = mapped_column(
         String(12), default="tutor_pick", server_default="tutor_pick"
     )
+    # How long the learner chose for this session, in minutes; NULL means no time limit.
+    target_minutes: Mapped[int | None]
 
     turns: Mapped[list["TurnRow"]] = relationship(back_populates="session", order_by="TurnRow.id")
 
@@ -130,6 +132,8 @@ class TurnRow(Base):
     clarity: Mapped[str | None] = mapped_column(String(10))
     # The app's Idempotency-Key for this request; only on the learner's turn.
     idempotency_key: Mapped[str | None] = mapped_column(String(64))
+    # On a tutor turn: the reply is a goodbye and the app should end the session.
+    end_session: Mapped[bool] = mapped_column(default=False, server_default=false())
 
     session: Mapped[SessionRow] = relationship(back_populates="turns")
     corrections: Mapped[list["CorrectionRow"]] = relationship(back_populates="turn")

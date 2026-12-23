@@ -7,7 +7,7 @@ import re
 import shutil
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal, cast
 
@@ -230,7 +230,12 @@ class Store:
             row.topic_changes += 1
             return True
 
-    def create_session(self, tutor_name: str | None = None, topic: str | None = None) -> str:
+    def create_session(
+        self,
+        tutor_name: str | None = None,
+        topic: str | None = None,
+        target_minutes: int | None = None,
+    ) -> str:
         session_id = uuid.uuid4().hex
         with self._db() as db, db.begin():
             db.add(
@@ -240,9 +245,21 @@ class Store:
                     tutor_name=tutor_name,
                     topic=topic,
                     topic_mode="free" if topic else "tutor_pick",
+                    target_minutes=target_minutes,
                 )
             )
         return session_id
+
+    def minutes_left(self, session_id: str) -> float | None:
+        """Minutes left of the length the learner chose (negative once it is over), or None for a
+        session with no time limit."""
+        with self._db() as db:
+            row = self._owned_or_none(db, session_id)
+            if row is None or row.target_minutes is None:
+                return None
+            started, target = row.started_at, row.target_minutes
+        started = started if started.tzinfo else started.replace(tzinfo=UTC)
+        return target - (utcnow() - started).total_seconds() / 60
 
     def tutor_name(self, session_id: str, default: str) -> str:
         """This session's tutor name; sessions from before names existed get the default."""
@@ -282,6 +299,7 @@ class Store:
         tutor_reply: str,
         signals: TurnSignals | None = None,
         idempotency_key: str | None = None,
+        end_session: bool = False,
     ) -> int:
         """Saves a learner turn, its corrections and the tutor's reply in one
         transaction. Returns the tutor turn's id."""
@@ -304,6 +322,7 @@ class Store:
                 role="tutor",
                 text=tutor_reply,
                 word_count=_word_count(tutor_reply),
+                end_session=end_session,
             )
             db.add_all([learner, tutor])
             db.flush()
@@ -311,9 +330,9 @@ class Store:
 
     def find_exchange(
         self, session_id: str, idempotency_key: str
-    ) -> tuple[str, str, list[Correction], int] | None:
+    ) -> tuple[str, str, list[Correction], int, bool] | None:
         """The turn already saved for this key: (learner text, tutor reply, corrections,
-        tutor turn id), or None."""
+        tutor turn id, whether the reply was a goodbye), or None."""
         with self._db() as db:
             if self._owned_or_none(db, session_id) is None:
                 return None
@@ -345,7 +364,7 @@ class Store:
                 )
                 for c in learner.corrections
             ]
-            return learner.text, tutor.text, corrections, tutor.id
+            return learner.text, tutor.text, corrections, tutor.id, tutor.end_session
 
     def history(self, session_id: str) -> list[Message]:
         with self._db() as db:

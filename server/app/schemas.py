@@ -41,6 +41,11 @@ class TutorTurn(BaseModel):
     corrections: list[Correction] = Field(
         default_factory=list, description="At most two corrections, most useful first"
     )
+    end_session: bool = Field(
+        default=False,
+        description="True only when your reply is a goodbye that closes the conversation, "
+        "because the learner asked to stop or the time is up. Otherwise false.",
+    )
 
 
 class ErrorPattern(BaseModel):
@@ -136,6 +141,8 @@ class SessionIn(BaseModel):
     tutor_name: str | None = None
     topic: str | None = None
     topic_mode: Literal["free", "tutor_pick"] = "tutor_pick"
+    # How long the learner wants to practise, in minutes. It must be one of SESSION_MINUTES.
+    minutes: int | None = Field(default=None, ge=1, le=120)
 
     @field_validator("topic")
     @classmethod
@@ -177,6 +184,7 @@ class TopicOut(BaseModel):
 
 class SessionOut(BaseModel):
     session_id: str
+    minutes: int | None = None  # the length the session was started with
     tutor_name: str  # the name this session uses: the app's, else the profile's, else TUTOR_NAME
     topic: str | None = None
     greeting: str
@@ -189,6 +197,7 @@ class TurnOut(BaseModel):
     transcript: str
     reply: str
     corrections: list[Correction]
+    end_session: bool = False  # the reply is a goodbye: play it, then end the session
     audio_format: str | None = None
     audio_base64: str | None = None
 
@@ -511,6 +520,7 @@ class ProfileOut(BaseModel):
     user_id: int
     display_name: str
     tutor_name: str | None  # what the learner chose; null when they have not chosen one
+    session_minutes: list[int]  # the lengths a session can be started with (SESSION_MINUTES)
     default_tutor_name: str  # TUTOR_NAME: the name a session gets when tutor_name is null
     level: str | None
     strictness: str | None
