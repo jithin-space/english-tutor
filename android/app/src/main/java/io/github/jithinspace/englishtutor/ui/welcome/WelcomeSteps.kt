@@ -153,7 +153,11 @@ private fun ChoiceChip(
         leadingIcon =
             if (selected) {
                 {
-                    Icon(painterResource(R.drawable.ic_check), contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(
+                        painterResource(R.drawable.ic_check),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
             } else {
                 null
