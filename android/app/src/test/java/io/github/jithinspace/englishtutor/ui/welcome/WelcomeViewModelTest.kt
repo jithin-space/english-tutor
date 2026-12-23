@@ -167,6 +167,19 @@ class WelcomeViewModelTest {
     }
 
     @Test
+    fun `other needs its own words, which are saved instead of the word Other`() {
+        viewModel.onNameChange("Asha")
+        viewModel.onContinue()
+        viewModel.toggleGoal(Goal.Meetings)
+        viewModel.toggleGoal(Goal.Other)
+        assertFalse(viewModel.state.value.canContinue)
+
+        viewModel.onOtherGoalChange(" Wedding speech ")
+        assertTrue(viewModel.state.value.canContinue)
+        assertEquals(listOf("Meetings and calls", "Wedding speech"), topics(viewModel.state.value))
+    }
+
+    @Test
     fun `finishing saves the answers on top of the profile and tells the server which steps were answered`() {
         repository.loadResult =
             Outcome.Success(Profile(displayName = "Old", strictness = Strictness.Strict, interests = listOf("maps")))
