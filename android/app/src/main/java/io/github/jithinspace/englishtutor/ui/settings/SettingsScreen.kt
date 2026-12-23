@@ -98,8 +98,8 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .imePadding()
-                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = Spacing.page),
     ) {
         if (onBack != null && !firstRun) {
