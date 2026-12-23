@@ -6,29 +6,32 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -37,7 +40,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -52,7 +54,6 @@ import androidx.compose.ui.unit.sp
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.ErrorNote
 import io.github.jithinspace.englishtutor.data.SessionSummary
-import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.Motion
 import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
@@ -223,51 +224,24 @@ internal fun StrengthChips(
     hidden: Int,
     onShowAll: () -> Unit,
 ) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
-        verticalArrangement = Arrangement.spacedBy(Tight),
-    ) {
+    val color = TutorTheme.colors.success
+    // Plain rows, not pills: nothing here can be pressed, so nothing looks like a button.
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
         strengths.forEach { text ->
-            Chip(text = text, withCheck = true, onClick = null)
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+                Icon(
+                    painterResource(R.drawable.ic_check),
+                    null,
+                    tint = color,
+                    modifier = Modifier.padding(top = 2.dp).size(20.dp),
+                )
+                Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onBackground)
+            }
         }
         if (hidden > 0) {
-            Chip(text = stringResource(R.string.summary_more_chips, hidden), withCheck = false, onClick = onShowAll)
-        }
-    }
-}
-
-@Composable
-private fun Chip(
-    text: String,
-    withCheck: Boolean,
-    onClick: (() -> Unit)?,
-) {
-    val color = TutorTheme.colors.success
-    // The visible pill is 40 dp tall; a tappable chip has a 48 dp target around it.
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier =
-            Modifier
-                .heightIn(min = 48.dp)
-                .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Tight),
-            modifier =
-                Modifier
-                    .heightIn(min = 40.dp)
-                    .border(1.dp, color, CircleShape)
-                    .padding(horizontal = Spacing.m),
-        ) {
-            if (withCheck) {
-                Icon(painterResource(R.drawable.ic_check), null, tint = color, modifier = Modifier.size(16.dp))
+            TextButton(onClick = onShowAll, modifier = Modifier.offset(x = (-12).dp).heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.summary_more_chips, hidden))
             }
-            Text(
-                text,
-                style = SecondaryStyle.copy(fontWeight = FontWeight.Medium),
-                color = MaterialTheme.colorScheme.onBackground,
-            )
         }
     }
 }
@@ -281,15 +255,7 @@ internal fun ErrorItem(note: ErrorNote) {
             verticalArrangement = Arrangement.spacedBy(Spacing.s),
             modifier = Modifier.padding(vertical = Spacing.m).clearAndSetSemantics { contentDescription = a11y },
         ) {
-            Text(
-                note.pattern.uppercase(),
-                style = EyebrowStyle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier =
-                    Modifier
-                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(percent = 50))
-                        .padding(horizontal = Spacing.s, vertical = 2.dp),
-            )
+            Text(note.pattern, style = RowTitleStyle, color = MaterialTheme.colorScheme.onBackground)
             SaidLine(stringResource(R.string.summary_you_said), diff.said, better = false)
             SaidLine(stringResource(R.string.summary_better), diff.better, better = true)
         }
@@ -339,18 +305,15 @@ internal fun FocusCard(
     title: String,
     tip: String,
 ) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 72.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
-                .padding(horizontal = Spacing.m, vertical = Spacing.m)
-                .semantics(mergeDescendants = true) {},
+    // A rose rule at the left, no box: this app has no cards.
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).semantics(mergeDescendants = true) {},
     ) {
-        Text(title, style = RowTitleStyle, color = MaterialTheme.colorScheme.onBackground)
-        if (tip != title) Text(tip, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Box(Modifier.width(3.dp).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.padding(vertical = 2.dp)) {
+            Text(title, style = RowTitleStyle, color = MaterialTheme.colorScheme.onBackground)
+            if (tip != title) Text(tip, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }

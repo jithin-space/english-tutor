@@ -2,7 +2,6 @@ package io.github.jithinspace.englishtutor.ui.conversation
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -174,7 +173,6 @@ internal fun EndUndoBar(
             .fillMaxWidth()
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .border(2.dp, MaterialTheme.colorScheme.primary, shape)
             .semantics { liveRegion = LiveRegionMode.Polite }
     val goodbye = reason == EndReason.Goodbye
     val message = stringResource(if (goodbye) R.string.end_session_goodbye else R.string.end_session_ending)
@@ -182,7 +180,9 @@ internal fun EndUndoBar(
     // Two lines at every size: the words on top, the buttons under them on the right.
     Column(modifier = modifier.padding(start = Spacing.m)) {
         UndoMessage(message, Modifier.padding(top = Spacing.s, end = Spacing.m))
-        Row(modifier = Modifier.align(Alignment.End)) { UndoButtons(undoLabel, onUndo, onEndNow) }
+        Row(modifier = Modifier.align(Alignment.End).padding(end = Spacing.s)) {
+            UndoButtons(undoLabel, onUndo, onEndNow)
+        }
     }
 }
 
@@ -194,7 +194,7 @@ private fun UndoMessage(
     Text(
         text,
         style = MaterialTheme.typography.bodyMedium,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurface,
         modifier = modifier,
     )
@@ -207,7 +207,11 @@ private fun UndoButtons(
     onEndNow: () -> Unit,
 ) {
     TextButton(onClick = onEndNow, modifier = Modifier.heightIn(min = 48.dp)) {
-        Text(stringResource(R.string.end_session_now), fontWeight = FontWeight.ExtraBold)
+        Text(
+            stringResource(R.string.end_session_now),
+            fontWeight = FontWeight.ExtraBold,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
     }
     TextButton(onClick = onUndo, modifier = Modifier.heightIn(min = 48.dp)) {
         Text(undoLabel, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)

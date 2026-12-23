@@ -43,7 +43,6 @@ import io.github.jithinspace.englishtutor.data.PracticeDay
 import io.github.jithinspace.englishtutor.data.PracticeStats
 import io.github.jithinspace.englishtutor.ui.components.entrance
 import io.github.jithinspace.englishtutor.ui.tabs.AvatarButton
-import io.github.jithinspace.englishtutor.ui.theme.DisplayStyle
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
@@ -76,7 +75,7 @@ fun ProgressScreen(
         Spacer(Modifier.height(Spacing.s))
         Text(
             stringResource(R.string.tab_progress),
-            style = DisplayStyle,
+            style = MaterialTheme.typography.headlineLarge,
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.semantics { heading() }.entrance(0),
         )
