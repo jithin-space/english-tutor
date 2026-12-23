@@ -49,6 +49,7 @@ import io.github.jithinspace.englishtutor.data.SessionSummary
 import io.github.jithinspace.englishtutor.data.TutorError
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.feedback.FeedbackViewModel
+import io.github.jithinspace.englishtutor.ui.settings.DisplayPrefsViewModel
 import io.github.jithinspace.englishtutor.ui.theme.LocalTutorName
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 import io.github.jithinspace.englishtutor.ui.topic.TopicSheet
@@ -126,6 +127,7 @@ private fun ConversationBody(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val level = viewModel.micLevel.collectAsStateWithLifecycle()
+    val talkMode by hiltViewModel<DisplayPrefsViewModel>().talkMode.collectAsStateWithLifecycle()
     // Coming from Home's "Start session" button: no second tap needed once the server is set up.
     StartOnOpen(startOnOpen && state.isConfigured) { viewModel.startSession(topic) }
     var choosingTopic by remember { mutableStateOf(false) }
@@ -196,6 +198,7 @@ private fun ConversationBody(
                 state = state,
                 level = level,
                 hasMic = hasMic,
+                talkMode = talkMode,
                 onAskForMic = { askForMic.launch(Manifest.permission.RECORD_AUDIO) },
                 onPress = viewModel::onTalkPressed,
                 onTapStart = viewModel::onTapModeStarted,
