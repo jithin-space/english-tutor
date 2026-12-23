@@ -328,7 +328,7 @@ private fun DrawScope.drawBud(
             cubicTo(62f * unit, 36f * unit, 62f * unit, 54f * unit, 50f * unit, 66f * unit)
             close()
         }
-    drawPetals(unit, accent, ink, line, PETAL_OPEN_DEGREES)
+    drawPetals(unit, PetalLook(accent, ink, line), PETAL_OPEN_DEGREES)
     drawPath(centre, accent)
     drawPath(centre, ink, style = line)
     val stem =
