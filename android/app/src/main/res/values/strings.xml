@@ -206,8 +206,9 @@
 
     <string name="feedback_title">How did it feel?</string>
     <string name="feedback_hard">Hard</string>
+    <string name="feedback_okay">Okay</string>
+    <string name="feedback_tell_more">Tell us more</string>
     <string name="feedback_great">Great</string>
-    <string name="feedback_rating_desc">Rating %1$d of %2$d</string>
     <string name="feedback_improve_label">What should improve? (optional)</string>
     <string name="feedback_dictate">Speak your feedback</string>
     <string name="feedback_kind_bug">Bug</string>

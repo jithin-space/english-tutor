@@ -47,77 +47,7 @@ import io.github.jithinspace.englishtutor.ui.theme.Spacing
 
 private val Target = 48.dp
 private val ChipShape = RoundedCornerShape(percent = 50)
-private const val RATINGS = 5
 private const val TEXT_LINES = 3
-
-/** Five round targets, 1 to 5, with "Hard" and "Great" at the ends. The chosen one has a check, not only a colour. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun RatingRow(
-    rating: Int?,
-    enabled: Boolean,
-    onRate: (Int) -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s),
-            verticalArrangement = Arrangement.spacedBy(Spacing.s),
-        ) {
-            for (value in 1..RATINGS) {
-                RatingTarget(value, selected = rating == value, enabled = enabled, onClick = { onRate(value) })
-            }
-        }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(stringResource(R.string.feedback_hard), style = MaterialTheme.typography.labelSmall, color = muted())
-            Text(stringResource(R.string.feedback_great), style = MaterialTheme.typography.labelSmall, color = muted())
-        }
-    }
-}
-
-@Composable
-private fun muted() = MaterialTheme.colorScheme.onSurfaceVariant
-
-@Composable
-private fun RatingTarget(
-    value: Int,
-    selected: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    val description = stringResource(R.string.feedback_rating_desc, value, RATINGS)
-    val accent = MaterialTheme.colorScheme.primary
-    val outline = MaterialTheme.colorScheme.outline
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier =
-            Modifier
-                .size(Target)
-                .background(if (selected) accent else MaterialTheme.colorScheme.surface, CircleShape)
-                .border(BorderStroke(if (selected) 2.dp else 1.dp, if (selected) accent else outline), CircleShape)
-                .clickable(enabled = enabled, role = Role.RadioButton, onClick = onClick)
-                .semantics {
-                    contentDescription = description
-                    this.selected = selected
-                },
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            if (selected) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_check),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(14.dp),
-                )
-            }
-            Text(
-                text = value.toString(),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-            )
-        }
-    }
-}
 
 /** The free text, with a microphone for dictation. The learner can edit what was dictated before sending. */
 @Composable
