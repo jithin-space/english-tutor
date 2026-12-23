@@ -21,7 +21,20 @@ private const val TICK_MILLIS = 1_000L
 private const val SECONDS_PER_MINUTE = 60L
 
 /**
- * Elapsed session time, like 4:12, counted from the tutor's first greeting. It stops when the session is ending.
+ * The seconds to show: the time left when the session has a set length (it stops at 0:00 while the goodbye plays),
+ * otherwise the time spent so far.
+ */
+internal fun timerSeconds(
+    elapsedMillis: Long,
+    sessionMinutes: Int?,
+): Long {
+    val elapsed = (elapsedMillis / TICK_MILLIS).coerceAtLeast(0L)
+    return if (sessionMinutes == null) elapsed else (sessionMinutes * SECONDS_PER_MINUTE - elapsed).coerceAtLeast(0L)
+}
+
+/**
+ * Session time, like 4:12, from the tutor's first greeting: the time left when the session has a set length, the
+ * time spent otherwise. It stops when the session is ending.
  * TalkBack does not read it every second: the spoken description is only there when the learner focuses it.
  */
 @Composable
@@ -38,10 +51,15 @@ internal fun SessionTimer(
             delay(TICK_MILLIS)
         }
     }
-    val seconds = ((frozen ?: (now - start)) / TICK_MILLIS).coerceAtLeast(0L)
+    val seconds = timerSeconds(frozen ?: (now - start), state.minutes)
     val minutes = seconds / SECONDS_PER_MINUTE
     val rest = seconds % SECONDS_PER_MINUTE
-    val spoken = stringResource(R.string.session_time_spoken, minutes.toInt(), rest.toInt())
+    val spoken =
+        stringResource(
+            if (state.minutes == null) R.string.session_time_spoken else R.string.session_time_left_spoken,
+            minutes.toInt(),
+            rest.toInt(),
+        )
     Text(
         text = stringResource(R.string.session_time, minutes.toInt(), rest.toInt()),
         // Big enough to read at a glance: 30 sp, heavy, tabular figures so the digits do not jiggle.
