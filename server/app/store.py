@@ -173,7 +173,9 @@ class Store:
     def __init__(self, database_url: str) -> None:
         self._user_id: int | None = None
         migrate(database_url)
-        self._engine = create_engine(database_url)
+        # hide_parameters: an error message must never carry the learner's words (they are the
+        # values of the INSERT), because errors are logged with their traceback.
+        self._engine = create_engine(database_url, hide_parameters=True)
         if self._engine.dialect.name == "sqlite":
             _configure_sqlite(self._engine)
         self._sessions = sessionmaker(self._engine, expire_on_commit=False)
@@ -1084,6 +1086,17 @@ class Store:
                         SessionRow.user_id == self._uid,
                         TurnRow.role == "learner",
                         TurnRow.created_at >= start,
+                    )
+                )
+                or 0
+            )
+
+    def sessions_started_since(self, start: datetime) -> int:
+        with self._db() as db:
+            return (
+                db.scalar(
+                    select(func.count(SessionRow.id)).where(
+                        SessionRow.user_id == self._uid, SessionRow.started_at >= start
                     )
                 )
                 or 0

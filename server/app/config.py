@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     # Shared secret the Android app sends as "Authorization: Bearer <token>".
-    api_token: str = Field(min_length=16)
+    api_token: str = Field(min_length=32)
 
     # Claude. ANTHROPIC_API_KEY is read by the SDK itself.
     claude_model: str = "claude-opus-5-5"
@@ -47,6 +47,9 @@ class Settings(BaseSettings):
 
     # Interactive API docs at /docs. Off by default on a public server.
     enable_api_docs: bool = False
+    # Proxies whose X-Forwarded-For is believed (only for counting wrong invite codes): the
+    # local Caddy or Tailscale. A connection from anywhere else is counted by its own address.
+    trusted_proxies: str = "127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
 
     # Daily practice streak: a day counts when a session that day has at least this
     # many learner turns. Days are calendar days in the learner's time zone.
@@ -78,6 +81,9 @@ class Settings(BaseSettings):
     # older version is asked again. A recording is deleted right after it is transcribed unless
     # KEEP_AUDIO_DAYS is above 0. USER_DAILY_TURN_LIMIT is per person per day in LEARNER_TIMEZONE
     # (0 = no limit); the admin can set another limit for one person.
+    # Most sessions a person may start in a day (each makes a Claude call for the greeting).
+    # Ending a session is always allowed, so the summary is never lost. 0 = no limit.
+    user_daily_session_limit: int = Field(default=50, ge=0)
     require_consent: bool = True
     consent_version: int = Field(default=1, ge=1)
     keep_audio_days: int = Field(default=0, ge=0, le=365)
@@ -98,7 +104,8 @@ class Settings(BaseSettings):
     @field_validator("api_token")
     @classmethod
     def _reject_placeholder_token(cls, value: str) -> str:
-        if "change-me" in value.lower() or len(set(value)) < 8:
+        # It is also the admin sign-in, and the server may be reachable from the internet.
+        if "change-me" in value.lower() or len(set(value)) < 12:
             raise ValueError("API_TOKEN looks like a placeholder; generate one with openssl")
         return value
 

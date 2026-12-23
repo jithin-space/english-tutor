@@ -22,6 +22,7 @@ from . import admin, auth, backup, cost, metrics, streaming, turns
 from .ack import Acknowledger
 from .config import Settings, get_settings
 from .db import OWNER_ID
+from .limits import MAX_AUDIO_BYTES, RequestGuard, client_ip, parse_networks
 from .profile import Profile
 from .schemas import (
     AppFeedbackIn,
@@ -57,7 +58,6 @@ from .tutor import ClaudeTutor, Tutor, TutorRefused, TutorUnavailable
 
 log = logging.getLogger("english_tutor")
 
-MAX_AUDIO_BYTES = 20 * 1024 * 1024  # about 10 minutes of 16 kHz mono WAV
 # "Another topic" makes a Claude call, so a session may change its topic this often.
 MAX_TOPIC_CHANGES = 10
 TOPIC_SWITCH = "Sure, let's talk about {topic}. What would you like to say about it?"
@@ -224,6 +224,8 @@ def create_app(
     )
     app.add_exception_handler(TurnError, turn_error_handler)
     app.add_middleware(ReceivedAtMiddleware)
+    app.add_middleware(RequestGuard)  # added last, so it runs first
+    trusted_proxies = parse_networks(settings.trusted_proxies)
     if settings.admin_enabled:
         app.include_router(admin.build_router(settings, now))
     bearer = HTTPBearer(auto_error=False)
@@ -282,15 +284,34 @@ def create_app(
         key = idempotency_key(request)
         if key and turns.stored_turn(store, session_id, key):
             return
+        if store.completed_turns_since(start_of_today()) >= limit:
+            raise daily_limit_error()
+
+    def start_of_today() -> datetime:
         tz = settings.timezone
         today = now().astimezone(tz).date()
-        start = datetime(today.year, today.month, today.day, tzinfo=tz).astimezone(UTC)
-        if store.completed_turns_since(start) >= limit:
-            raise TurnError(
-                status.HTTP_429_TOO_MANY_REQUESTS,
-                "daily_limit",
-                "That is all for today. Come back tomorrow.",
-            )
+        return datetime(today.year, today.month, today.day, tzinfo=tz).astimezone(UTC)
+
+    def daily_limit_error() -> TurnError:
+        return TurnError(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "daily_limit",
+            "That is all for today. Come back tomorrow.",
+        )
+
+    def allow_claude_call(request: Request) -> None:
+        """For the routes that make a Claude call without being a turn (a new session's greeting,
+        a topic change): consent, the person's turn limit, and a hard cap on sessions per day.
+        Ending a session is not checked here, so the summary of a session is never lost."""
+        store: Store = request.state.store
+        require_consent(store)
+        start = start_of_today()
+        limit = store.daily_limit(settings.user_daily_turn_limit)
+        if limit and store.completed_turns_since(start) >= limit:
+            raise daily_limit_error()
+        cap = settings.user_daily_session_limit
+        if cap and request.url.path == "/sessions" and store.sessions_started_since(start) >= cap:
+            raise daily_limit_error()
 
     def open_session(
         request: Request, session_id: str, _user: auth.AuthUser = Depends(require_user)
@@ -496,7 +517,11 @@ def create_app(
     async def redeem_invite(request: Request, body: RedeemIn) -> RedeemOut:
         """Pairs a phone with a person: a one-time invite code in, that phone's own token out.
         Public, so it is rate limited, and a wrong code waits a moment before it answers."""
-        ip = request.client.host if request.client else "unknown"
+        ip = client_ip(
+            request.client.host if request.client else None,
+            request.headers.get("x-forwarded-for"),
+            trusted_proxies,
+        )
         token = auth.new_token()
         result = request.app.state.store.redeem_invite(
             auth.hash_invite_code(body.code), auth.hash_secret(token), body.device_name, now()
@@ -608,7 +633,7 @@ def create_app(
 
     @app.post(
         "/sessions",
-        dependencies=[Depends(require_user), Depends(needs_consent)],
+        dependencies=[Depends(require_user), Depends(allow_claude_call)],
         response_model=SessionOut,
     )
     async def start_session(request: Request, body: SessionIn | None = None) -> SessionOut:
@@ -636,7 +661,7 @@ def create_app(
 
     @app.post(
         "/sessions/{session_id}/topic",
-        dependencies=[Depends(require_user)],
+        dependencies=[Depends(require_user), Depends(allow_claude_call)],
         response_model=TopicOut,
     )
     async def change_topic(

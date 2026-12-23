@@ -33,11 +33,23 @@ services:
     depends_on:
       - kokoro
     restart: unless-stopped
+    # Docker keeps container logs forever by default: cap them so a busy or attacked server
+    # cannot fill the disk with logs.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   kokoro:
     # CPU build of Kokoro-FastAPI (Apache-2.0). Use kokoro-fastapi-gpu on a GPU host.
     image: ghcr.io/remsky/kokoro-fastapi-cpu:v0.10.0
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   caddy:
     # Reverse proxy with automatic HTTPS (Let's Encrypt) for API_DOMAIN.
