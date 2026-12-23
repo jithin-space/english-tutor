@@ -56,6 +56,7 @@ import io.github.jithinspace.englishtutor.data.ConnectionResult
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
 import io.github.jithinspace.englishtutor.ui.plan.PlanSheet
+import io.github.jithinspace.englishtutor.ui.plan.PlanViewModel
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.NoteShape
 import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
@@ -201,10 +202,15 @@ private fun ConnectionFields(
     }
 }
 
-/** "Lily's plan": the same read-only plan as the card in Practice, for people who cannot speak to ask for it. */
+/**
+ * "Lily's plan": the same read-only plan as the card in Practice, for people who cannot speak to ask for it. The row
+ * shows only once the server has answered with a plan, so an older server never offers a card that cannot load.
+ */
 @Composable
-private fun PlanRow() {
+private fun PlanRow(viewModel: PlanViewModel = hiltViewModel()) {
+    val plan by viewModel.state.collectAsStateWithLifecycle()
     var showing by remember { mutableStateOf(false) }
+    if (plan.plan == null) return
     LinkRow(R.drawable.ic_calendar_check, R.string.settings_plan, onClick = { showing = true })
     if (showing) PlanSheet(onDismiss = { showing = false })
 }
