@@ -143,6 +143,7 @@ private fun ConversationBody(
         // One tap asks to end; the session really ends after a 5 s "Undo" window.
         val pendingEnd =
             rememberPendingEnd { if (state.isSending) viewModel.cancelTurnAndEnd() else viewModel.endSession() }
+        UndoOnTalk(state, pendingEnd)
         PracticeTopBar(
             state = state,
             showEarlierInMenu = inSession && state.messages.size > 2,

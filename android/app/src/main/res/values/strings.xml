@@ -324,5 +324,4 @@
     <string name="consent_failed">Could not save your choice. Check your connection and try again.</string>
     <string name="error_consent_required">Please read and agree to how Lilibo uses your data first. Then try again.</string>
     <string name="end_session_goodbye">Lily is saying goodbye. The session ends in a moment.</string>
-    <string name="keep_practising">Keep practising</string>
 </resources>

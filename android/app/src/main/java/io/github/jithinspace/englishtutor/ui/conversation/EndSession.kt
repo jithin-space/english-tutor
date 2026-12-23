@@ -199,3 +199,14 @@ internal fun EndUndoBar(
         }
     }
 }
+
+/** Pressing the talk button while "Undo" is showing counts as Undo: the learner is going on, not leaving. */
+@Composable
+internal fun UndoOnTalk(
+    state: ConversationUiState,
+    pendingEnd: PendingEnd,
+) {
+    LaunchedEffect(state.isRecording) {
+        if (state.isRecording) pendingEnd.undo()
+    }
+}
