@@ -100,17 +100,9 @@ private fun PhaseBody(
             state.summary?.let {
                 SummaryPanel(
                     summary = it,
-                    topic = state.topic,
+                    minutes = sessionMinutes(state.frozenElapsedMillis),
                     sessionId = state.summarySessionId,
                     feedback = feedback,
-                    onNewSession = {
-                        feedback.onLeave()
-                        actions.onChooseTopic()
-                    },
-                    onHome = {
-                        feedback.onLeave()
-                        actions.onHome()
-                    },
                 )
             }
     }
@@ -177,7 +169,8 @@ private fun ConversationBody(
                 onOpenSettings = onOpenSettings,
             )
         }
-        ConversationScroll(inSession = inSession, modifier = Modifier.weight(1f)) {
+        val summaryShown = state.phase == Phase.Ended && state.summary != null
+        ConversationScroll(inSession = inSession, padNav = !summaryShown, modifier = Modifier.weight(1f)) {
             PhaseBody(
                 state = state,
                 viewModel = viewModel,
@@ -189,6 +182,18 @@ private fun ConversationBody(
                         onOpenSettings = onOpenSettings,
                         onHome = onHome,
                     ),
+            )
+        }
+        if (summaryShown) {
+            SummaryButtons(
+                onNewSession = {
+                    feedback.onLeave()
+                    choosingTopic = true
+                },
+                onHome = {
+                    feedback.onLeave()
+                    onHome()
+                },
             )
         }
         if (inSession) {
@@ -235,12 +240,22 @@ private fun ConversationBody(
 @Composable
 private fun ConversationScroll(
     inSession: Boolean,
+    padNav: Boolean,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     // Outside the scroll, so the text ends above the navigation bar instead of running under it (Summary).
     BoxWithConstraints(
-        modifier = modifier.fillMaxWidth().then(if (inSession) Modifier else Modifier.navigationBarsPadding()),
+        modifier =
+            modifier.fillMaxWidth().then(
+                if (inSession ||
+                    !padNav
+                ) {
+                    Modifier
+                } else {
+                    Modifier.navigationBarsPadding()
+                },
+            ),
     ) {
         val scroll = rememberScrollState()
         LaunchedEffect(scroll.maxValue, inSession) { if (inSession) scroll.scrollTo(scroll.maxValue) }

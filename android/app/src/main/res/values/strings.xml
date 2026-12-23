@@ -61,6 +61,12 @@
     <string name="summary_strengths">What went well</string>
     <string name="summary_focus">Next time</string>
     <string name="summary_done_eyebrow">Session done</string>
+    <string name="summary_stat_minutes">minutes</string>
+    <string name="summary_stat_words">words</string>
+    <string name="summary_stat_streak">day streak</string>
+    <string name="summary_practise_this">Practise this</string>
+    <string name="summary_see_details">See details</string>
+    <string name="summary_hide_details">Hide details</string>
     <string name="summary_show_more">Show more</string>
     <string name="summary_show_less">Show less</string>
     <string name="summary_you_spoke">You spoke %1$d%% of the time</string>
