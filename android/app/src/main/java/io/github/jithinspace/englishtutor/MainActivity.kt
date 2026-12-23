@@ -72,6 +72,7 @@ private const val ROUTE_CONNECT = "connect"
 private const val ROUTE_TOKEN = "token"
 private const val ROUTE_FEEDBACK = "feedback"
 private const val ROUTE_PROFILE = "profile"
+private const val ROUTE_SETTINGS = "settings"
 private const val ROUTE_CONSENT = "consent"
 private const val ROUTE_WELCOME = "welcome"
 
@@ -120,12 +121,13 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
             composable(Tab.Home.route) {
                 HomeScreen(
                     onStartSession = { topic -> navController.navigate(practiceRoute(topic)) },
-                    onOpenSettings = { navController.openTab(Tab.Settings) },
+                    onOpenSettings = { navController.openSettings() },
                 )
             }
-            composable(Tab.Progress.route) { ProgressScreen() }
-            composable(Tab.Settings.route) {
+            composable(Tab.Progress.route) { ProgressScreen(onOpenSettings = { navController.openSettings() }) }
+            composable(ROUTE_SETTINGS) {
                 SettingsScreen(
+                    onBack = { navController.popBackStack() },
                     onSaved = { navController.openTab(Tab.Home) },
                     onOpenFeedback = { navController.navigate(ROUTE_FEEDBACK) },
                     onOpenProfile = { navController.navigate(ROUTE_PROFILE) },
@@ -206,7 +208,7 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
             ) { entry ->
                 ConversationScreen(
                     topic = entry.arguments?.getString(ARG_TOPIC),
-                    onOpenSettings = { navController.openTab(Tab.Settings) },
+                    onOpenSettings = { navController.openSettings() },
                     onHome = { navController.openTab(Tab.Home) },
                     startOnOpen = true,
                 )
@@ -218,6 +220,11 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
 /** The practice screen for a session on [topic], or on one the tutor picks when it is null. */
 private fun practiceRoute(topic: String?): String =
     if (topic == null) ROUTE_PRACTICE else "$ROUTE_PRACTICE?$ARG_TOPIC=${Uri.encode(topic)}"
+
+/** Settings and the account sit behind the avatar: a page of their own, and Back returns. */
+private fun NavHostController.openSettings() {
+    navigate(ROUTE_SETTINGS) { launchSingleTop = true }
+}
 
 /** Switching tabs keeps one copy of each screen and no history of tab hops. */
 private fun NavHostController.openTab(tab: Tab) {

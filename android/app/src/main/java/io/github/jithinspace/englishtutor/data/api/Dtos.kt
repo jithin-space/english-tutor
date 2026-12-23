@@ -146,6 +146,8 @@ data class ProfileDto(
     @SerialName("daily_target_minutes") val dailyTargetMinutes: Int? = null,
     /** The notice version the learner agreed to; null before consent. Read only: the server ignores it on PUT. */
     @SerialName("consent_version") val consentVersion: Int? = null,
+    /** The session lengths the server offers (GET /me `session_minutes`); empty from an older server. */
+    @SerialName("session_minutes") val sessionMinutes: List<Int> = emptyList(),
     /** An age bucket (`18_24`, `25_34`, `35_44`, `45_plus`, `prefer_not_to_say`), or null. */
     @SerialName("age_group") val ageGroup: String? = null,
     /** When the welcome flow was finished; null before. Read only: the server ignores it on PUT. */

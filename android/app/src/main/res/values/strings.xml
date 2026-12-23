@@ -103,7 +103,6 @@
     <string name="default_tutor_name">Lily</string>
     <string name="tab_home">Home</string>
     <string name="tab_progress">Progress</string>
-    <string name="tab_settings">Settings</string>
 
     <string name="home_greeting_morning">Good morning.</string>
     <string name="home_greeting_afternoon">Good afternoon.</string>
@@ -379,4 +378,19 @@
     <string name="welcome_guide_2">Let go to send.</string>
     <string name="welcome_guide_3">Lily answers and fixes one or two things, gently.</string>
     <string name="welcome_guide_later">Change any answer later in Profile.</string>
+    <!-- Home (#168) -->
+    <string name="home_eyebrow">LILIBO</string>
+    <string name="home_greeting_morning_named">Good morning, %1$s</string>
+    <string name="home_greeting_afternoon_named">Good afternoon, %1$s</string>
+    <string name="home_greeting_evening_named">Good evening, %1$s</string>
+    <string name="home_hello_named">Hello, %1$s</string>
+    <string name="home_new_learner_line">%1$s will ask a few easy questions. Just talk.</string>
+    <string name="home_new_learner_hint">No streak, words or skills yet. They appear after your first session.</string>
+    <string name="home_today_with">Today with %1$s:</string>
+    <string name="home_topic_pick">%1$s\'s pick</string>
+    <string name="home_topic_change">Change</string>
+    <string name="home_minutes_short">%1$d min</string>
+    <string name="home_start_minutes">Start a %1$d-minute session</string>
+    <string name="home_start_first">Start your first session</string>
+    <string name="avatar_description">Settings and account</string>
 </resources>

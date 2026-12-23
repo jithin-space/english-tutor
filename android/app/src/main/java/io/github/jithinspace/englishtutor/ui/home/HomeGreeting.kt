@@ -14,3 +14,12 @@ internal fun greetingRes(hour: Int): Int =
         in AFTERNOON -> R.string.home_greeting_afternoon
         else -> R.string.home_greeting_evening
     }
+
+/** The greeting that goes before the learner's name ("Good evening, Asha"). */
+@StringRes
+internal fun greetingNamedRes(hour: Int): Int =
+    when (hour) {
+        in MORNING -> R.string.home_greeting_morning_named
+        in AFTERNOON -> R.string.home_greeting_afternoon_named
+        else -> R.string.home_greeting_evening_named
+    }

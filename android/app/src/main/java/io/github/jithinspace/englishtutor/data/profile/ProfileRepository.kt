@@ -56,6 +56,8 @@ data class Profile(
     val ageGroup: AgeGroup? = null,
     /** True once the welcome flow was finished (on any phone). Read only. */
     val welcomed: Boolean = false,
+    /** The session lengths the server offers, in minutes. Read only; empty from an older server. */
+    val sessionMinutes: List<Int> = emptyList(),
 )
 
 interface ProfileRepository {
@@ -135,6 +137,7 @@ private fun ProfileDto.toModel() =
         dailyTargetMinutes = dailyTargetMinutes,
         ageGroup = AgeGroup.entries.firstOrNull { it.wire == ageGroup },
         welcomed = welcomedAt != null,
+        sessionMinutes = sessionMinutes,
     )
 
 private fun Profile.toDto() =

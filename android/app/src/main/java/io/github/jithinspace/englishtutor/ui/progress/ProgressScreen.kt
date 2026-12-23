@@ -42,6 +42,7 @@ import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.PracticeDay
 import io.github.jithinspace.englishtutor.data.PracticeStats
 import io.github.jithinspace.englishtutor.ui.components.entrance
+import io.github.jithinspace.englishtutor.ui.tabs.AvatarButton
 import io.github.jithinspace.englishtutor.ui.theme.DisplayStyle
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
@@ -52,7 +53,10 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 @Composable
-fun ProgressScreen(viewModel: ProgressViewModel = hiltViewModel()) {
+fun ProgressScreen(
+    onOpenSettings: () -> Unit,
+    viewModel: ProgressViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
     Column(
@@ -63,7 +67,13 @@ fun ProgressScreen(viewModel: ProgressViewModel = hiltViewModel()) {
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = Spacing.page),
     ) {
-        Spacer(Modifier.height(Spacing.xl))
+        Row(
+            horizontalArrangement = Arrangement.End,
+            modifier = Modifier.fillMaxWidth().padding(top = Spacing.s),
+        ) {
+            AvatarButton(onClick = onOpenSettings)
+        }
+        Spacer(Modifier.height(Spacing.s))
         Text(
             stringResource(R.string.tab_progress),
             style = DisplayStyle,

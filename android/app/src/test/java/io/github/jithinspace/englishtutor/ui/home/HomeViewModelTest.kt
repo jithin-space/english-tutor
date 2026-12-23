@@ -6,8 +6,11 @@ import io.github.jithinspace.englishtutor.data.Outcome
 import io.github.jithinspace.englishtutor.data.PracticeDay
 import io.github.jithinspace.englishtutor.data.PracticeStats
 import io.github.jithinspace.englishtutor.data.SessionSummary
+import io.github.jithinspace.englishtutor.data.profile.Profile
 import io.github.jithinspace.englishtutor.testing.FakeFeedbackRepository
 import io.github.jithinspace.englishtutor.testing.FakeFocusRepository
+import io.github.jithinspace.englishtutor.testing.FakeProfileRepository
+import io.github.jithinspace.englishtutor.testing.FakeSessionLength
 import io.github.jithinspace.englishtutor.testing.FakeSettingsRepository
 import io.github.jithinspace.englishtutor.testing.FakeTutorRepository
 import io.github.jithinspace.englishtutor.testing.MainDispatcherRule
@@ -15,6 +18,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
@@ -26,6 +30,8 @@ class HomeViewModelTest {
     private val repository = FakeTutorRepository()
     private val focus = FakeFocusRepository()
     private val feedback = FakeFeedbackRepository()
+    private val profile = FakeProfileRepository()
+    private val sessionLength = FakeSessionLength()
 
     private val stats =
         PracticeStats(
@@ -44,6 +50,8 @@ class HomeViewModelTest {
             if (configured) FakeSettingsRepository("https://tutor.example.org/", "token") else FakeSettingsRepository(),
             notice,
             feedback,
+            profile,
+            sessionLength,
         )
 
     @Test
@@ -124,5 +132,48 @@ class HomeViewModelTest {
 
         model.dismissNotice()
         assertNull(model.state.value.connectedHost)
+    }
+
+    @Test
+    fun `a learner with no finished session is new, one with sessions is not`() {
+        repository.statsResult = Outcome.Success(stats.copy(totalSessions = 0))
+        val model = viewModel()
+        model.refresh()
+        assertTrue(model.state.value.isNewLearner)
+
+        repository.statsResult = Outcome.Success(stats.copy(totalSessions = 4))
+        model.refresh()
+        assertFalse(model.state.value.isNewLearner)
+    }
+
+    @Test
+    fun `offers the session lengths and the name from the profile`() {
+        profile.loadResult = Outcome.Success(Profile(displayName = "Asha", sessionMinutes = listOf(5, 10, 20)))
+
+        val model = viewModel()
+
+        assertEquals(listOf(5, 10, 20), model.state.value.lengths)
+        assertEquals("Asha", model.state.value.name)
+    }
+
+    @Test
+    fun `offers 5, 10 and 15 minutes when an older server lists none`() {
+        val model = viewModel()
+
+        assertEquals(listOf(5, 10, 15), model.state.value.lengths)
+    }
+
+    @Test
+    fun `keeps the chosen length and today's topic`() {
+        val model = viewModel()
+
+        model.selectMinutes(15)
+        model.setTopic("Meetings at work")
+
+        assertEquals(15, sessionLength.minutes)
+        assertEquals("Meetings at work", model.state.value.topic)
+
+        model.setTopic(null)
+        assertNull(model.state.value.topic)
     }
 }
