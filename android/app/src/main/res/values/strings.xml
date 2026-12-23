@@ -193,9 +193,11 @@
     </plurals>
     <string name="progress_numbers">In numbers</string>
     <string name="progress_streak">Current streak</string>
-    <string name="progress_longest">Longest streak (days)</string>
-    <string name="progress_days_30">Practice days, last 30</string>
     <string name="progress_sessions">Sessions</string>
+    <plurals name="progress_streak_spoken">
+        <item quantity="one">Current streak, %d day</item>
+        <item quantity="other">Current streak, %d days</item>
+    </plurals>
     <string name="progress_speaking">Your speaking</string>
     <string name="progress_fillers">Filler words</string>
     <string name="progress_restarts">Restarts</string>

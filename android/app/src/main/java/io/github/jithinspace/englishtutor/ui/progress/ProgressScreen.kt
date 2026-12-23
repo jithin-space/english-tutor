@@ -145,7 +145,17 @@ private fun ProgressBody(stats: PracticeStats) {
             Eyebrow(stringResource(R.string.progress_numbers))
             Spacer(Modifier.height(Spacing.s))
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            StatRow(R.string.progress_streak, stats.currentStreakDays, TutorTheme.colors.success)
+            StatRow(
+                R.string.progress_streak,
+                stats.currentStreakDays,
+                TutorTheme.colors.success,
+                spoken =
+                    pluralStringResource(
+                        R.plurals.progress_streak_spoken,
+                        stats.currentStreakDays,
+                        stats.currentStreakDays,
+                    ),
+            )
             StatRow(R.string.progress_sessions, stats.totalSessions)
         }
         val fillers = trendOf(stats.lastWeek.fillersPer100, stats.thisWeek.fillersPer100)
@@ -223,10 +233,14 @@ private fun StatRow(
     label: Int,
     value: Int,
     valueColor: Color = MaterialTheme.colorScheme.onBackground,
+    spoken: String? = null,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.m),
+        modifier =
+            Modifier.fillMaxWidth().padding(vertical = Spacing.m).semantics(mergeDescendants = true) {
+                spoken?.let { contentDescription = it }
+            },
     ) {
         Text(
             stringResource(label),
