@@ -119,7 +119,8 @@ internal fun PracticeBody(
             }
         }
         // The last two lines in the order they were said, so the newest sits next to the talk button.
-        val words = state.yourWords
+        // No "You" label above nothing: a turn that heard no words shows no learner block.
+        val words = state.yourWords?.takeIf { it.transcript.isNotBlank() }
         val question = state.question
         val wordsFirst =
             words != null && question != null && state.messages.indexOf(words) < state.messages.indexOf(question)
@@ -276,8 +277,9 @@ internal fun OrbZone(
         val orbState =
             when {
                 state.isRecording -> OrbState.Listening
-                state.isSending || state.phase == Phase.Ending || state.phase == Phase.Starting -> OrbState.Thinking
+                // Lily's words are already playing (an early reply): not "Thinking" any more.
                 state.playingMessageId != null -> OrbState.Speaking
+                state.isSending || state.phase == Phase.Ending || state.phase == Phase.Starting -> OrbState.Thinking
                 else -> OrbState.Idle
             }
         // A tap-mode recording nobody ends is sent after a minute, so the microphone never stays on.

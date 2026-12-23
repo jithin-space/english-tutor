@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import io.github.jithinspace.englishtutor.data.FocusArea
 import io.github.jithinspace.englishtutor.data.SessionSummary
+import io.github.jithinspace.englishtutor.data.patternLabel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
@@ -74,7 +75,10 @@ class DataStoreFocusRepository
 
         private fun decode(text: String): List<FocusArea> =
             try {
-                json.decodeFromString<List<StoredArea>>(text).map { FocusArea(it.title, it.example, it.fix, it.detail) }
+                json.decodeFromString<List<StoredArea>>(text).map {
+                    // Areas saved by an older build may still hold a raw code ("question_word_order").
+                    FocusArea(patternLabel(it.title), it.example, it.fix, it.detail)
+                }
             } catch (_: SerializationException) {
                 emptyList()
             }
