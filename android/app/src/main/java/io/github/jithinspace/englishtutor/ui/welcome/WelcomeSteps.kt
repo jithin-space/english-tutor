@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -152,18 +153,15 @@ private fun ChoiceChip(
         onClick = onClick,
         enabled = enabled,
         label = { Text(label, style = LearnerWordsStyle) },
-        leadingIcon =
-            if (selected) {
-                {
-                    Icon(
-                        painterResource(R.drawable.ic_check),
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            } else {
-                null
-            },
+        // The tick's room is always there (clear when not chosen), so a chip keeps its width and nothing moves.
+        leadingIcon = {
+            Icon(
+                painterResource(R.drawable.ic_check),
+                contentDescription = null,
+                tint = if (selected) scheme.background else Color.Transparent,
+                modifier = Modifier.size(18.dp),
+            )
+        },
         colors =
             FilterChipDefaults.filterChipColors(
                 selectedContainerColor = scheme.onSurface,
