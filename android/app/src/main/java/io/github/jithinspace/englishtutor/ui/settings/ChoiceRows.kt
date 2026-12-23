@@ -12,6 +12,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -53,7 +54,7 @@ internal fun TalkModeRow(viewModel: DisplayPrefsViewModel = hiltViewModel()) {
     val current by viewModel.talkMode.collectAsStateWithLifecycle()
     ChoiceGroup(
         title = R.string.settings_talk_mode,
-        hint = R.string.settings_talk_mode_hint,
+        hint = null,
         options =
             listOf(
                 TalkMode.Both to R.string.settings_talk_both,
@@ -93,7 +94,11 @@ private fun <T> ChoiceGroup(
                             onClick = { onSelect(value) },
                         ),
             ) {
-                RadioButton(selected = value == selected, onClick = null)
+                RadioButton(
+                    selected = value == selected,
+                    onClick = null,
+                    colors = RadioButtonDefaults.colors(selectedColor = MaterialTheme.colorScheme.onSurface),
+                )
                 Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
             }
         }

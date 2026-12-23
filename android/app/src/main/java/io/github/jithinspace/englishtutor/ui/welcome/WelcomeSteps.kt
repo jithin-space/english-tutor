@@ -20,6 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.LearnerWordsStyle
+import io.github.jithinspace.englishtutor.ui.theme.PillShape
 import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
@@ -164,19 +166,20 @@ private fun ChoiceChip(
             },
         colors =
             FilterChipDefaults.filterChipColors(
-                selectedContainerColor = scheme.primary,
-                selectedLabelColor = scheme.onPrimary,
-                selectedLeadingIconColor = scheme.onPrimary,
+                selectedContainerColor = scheme.onSurface,
+                selectedLabelColor = scheme.background,
+                selectedLeadingIconColor = scheme.background,
             ),
         border =
             FilterChipDefaults.filterChipBorder(
                 enabled = enabled,
                 selected = selected,
                 borderColor = scheme.outline,
-                selectedBorderColor = scheme.primary,
+                selectedBorderColor = scheme.onSurface,
                 borderWidth = 1.dp,
                 selectedBorderWidth = 2.dp,
             ),
+        shape = PillShape,
         modifier = Modifier.heightIn(min = 48.dp),
     )
 }
@@ -276,7 +279,7 @@ private fun ChoiceRow(
         border =
             BorderStroke(
                 if (selected) 2.dp else 1.dp,
-                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
             ),
         modifier =
             Modifier.fillMaxWidth().selectable(
@@ -293,15 +296,11 @@ private fun ChoiceRow(
                 Text(title, style = RowTitleStyle, color = MaterialTheme.colorScheme.onBackground)
                 if (text != null) Text(text, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (selected) {
-                Icon(
-                    painterResource(R.drawable.ic_check),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(end = Spacing.s).size(24.dp),
-                )
-            }
-            RadioButton(selected = selected, onClick = null)
+            RadioButton(
+                selected = selected,
+                onClick = null,
+                colors = RadioButtonDefaults.colors(selectedColor = MaterialTheme.colorScheme.onSurface),
+            )
         }
     }
 }

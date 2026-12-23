@@ -101,13 +101,6 @@ fun FeedbackScreen(
                     .navigationBarsPadding()
                     .imePadding(),
         ) {
-            if (!viewModel.canSend() && state.status == FeedbackStatus.Editing) {
-                Text(
-                    stringResource(R.string.feedback_write_first),
-                    style = SecondaryStyle,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
             if (state.status == FeedbackStatus.Editing || state.status == FeedbackStatus.Sending) {
                 val sending = state.status == FeedbackStatus.Sending
                 PrimaryButton(
