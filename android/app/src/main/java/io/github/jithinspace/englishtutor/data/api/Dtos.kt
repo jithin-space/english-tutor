@@ -12,6 +12,8 @@ data class SessionDto(
     val topic: String? = null,
     /** The name this session uses for the tutor. */
     @SerialName("tutor_name") val tutorName: String? = null,
+    /** The length the session was started with; null when it has no time limit. */
+    val minutes: Int? = null,
 )
 
 /** The body of POST /auth/redeem: the invite code and the phone's name. */
@@ -49,6 +51,8 @@ data class TopicChangeDto(
 data class SessionRequestDto(
     @SerialName("topic_mode") val topicMode: String,
     val topic: String? = null,
+    /** The session length; the server ends it with a goodbye when the time is up. Left out: no time limit. */
+    val minutes: Int? = null,
 )
 
 @Serializable
@@ -65,6 +69,8 @@ data class TurnDto(
     val transcript: String,
     val reply: String,
     val corrections: List<CorrectionDto> = emptyList(),
+    /** True when the reply is a goodbye: play it, then end the session. */
+    @SerialName("end_session") val endSession: Boolean = false,
     @SerialName("audio_format") val audioFormat: String? = null,
     @SerialName("audio_base64") val audioBase64: String? = null,
 )
@@ -176,4 +182,6 @@ data class StreamLineDto(
     val text: String? = null,
     /** True for the "Mm-hm" clip, which has no text. */
     val ack: Boolean = false,
+    /** On a `turn` line: the reply is a goodbye. */
+    @SerialName("end_session") val endSession: Boolean = false,
 )

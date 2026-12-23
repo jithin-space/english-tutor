@@ -42,7 +42,10 @@ import javax.inject.Inject
 
 interface TutorRepository {
     /** Starts a session on [topic] (the learner's own), or on one the tutor picks when it is null. */
-    suspend fun startSession(topic: String? = null): Outcome<SessionStart>
+    suspend fun startSession(
+        topic: String? = null,
+        minutes: Int? = null,
+    ): Outcome<SessionStart>
 
     /**
      * Sends one recorded turn, a 16 kHz mono WAV file (compressed first when that works). Use the same
@@ -91,11 +94,14 @@ class DefaultTutorRepository
         private val turnStream =
             TurnStream(errorJson, readerScope) { code -> codedError(code) ?: TutorError.Server(0, null) }
 
-        override suspend fun startSession(topic: String?): Outcome<SessionStart> =
+        override suspend fun startSession(
+            topic: String?,
+            minutes: Int?,
+        ): Outcome<SessionStart> =
             call { api ->
-                val dto = api.startSession(sessionRequest(topic))
+                val dto = api.startSession(sessionRequest(topic, minutes))
                 val audio = decodeAudio(dto.audioBase64, dto.audioFormat)
-                SessionStart(dto.sessionId, dto.greeting, audio, dto.topic, dto.tutorName)
+                SessionStart(dto.sessionId, dto.greeting, audio, dto.topic, dto.tutorName, dto.minutes)
             }
 
         override suspend fun sendTurn(
@@ -163,6 +169,7 @@ class DefaultTutorRepository
                 audio = audio,
                 turnId = dto.turnId,
                 chunks = audio?.let { flowOf(it) },
+                endSession = dto.endSession,
             )
         }
 
@@ -327,9 +334,11 @@ private fun StatsDto.toModel() =
 
 private const val FIRST_SOUND_RETRY_MS = 1_000L
 
-private fun sessionRequest(topic: String?) =
-    if (topic.isNullOrBlank()) {
-        SessionRequestDto(topicMode = "tutor_pick")
-    } else {
-        SessionRequestDto(topicMode = "free", topic = topic)
-    }
+private fun sessionRequest(
+    topic: String?,
+    minutes: Int?,
+) = if (topic.isNullOrBlank()) {
+    SessionRequestDto(topicMode = "tutor_pick", minutes = minutes)
+} else {
+    SessionRequestDto(topicMode = "free", topic = topic, minutes = minutes)
+}

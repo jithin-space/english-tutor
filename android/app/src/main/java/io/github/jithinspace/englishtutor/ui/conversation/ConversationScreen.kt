@@ -144,6 +144,7 @@ private fun ConversationBody(
         val pendingEnd =
             rememberPendingEnd { if (state.isSending) viewModel.cancelTurnAndEnd() else viewModel.endSession() }
         UndoOnTalk(state, pendingEnd)
+        GoodbyeEffect(state, pendingEnd)
         PracticeTopBar(
             state = state,
             showEarlierInMenu = inSession && state.messages.size > 2,
@@ -161,14 +162,7 @@ private fun ConversationBody(
         )
         if (inSession) {
             Column(modifier = Modifier.padding(horizontal = Spacing.page)) {
-                val reason = pendingEnd.reason
-                if (reason !=
-                    null
-                ) {
-                    EndUndoBar(reason, onUndo = pendingEnd::undo)
-                } else {
-                    EndSessionCaption(state, endStuck)
-                }
+                EndBar(state, endStuck, pendingEnd, viewModel::keepPractising)
             }
         }
         // Pinned under the top bar, so an error or notice stays visible at large text.

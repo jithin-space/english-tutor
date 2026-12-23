@@ -31,6 +31,7 @@ import io.github.jithinspace.englishtutor.data.profile.Profile
 import io.github.jithinspace.englishtutor.data.profile.ProfileRepository
 import io.github.jithinspace.englishtutor.data.settings.EarlyReplies
 import io.github.jithinspace.englishtutor.data.settings.ServerSettings
+import io.github.jithinspace.englishtutor.data.settings.SessionLength
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
 import io.github.jithinspace.englishtutor.data.settings.TokenCipher
 import io.github.jithinspace.englishtutor.data.topic.MAX_RECENT_TOPICS
@@ -40,6 +41,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import java.io.File
 
 class FakeTutorRepository : TutorRepository {
@@ -56,8 +58,15 @@ class FakeTutorRepository : TutorRepository {
     /** The topic asked for in each [startSession] call, in order (null: the tutor picks). */
     val startTopics = mutableListOf<String?>()
 
-    override suspend fun startSession(topic: String?): Outcome<SessionStart> {
+    /** The length asked for in each [startSession] call, in order (null: no time limit). */
+    val startMinutes = mutableListOf<Int?>()
+
+    override suspend fun startSession(
+        topic: String?,
+        minutes: Int?,
+    ): Outcome<SessionStart> {
         startTopics += topic
+        startMinutes += minutes
         return startResults.removeFirst()
     }
 
@@ -121,6 +130,18 @@ class FakeFeedbackRepository : FeedbackRepository {
     override suspend fun flush() {
         flushes++
         waiting.value = 0
+    }
+}
+
+class FakeSessionLength(
+    var minutes: Int = SessionLength.DEFAULT_MINUTES,
+) : SessionLength {
+    override val selected: Flow<Int> get() = flowOf(minutes)
+
+    override suspend fun current(): Int = minutes
+
+    override suspend fun set(minutes: Int) {
+        this.minutes = minutes
     }
 }
 

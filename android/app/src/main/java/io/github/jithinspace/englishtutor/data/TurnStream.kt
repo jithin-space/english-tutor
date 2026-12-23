@@ -135,6 +135,7 @@ internal class TurnStream(
             corrections = line.corrections.map(CorrectionDto::toModel),
             audio = null,
             turnId = line.turnId,
+            endSession = line.endSession,
         )
 
     /**

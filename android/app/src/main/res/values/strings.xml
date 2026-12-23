@@ -323,5 +323,6 @@
     <string name="consent_draft">Draft wording until the legal check.</string>
     <string name="consent_failed">Could not save your choice. Check your connection and try again.</string>
     <string name="error_consent_required">Please read and agree to how Lilibo uses your data first. Then try again.</string>
+    <string name="session_time_left_spoken">%1$d minutes %2$d seconds left</string>
     <string name="end_session_goodbye">Lily is saying goodbye. The session ends in a moment.</string>
 </resources>
