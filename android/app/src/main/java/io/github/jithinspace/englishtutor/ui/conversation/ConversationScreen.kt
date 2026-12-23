@@ -80,6 +80,7 @@ fun ConversationScreen(
 private class PhaseActions(
     val onChooseTopic: () -> Unit,
     val onChangeTopic: () -> Unit,
+    val onShowEarlier: () -> Unit,
     val onOpenSettings: () -> Unit,
     val onHome: () -> Unit,
 )
@@ -98,6 +99,7 @@ private fun PhaseBody(
                 state = state,
                 onReplay = viewModel::replay,
                 topicActions = TopicActions(onAnother = actions.onChangeTopic, onRetry = viewModel::changeTopic),
+                onShowEarlier = actions.onShowEarlier,
             )
         Phase.Ended ->
             state.summary?.let {
@@ -129,6 +131,7 @@ private fun ConversationBody(
     StartOnOpen(startOnOpen && state.isConfigured) { viewModel.startSession(topic, suggestionId) }
     var choosingTopic by remember { mutableStateOf(false) }
     var changingTopic by remember { mutableStateOf(false) }
+    var showingEarlier by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var hasMic by remember { mutableStateOf(context.hasMicPermission()) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { hasMic = context.hasMicPermission() }
@@ -185,6 +188,7 @@ private fun ConversationBody(
                     PhaseActions(
                         onChooseTopic = { choosingTopic = true },
                         onChangeTopic = { changingTopic = true },
+                        onShowEarlier = { showingEarlier = true },
                         onOpenSettings = onOpenSettings,
                         onHome = onHome,
                     ),
@@ -216,6 +220,7 @@ private fun ConversationBody(
             )
         }
     }
+    if (showingEarlier) EarlierSheet(state.messages, onDismiss = { showingEarlier = false })
     if (changingTopic) {
         TopicSheet(
             title = stringResource(R.string.topic_sheet_change),

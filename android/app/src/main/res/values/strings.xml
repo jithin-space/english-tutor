@@ -150,7 +150,11 @@
     <string name="home_focus_close">Close</string>
 
     <string name="more_options">More options</string>
-    <string name="earlier_title">Earlier in this session</string>
+    <string name="earlier_show">Show earlier</string>
+    <string name="earlier_sheet_title">This session</string>
+    <string name="transcript_tutor_said">%1$s said: %2$s</string>
+    <string name="transcript_you_said">You said: %1$s</string>
+    <string name="transcript_you_said_correction">You said: %1$s. Correction: %2$s, not %3$s</string>
     <string name="practice_getting_ready">%1$s is getting ready…</string>
     <string name="correction_label">Correction</string>
     <string name="say_it_again">Say it again</string>

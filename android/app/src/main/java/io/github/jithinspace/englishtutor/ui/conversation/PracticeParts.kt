@@ -38,7 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -67,7 +66,6 @@ import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.TalkButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
 import io.github.jithinspace.englishtutor.ui.components.talkLabel
-import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.GettingReadyStyle
 import io.github.jithinspace.englishtutor.ui.theme.LearnerWordsStyle
 import io.github.jithinspace.englishtutor.ui.theme.NoteShape
@@ -117,13 +115,17 @@ internal fun PracticeBody(
     state: ConversationUiState,
     onReplay: (Long) -> Unit,
     topicActions: TopicActions,
+    onShowEarlier: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.l), modifier = Modifier.padding(top = Spacing.m)) {
         if (state.phase == Phase.Active) TopicBar(state, topicActions)
         if (state.earlier.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
-                Eyebrow(stringResource(R.string.earlier_title), MaterialTheme.colorScheme.onSurfaceVariant)
-                EarlierList(state.earlier)
+            TextButton(onClick = onShowEarlier, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(
+                    stringResource(R.string.earlier_show),
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
             }
         }
         // The last two lines in the order they were said, so the newest sits next to the talk button.
@@ -251,44 +253,6 @@ private fun YourWords(
         }
         // One quiet line, after Lily has finished speaking. Nothing to tap: the rest goes to the summary.
         if (state.playingMessageId == null) words.corrections.firstOrNull()?.let { QuietCorrection(it) }
-    }
-}
-
-@Composable
-private fun Eyebrow(
-    text: String,
-    color: Color,
-) {
-    Text(text.uppercase(), style = EyebrowStyle, color = color, modifier = Modifier.semantics { heading() })
-}
-
-@Composable
-private fun EarlierList(earlier: List<ChatMessage>) {
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    earlier.forEach { message ->
-        when (message) {
-            is ChatMessage.TopicChange ->
-                Text(
-                    stringResource(R.string.practice_new_topic, message.topic).uppercase(),
-                    style = EyebrowStyle,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = Spacing.s),
-                )
-            is ChatMessage.Tutor -> EarlierLine(tutorName(), message.text)
-            is ChatMessage.Learner -> EarlierLine(stringResource(R.string.you_label), message.transcript)
-        }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    }
-}
-
-@Composable
-private fun EarlierLine(
-    who: String,
-    text: String,
-) {
-    Column(modifier = Modifier.padding(vertical = Spacing.s)) {
-        Text(who, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(text, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 
