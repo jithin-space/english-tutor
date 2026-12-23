@@ -31,6 +31,8 @@ class Step:
     skips: int = 0
     # Set for a step made from an unfinished activity: the kind to start it with.
     activity_kind: str | None = None
+    # What the session topic becomes when the learner says yes (the title if None).
+    topic: str | None = None
 
 
 @dataclass
@@ -70,6 +72,7 @@ def dump_steps(steps: list[Step]) -> str:
                 "why": s.why,
                 "skips": s.skips,
                 "activity_kind": s.activity_kind,
+                "topic": s.topic,
             }
             for s in steps
         ]
@@ -94,6 +97,7 @@ def load_steps(text: str | None) -> list[Step]:
                 why=str(item.get("why", ""))[:WHY_MAX],
                 skips=int(item.get("skips", 0) or 0),
                 activity_kind=item.get("activity_kind"),
+                topic=item.get("topic"),
             )
         )
     return steps[:MAX_STEPS]
@@ -114,9 +118,25 @@ def _candidates(data: PlanInputs) -> list[Step]:
     for pattern in data.top_mistakes[:2]:
         found.append(Step("", "topic", pattern_title(pattern), "A mistake that keeps coming back"))
     for title in data.last_focus_titles[:1]:
-        found.append(Step("", "topic", title[:TITLE_MAX], "Your focus from last time"))
+        found.append(
+            Step(
+                "",
+                "topic",
+                title[:TITLE_MAX],
+                "Your focus from last time",
+                topic=f"Practise {title.lower()}"[:TITLE_MAX],
+            )
+        )
     if data.goal:
-        found.append(Step("", "topic", f"Your goal: {data.goal}"[:TITLE_MAX], "Your goal"))
+        found.append(
+            Step(
+                "",
+                "topic",
+                f"Your goal: {data.goal}"[:TITLE_MAX],
+                "Your goal",
+                topic=data.goal[:TITLE_MAX],
+            )
+        )
     found.append(Step("", "free_chat", "Free chat", "Talk about anything"))
     return found
 
@@ -141,7 +161,7 @@ def build_plan(previous: Plan | None, data: PlanInputs) -> Plan:
     focus = pattern_title(data.top_mistakes[0]) if data.top_mistakes else None
     if focus is None and data.last_focus_titles:
         focus = data.last_focus_titles[0][:TITLE_MAX]
-    plan = Plan(focus_skill=focus, steps=steps, dropped=sorted(dropped_titles)[:MAX_DROPPED])
+    plan = Plan(focus_skill=focus, steps=steps, dropped=list(previous.dropped) if previous else [])
     plan.change_note = _change_note(previous, plan)
     return plan
 
@@ -164,7 +184,8 @@ def skip(plan: Plan, step_id: str) -> tuple[bool, str | None]:
             if step.skips < MAX_SKIPS:
                 return True, None
             plan.steps.remove(step)
-            plan.dropped = sorted({*plan.dropped, step.title.lower()})[:MAX_DROPPED]
+            plan.dropped = [d for d in plan.dropped if d != step.title.lower()]
+            plan.dropped = [*plan.dropped, step.title.lower()][-MAX_DROPPED:]
             return (
                 True,
                 f"I took {step.title} out of your plan, because you skipped it a few times.",

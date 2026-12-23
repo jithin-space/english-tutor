@@ -107,6 +107,13 @@ class SessionRow(Base):
     )
     # How long the learner chose for this session, in minutes; NULL means no time limit.
     target_minutes: Mapped[int | None]
+    # The one offer Lily made in the greeting (issue #209): "a12" or "s3f9c1d2", its type and
+    # title, and where it stands (offered, accepted or declined).
+    offer_ref: Mapped[str | None] = mapped_column(String(20))
+    offer_type: Mapped[str | None] = mapped_column(String(20))
+    offer_title: Mapped[str | None] = mapped_column(String(100))
+    offer_topic: Mapped[str | None] = mapped_column(String(100))
+    offer_state: Mapped[str | None] = mapped_column(String(10))
 
     turns: Mapped[list["TurnRow"]] = relationship(back_populates="session", order_by="TurnRow.id")
 

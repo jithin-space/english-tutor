@@ -50,6 +50,9 @@ class FakeTutor:
         self.styles: list[tuple[str, int]] = []
         self.topics: list[str | None] = []
         self.greets: list[tuple[str | None, bool]] = []
+        self.greet_contexts: list[str | None] = []
+        self.action = "none"  # what the fake tutor puts in its replies
+        self.offer_declined = False
         self.names: list[str] = []  # tutor_name of each respond/greet call
         self.events: list[str] = []
         self.fail_after_reply = False
@@ -77,6 +80,8 @@ class FakeTutor:
         report_usage(TokenUsage("fake-model", 120, 900, 0, 35))
         return TutorTurn(
             end_session=self.goodbye,
+            action=self.action,  # type: ignore[arg-type]
+            offer_declined=self.offer_declined,
             reply="Nice! What did you talk about with your manager?",
             corrections=[
                 Correction(
@@ -131,8 +136,10 @@ class FakeTutor:
         tutor_name: str,
         topic: str | None = None,
         switched: bool = False,
+        context: str | None = None,
     ) -> str:
         self.greets.append((topic, switched))
+        self.greet_contexts.append(context)
         self.greet_notes = learner_notes
         self.names.append(tutor_name)
         if self.error:

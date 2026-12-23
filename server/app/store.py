@@ -39,6 +39,7 @@ from .db import (
     utcnow,
 )
 from .metrics import Sample, TokenUsage, TurnRecorder
+from .opening import OFFER_MAX_LEARNER_TURNS, Offer
 from .plan import Plan, PlanInputs, build_plan, dump_steps, load_steps, skip
 from .profile import Profile, render_profile
 from .schemas import Correction, FactUpdate, Message, SessionReview, SessionSummary
@@ -382,22 +383,98 @@ class Store:
         topic: str | None = None,
         target_minutes: int | None = None,
         kind: ActivityKind = "topic",
+        offer: Offer | None = None,
+        offer_accepted: bool = False,
     ) -> str:
         session_id = uuid.uuid4().hex
         with self._db() as db, db.begin():
             if topic:
                 self._start_activity(db, session_id, kind, topic)
-            db.add(
-                SessionRow(
-                    id=session_id,
-                    user_id=self._uid,
-                    tutor_name=tutor_name,
-                    topic=topic,
-                    topic_mode="free" if topic else "tutor_pick",
-                    target_minutes=target_minutes,
+            row = SessionRow(
+                id=session_id,
+                user_id=self._uid,
+                tutor_name=tutor_name,
+                topic=topic,
+                topic_mode="free" if topic else "tutor_pick",
+                target_minutes=target_minutes,
+            )
+            if offer is not None:
+                row.offer_ref = offer.ref
+                row.offer_type = offer.type
+                row.offer_title = offer.title
+                row.offer_topic = offer.topic
+                row.offer_state = "accepted" if offer_accepted else "offered"
+            db.add(row)
+        return session_id
+
+    # --- the offer Lily made in the greeting (issue #209) ---
+
+    def pending_offer(self, session_id: str) -> Offer | None:
+        """The offer still waiting for an answer: not answered yet, and within the first few
+        learner turns."""
+        with self._db() as db:
+            row = self._owned_or_none(db, session_id)
+            if row is None or row.offer_state != "offered" or not row.offer_ref:
+                return None
+            learner_turns = db.scalar(
+                select(func.count(TurnRow.id)).where(
+                    TurnRow.session_id == session_id, TurnRow.role == "learner"
                 )
             )
-        return session_id
+            if (learner_turns or 0) >= OFFER_MAX_LEARNER_TURNS:
+                return None
+            return Offer(
+                ref=row.offer_ref,
+                kind="resume" if row.offer_ref.startswith("a") else "step",
+                type=row.offer_type or "topic",
+                title=row.offer_title or "",
+                why="",
+                topic=row.offer_topic,
+            )
+
+    def accept_offer(self, session_id: str) -> str | None:
+        """The learner said yes: the session moves to the offered topic (it is not a topic
+        change the learner chose, so it does not use up their changes). Returns the topic."""
+        with self._db() as db, db.begin():
+            row = self._owned(db, session_id)
+            if row.offer_state != "offered":
+                return None
+            row.offer_state = "accepted"
+            topic = row.offer_topic
+            if not topic:
+                return None
+            row.topic = topic
+            row.topic_mode = "free"
+            self._start_activity(
+                db, session_id, "roleplay" if row.offer_type == "roleplay" else "topic", topic
+            )
+            return topic
+
+    def decline_offer(self, session_id: str) -> None:
+        """The learner said no. A plan step counts a skip and is not offered again today; an
+        unfinished activity is never hidden, so it only stays as it is."""
+        step_id: str | None = None
+        with self._db() as db, db.begin():
+            row = self._owned(db, session_id)
+            if row.offer_state != "offered":
+                return
+            row.offer_state = "declined"
+            if row.offer_ref and row.offer_ref.startswith("s"):
+                step_id = row.offer_ref[1:]
+                now = utcnow()
+                db.add(
+                    ActivityRow(
+                        user_id=self._uid,
+                        session_id=session_id,
+                        kind="roleplay" if row.offer_type == "roleplay" else "topic",
+                        name=(row.offer_title or "")[:100],
+                        state="declined",
+                        created_at=now,
+                        updated_at=now,
+                    )
+                )
+        if step_id:
+            self.skip_plan_step(step_id)
 
     def minutes_left(self, session_id: str) -> float | None:
         """Minutes left of the length the learner chose (negative once it is over), or None for a
@@ -722,6 +799,13 @@ class Store:
             days_since_last_session=gap,
         )
         self._write_plan(db, uid, build_plan(previous, data), now)
+
+    def clear_plan_note(self) -> None:
+        """The learner has been told the change: do not tell it again."""
+        with self._db() as db, db.begin():
+            row = db.get(LearningPlanRow, self._uid)
+            if row is not None:
+                row.change_note = None
 
     def skip_plan_step(self, step_id: str) -> tuple[bool, str | None]:
         """Counts a skip of one step. Returns (found, note); after 3 skips the step is dropped
