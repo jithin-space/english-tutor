@@ -46,6 +46,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
+import io.github.jithinspace.englishtutor.data.Suggestion
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
 import io.github.jithinspace.englishtutor.ui.tabs.AvatarButton
@@ -62,7 +63,7 @@ import java.time.LocalTime
 
 @Composable
 fun HomeScreen(
-    onStartSession: (String?) -> Unit,
+    onStartSession: (topic: String?, suggestionId: String?) -> Unit,
     onOpenSettings: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -100,7 +101,12 @@ fun HomeScreen(
             state = state,
             onChange = { choosingTopic = true },
             onSelectMinutes = viewModel::selectMinutes,
-            onStart = { onStartSession(state.topic) },
+            onStart = { onStartSession(state.topic, null) },
+            onAcceptSuggestion = { suggestion ->
+                viewModel.noteTold()
+                onStartSession(null, suggestion.id)
+            },
+            onNotNow = viewModel::dismissSuggestion,
             onOpenSettings = onOpenSettings,
             modifier = Modifier.entrance(2),
         )
@@ -180,6 +186,8 @@ private fun NextStep(
     onChange: () -> Unit,
     onSelectMinutes: (Int) -> Unit,
     onStart: () -> Unit,
+    onAcceptSuggestion: (Suggestion) -> Unit,
+    onNotNow: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -191,6 +199,12 @@ private fun NextStep(
                 color = MaterialTheme.colorScheme.onBackground,
             )
             PrimaryButton(text = stringResource(R.string.open_settings), onClick = onOpenSettings)
+            return
+        }
+        val suggestion = state.suggestion
+        if (suggestion != null) {
+            LengthPicker(state.lengths, state.selectedMinutes, onSelectMinutes)
+            SuggestionCard(suggestion, state.openingNote, { onAcceptSuggestion(suggestion) }, onNotNow)
             return
         }
         TopicLine(state.topic, onChange)

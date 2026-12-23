@@ -55,6 +55,7 @@ fun ConversationScreen(
     onHome: () -> Unit,
     startOnOpen: Boolean = false,
     topic: String? = null,
+    suggestionId: String? = null,
     viewModel: ConversationViewModel = hiltViewModel(),
     feedback: FeedbackViewModel = hiltViewModel(),
 ) {
@@ -62,7 +63,7 @@ fun ConversationScreen(
     val sessionName by remember { viewModel.state.map { it.tutorName }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(initialValue = null)
     CompositionLocalProvider(LocalTutorName provides (sessionName ?: LocalTutorName.current)) {
-        ConversationBody(onOpenSettings, onHome, startOnOpen, topic, viewModel, feedback)
+        ConversationBody(onOpenSettings, onHome, startOnOpen, topic, suggestionId, viewModel, feedback)
     }
 }
 
@@ -109,13 +110,14 @@ private fun ConversationBody(
     onHome: () -> Unit,
     startOnOpen: Boolean,
     topic: String?,
+    suggestionId: String?,
     viewModel: ConversationViewModel,
     feedback: FeedbackViewModel,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val level = viewModel.micLevel.collectAsStateWithLifecycle()
     // Coming from Home's "Start session" button: no second tap needed once the server is set up.
-    StartOnOpen(startOnOpen && state.isConfigured) { viewModel.startSession(topic) }
+    StartOnOpen(startOnOpen && state.isConfigured) { viewModel.startSession(topic, suggestionId) }
     var choosingTopic by remember { mutableStateOf(false) }
     var changingTopic by remember { mutableStateOf(false) }
     val context = LocalContext.current

@@ -71,7 +71,13 @@ class FakeTutorRepository : TutorRepository {
     var openingResult: Outcome<Opening> = Outcome.Failure(TutorError.Network)
     var planResult: Outcome<LearnerPlan> = Outcome.Failure(TutorError.Network)
 
-    override suspend fun opening(): Outcome<Opening> = openingResult
+    /** When set, [opening] waits for it: a slow server. */
+    var openingGate: CompletableDeferred<Unit>? = null
+
+    override suspend fun opening(): Outcome<Opening> {
+        openingGate?.await()
+        return openingResult
+    }
 
     override suspend fun plan(): Outcome<LearnerPlan> = planResult
 

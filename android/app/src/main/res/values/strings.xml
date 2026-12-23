@@ -393,6 +393,11 @@
     <string name="home_minutes_short">%1$d min</string>
     <string name="home_start_minutes">Start a %1$d-minute session</string>
     <string name="home_start_first">Start your first session</string>
+    <string name="home_suggestion_lead">%1$s suggests</string>
+    <string name="home_suggestion_start">Start: %1$s</string>
+    <string name="home_suggestion_continue">Continue: %1$s</string>
+    <string name="home_suggestion_recap">%1$s said last: “%2$s”</string>
+    <string name="home_suggestion_not_now">Not now</string>
     <string name="avatar_description">Settings and account</string>
     <!-- Settings behind the avatar (#168) -->
     <string name="settings_about">About</string>

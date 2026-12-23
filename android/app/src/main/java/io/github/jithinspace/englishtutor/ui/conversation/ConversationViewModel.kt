@@ -57,6 +57,7 @@ class ConversationViewModel
         private var textJob: Job? = null
         private var nextMessageId = 0L
         private var requestedTopic: String? = null
+        private var requestedSuggestion: String? = null
 
         init {
             viewModelScope.launch {
@@ -64,16 +65,23 @@ class ConversationViewModel
             }
         }
 
-        /** Starts a session on [topic] the learner chose, or on one the tutor picks when it is null. */
-        fun startSession(topic: String? = null) {
+        /**
+         * Starts a session on [topic] the learner chose, or on one the tutor picks when it is null. A [suggestionId]
+         * (the learner tapped Lily's suggestion) is sent along; the server may not take it and start a normal session.
+         */
+        fun startSession(
+            topic: String? = null,
+            suggestionId: String? = null,
+        ) {
             val phase = _state.value.phase
             if (phase != Phase.Idle && phase != Phase.Ended) return
             sessionId = null
             textJob?.cancel()
             requestedTopic = topic
+            requestedSuggestion = suggestionId
             _state.value = ConversationUiState(isConfigured = _state.value.isConfigured, phase = Phase.Starting)
             viewModelScope.launch {
-                when (val result = repository.startSession(topic, sessionLength.current())) {
+                when (val result = repository.startSession(topic, sessionLength.current(), suggestionId)) {
                     is Outcome.Success -> {
                         sessionId = result.value.sessionId
                         val showHint = tapHint.sessionStarted()
@@ -219,7 +227,7 @@ class ConversationViewModel
 
         fun retry() {
             when (_state.value.retryAction) {
-                RetryAction.StartSession -> startSession(requestedTopic)
+                RetryAction.StartSession -> startSession(requestedTopic, requestedSuggestion)
                 RetryAction.SendTurn ->
                     pendingRecording?.let { recording ->
                         turnJob = viewModelScope.launch { sendTurn(recording) }

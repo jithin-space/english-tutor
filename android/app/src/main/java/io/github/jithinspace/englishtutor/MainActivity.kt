@@ -68,7 +68,8 @@ class MainActivity : ComponentActivity() {
 
 private const val ROUTE_PRACTICE = "practice"
 private const val ARG_TOPIC = "topic"
-private const val ROUTE_PRACTICE_PATTERN = "$ROUTE_PRACTICE?$ARG_TOPIC={$ARG_TOPIC}"
+private const val ARG_SUGGESTION = "suggestion"
+private const val ROUTE_PRACTICE_PATTERN = "$ROUTE_PRACTICE?$ARG_TOPIC={$ARG_TOPIC}&$ARG_SUGGESTION={$ARG_SUGGESTION}"
 private const val ROUTE_CONNECT = "connect"
 private const val ROUTE_TOKEN = "token"
 private const val ROUTE_FEEDBACK = "feedback"
@@ -123,7 +124,9 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
         ) {
             composable(Tab.Home.route) {
                 HomeScreen(
-                    onStartSession = { topic -> navController.navigate(practiceRoute(topic)) },
+                    onStartSession = { topic, suggestionId ->
+                        navController.navigate(practiceRoute(topic, suggestionId))
+                    },
                     onOpenSettings = { navController.openSettings() },
                 )
             }
@@ -216,10 +219,15 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
                             type = NavType.StringType
                             nullable = true
                         },
+                        navArgument(ARG_SUGGESTION) {
+                            type = NavType.StringType
+                            nullable = true
+                        },
                     ),
             ) { entry ->
                 ConversationScreen(
                     topic = entry.arguments?.getString(ARG_TOPIC),
+                    suggestionId = entry.arguments?.getString(ARG_SUGGESTION),
                     onOpenSettings = { navController.openSettings() },
                     onHome = { navController.openTab(Tab.Home) },
                     startOnOpen = true,
@@ -229,9 +237,21 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
     }
 }
 
-/** The practice screen for a session on [topic], or on one the tutor picks when it is null. */
-private fun practiceRoute(topic: String?): String =
-    if (topic == null) ROUTE_PRACTICE else "$ROUTE_PRACTICE?$ARG_TOPIC=${Uri.encode(topic)}"
+/**
+ * The practice screen for a session on [topic], or on one the tutor picks when it is null. With a [suggestionId] the
+ * session starts Lily's suggestion (the server decides the topic).
+ */
+private fun practiceRoute(
+    topic: String?,
+    suggestionId: String? = null,
+): String {
+    val args =
+        listOfNotNull(
+            topic?.let { "$ARG_TOPIC=${Uri.encode(it)}" },
+            suggestionId?.let { "$ARG_SUGGESTION=${Uri.encode(it)}" },
+        )
+    return if (args.isEmpty()) ROUTE_PRACTICE else "$ROUTE_PRACTICE?${args.joinToString("&")}"
+}
 
 /** Settings and the account sit behind the avatar: a page of their own, and Back returns. */
 private fun NavHostController.openSettings() {
