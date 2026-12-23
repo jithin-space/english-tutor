@@ -337,7 +337,10 @@
     <string name="welcome_name_help">Only your name is needed. Everything after this is optional.</string>
     <string name="welcome_name_label">Your name</string>
     <string name="welcome_why_title">Why do you want better English?</string>
-    <string name="welcome_why_help">Pick up to 3, so Lily can choose role-plays that fit.</string>
+    <string name="welcome_why_help">Choose up to three, so Lily can pick role-plays that fit.</string>
+    <string name="welcome_why_count">%1$d of %2$d chosen</string>
+    <string name="welcome_why_limit">That is three. Tap one to remove it if you want another.</string>
+    <string name="welcome_other_label">Tell us in a few words</string>
     <string name="welcome_goal_interviews">Job interviews</string>
     <string name="welcome_goal_meetings">Meetings and calls</string>
     <string name="welcome_goal_clients">Talking to clients</string>
