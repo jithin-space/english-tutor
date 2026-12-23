@@ -190,7 +190,7 @@ private fun ReplyText(
             Text(
                 text,
                 style = ReplyLeadStyle,
-                color = if (text.isEmpty()) grey else MaterialTheme.colorScheme.onBackground,
+                color = if (waiting) grey else MaterialTheme.colorScheme.onBackground,
             )
         } else {
             if (lead.isNotEmpty()) Text(lead, style = ReplyLeadStyle, color = grey)
