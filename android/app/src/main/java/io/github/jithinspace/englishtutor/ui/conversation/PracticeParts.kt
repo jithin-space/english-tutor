@@ -120,7 +120,9 @@ internal fun PracticeBody(
         }
         // The last two lines in the order they were said, so the newest sits next to the talk button.
         val words = state.yourWords
-        val wordsFirst = words != null && state.messages.indexOf(words) < state.messages.indexOf(state.question)
+        val question = state.question
+        val wordsFirst =
+            words != null && question != null && state.messages.indexOf(words) < state.messages.indexOf(question)
         if (wordsFirst && words != null) YourWords(words, state)
         TutorQuestion(state, onReplay)
         if (!wordsFirst && words != null) YourWords(words, state)
