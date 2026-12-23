@@ -37,6 +37,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -66,8 +67,10 @@ import io.github.jithinspace.englishtutor.ui.components.TalkButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
 import io.github.jithinspace.englishtutor.ui.components.talkLabel
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
+import io.github.jithinspace.englishtutor.ui.theme.GettingReadyStyle
 import io.github.jithinspace.englishtutor.ui.theme.LearnerWordsStyle
 import io.github.jithinspace.englishtutor.ui.theme.NoteShape
+import io.github.jithinspace.englishtutor.ui.theme.ReplyLeadStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 import io.github.jithinspace.englishtutor.ui.theme.TutorQuestionStyle
@@ -79,6 +82,7 @@ import kotlinx.coroutines.delay
 private const val ORB_ZONE_MIN_DP = 200
 private const val MAX_TAP_MILLIS = 60_000L
 private const val CANCEL_SLOT_DP = 96
+private const val THINKING_ALPHA = 0.55f
 
 @Composable
 internal fun PracticeTopBar(
@@ -126,8 +130,10 @@ internal fun PracticeBody(
         val question = state.question
         val wordsFirst =
             words != null && question != null && state.messages.indexOf(words) < state.messages.indexOf(question)
+        val waiting = state.isSending && state.playingMessageId == null
         if (wordsFirst && words != null) YourWords(words, state)
-        TutorQuestion(state, onReplay)
+        TutorQuestion(state, waiting, onReplay)
+        if (waiting) ThinkingMark()
         if (!wordsFirst && words != null) YourWords(words, state)
         Spacer(Modifier.size(Spacing.m))
     }
@@ -136,6 +142,7 @@ internal fun PracticeBody(
 @Composable
 private fun TutorQuestion(
     state: ConversationUiState,
+    waiting: Boolean,
     onReplay: (Long) -> Unit,
 ) {
     val question = state.question
@@ -145,13 +152,13 @@ private fun TutorQuestion(
         // First turn: the tutor is getting ready.
         Text(
             stringResource(R.string.practice_getting_ready, tutorName()),
-            style = TutorQuestionStyle,
+            style = GettingReadyStyle,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.entrance(0),
         )
     } else {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s), modifier = Modifier.entrance(0)) {
-            Text(questionText, style = TutorQuestionStyle, color = MaterialTheme.colorScheme.onBackground)
+            ReplyText(questionText, final = state.liveText == null && !waiting, waiting = waiting)
             if (question?.audio != null && state.liveText == null) {
                 TextButton(
                     onClick = { onReplay(question.id) },
@@ -166,14 +173,60 @@ private fun TutorQuestion(
     }
 }
 
+/**
+ * Lily's reply in two levels: what comes before the last sentence in 17/26 grey, the last sentence large. While the
+ * text is still arriving, or while Lily is thinking about the next turn, everything is plain 17/26.
+ */
+@Composable
+private fun ReplyText(
+    text: String,
+    final: Boolean,
+    waiting: Boolean,
+) {
+    val grey = MaterialTheme.colorScheme.onSurfaceVariant
+    val (lead, last) = if (final) splitReply(text) else "" to text
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        if (!final) {
+            Text(
+                text,
+                style = ReplyLeadStyle,
+                color = if (text.isEmpty()) grey else MaterialTheme.colorScheme.onBackground,
+            )
+        } else {
+            if (lead.isNotEmpty()) Text(lead, style = ReplyLeadStyle, color = grey)
+            Text(last, style = TutorQuestionStyle, color = MaterialTheme.colorScheme.onBackground)
+        }
+    }
+}
+
+/** The rose rule with three dots: what you just said is on its way to Lily. */
+@Composable
+private fun ThinkingMark() {
+    Row(modifier = Modifier.height(IntrinsicSize.Min).clearAndSetSemantics {}) {
+        Box(Modifier.width(3.dp).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
+        Text(
+            "• • •",
+            style = LearnerWordsStyle,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = Spacing.m),
+        )
+    }
+}
+
 @Composable
 private fun YourWords(
     words: ChatMessage.Learner,
     state: ConversationUiState,
 ) {
+    val you = stringResource(R.string.you_label)
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s), modifier = Modifier.entrance(1)) {
-        Eyebrow(stringResource(R.string.you_label), MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(modifier = Modifier.height(IntrinsicSize.Min)) {
+        Row(
+            modifier =
+                Modifier.height(IntrinsicSize.Min).semantics(mergeDescendants = true) {
+                    contentDescription =
+                        "$you: ${words.transcript}"
+                },
+        ) {
             Box(
                 Modifier
                     .width(3.dp)
@@ -299,6 +352,7 @@ internal fun OrbZone(
                 if (orbState == OrbState.Listening && state.tapMode) CancelRecordingButton(onCancel)
             }
             TalkButton(
+                modifier = Modifier.alpha(if (orbState == OrbState.Thinking) THINKING_ALPHA else 1f),
                 state = orbState,
                 tapMode = state.tapMode,
                 enabled = state.canTalk,
@@ -346,7 +400,13 @@ private fun StatusLine(
         when (orbState) {
             OrbState.Listening -> stringResource(R.string.status_listening)
             OrbState.Thinking ->
-                stringResource(if (state.slowNetwork) R.string.status_slow else R.string.status_thinking)
+                if (state.slowNetwork) {
+                    stringResource(
+                        R.string.status_slow,
+                    )
+                } else {
+                    stringResource(R.string.status_thinking, tutor)
+                }
             OrbState.Speaking -> stringResource(R.string.status_speaking, tutor)
             OrbState.Idle -> stringResource(R.string.status_hold)
         }

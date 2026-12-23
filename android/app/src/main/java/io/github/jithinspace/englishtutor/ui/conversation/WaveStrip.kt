@@ -60,7 +60,7 @@ internal fun WaveStrip(
     val track = TutorTheme.colors.track
     Canvas(modifier = modifier.fillMaxWidth().height(StripHeight).clearAndSetSemantics {}) {
         when {
-            reduceMotion -> drawLevelBar(if (listening) level.value else 0f, track, accent)
+            reduceMotion -> if (listening) drawLevelBar(level.value, track, accent)
             else -> drawWave(bars, listening, muted, accent)
         }
     }
@@ -72,6 +72,7 @@ private fun DrawScope.drawWave(
     muted: Color,
     accent: Color,
 ) {
+    if (!listening) return
     val width = BarWidth.toPx()
     val pitch = width + BarGap.toPx()
     // A narrow screen shows fewer, newest bars, so the strip never runs off the edge.
