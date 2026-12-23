@@ -29,6 +29,7 @@ from .db import (
     FeedbackRow,
     InviteRow,
     LearnerFactRow,
+    LearningPlanRow,
     SessionRow,
     TurnMetricRow,
     TurnRow,
@@ -38,6 +39,7 @@ from .db import (
     utcnow,
 )
 from .metrics import Sample, TokenUsage, TurnRecorder
+from .plan import Plan, PlanInputs, build_plan, dump_steps, load_steps, skip
 from .profile import Profile, render_profile
 from .schemas import Correction, FactUpdate, Message, SessionReview, SessionSummary
 from .stats import SessionActivity
@@ -629,7 +631,94 @@ class Store:
                 )
                 self._settle_activity(db, activity, finished=bool(said_goodbye))
             self._update_error_log(db, self._uid, summary, now, self._is_evidence(db, session_id))
+            self._refresh_plan(db, session_id, summary, now)
             self._apply_fact_updates(db, self._uid, review.profile_updates, session_id, now)
+
+    # --- Lily's plan (issue #208) ---
+
+    def get_plan(self) -> tuple[Plan, datetime | None]:
+        """The learner's plan and when it was made; an empty plan and None before the first
+        session ends."""
+        with self._db() as db:
+            row = db.get(LearningPlanRow, self._uid)
+            if row is None:
+                return Plan(), None
+            return self._plan_of(row), row.updated_at
+
+    @staticmethod
+    def _plan_of(row: LearningPlanRow) -> Plan:
+        try:
+            dropped = [str(d) for d in json.loads(row.dropped_json or "[]")]
+        except ValueError:
+            dropped = []
+        return Plan(
+            focus_skill=row.focus_skill,
+            steps=load_steps(row.steps_json),
+            change_note=row.change_note,
+            dropped=dropped,
+        )
+
+    @staticmethod
+    def _write_plan(db: Session, user_id: int, plan: Plan, now: datetime) -> None:
+        row = db.get(LearningPlanRow, user_id)
+        if row is None:
+            row = LearningPlanRow(user_id=user_id)
+            db.add(row)
+        row.focus_skill = plan.focus_skill
+        row.steps_json = dump_steps(plan.steps)
+        row.dropped_json = json.dumps(plan.dropped)
+        row.change_note = plan.change_note
+        row.updated_at = now
+
+    def _refresh_plan(
+        self, db: Session, session_id: str, summary: SessionSummary, now: datetime
+    ) -> None:
+        """Rebuilds the plan when a session ends, from rules only (no Claude call)."""
+        uid = self._uid
+        row = db.get(LearningPlanRow, uid)
+        previous = self._plan_of(row) if row else None
+        profile = db.get(UserProfileRow, uid)
+        patterns = db.scalars(
+            select(ErrorLogRow.pattern)
+            .where(ErrorLogRow.user_id == uid, ErrorLogRow.status == "active")
+            .order_by(ErrorLogRow.count.desc(), ErrorLogRow.last_seen.desc())
+            .limit(2)
+        ).all()
+        unfinished = db.scalar(
+            select(ActivityRow)
+            .where(ActivityRow.user_id == uid, ActivityRow.state == "unfinished")
+            .order_by(ActivityRow.updated_at.desc())
+            .limit(1)
+        )
+        last_ended = db.scalar(
+            select(func.max(SessionRow.ended_at)).where(
+                SessionRow.user_id == uid, SessionRow.id != session_id
+            )
+        )
+        gap = (_naive(now) - _naive(last_ended)).days if last_ended else None
+        goal = " ".join((profile.goals or "").split()) if profile else ""
+        data = PlanInputs(
+            goal=goal or None,
+            top_mistakes=list(patterns),
+            last_focus_titles=list(summary.focus_titles),
+            unfinished=(unfinished.kind, unfinished.name) if unfinished else None,
+            days_since_last_session=gap,
+        )
+        self._write_plan(db, uid, build_plan(previous, data), now)
+
+    def skip_plan_step(self, step_id: str) -> tuple[bool, str | None]:
+        """Counts a skip of one step. Returns (found, note); after 3 skips the step is dropped
+        and `note` is what Lily says about it."""
+        with self._db() as db, db.begin():
+            row = db.get(LearningPlanRow, self._uid)
+            if row is None:
+                return False, None
+            plan = self._plan_of(row)
+            found, note = skip(plan, step_id)
+            if found:
+                plan.change_note = row.change_note
+                self._write_plan(db, self._uid, plan, row.updated_at)
+            return found, note
 
     @staticmethod
     def _is_evidence(db: Session, session_id: str) -> bool:
@@ -1422,6 +1511,7 @@ class Store:
                     .order_by(ActivityRow.created_at)
                 ).all()
             ]
+        plan, plan_at = self.get_plan()
         return {
             "exported_at": iso(utcnow()),
             "profile": {field: getattr(profile, field) for field in PROFILE_EXPORT_FIELDS},
@@ -1430,6 +1520,12 @@ class Store:
             "error_log": errors,
             "feedback": feedback,
             "activities": activities,
+            "plan": {
+                "focus_skill": plan.focus_skill,
+                "steps": [{"kind": x.kind, "title": x.title, "why": x.why} for x in plan.steps],
+                "change_note": plan.change_note,
+                "updated_at": iso(plan_at),
+            },
         }
 
     def erase(self) -> list[str]:
@@ -1448,6 +1544,7 @@ class Store:
                 ClaudeCallRow,
                 FeedbackRow,
                 ActivityRow,
+                LearningPlanRow,
                 InviteRow,
                 UserTokenRow,
                 UserProfileRow,

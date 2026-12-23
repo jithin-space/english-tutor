@@ -285,3 +285,18 @@ class ActivityRow(Base):
     last_tutor_line: Mapped[str | None] = mapped_column(String(300))
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class LearningPlanRow(Base):
+    """Lily's small plan for one learner (issue #208): this week's focus and up to 3 next steps,
+    kept as JSON. The goal is read from the profile, not copied here. Steps hold only titles
+    made by the server's rules, never conversation text."""
+
+    __tablename__ = "learning_plans"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    focus_skill: Mapped[str | None] = mapped_column(String(100))
+    steps_json: Mapped[str] = mapped_column(Text, default="[]", server_default="[]")
+    dropped_json: Mapped[str] = mapped_column(Text, default="[]", server_default="[]")
+    change_note: Mapped[str | None] = mapped_column(String(200))
+    updated_at: Mapped[datetime] = mapped_column(default=utcnow)

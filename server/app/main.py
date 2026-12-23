@@ -37,6 +37,8 @@ from .schemas import (
     MarkReadIn,
     MarkReadOut,
     PerformanceOut,
+    PlanOut,
+    PlanStepOut,
     ProfileIn,
     ProfileOut,
     RedeemIn,
@@ -419,6 +421,17 @@ def create_app(
             moment - timedelta(days=30), session_id, user_id
         )
         return metrics.summarize(samples, moment, settings.timezone)
+
+    @app.get("/plan", dependencies=[Depends(require_user)], response_model=PlanOut)
+    async def get_plan(request: Request) -> PlanOut:
+        """Lily's plan: this week's focus and up to 3 next steps. Read only, no Claude call."""
+        plan, updated_at = request.state.store.get_plan()
+        return PlanOut(
+            focus_skill=plan.focus_skill,
+            steps=[PlanStepOut(id=s.id, kind=s.kind, title=s.title, why=s.why) for s in plan.steps],
+            change_note=plan.change_note,
+            updated_at=updated_at,
+        )
 
     @app.get("/metrics/cost", dependencies=[Depends(require_admin)], response_model=CostOut)
     async def claude_cost(

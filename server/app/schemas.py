@@ -3,6 +3,7 @@
 import datetime as dt
 import re
 import unicodedata
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -565,3 +566,22 @@ class FactOut(BaseModel):
     category: str
     fact: str
     updated_at: str
+
+
+class PlanStepOut(BaseModel):
+    id: str = Field(description="Opaque id; send it back as is")
+    kind: str = Field(
+        description="topic, roleplay, mistake_practice, words or free_chat; "
+        "show an unknown kind generically"
+    )
+    title: str
+    why: str
+
+
+class PlanOut(BaseModel):
+    focus_skill: str | None = None
+    steps: list[PlanStepOut] = Field(default_factory=list)
+    change_note: str | None = Field(
+        default=None, description="One light sentence on what Lily changed after the last session"
+    )
+    updated_at: datetime | None = None

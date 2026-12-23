@@ -125,6 +125,7 @@ def test_erase_leaves_nothing(tmp_path, fakes):
                 "user_profiles",
                 "invites",
                 "activities",
+                "learning_plans",
             ):
                 column = "user_id"
                 if table == "turns":

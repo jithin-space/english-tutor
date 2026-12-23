@@ -366,3 +366,25 @@ def test_a_full_session_leaves_no_text_or_token_in_the_logs(world, caplog):
         assert private not in caplog.text
     tokens = [h for h in world.b.headers.get("authorization", "").split()][-1:]
     assert all(t not in caplog.text for t in tokens)
+
+
+@case("GET", "/plan")
+def _(w):
+    store_a = w.app.state.store.for_user(1)
+    sid = store_a.create_session()
+    store_a.add_turn(sid, "learner", "hello")
+    from app.schemas import ErrorPattern, SessionReview
+
+    store_a.end_session(
+        sid,
+        SessionReview(
+            summary="ok",
+            strengths=[],
+            errors=[ErrorPattern(pattern="articles", example=SECRET, fix="x")],
+            focus_next=[SECRET],
+            profile_updates=[],
+        ),
+    )
+    assert w.a.get("/plan").json()["focus_skill"] == "Articles"
+    body = w.b.get("/plan").json()
+    assert body["focus_skill"] is None and body["steps"] == []
