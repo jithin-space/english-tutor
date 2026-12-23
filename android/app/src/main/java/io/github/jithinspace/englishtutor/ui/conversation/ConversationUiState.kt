@@ -70,7 +70,14 @@ data class ConversationUiState(
     val topicFailed: String? = null,
     /** The tutor's name in this session, from the server; null until the session has started. */
     val tutorName: String? = null,
+    /** The session length in minutes, or null when it has no time limit; the timer then counts down. */
+    val minutes: Int? = null,
+    /** True once a reply said goodbye: after it is heard, the session ends unless the learner keeps practising. */
+    val endsAfterReply: Boolean = false,
 ) {
+    /** The goodbye has been heard: time to show "Keep practising" and end the session. */
+    val goodbyeHeard: Boolean get() = endsAfterReply && playingMessageId == null && phase == Phase.Active
+
     val isSending: Boolean get() = sendingSinceMillis != null
 
     /** The tutor's latest words: the question in focus. */

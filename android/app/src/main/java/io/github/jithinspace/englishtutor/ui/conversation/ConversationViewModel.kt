@@ -14,6 +14,7 @@ import io.github.jithinspace.englishtutor.data.TutorError
 import io.github.jithinspace.englishtutor.data.TutorRepository
 import io.github.jithinspace.englishtutor.data.isRetryable
 import io.github.jithinspace.englishtutor.data.joined
+import io.github.jithinspace.englishtutor.data.settings.SessionLength
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
@@ -38,6 +39,7 @@ class ConversationViewModel
         private val recorder: Recorder,
         private val player: Player,
         settings: SettingsRepository,
+        private val sessionLength: SessionLength,
     ) : ViewModel() {
         private val _state = MutableStateFlow(ConversationUiState())
         val state: StateFlow<ConversationUiState> = _state.asStateFlow()
@@ -69,7 +71,7 @@ class ConversationViewModel
             requestedTopic = topic
             _state.value = ConversationUiState(isConfigured = _state.value.isConfigured, phase = Phase.Starting)
             viewModelScope.launch {
-                when (val result = repository.startSession(topic)) {
+                when (val result = repository.startSession(topic, sessionLength.current())) {
                     is Outcome.Success -> {
                         sessionId = result.value.sessionId
                         val greeting = ChatMessage.Tutor(nextMessageId++, result.value.greeting, result.value.audio)
@@ -80,6 +82,7 @@ class ConversationViewModel
                                 timerStartMillis = monotonicMillis(),
                                 topic = result.value.topic,
                                 tutorName = result.value.tutorName,
+                                minutes = result.value.minutes,
                             )
                         }
                         play(greeting)
@@ -123,6 +126,7 @@ class ConversationViewModel
                 _state.update {
                     it.copy(
                         isRecording = true,
+                        endsAfterReply = false,
                         liveText = null,
                         notice = null,
                         error = null,
@@ -229,6 +233,11 @@ class ConversationViewModel
             _state.update { it.copy(notice = null) }
         }
 
+        /** "Keep practising" on Lily's goodbye: the session goes on. */
+        fun keepPractising() {
+            _state.update { it.copy(endsAfterReply = false) }
+        }
+
         fun replay(messageId: Long) {
             val message = _state.value.messages.find { it.id == messageId } as? ChatMessage.Tutor ?: return
             play(message)
@@ -276,7 +285,13 @@ class ConversationViewModel
                     discardPending()
                     val learner = ChatMessage.Learner(nextMessageId++, turn.transcript, turn.corrections)
                     val tutor = ChatMessage.Tutor(nextMessageId++, turn.reply, turn.audio)
-                    _state.update { it.copy(sendingSinceMillis = null, messages = it.messages + learner + tutor) }
+                    _state.update {
+                        it.copy(
+                            sendingSinceMillis = null,
+                            messages = it.messages + learner + tutor,
+                            endsAfterReply = turn.endSession,
+                        )
+                    }
                     val onStarted: () -> Unit = {
                         viewModelScope.reportFirstSound(
                             repository,
@@ -317,6 +332,7 @@ class ConversationViewModel
                                     sendingSinceMillis = null,
                                     messages = it.messages + learner + tutor,
                                     liveText = if (it.playingMessageId != null) it.liveText else null,
+                                    endsAfterReply = shown.endSession,
                                 )
                             }
                             timing.turnKnown(shown.turnId)

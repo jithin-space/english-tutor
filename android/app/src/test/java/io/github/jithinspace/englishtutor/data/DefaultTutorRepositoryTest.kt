@@ -109,6 +109,42 @@ class DefaultTutorRepositoryTest {
         }
 
     @Test
+    fun `a session with a length sends it and keeps the length the server echoes`() =
+        runTest {
+            server.enqueue(json("""{"session_id":"abc","greeting":"Hi!","minutes":10}"""))
+            server.enqueue(json("""{"session_id":"def","greeting":"Hi!"}"""))
+
+            val timed = repository.startSession(null, 10) as Outcome.Success
+            val timedBody = server.takeRequest().body.readUtf8()
+            val open = repository.startSession() as Outcome.Success
+            val openBody = server.takeRequest().body.readUtf8()
+
+            assertEquals(10, timed.value.minutes)
+            assertTrue(timedBody.contains(""""minutes":10"""))
+            assertNull(open.value.minutes)
+            assertFalse(openBody.contains("minutes"))
+        }
+
+    @Test
+    fun `a goodbye reply, plain or streamed, carries the end_session flag`() {
+        server.enqueue(
+            json("""{"turn_id":1,"transcript":"Bye","reply":"Goodbye!","corrections":[],"end_session":true}"""),
+        )
+        val wav = folder.newFile().apply { writeBytes("RIFF-test".toByteArray()) }
+
+        val plain = runBlocking { repository.sendTurn("abc", wav, "key") } as Outcome.Success
+        val streamed =
+            streamed(
+                """{"type":"turn","turn_id":2,"transcript":"Bye","reply":"Goodbye!",""" +
+                    """"corrections":[],"end_session":true}""",
+                """{"type":"done"}""",
+            )
+
+        assertTrue(plain.value.endSession)
+        assertTrue(streamed.endSession)
+    }
+
+    @Test
     fun `a session carries the tutor name the server used`() =
         runTest {
             server.enqueue(json("""{"session_id":"abc","greeting":"Hi!","tutor_name":"Asha"}"""))

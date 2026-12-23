@@ -10,6 +10,7 @@ import io.github.jithinspace.englishtutor.data.TurnResult
 import io.github.jithinspace.englishtutor.data.TutorError
 import io.github.jithinspace.englishtutor.testing.FakePlayer
 import io.github.jithinspace.englishtutor.testing.FakeRecorder
+import io.github.jithinspace.englishtutor.testing.FakeSessionLength
 import io.github.jithinspace.englishtutor.testing.FakeSettingsRepository
 import io.github.jithinspace.englishtutor.testing.FakeTutorRepository
 import io.github.jithinspace.englishtutor.testing.MainDispatcherRule
@@ -38,6 +39,7 @@ class ConversationViewModelTest {
 
     private val repository = FakeTutorRepository()
     private val player = FakePlayer()
+    private val sessionLength = FakeSessionLength()
     private lateinit var recorder: FakeRecorder
     private lateinit var viewModel: ConversationViewModel
 
@@ -62,6 +64,7 @@ class ConversationViewModelTest {
                 recorder,
                 player,
                 FakeSettingsRepository("https://tutor.example.org/", "test-token"),
+                sessionLength,
             )
     }
 
@@ -585,6 +588,68 @@ class ConversationViewModelTest {
             chunks = flowOf(replyAudio),
             textLater = later,
         )
+
+    @Test
+    fun `a session starts with the chosen length and the timer counts down from it`() {
+        sessionLength.minutes = 5
+        repository.startResults += Outcome.Success(SessionStart("s1", "Hi there!", greetingAudio, minutes = 5))
+
+        viewModel.startSession()
+
+        assertEquals(listOf<Int?>(5), repository.startMinutes)
+        assertEquals(5, viewModel.state.value.minutes)
+    }
+
+    @Test
+    fun `a goodbye reply is heard before the session is asked to end, and talking again keeps it going`() {
+        startActiveSession()
+        repository.turnResults += Outcome.Success(turn.copy(endSession = true))
+
+        speak()
+
+        assertTrue(viewModel.state.value.endsAfterReply)
+        assertTrue(viewModel.state.value.goodbyeHeard)
+
+        viewModel.onTalkPressed()
+
+        assertFalse(viewModel.state.value.endsAfterReply)
+        assertFalse(viewModel.state.value.goodbyeHeard)
+    }
+
+    @Test
+    fun `keep practising drops a goodbye`() {
+        startActiveSession()
+        repository.turnResults += Outcome.Success(turn.copy(endSession = true))
+        speak()
+
+        viewModel.keepPractising()
+
+        assertFalse(viewModel.state.value.goodbyeHeard)
+        assertEquals(Phase.Active, viewModel.state.value.phase)
+    }
+
+    @Test
+    fun `an ordinary reply is no goodbye`() {
+        startActiveSession()
+        repository.turnResults += Outcome.Success(turn)
+
+        speak()
+
+        assertFalse(viewModel.state.value.goodbyeHeard)
+    }
+
+    @Test
+    fun `an early goodbye is known when its turn line arrives`() {
+        val later = CompletableDeferred<Outcome<TurnResult>>()
+        startActiveSession()
+        repository.turnResults += Outcome.Success(earlyTurn(later))
+        speak()
+        assertFalse(viewModel.state.value.endsAfterReply)
+
+        later.complete(Outcome.Success(turn.copy(chunks = null, endSession = true)))
+
+        assertTrue(viewModel.state.value.goodbyeHeard)
+    }
 
     @Test
     fun `an early reply plays at once and the text follows with the turn`() {

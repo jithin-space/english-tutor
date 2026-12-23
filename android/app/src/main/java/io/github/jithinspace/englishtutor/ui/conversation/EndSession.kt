@@ -210,3 +210,36 @@ internal fun UndoOnTalk(
         if (state.isRecording) pendingEnd.undo()
     }
 }
+
+/** Lily said goodbye and the sound is over: ask the same 5 s "Keep practising" as for End session. */
+@Composable
+internal fun GoodbyeEffect(
+    state: ConversationUiState,
+    pendingEnd: PendingEnd,
+) {
+    LaunchedEffect(state.goodbyeHeard) {
+        if (state.goodbyeHeard && pendingEnd.reason == null) pendingEnd.start(EndReason.Goodbye)
+    }
+}
+
+/** The line under the top bar: the undo bar while an end is pending, else why End session waits. */
+@Composable
+internal fun EndBar(
+    state: ConversationUiState,
+    stuck: Boolean,
+    pendingEnd: PendingEnd,
+    onKeepPractising: () -> Unit,
+) {
+    val reason = pendingEnd.reason
+    if (reason == null) {
+        EndSessionCaption(state, stuck)
+    } else {
+        EndUndoBar(
+            reason,
+            onUndo = {
+                pendingEnd.undo()
+                onKeepPractising()
+            },
+        )
+    }
+}

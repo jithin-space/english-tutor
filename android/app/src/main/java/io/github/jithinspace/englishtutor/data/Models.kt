@@ -21,6 +21,8 @@ data class SessionStart(
     val topic: String? = null,
     /** The tutor's name in this session, or null when the server did not say. */
     val tutorName: String? = null,
+    /** The session length in minutes, or null when it has no time limit. */
+    val minutes: Int? = null,
 )
 
 /** The tutor's line after the learner changed the topic of a running session. */
@@ -55,6 +57,8 @@ data class TurnResult(
      * empty here and the real turn arrives later, or a failure when the tutor failed after the first sentence.
      */
     val textLater: Deferred<Outcome<TurnResult>>? = null,
+    /** True when the reply is a goodbye: the app plays it, then ends the session. */
+    val endSession: Boolean = false,
 )
 
 /** One practice day from GET /stats; [sessions] counts practice sessions started that day. */
