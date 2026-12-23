@@ -24,7 +24,9 @@ class WelcomeViewModelTest {
 
     private val repository = FakeProfileRepository()
     private val handle = SavedStateHandle()
-    private val viewModel = WelcomeViewModel(repository, handle)
+
+    // Built on first use, inside the test: its scope must see the test dispatcher the rule sets.
+    private val viewModel by lazy { WelcomeViewModel(repository, handle) }
 
     private val step get() = viewModel.state.value.step
 
@@ -46,6 +48,25 @@ class WelcomeViewModelTest {
         viewModel.onContinue()
 
         assertEquals(WelcomeStep.Why, step)
+    }
+
+    @Test
+    fun `starts with the name the profile already has`() {
+        repository.loadResult = Outcome.Success(Profile(displayName = "Jithin"))
+
+        val model = WelcomeViewModel(repository, SavedStateHandle())
+
+        assertEquals("Jithin", model.state.value.name)
+        assertTrue(model.state.value.canContinue)
+    }
+
+    @Test
+    fun `keeps a name already typed instead of the profile's`() {
+        repository.loadResult = Outcome.Success(Profile(displayName = "Jithin"))
+
+        val model = WelcomeViewModel(repository, SavedStateHandle(mapOf("name" to "Asha")))
+
+        assertEquals("Asha", model.state.value.name)
     }
 
     @Test

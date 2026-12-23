@@ -11,5 +11,4 @@ enum class Tab(
 ) {
     Home("home", R.string.tab_home, R.drawable.ic_house),
     Progress("progress", R.string.tab_progress, R.drawable.ic_chart_bar),
-    Settings("settings", R.string.tab_settings, R.drawable.ic_gear_six),
 }

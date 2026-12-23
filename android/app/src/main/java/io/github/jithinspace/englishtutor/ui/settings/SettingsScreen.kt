@@ -66,6 +66,7 @@ import io.github.jithinspace.englishtutor.ui.theme.TutorTheme
 @Composable
 fun SettingsScreen(
     onSaved: () -> Unit,
+    onBack: (() -> Unit)? = null,
     onOpenFeedback: () -> Unit = {},
     onOpenProfile: () -> Unit = {},
     onSignedOut: () -> Unit = {},
@@ -92,7 +93,18 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = Spacing.page),
     ) {
-        Spacer(Modifier.height(Spacing.xl))
+        if (onBack != null && !firstRun) {
+            TextButton(onClick = onBack, modifier = Modifier.padding(top = Spacing.s).heightIn(min = 48.dp)) {
+                Icon(
+                    painterResource(R.drawable.ic_arrow_left),
+                    contentDescription = null,
+                    modifier = Modifier.padding(end = 6.dp),
+                )
+                Text(stringResource(R.string.welcome_back), style = SecondaryStyle)
+            }
+        } else {
+            Spacer(Modifier.height(Spacing.xl))
+        }
         if (firstRun) {
             Text(
                 stringResource(R.string.connect_eyebrow),
