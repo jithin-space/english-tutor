@@ -258,3 +258,30 @@ class FeedbackRow(Base):
     device_model: Mapped[str | None] = mapped_column(String(64))
     network: Mapped[str | None] = mapped_column(String(16))
     read_at: Mapped[datetime | None]
+
+
+class ActivityRow(Base):
+    """Where the learner stopped: a named topic or role-play of one session (issue #207).
+
+    `open` is a running or cut-off session; one that has not been touched for the cut-off time
+    counts as unfinished when read. Only the tutor's last line is kept as text, for a recap.
+    `session_id` is a plain column, so the row outlives pruning of the session."""
+
+    __tablename__ = "activities"
+    __table_args__ = (
+        CheckConstraint("kind IN ('topic', 'roleplay')", name="ck_activities_kind"),
+        CheckConstraint(
+            "state IN ('open', 'unfinished', 'finished', 'declined')", name="ck_activities_state"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = user_fk()
+    session_id: Mapped[str | None] = mapped_column(String(32), index=True)
+    kind: Mapped[str] = mapped_column(String(10))
+    name: Mapped[str] = mapped_column(String(100))
+    state: Mapped[str] = mapped_column(String(10), default="open", server_default="open")
+    turn_count: Mapped[int] = mapped_column(default=0, server_default="0")
+    last_tutor_line: Mapped[str | None] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(default=utcnow)

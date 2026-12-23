@@ -22,6 +22,7 @@ from .coaching import Clarity, TurnSignals
 from .cost import CallRecord
 from .db import (
     OWNER_ID,
+    ActivityRow,
     ClaudeCallRow,
     CorrectionRow,
     ErrorLogRow,
@@ -65,7 +66,42 @@ FIXED_AFTER_SESSIONS = 3
 EVIDENCE_MIN_LEARNER_TURNS = 3
 EVIDENCE_MIN_LEARNER_WORDS = 50
 
+# An activity needs this many learner turns to be worth resuming; with less it is dropped.
+ACTIVITY_MIN_LEARNER_TURNS = 2
+ACTIVITY_LINE_MAX = 300
+# Finished and declined activities are only needed for "today"; older ones are removed.
+ACTIVITY_KEEP_DAYS = 2
+
+ActivityKind = Literal["topic", "roleplay"]
+
 log = logging.getLogger("english_tutor")
+
+
+@dataclass(frozen=True)
+class Activity:
+    """Where the learner stopped (issue #207). `last_tutor_line` is the only text kept."""
+
+    id: int
+    kind: str
+    name: str
+    state: str
+    turn_count: int
+    last_tutor_line: str | None
+    created_at: datetime
+    updated_at: datetime
+
+
+def _activity(row: ActivityRow) -> Activity:
+    return Activity(
+        row.id,
+        row.kind,
+        row.name,
+        row.state,
+        row.turn_count,
+        row.last_tutor_line,
+        row.created_at,
+        row.updated_at,
+    )
 
 
 @dataclass(frozen=True)
@@ -228,6 +264,101 @@ class Store:
             row.topic = topic
             row.topic_mode = "free"
             row.topic_changes += 1
+            self._start_activity(db, session_id, "topic", topic)
+            return True
+
+    # --- where the learner stopped (issue #207) ---
+
+    def _start_activity(self, db: Session, session_id: str, kind: str, name: str) -> None:
+        """Opens the activity of a session. Whatever was still open is settled first (it is
+        unfinished, or dropped if the learner barely started), and the same activity left
+        unfinished earlier is replaced, because it is being resumed."""
+        now = utcnow()
+        uid = self._uid
+        for row in db.scalars(
+            select(ActivityRow).where(ActivityRow.user_id == uid, ActivityRow.state == "open")
+        ).all():
+            self._settle_activity(db, row, finished=False)
+        db.flush()
+        db.execute(
+            delete(ActivityRow).where(
+                ActivityRow.user_id == uid,
+                ActivityRow.state == "unfinished",
+                ActivityRow.kind == kind,
+                ActivityRow.name == name[:100],
+            )
+        )
+        db.execute(
+            delete(ActivityRow).where(
+                ActivityRow.user_id == uid,
+                ActivityRow.state.in_(("finished", "declined")),
+                ActivityRow.updated_at < _naive(now) - timedelta(days=ACTIVITY_KEEP_DAYS),
+            )
+        )
+        db.add(
+            ActivityRow(
+                user_id=uid,
+                session_id=session_id,
+                kind=kind,
+                name=name[:100],
+                created_at=now,
+                updated_at=now,
+            )
+        )
+
+    @staticmethod
+    def _settle_activity(db: Session, row: ActivityRow, *, finished: bool) -> None:
+        if finished:
+            row.state = "finished"
+        elif row.turn_count >= ACTIVITY_MIN_LEARNER_TURNS:
+            row.state = "unfinished"
+        else:
+            db.delete(row)
+            return
+        row.updated_at = utcnow()
+
+    def unfinished_activity(self, cutoff_minutes: int) -> Activity | None:
+        """The activity the learner left unfinished, newest first. A running activity nobody
+        touched for `cutoff_minutes` (a cut-off session, no /end) counts as unfinished too."""
+        cutoff = _naive(utcnow()) - timedelta(minutes=cutoff_minutes)
+        with self._db() as db:
+            rows = db.scalars(
+                select(ActivityRow)
+                .where(
+                    ActivityRow.user_id == self._uid,
+                    ActivityRow.turn_count >= ACTIVITY_MIN_LEARNER_TURNS,
+                    or_(
+                        ActivityRow.state == "unfinished",
+                        (ActivityRow.state == "open") & (ActivityRow.updated_at < cutoff),
+                    ),
+                )
+                .order_by(ActivityRow.updated_at.desc())
+            ).all()
+            return _activity(rows[0]) if rows else None
+
+    def activities_since(self, start: datetime) -> list[Activity]:
+        """Finished and declined activities since `start` (the learner's local midnight, in
+        UTC), so they are not offered again today."""
+        with self._db() as db:
+            rows = db.scalars(
+                select(ActivityRow)
+                .where(
+                    ActivityRow.user_id == self._uid,
+                    ActivityRow.state.in_(("finished", "declined")),
+                    ActivityRow.updated_at >= _naive(start),
+                )
+                .order_by(ActivityRow.updated_at)
+            ).all()
+            return [_activity(r) for r in rows]
+
+    def set_activity_state(self, activity_id: int, state: Literal["declined"]) -> bool:
+        """Records that the learner said no to an offered activity. False if it is not theirs."""
+        with self._db() as db, db.begin():
+            row = db.get(ActivityRow, activity_id)
+            if row is None or row.user_id != self._uid:
+                return False
+            row.state = state
+            row.updated_at = utcnow()
             return True
 
     def create_session(
@@ -235,9 +366,12 @@ class Store:
         tutor_name: str | None = None,
         topic: str | None = None,
         target_minutes: int | None = None,
+        kind: ActivityKind = "topic",
     ) -> str:
         session_id = uuid.uuid4().hex
         with self._db() as db, db.begin():
+            if topic:
+                self._start_activity(db, session_id, kind, topic)
             db.add(
                 SessionRow(
                     id=session_id,
@@ -326,6 +460,17 @@ class Store:
             )
             db.add_all([learner, tutor])
             db.flush()
+            activity = db.scalar(
+                select(ActivityRow).where(
+                    ActivityRow.user_id == self._uid,
+                    ActivityRow.session_id == session_id,
+                    ActivityRow.state == "open",
+                )
+            )
+            if activity is not None:
+                activity.turn_count += 1
+                activity.last_tutor_line = tutor_reply[:ACTIVITY_LINE_MAX]
+                activity.updated_at = utcnow()
             return tutor.id
 
     def find_exchange(
@@ -469,6 +614,20 @@ class Store:
             session = self._owned(db, session_id)
             session.ended_at = now
             session.summary_json = summary.model_dump_json()
+            activity = db.scalar(
+                select(ActivityRow).where(
+                    ActivityRow.user_id == self._uid,
+                    ActivityRow.session_id == session_id,
+                    ActivityRow.state == "open",
+                )
+            )
+            if activity is not None:
+                said_goodbye = db.scalar(
+                    select(func.count(TurnRow.id)).where(
+                        TurnRow.session_id == session_id, TurnRow.end_session.is_(True)
+                    )
+                )
+                self._settle_activity(db, activity, finished=bool(said_goodbye))
             self._update_error_log(db, self._uid, summary, now, self._is_evidence(db, session_id))
             self._apply_fact_updates(db, self._uid, review.profile_updates, session_id, now)
 
@@ -1246,6 +1405,23 @@ class Store:
                     select(FeedbackRow).where(FeedbackRow.user_id == self._uid)
                 ).all()
             ]
+        with self._db() as db:
+            activities = [
+                {
+                    "kind": a.kind,
+                    "name": a.name,
+                    "state": a.state,
+                    "turn_count": a.turn_count,
+                    "last_tutor_line": a.last_tutor_line,
+                    "started_at": iso(a.created_at),
+                    "updated_at": iso(a.updated_at),
+                }
+                for a in db.scalars(
+                    select(ActivityRow)
+                    .where(ActivityRow.user_id == self._uid)
+                    .order_by(ActivityRow.created_at)
+                ).all()
+            ]
         return {
             "exported_at": iso(utcnow()),
             "profile": {field: getattr(profile, field) for field in PROFILE_EXPORT_FIELDS},
@@ -1253,6 +1429,7 @@ class Store:
             "learned_facts": facts,
             "error_log": errors,
             "feedback": feedback,
+            "activities": activities,
         }
 
     def erase(self) -> list[str]:
@@ -1270,6 +1447,7 @@ class Store:
                 TurnMetricRow,
                 ClaudeCallRow,
                 FeedbackRow,
+                ActivityRow,
                 InviteRow,
                 UserTokenRow,
                 UserProfileRow,

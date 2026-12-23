@@ -103,6 +103,9 @@ class Settings(BaseSettings):
     # The session lengths the app may offer, in minutes (comma separated). Change this list to
     # change the choices: no code needs to change.
     session_minutes: str = "5,10,15"
+    # A running topic or role-play nobody touched for this long (no /end) counts as unfinished,
+    # so Lily can offer to resume it.
+    activity_cutoff_minutes: int = Field(default=30, ge=5, le=720)
 
     @property
     def session_length_options(self) -> list[int]:
