@@ -305,5 +305,7 @@ class LearningPlanRow(Base):
     focus_skill: Mapped[str | None] = mapped_column(String(100))
     steps_json: Mapped[str] = mapped_column(Text, default="[]", server_default="[]")
     dropped_json: Mapped[str] = mapped_column(Text, default="[]", server_default="[]")
+    # The focus was set by the learner by talking; it stays until they change it.
+    focus_pinned: Mapped[bool] = mapped_column(default=False, server_default=false())
     change_note: Mapped[str | None] = mapped_column(String(200))
     updated_at: Mapped[datetime] = mapped_column(default=utcnow)

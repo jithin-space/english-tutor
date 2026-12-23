@@ -20,6 +20,7 @@ LONG_GAP_DAYS = 7
 TITLE_MAX = 100
 WHY_MAX = 200
 MAX_DROPPED = 10
+MIN_MATCH = 3
 
 
 @dataclass
@@ -33,11 +34,15 @@ class Step:
     activity_kind: str | None = None
     # What the session topic becomes when the learner says yes (the title if None).
     topic: str | None = None
+    # Added by the learner by talking: kept across sessions until it is done or dropped.
+    pinned: bool = False
 
 
 @dataclass
 class Plan:
     focus_skill: str | None = None
+    # The focus was set by the learner by talking: it stays until they change it.
+    focus_pinned: bool = False
     steps: list[Step] = field(default_factory=list)
     change_note: str | None = None
     # Titles of steps dropped after MAX_SKIPS skips (lower case), so they are not suggested again.
@@ -54,6 +59,7 @@ class PlanInputs:
     last_focus_titles: list[str]  # from the last session summary
     unfinished: tuple[str, str] | None  # (kind, name) of the unfinished activity
     days_since_last_session: int | None
+    done_titles: tuple[str, ...] = ()  # activities finished in the session that just ended
 
 
 def pattern_title(pattern: str) -> str:
@@ -73,6 +79,7 @@ def dump_steps(steps: list[Step]) -> str:
                 "skips": s.skips,
                 "activity_kind": s.activity_kind,
                 "topic": s.topic,
+                "pinned": s.pinned,
             }
             for s in steps
         ]
@@ -98,6 +105,7 @@ def load_steps(text: str | None) -> list[Step]:
                 skips=int(item.get("skips", 0) or 0),
                 activity_kind=item.get("activity_kind"),
                 topic=item.get("topic"),
+                pinned=bool(item.get("pinned", False)),
             )
         )
     return steps[:MAX_STEPS]
@@ -147,7 +155,12 @@ def build_plan(previous: Plan | None, data: PlanInputs) -> Plan:
     learner in one plain sentence what changed (None if nothing did)."""
     old = {s.title.lower(): s for s in previous.steps} if previous else {}
     dropped_titles = set(previous.dropped) if previous else set()
+    done = {t.lower() for t in data.done_titles}
     steps: list[Step] = []
+    # What the learner asked for stays, until it is done or dropped.
+    for kept in previous.steps if previous else []:
+        if kept.pinned and kept.title.lower() not in done | dropped_titles:
+            steps.append(kept)
     for candidate in _candidates(data):
         key = candidate.title.lower()
         if key in dropped_titles or any(s.title.lower() == key for s in steps):
@@ -158,10 +171,18 @@ def build_plan(previous: Plan | None, data: PlanInputs) -> Plan:
         steps.append(candidate)
         if len(steps) == MAX_STEPS:
             break
+    pinned_focus = bool(previous and previous.focus_pinned and previous.focus_skill)
     focus = pattern_title(data.top_mistakes[0]) if data.top_mistakes else None
     if focus is None and data.last_focus_titles:
         focus = data.last_focus_titles[0][:TITLE_MAX]
-    plan = Plan(focus_skill=focus, steps=steps, dropped=list(previous.dropped) if previous else [])
+    if pinned_focus and previous:
+        focus = previous.focus_skill
+    plan = Plan(
+        focus_skill=focus,
+        focus_pinned=pinned_focus,
+        steps=steps,
+        dropped=list(previous.dropped) if previous else [],
+    )
     plan.change_note = _change_note(previous, plan)
     return plan
 
@@ -203,10 +224,19 @@ def apply_change(plan: Plan, op: str, value: str) -> bool:
     key = text.lower()
     if op == "set_focus":
         plan.focus_skill = text
+        plan.focus_pinned = True
         return True
     if op == "drop_step":
-        for step in plan.steps:
-            if key in step.title.lower() or step.title.lower() in key:
+        # An exact title first; a partial match needs at least 3 letters, so a stray one or two
+        # letters from the model cannot drop a step.
+        exact = [s for s in plan.steps if s.title.lower() == key]
+        partial = (
+            [s for s in plan.steps if key in s.title.lower() or s.title.lower() in key]
+            if len(key) >= MIN_MATCH
+            else []
+        )
+        for step in exact + partial:
+            if step in plan.steps:
                 plan.steps.remove(step)
                 plan.dropped = [d for d in plan.dropped if d != step.title.lower()]
                 plan.dropped = [*plan.dropped, step.title.lower()][-MAX_DROPPED:]
@@ -216,7 +246,8 @@ def apply_change(plan: Plan, op: str, value: str) -> bool:
         plan.dropped = [d for d in plan.dropped if d != key]
         plan.steps = [s for s in plan.steps if s.title.lower() != key]
         plan.steps.insert(
-            0, Step(uuid.uuid4().hex[:8], "topic", text, "You asked for it", topic=text)
+            0,
+            Step(uuid.uuid4().hex[:8], "topic", text, "You asked for it", topic=text, pinned=True),
         )
         del plan.steps[MAX_STEPS:]
         return True

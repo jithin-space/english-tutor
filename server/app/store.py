@@ -747,6 +747,7 @@ class Store:
             dropped = []
         return Plan(
             focus_skill=row.focus_skill,
+            focus_pinned=row.focus_pinned,
             steps=load_steps(row.steps_json),
             change_note=row.change_note,
             dropped=dropped,
@@ -759,6 +760,7 @@ class Store:
             row = LearningPlanRow(user_id=user_id)
             db.add(row)
         row.focus_skill = plan.focus_skill
+        row.focus_pinned = plan.focus_pinned
         row.steps_json = dump_steps(plan.steps)
         row.dropped_json = json.dumps(plan.dropped)
         row.change_note = plan.change_note
@@ -784,6 +786,13 @@ class Store:
             .order_by(ActivityRow.updated_at.desc())
             .limit(1)
         )
+        done = db.scalars(
+            select(ActivityRow.name).where(
+                ActivityRow.user_id == uid,
+                ActivityRow.session_id == session_id,
+                ActivityRow.state == "finished",
+            )
+        ).all()
         last_ended = db.scalar(
             select(func.max(SessionRow.ended_at)).where(
                 SessionRow.user_id == uid, SessionRow.id != session_id
@@ -797,6 +806,7 @@ class Store:
             last_focus_titles=list(summary.focus_titles),
             unfinished=(unfinished.kind, unfinished.name) if unfinished else None,
             days_since_last_session=gap,
+            done_titles=tuple(done),
         )
         self._write_plan(db, uid, build_plan(previous, data), now)
 

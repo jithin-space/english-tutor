@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import main as app_main
+from app.plan import Plan
 from app.schemas import PlanChange
 
 from .test_privacy import make_app, signed_in
@@ -254,3 +255,58 @@ def test_an_instruction_in_a_plan_change_is_only_stored_as_text(world):
     client.post(f"/sessions/{sid}/turns", data={"text": INJECTION})
     assert client.get("/plan").json()["steps"][0]["title"] == INJECTION[:80]
     assert client.get("/plan").status_code == 200
+
+
+def test_what_the_learner_asked_for_survives_the_end_of_the_session(world):
+    _, client, tutor = world
+    sid = client.post("/sessions", json={"topic": "x", "topic_mode": "free"}).json()["session_id"]
+    tutor.action = "change_plan"
+    for op, value in (("set_focus", "Interview practice"), ("add_step", "Client call")):
+        tutor.plan_change = PlanChange(op=op, value=value)
+        client.post(f"/sessions/{sid}/turns", data={"text": "change it"})
+    tutor.action = "none"
+    assert client.post(f"/sessions/{sid}/end").status_code == 200
+    plan = client.get("/plan").json()
+    assert plan["focus_skill"] == "Interview practice"
+    assert plan["steps"][0]["title"] == "Client call"
+    assert plan["change_note"] is None  # nothing contradicts what they asked
+    # A second session ends the same way, with the asked-for items still there.
+    sid = client.post("/sessions", json={"topic": "y", "topic_mode": "free"}).json()["session_id"]
+    talk(client, sid, 1)
+    client.post(f"/sessions/{sid}/end")
+    plan = client.get("/plan").json()
+    assert (
+        plan["focus_skill"] == "Interview practice" and plan["steps"][0]["title"] == "Client call"
+    )
+
+
+def test_an_added_step_goes_away_once_it_is_done(world):
+    _, client, tutor = world
+    sid = client.post("/sessions", json={"topic": "x", "topic_mode": "free"}).json()["session_id"]
+    tutor.action = "change_plan"
+    tutor.plan_change = PlanChange(op="add_step", value="Client call")
+    client.post(f"/sessions/{sid}/turns", data={"text": "add it"})
+    tutor.action = "none"
+    client.post(f"/sessions/{sid}/end")
+    assert client.get("/plan").json()["steps"][0]["title"] == "Client call"
+    sid = client.post("/sessions", json={"topic": "Client call", "topic_mode": "free"}).json()[
+        "session_id"
+    ]
+    tutor.goodbye = True
+    talk(client, sid, 2)  # ends with the goodbye, so the activity is finished
+    tutor.goodbye = False
+    client.post(f"/sessions/{sid}/end")
+    assert "Client call" not in [s["title"] for s in client.get("/plan").json()["steps"]]
+
+
+def test_a_stray_short_value_cannot_drop_a_step():
+    from app.plan import Step, apply_change
+
+    plan = Plan(
+        steps=[Step("a", "topic", "Articles", "why"), Step("b", "topic", "Past tense", "y")]
+    )
+    assert not apply_change(plan, "drop_step", "a")
+    assert not apply_change(plan, "drop_step", "te")
+    assert len(plan.steps) == 2
+    assert apply_change(plan, "drop_step", "Past tense") and [s.id for s in plan.steps] == ["a"]
+    assert apply_change(plan, "drop_step", "article")  # three letters or more, a partial match
