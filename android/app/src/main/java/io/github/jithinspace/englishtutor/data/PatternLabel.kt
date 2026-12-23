@@ -10,11 +10,11 @@ private val KnownLabels =
         "word_order" to "Word order",
         "word_choice" to "Word choice",
         "prepositions" to "Prepositions",
-        "plurals_and_countability" to "Plurals and countability",
+        "plurals_and_countability" to "Plurals",
         "pronouns" to "Pronouns",
         "missing_words" to "Missing words",
         "pronunciation" to "Pronunciation",
-        "other" to "Other",
+        "other" to "Other mistakes",
     )
 
 /**

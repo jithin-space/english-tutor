@@ -7,7 +7,7 @@ class PatternLabelTest {
     @Test
     fun `known codes become plain names whatever the case`() {
         assertEquals("Question word order", patternLabel("question_word_order"))
-        assertEquals("Plurals and countability", patternLabel("plurals_and_countability"))
+        assertEquals("Plurals", patternLabel("plurals_and_countability"))
         assertEquals("Word choice", patternLabel("WORD_CHOICE"))
     }
 
