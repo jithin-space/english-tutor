@@ -12,6 +12,7 @@ import io.github.jithinspace.englishtutor.testing.FakePlayer
 import io.github.jithinspace.englishtutor.testing.FakeRecorder
 import io.github.jithinspace.englishtutor.testing.FakeSessionLength
 import io.github.jithinspace.englishtutor.testing.FakeSettingsRepository
+import io.github.jithinspace.englishtutor.testing.FakeTapHint
 import io.github.jithinspace.englishtutor.testing.FakeTutorRepository
 import io.github.jithinspace.englishtutor.testing.MainDispatcherRule
 import kotlinx.coroutines.CompletableDeferred
@@ -40,6 +41,7 @@ class ConversationViewModelTest {
     private val repository = FakeTutorRepository()
     private val player = FakePlayer()
     private val sessionLength = FakeSessionLength()
+    private val tapHint = FakeTapHint()
     private lateinit var recorder: FakeRecorder
     private lateinit var viewModel: ConversationViewModel
 
@@ -65,6 +67,7 @@ class ConversationViewModelTest {
                 player,
                 FakeSettingsRepository("https://tutor.example.org/", "test-token"),
                 sessionLength,
+                tapHint,
             )
     }
 

@@ -74,6 +74,8 @@ data class ConversationUiState(
     val minutes: Int? = null,
     /** True once a reply said goodbye: after it is heard, the session ends unless the learner keeps practising. */
     val endsAfterReply: Boolean = false,
+    /** True in a learner's first sessions: "or tap once to start" shows under the talk button. */
+    val showTapHint: Boolean = false,
 ) {
     /** The goodbye has been heard: time to show "Keep practising" and end the session. */
     val goodbyeHeard: Boolean get() = endsAfterReply && playingMessageId == null && phase == Phase.Active

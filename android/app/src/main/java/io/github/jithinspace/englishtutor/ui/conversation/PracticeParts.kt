@@ -175,15 +175,28 @@ internal fun OrbZone(
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(top = Spacing.s).clearAndSetSemantics {},
         )
-        if (orbState == OrbState.Listening && !state.tapMode) {
-            Text(
-                text = stringResource(R.string.talk_slide_hint),
-                style = SecondaryStyle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.clearAndSetSemantics {},
-            )
-        }
+        TalkHint(orbState, state)
     }
+}
+
+/** The small line under the label: how to cancel while holding, or (in the first sessions) that a tap also works. */
+@Composable
+private fun TalkHint(
+    orbState: OrbState,
+    state: ConversationUiState,
+) {
+    val hint =
+        when {
+            orbState == OrbState.Idle && state.showTapHint && state.canTalk -> R.string.talk_tap_hint
+            orbState == OrbState.Listening && !state.tapMode -> R.string.talk_slide_hint
+            else -> return
+        }
+    Text(
+        text = stringResource(hint),
+        style = SecondaryStyle,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.clearAndSetSemantics {},
+    )
 }
 
 @Composable

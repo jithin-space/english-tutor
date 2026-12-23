@@ -144,6 +144,7 @@
     <string name="talk_hold">Hold to talk</string>
     <string name="talk_release">Release to send</string>
     <string name="talk_tap_send">Tap to send</string>
+    <string name="talk_tap_hint">or tap once to start</string>
     <string name="talk_slide_hint">Slide away to cancel</string>
     <string name="talk_cancel">Cancel</string>
     <string name="end_session_ending">Ending the session…</string>

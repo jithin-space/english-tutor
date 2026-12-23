@@ -16,6 +16,7 @@ import io.github.jithinspace.englishtutor.data.isRetryable
 import io.github.jithinspace.englishtutor.data.joined
 import io.github.jithinspace.englishtutor.data.settings.SessionLength
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
+import io.github.jithinspace.englishtutor.data.settings.TapHint
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -40,6 +41,7 @@ class ConversationViewModel
         private val player: Player,
         settings: SettingsRepository,
         private val sessionLength: SessionLength,
+        private val tapHint: TapHint,
     ) : ViewModel() {
         private val _state = MutableStateFlow(ConversationUiState())
         val state: StateFlow<ConversationUiState> = _state.asStateFlow()
@@ -74,6 +76,7 @@ class ConversationViewModel
                 when (val result = repository.startSession(topic, sessionLength.current())) {
                     is Outcome.Success -> {
                         sessionId = result.value.sessionId
+                        val showHint = tapHint.sessionStarted()
                         val greeting = ChatMessage.Tutor(nextMessageId++, result.value.greeting, result.value.audio)
                         _state.update {
                             it.copy(
@@ -83,6 +86,7 @@ class ConversationViewModel
                                 topic = result.value.topic,
                                 tutorName = result.value.tutorName,
                                 minutes = result.value.minutes,
+                                showTapHint = showHint,
                             )
                         }
                         play(greeting)
@@ -141,7 +145,8 @@ class ConversationViewModel
 
         /** A short tap started the recording: it stays on until the next tap sends it, or Cancel discards it. */
         fun onTapModeStarted() {
-            if (_state.value.isRecording) _state.update { it.copy(tapMode = true) }
+            // Whoever has tapped once knows it: the hint goes for the rest of this session.
+            if (_state.value.isRecording) _state.update { it.copy(tapMode = true, showTapHint = false) }
         }
 
         /** The app left the screen: a recording is thrown away rather than kept running in the background. */

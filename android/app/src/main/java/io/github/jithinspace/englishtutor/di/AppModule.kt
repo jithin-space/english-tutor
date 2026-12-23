@@ -42,10 +42,12 @@ import io.github.jithinspace.englishtutor.data.profile.ProfileRepository
 import io.github.jithinspace.englishtutor.data.settings.DataStoreEarlyReplies
 import io.github.jithinspace.englishtutor.data.settings.DataStoreSessionLength
 import io.github.jithinspace.englishtutor.data.settings.DataStoreSettingsRepository
+import io.github.jithinspace.englishtutor.data.settings.DataStoreTapHint
 import io.github.jithinspace.englishtutor.data.settings.EarlyReplies
 import io.github.jithinspace.englishtutor.data.settings.KeystoreTokenCipher
 import io.github.jithinspace.englishtutor.data.settings.SessionLength
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
+import io.github.jithinspace.englishtutor.data.settings.TapHint
 import io.github.jithinspace.englishtutor.data.settings.TokenCipher
 import io.github.jithinspace.englishtutor.data.topic.DataStoreRecentTopics
 import io.github.jithinspace.englishtutor.data.topic.RecentTopics
@@ -103,6 +105,9 @@ abstract class BindingsModule {
 
     @Binds
     abstract fun sessionLength(impl: DataStoreSessionLength): SessionLength
+
+    @Binds
+    abstract fun tapHint(impl: DataStoreTapHint): TapHint
 
     @Binds
     abstract fun recentTopics(impl: DataStoreRecentTopics): RecentTopics
