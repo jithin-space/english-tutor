@@ -404,6 +404,6 @@
     <string name="switch_title">Scan a new code</string>
     <string name="switch_body">Point the camera at the invite code for the other server.</string>
     <string name="switch_confirm_title">Switch to a new server?</string>
-    <string name="switch_confirm_body">Your practice here stays on the old server. New server: %1$s</string>
+    <string name="switch_confirm_body">Your practice here stays on the old server. New server: %1$s. Your voice and your words will be sent to it, so only switch to one you know and trust.</string>
     <string name="switch_confirm_button">Switch</string>
 </resources>
