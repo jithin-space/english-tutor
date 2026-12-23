@@ -15,6 +15,7 @@ import retrofit2.http.Query
 import retrofit2.http.Streaming
 
 /** The English Tutor server API (see server/README.md). Every call needs a bearer token. */
+@Suppress("TooManyFunctions") // One function per server route; splitting them would only hide the list.
 interface TutorApi {
     @GET("stats")
     suspend fun stats(): StatsDto
@@ -68,6 +69,12 @@ interface TutorApi {
     suspend fun saveProfile(
         @Body body: ProfileDto,
     ): ProfileDto
+
+    /** 204 once saved. Every route that processes words answers 403 `consent_required` until this is sent. */
+    @POST("me/consent")
+    suspend fun giveConsent(
+        @Body body: ConsentDto,
+    )
 
     @POST("sessions/{sessionId}/topic")
     suspend fun changeTopic(

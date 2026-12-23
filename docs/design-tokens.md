@@ -1,54 +1,60 @@
-# Lilibo: design token sheet v3 (Arjun, 12 Dec 2026)
-Replaces v2. Jithin chose: graphite + terracotta, Schibsted Grotesk (option C, 12 Dec). Mockups (bottom rows, "Home v4" and "All screens"): https://claude.ai/artifact/DFMnMGxqHB1DLJzo1T6FZe . Map into `ui/theme` (Color.kt, Type.kt, Shape.kt, Motion.kt). Dynamic colour OFF. Follow system light/dark.
+# Lilibo: design token sheet v4 (Arjun, 22 Dec 2026). Accent: rose, chosen by Jithin 22 Dec. Replaces v3 (graphite + terracotta)
+Supersedes `design-tokens-v4-DRAFT.md` and `docs/design-tokens.md` v3. Look: type-led, neutral surfaces, one accent, the drawn lily as signature, stable Material 3 parts. Images: lilibo-practice/home/summary/settings-v1.png, colour-options.png.
+
+## One accent, one place
+Change the accent in **one place** (`Accent` in `Color.kt`). Everything below that says "accent" derives from it. `onAccent` is white on light, #121615 on dark; re-check with the table if the accent changes. The lily art (bud fill, petals, icon foreground) also reads `Accent`, so a new accent recolours them. Exception: the launcher icon and the splash icon are fixed colours (`ic_launcher_*` drawables and `ic_launcher_background`), so a new accent also needs a hand edit there.
+
+| Accent option | Light / Dark | On background | Text on accent |
+|---|---|---|---|
+| Rose (current) | #A3214F / #E5568F | 6.6 / 5.3 | 7.3 / 5.3 |
+| Deep green | #1E6A3A / #6FD08C | 6.0 / 9.6 | 6.6 / 9.6 (streak colour becomes teal #0B6B70 / #4FC3BD) |
+| Plum | #6E2A63 / #D68CCB | 8.7 / 7.4 | 9.7 / 7.4 |
+| Teal | #0B6B70 / #4FC3BD | 5.6 / 8.6 | 6.3 / 8.6 |
+Rule: accent on background at least 4.5:1, onAccent on accent at least 4.5:1, and accent must not equal the success or correction hue.
 
 ## Colour (light / dark)
-| Role | Light | Dark | Use |
+| Role | Light | Dark | Compose slot |
 |---|---|---|---|
-| background | #F7F5F3 | #141416 | screen |
-| surface (fields) | #EFEBE7 | #1D1D21 | inputs |
-| outline / divider | #DAD4CD | #2C2C31 | dividers, field borders |
-| onSurface | #211F1C | #EDEBE8 | text |
-| onSurfaceVariant | #67615B | #AAA6A2 | secondary text |
-| primary (terracotta) | #AE5129 | #F0A27A | the main action and eyebrows only |
-| onPrimary | #FFFFFF | #141416 | text on primary |
-| primaryPressed | #9A4421 | #F5B896 | CTA hover/pressed |
-| correction (blue) | #2A5FA0 | #8DB8E8 | wrong-word underline, note text and icon |
-| correctionContainer | #E6EEF8 (border #B9CDE6) | #1C2B3D (border #34506F) | correction note |
-| success | #216348 | #7CD3A0 | streak, wins, improving trend |
-| barMuted / track | #CFC8BF / #E6E1DA | #3A3A40 / #2C2C31 | chart bars, tracks |
-One colour, one meaning: terracotta = act, blue = correction, green = streak/progress. Red only for real errors. Nothing relies on colour alone (underline + icon, words for trends). Text pairs 4.5:1 or better.
+| background | #F4F3F0 | #121615 | background, surface |
+| surface | #E9E7E3 | #1D2321 | surfaceVariant, secondaryContainer, surfaceContainer* |
+| outline | #807C77 | #86918C | outline (control edges, 3.7 / 5.6) |
+| divider | #D9D6D1 | #2A312F | outlineVariant (decorative) |
+| onSurface | #17191A | #ECEFED | onBackground, onSurface |
+| onSurfaceVariant | #55595B | #A9B2AE | onSurfaceVariant, secondary |
+| accent | Accent | Accent | primary |
+| onAccent | #FFFFFF | #121615 | onPrimary |
+| correction | #2A5FA0 | #8DB8E8 | tertiary, onTertiaryContainer |
+| correctionContainer | #DDE8F7 | #1C2B3D | tertiaryContainer |
+| success | #216348 | #7CD3A0 | `TutorTheme.colors.success` |
+| track | #E9E7E3 | #1D2321 | wave track, ring track |
+| error | #B3382C | #FFB4AB | error |
+Dynamic colour OFF. No gradients, no glow, no pink containers. Selected segment/tab uses ink (onSurface), not accent; the accent marks one filled main action per screen, links, the wave, the lily and the "you said" rule.
 
-## Type: Schibsted Grotesk only (OFL), weights 400, 500, 600, 700
-Bundle the static or variable files in `res/font` (do not use the downloadable provider). Scale, golden-ratio steps 13, 21, 34 plus body: 
-- display 34/38 SemiBold, tracking -0.02em (home title, summary focus line)
-- screen title 24/30 SemiBold; section title 21/26 SemiBold; tutor question 24/31 Medium
-- body (your words) 18/27; text 16/24; row title 17/22 SemiBold; secondary 15/22; label 14/20 SemiBold
-- eyebrow 13/16 SemiBold, caps, tracking 0.08em; caption 12/16. Never below 12; body never below 16. 200% scale must not clip (tested).
+## Type: Schibsted Grotesk (static, bundled)
+- question and display: 34/36, weight 800, tracking -0.035em, **auto-shrinks to a floor of 24/27 for long text** (Kiran: confirm Compose auto-size support).
+- screen title 30/32 Bold; section title 21/26 SemiBold; row title 17/22 SemiBold; body 17/26 (your words); text 16/24; secondary 15/22; label 13/18 SemiBold; eyebrow 11-12/16 ExtraBold caps, tracking 0.1em; caption 12/16. Never below 12; body never below 16. No clipping at 200%.
 
 ## Shape and space
-Pills (full round) for buttons, 12 dp for notes and fields, 28 dp sheet top corners. Page padding 24 dp. Spacing steps 8, 13, 21, 34 (golden). Targets at least 48 dp; CTA 56 dp, full width. No cards around lists: hairline dividers. No gradients except the orb.
+Segmented group: pill ends, 6 dp inner corners. Tonal buttons, chips: pill. Main action: pill, 56 dp, full width. Fields: 12 dp with a 1.5 dp edge. No cards; hairline dividers; "you said" and "next time" use a 3 dp left rule. Spacing 8, 13, 21, 34. Page padding 22 dp. Targets 48 dp minimum.
 
-## Layout rules
-- Home: greeting + monogram, week strip (streak), one next step (full-width CTA, "Another topic"), "Your focus areas" (3 rows, tap to expand, one open), bottom tabs Home / Progress / Settings (icon + label, active has a 3 dp terracotta bar).
-- Practice: top bar "Lily", streak link, overflow. One exchange in focus, correction note under your sentence with "Say it again" (48 dp). Orb zone about 200 dp at the bottom, orb 96 dp (108 while listening), wave strip above it, End session below (shipped size, 22 Dec), status above, "Earlier in this session" below.
-- Bottom bars: navigationBarsPadding() + 16 dp, imePadding(). Nothing interactive in the system nav zone.
-- Lists scroll inside the screen (200% text); the bottom bar and CTA stay fixed.
-
-## Orb (the signature element)
-Terracotta radial gradient. Light: #F7D6C3 → #DE8A5F (30%) → #AE5129 (72%) → #6B2F14. Dark: #FAD9C6 → #F0A27A → #C0653B → #7A3518. Highlight at 35%/30%. Glow behind (primary at 18 to 20%), one thin ring centred on the orb (+30 dp at rest, +9 dp while listening). TalkBack label "Hold to speak". TalkBack cannot hold a press, so for screen reader users a double tap starts recording and the next double tap sends it (added in PR 3, Neha). The listening timer is shown but not read out; only the state text is a live region. States: idle breathes 1 to 1.05 over 4 s; listening follows mic level and shows "Listening m:ss" with a small waveform; thinking uses a slow arc; speaking ripples. Reduce motion: static orb, state in text.
+## Talk button (Practice)
+130-150 dp circle, 2 dp `outline` ring, `background` fill. Mic drawn in onSurface with two petals in `Accent` (a Canvas path, no MaterialShapes). Fixed states, no morph:
+- idle: mic with petals; label under: **Hold to talk**.
+- listening: petals wider, wavy level line above (stable `WavyLinearProgressIndicator`), status "Listening m:ss", label under: **Release to send**. In TalkBack toggle mode the label reads **Tap to send**.
+- thinking: slow `Accent` arc on the ring, status "Thinking…", label back to "Hold to talk".
+- speaking: bud only (no mic), status "Lily is speaking".
+Reduce motion: no arc or wave animation; the state text changes only. TalkBack: "Hold to talk" with the state announced.
 
 ## Motion
-Entrance on first open: 260 ms ease-out (cubic-bezier(.23,1,.32,1)), opacity + 8 dp rise, 40 ms stagger, most important first. Accordion 220 ms same curve. Press 0.97 scale, 120 ms. No motion on tab switches or topic changes. Everything off with reduce motion.
+Entrance 260 ms ease-out, 8 dp rise, 40 ms stagger; press 0.97 for 120 ms; wave follows mic level; no motion on tab switches; all off with reduce motion.
 
 ## Icons
-One stroke family (Phosphor Regular, MIT, licence in android/licenses), 24 dp, 1.75 stroke: house, chart-bar, gear-six, microphone, pencil-simple, check, arrow-counter-clockwise, caret-down/up, x, dots-three.
+Phosphor Regular 24 dp, 1.75 stroke (unchanged). The lily is custom art in `res/drawable` (vector).
 
-## Large text and long content (tested 12 Dec, 200% simulated)
-- Every screen body scrolls between a fixed top bar and a fixed bottom bar (tabs or CTA). Never a fixed-height content area.
-- Practice at large text: the question and your sentence scroll above the orb zone; the orb zone grows (min 262 dp). If the font scale is above 1.3, move "Earlier in this session" into the overflow menu so the orb zone stays small.
-- Icons never shrink (flex-shrink 0). Streak and trend rows wrap. Chart labels are short (day numbers).
-- Tutor name in the top bar truncates with an ellipsis; names in the home greeting wrap to two lines then clip.
-- Empty states are drawn: Practice first turn, Summary with no corrections, Progress first day, Settings first run (placeholders).
+## App icon and splash (see app-icon-options.png, splash-screen.png)
+- Adaptive icon: `background` = solid colour, `foreground` = art inside the 66 dp safe zone of 108 dp, `monochrome` = single-colour silhouette for themed icons. Replace the blue `ic_launcher_background` (#2E5E8C). SVG sources: `design/lilibo/icon/option{1,2}-{background,foreground,monochrome}.svg`.
+  - Option 1: rose lily fan on #121615. Option 2: drawn bud and leaf (ink #17191A + Accent) on #F4F3F0.
+- Splash: Android's standard `core-splashscreen`. Theme `Theme.SplashScreen` with `windowSplashScreenBackground` = `background` (light #F4F3F0, night #121615 via `values-night`), `windowSplashScreenAnimatedIcon` = the icon foreground, `windowSplashScreenIconBackgroundColor` = the icon background (so the icon shows in a circle). No branding image, no extra delay: call `installSplashScreen()` and do not set a keep-on-screen condition unless the first screen truly needs data.
 
-## Checks for Neha
-Contrast light and dark; 200% font scale; TalkBack labels and live-region status; gesture and 3-button nav; reduce motion; long names (two lines, clipped); empty states (no streak, no focus areas).
+## Files Kiran changes (one PR for tokens, then one per screen)
+`ui/theme/Color.kt` (Accent + colours), `ui/theme/Type.kt` (weights, auto-size), `ui/components/Orb.kt` (replaced by the talk button), `res/values/colors.xml`, `res/values-night/`, `themes.xml` (splash), launcher icon drawables, `docs/design-tokens.md`, `docs/design-guide.md`.

@@ -19,12 +19,20 @@ class AuthState
     constructor() {
         private val refused = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
         private val notice = MutableStateFlow(false)
+        private val consent = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
         /** One event each time a request is answered with 401. */
         val tokenRefused: SharedFlow<Unit> = refused.asSharedFlow()
 
         /** True from a refused token until the learner has joined again; the Connect page shows its line. */
         val signedOutNotice: StateFlow<Boolean> = notice.asStateFlow()
+
+        /** One event each time the server answered 403 `consent_required`: the app shows the consent page (#114). */
+        val consentRequired: SharedFlow<Unit> = consent.asSharedFlow()
+
+        fun onConsentRequired() {
+            consent.tryEmit(Unit)
+        }
 
         fun onTokenRefused() {
             notice.value = true

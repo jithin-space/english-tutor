@@ -31,6 +31,8 @@ import io.github.jithinspace.englishtutor.data.auth.AccountRepository
 import io.github.jithinspace.englishtutor.data.auth.ApiInviteRedeemer
 import io.github.jithinspace.englishtutor.data.auth.DefaultAccountRepository
 import io.github.jithinspace.englishtutor.data.auth.InviteRedeemer
+import io.github.jithinspace.englishtutor.data.consent.ConsentRepository
+import io.github.jithinspace.englishtutor.data.consent.DefaultConsentRepository
 import io.github.jithinspace.englishtutor.data.feedback.DataStoreFeedbackRepository
 import io.github.jithinspace.englishtutor.data.feedback.FeedbackRepository
 import io.github.jithinspace.englishtutor.data.focus.DataStoreFocusRepository
@@ -108,6 +110,9 @@ abstract class BindingsModule {
 
     @Binds
     abstract fun profileRepository(impl: DefaultProfileRepository): ProfileRepository
+
+    @Binds
+    abstract fun consentRepository(impl: DefaultConsentRepository): ConsentRepository
 
     @Binds
     abstract fun tokenCipher(impl: KeystoreTokenCipher): TokenCipher

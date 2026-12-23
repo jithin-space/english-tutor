@@ -86,6 +86,8 @@ private fun ConversationBody(
     val context = LocalContext.current
     var hasMic by remember { mutableStateOf(context.hasMicPermission()) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { hasMic = context.hasMicPermission() }
+    // Leaving the app never leaves the microphone on.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.onAppStopped() }
     val askForMic =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             hasMic = granted
@@ -130,7 +132,6 @@ private fun ConversationBody(
                     PracticeBody(
                         state = state,
                         onReplay = viewModel::replay,
-                        onSayAgain = viewModel::onSayAgain,
                         topicActions =
                             TopicActions(
                                 onAnother = { changingTopic = true },
@@ -163,7 +164,9 @@ private fun ConversationBody(
                 hasMic = hasMic,
                 onAskForMic = { askForMic.launch(Manifest.permission.RECORD_AUDIO) },
                 onPress = viewModel::onTalkPressed,
+                onTapStart = viewModel::onTapModeStarted,
                 onRelease = viewModel::onTalkReleased,
+                onCancel = viewModel::onTalkCancelled,
                 onEnd = viewModel::endSession,
                 onCancelAndEnd = viewModel::cancelTurnAndEnd,
             )
@@ -278,6 +281,7 @@ private fun NoticeCard(
                         Notice.TooShort -> R.string.notice_too_short
                         Notice.MicPermissionDenied -> R.string.notice_mic_denied
                         Notice.MicUnavailable -> R.string.notice_mic_unavailable
+                        Notice.Cancelled -> R.string.notice_cancelled
                     },
                 ),
             )
@@ -304,6 +308,7 @@ private fun errorRes(error: TutorError): Int =
     when (error) {
         TutorError.NotConfigured -> R.string.error_not_configured
         TutorError.Unauthorized -> R.string.error_unauthorized
+        TutorError.ConsentRequired -> R.string.error_consent_required
         TutorError.Timeout -> R.string.error_timeout
         TutorError.Network -> R.string.error_network
         TutorError.SessionGone -> R.string.error_session_gone

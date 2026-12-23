@@ -138,6 +138,15 @@ data class ProfileDto(
     @SerialName("native_language") val nativeLanguage: String? = null,
     val interests: List<String> = emptyList(),
     @SerialName("daily_target_minutes") val dailyTargetMinutes: Int? = null,
+    /** The notice version the learner agreed to; null before consent. Read only: the server ignores it on PUT. */
+    @SerialName("consent_version") val consentVersion: Int? = null,
+)
+
+/** What the learner agreed to (README, "Consent"): the version of the notice shown, and the 18 or older tick. */
+@Serializable
+data class ConsentDto(
+    val version: Int,
+    @SerialName("adult_confirmed") val adultConfirmed: Boolean,
 )
 
 /** Feedback to the server (README, "Feedback"). [rating] is only sent for a session's feedback. */
@@ -163,4 +172,8 @@ data class StreamLineDto(
     val code: String? = null,
     val format: String? = null,
     @SerialName("audio_base64") val audioBase64: String? = null,
+    /** The sentence an `audio` line speaks, when the server sends it. */
+    val text: String? = null,
+    /** True for the "Mm-hm" clip, which has no text. */
+    val ack: Boolean = false,
 )

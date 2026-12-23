@@ -71,7 +71,10 @@ internal fun FixSection(errors: List<ErrorNote>) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     Column {
         SectionEyebrow(stringResource(R.string.summary_worth_fixing))
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(top = Spacing.s))
+        HorizontalDivider(
+            color = MaterialTheme.colorScheme.outlineVariant,
+            modifier = Modifier.padding(top = Spacing.s),
+        )
         if (errors.isEmpty()) {
             Text(
                 stringResource(R.string.summary_no_errors),
