@@ -31,6 +31,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -51,6 +54,7 @@ import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.ConnectionResult
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
+import io.github.jithinspace.englishtutor.ui.plan.PlanSheet
 import io.github.jithinspace.englishtutor.ui.theme.DisplayStyle
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.NoteShape
@@ -148,6 +152,7 @@ fun SettingsScreen(
         if (!showFields) {
             AccountSection(onSignedOut)
             LinkRow(R.drawable.ic_user, R.string.settings_your_profile, onOpenProfile)
+            PlanRow()
             LinkRow(R.drawable.ic_chat_text, R.string.settings_send_feedback, onOpenFeedback)
             EarlyRepliesRow()
             AboutSection(
@@ -190,6 +195,14 @@ private fun ConnectionFields(
             }
         }
     }
+}
+
+/** "Lily's plan": the same read-only plan as the card in Practice, for people who cannot speak to ask for it. */
+@Composable
+private fun PlanRow() {
+    var showing by remember { mutableStateOf(false) }
+    LinkRow(R.drawable.ic_calendar_check, R.string.settings_plan, onClick = { showing = true })
+    if (showing) PlanSheet(onDismiss = { showing = false })
 }
 
 /** A row under the connection fields that opens another screen. */

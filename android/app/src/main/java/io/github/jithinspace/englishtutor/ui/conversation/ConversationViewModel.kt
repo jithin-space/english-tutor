@@ -7,6 +7,7 @@ import io.github.jithinspace.englishtutor.audio.Player
 import io.github.jithinspace.englishtutor.audio.Recorder
 import io.github.jithinspace.englishtutor.audio.Recording
 import io.github.jithinspace.englishtutor.data.Correction
+import io.github.jithinspace.englishtutor.data.LilyAction
 import io.github.jithinspace.englishtutor.data.Outcome
 import io.github.jithinspace.englishtutor.data.ReplyAudio
 import io.github.jithinspace.englishtutor.data.TurnResult
@@ -299,11 +300,12 @@ class ConversationViewModel
                     val learner = ChatMessage.Learner(nextMessageId++, turn.transcript, turn.corrections)
                     val tutor = ChatMessage.Tutor(nextMessageId++, turn.reply, turn.audio)
                     _state.update {
-                        it.copy(
-                            sendingSinceMillis = null,
-                            messages = it.messages + learner + tutor,
-                            endsAfterReply = turn.endSession,
-                        )
+                        it
+                            .copy(
+                                sendingSinceMillis = null,
+                                messages = it.messages + learner + tutor,
+                                endsAfterReply = turn.endSession,
+                            ).withAction(turn)
                     }
                     val onStarted: () -> Unit = {
                         viewModelScope.reportFirstSound(
@@ -341,12 +343,13 @@ class ConversationViewModel
                             val learner = ChatMessage.Learner(nextMessageId++, shown.transcript, shown.corrections)
                             val tutor = ChatMessage.Tutor(tutorId, shown.reply, null)
                             _state.update {
-                                it.copy(
-                                    sendingSinceMillis = null,
-                                    messages = it.messages + learner + tutor,
-                                    liveText = if (it.playingMessageId != null) it.liveText else null,
-                                    endsAfterReply = shown.endSession,
-                                )
+                                it
+                                    .copy(
+                                        sendingSinceMillis = null,
+                                        messages = it.messages + learner + tutor,
+                                        liveText = if (it.playingMessageId != null) it.liveText else null,
+                                        endsAfterReply = shown.endSession,
+                                    ).withAction(shown)
                             }
                             timing.turnKnown(shown.turnId)
                         }
@@ -357,6 +360,9 @@ class ConversationViewModel
                     }
                 }
         }
+
+        /** The learner dismissed Lily's shortcut, or used it. */
+        fun clearActionChip() = _state.update { it.copy(actionChip = null) }
 
         private fun fail(
             error: TutorError,
@@ -466,3 +472,17 @@ private fun ConversationUiState.afterPlayback(
             },
     )
 }
+
+/**
+ * What Lily's reply asks the app to do. A spoken yes that the server accepted only changes the topic line (the server
+ * has switched already). Progress and plan become a tappable chip: the app never opens them alone. Everything else,
+ * `change_plan` and words this app does not know included, does nothing here.
+ */
+internal fun ConversationUiState.withAction(turn: TurnResult): ConversationUiState =
+    when (turn.action) {
+        LilyAction.StartActivity, LilyAction.ResumeActivity ->
+            copy(topic = turn.topic ?: topic, actionChip = null)
+        LilyAction.ShowProgress -> copy(actionChip = ActionChip.Progress)
+        LilyAction.ShowPlan -> copy(actionChip = ActionChip.Plan)
+        LilyAction.ChangePlan, LilyAction.None -> copy(actionChip = null)
+    }

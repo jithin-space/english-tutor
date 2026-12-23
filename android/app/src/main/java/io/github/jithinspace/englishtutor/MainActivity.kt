@@ -230,6 +230,7 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
                     suggestionId = entry.arguments?.getString(ARG_SUGGESTION),
                     onOpenSettings = { navController.openSettings() },
                     onHome = { navController.openTab(Tab.Home) },
+                    onOpenProgress = { navController.openTab(Tab.Progress) },
                     startOnOpen = true,
                 )
             }

@@ -29,6 +29,9 @@ sealed interface ChatMessage {
     ) : ChatMessage
 }
 
+/** The two things Lily can offer to show; the app never opens either by itself. */
+enum class ActionChip { Progress, Plan }
+
 /** Short hints that are not server errors. */
 enum class Notice { TooShort, MicPermissionDenied, MicUnavailable, Cancelled }
 
@@ -76,6 +79,8 @@ data class ConversationUiState(
     val endsAfterReply: Boolean = false,
     /** True in a learner's first sessions: "or tap once to start" shows under the talk button. */
     val showTapHint: Boolean = false,
+    /** A shortcut Lily's last reply offered ("Show my progress", "See my plan"); the learner decides to tap it. */
+    val actionChip: ActionChip? = null,
 ) {
     /** The goodbye has been heard: time to show "Keep practising" and end the session. */
     val goodbyeHeard: Boolean get() = endsAfterReply && playingMessageId == null && phase == Phase.Active

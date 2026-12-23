@@ -3,6 +3,15 @@
     <string name="app_name">Lilibo</string>
     <string name="settings_title">Settings</string>
     <string name="retry">Retry</string>
+    <string name="plan_title">%1$s’s plan</string>
+    <string name="plan_loading">Loading the plan…</string>
+    <string name="plan_failed">Couldn’t load the plan.</string>
+    <string name="plan_empty">%1$s will make a plan after your first sessions.</string>
+    <string name="plan_focus">This week: %1$s</string>
+    <string name="plan_close">Close</string>
+    <string name="settings_plan">Lily’s plan</string>
+    <string name="chip_show_progress">Show my progress</string>
+    <string name="chip_show_plan">See my plan</string>
     <string name="dismiss">Dismiss</string>
     <string name="open_settings">Open settings</string>
     <string name="open_system_settings">Open system settings</string>

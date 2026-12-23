@@ -43,6 +43,7 @@ import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.TutorError
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.feedback.FeedbackViewModel
+import io.github.jithinspace.englishtutor.ui.plan.PlanSheet
 import io.github.jithinspace.englishtutor.ui.theme.LocalTutorName
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 import io.github.jithinspace.englishtutor.ui.topic.TopicSheet
@@ -53,6 +54,7 @@ import kotlinx.coroutines.flow.map
 fun ConversationScreen(
     onOpenSettings: () -> Unit,
     onHome: () -> Unit,
+    onOpenProgress: () -> Unit = {},
     startOnOpen: Boolean = false,
     topic: String? = null,
     suggestionId: String? = null,
@@ -63,7 +65,7 @@ fun ConversationScreen(
     val sessionName by remember { viewModel.state.map { it.tutorName }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(initialValue = null)
     CompositionLocalProvider(LocalTutorName provides (sessionName ?: LocalTutorName.current)) {
-        ConversationBody(onOpenSettings, onHome, startOnOpen, topic, suggestionId, viewModel, feedback)
+        ConversationBody(onOpenSettings, onHome, onOpenProgress, startOnOpen, topic, suggestionId, viewModel, feedback)
     }
 }
 
@@ -108,6 +110,7 @@ private fun PhaseBody(
 private fun ConversationBody(
     onOpenSettings: () -> Unit,
     onHome: () -> Unit,
+    onOpenProgress: () -> Unit,
     startOnOpen: Boolean,
     topic: String?,
     suggestionId: String?,
@@ -120,6 +123,7 @@ private fun ConversationBody(
     StartOnOpen(startOnOpen && state.isConfigured) { viewModel.startSession(topic, suggestionId) }
     var choosingTopic by remember { mutableStateOf(false) }
     var changingTopic by remember { mutableStateOf(false) }
+    var showingPlan by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var hasMic by remember { mutableStateOf(context.hasMicPermission()) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { hasMic = context.hasMicPermission() }
@@ -169,7 +173,13 @@ private fun ConversationBody(
             )
         }
         if (inSession) {
-            SessionBody(state, viewModel, onChangeTopic = { changingTopic = true }, modifier = Modifier.weight(1f))
+            SessionBody(
+                state = state,
+                viewModel = viewModel,
+                onChangeTopic = { changingTopic = true },
+                onChip = { chip -> useChip(chip, viewModel, onOpenProgress) { showingPlan = true } },
+                modifier = Modifier.weight(1f),
+            )
         } else {
             // The start and summary screens scroll as one page between the top bar and the screen's end.
             Column(
@@ -219,6 +229,7 @@ private fun ConversationBody(
             onDismiss = { changingTopic = false },
         )
     }
+    PlanSheetWhen(showingPlan) { showingPlan = false }
     if (choosingTopic) {
         TopicSheet(
             title = stringResource(R.string.topic_sheet_title),
@@ -240,6 +251,7 @@ private fun SessionBody(
     state: ConversationUiState,
     viewModel: ConversationViewModel,
     onChangeTopic: () -> Unit,
+    onChip: (ActionChip) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -248,8 +260,31 @@ private fun SessionBody(
                 TopicBar(state, TopicActions(onAnother = onChangeTopic, onRetry = viewModel::changeTopic))
             }
         }
+        state.actionChip?.let { chip -> ActionChipRow(chip, onClick = { onChip(chip) }) }
         ConversationList(state, onReplay = viewModel::replay, modifier = Modifier.weight(1f))
     }
+}
+
+/** The learner tapped Lily's shortcut: Progress opens the Progress tab, Plan opens the plan card. */
+private fun useChip(
+    chip: ActionChip,
+    viewModel: ConversationViewModel,
+    onOpenProgress: () -> Unit,
+    onShowPlan: () -> Unit,
+) {
+    viewModel.clearActionChip()
+    when (chip) {
+        ActionChip.Progress -> onOpenProgress()
+        ActionChip.Plan -> onShowPlan()
+    }
+}
+
+@Composable
+private fun PlanSheetWhen(
+    show: Boolean,
+    onDismiss: () -> Unit,
+) {
+    if (show) PlanSheet(onDismiss = onDismiss)
 }
 
 @Composable
