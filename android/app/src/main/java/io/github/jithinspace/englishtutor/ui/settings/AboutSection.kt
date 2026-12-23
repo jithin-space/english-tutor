@@ -74,8 +74,11 @@ internal fun AboutSection(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = 56.dp)
-                    .clickable(role = Role.Button, onClick = onScanNewCode)
-                    .padding(vertical = Spacing.s),
+                    .clickable(
+                        onClickLabel = stringResource(R.string.settings_scan_new),
+                        role = Role.Button,
+                        onClick = onScanNewCode,
+                    ).padding(vertical = Spacing.s),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
