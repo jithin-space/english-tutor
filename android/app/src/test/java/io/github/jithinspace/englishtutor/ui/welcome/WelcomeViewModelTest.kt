@@ -24,7 +24,9 @@ class WelcomeViewModelTest {
 
     private val repository = FakeProfileRepository()
     private val handle = SavedStateHandle()
-    private val viewModel = WelcomeViewModel(repository, handle)
+
+    // Built on first use, inside the test: its scope must see the test dispatcher the rule sets.
+    private val viewModel by lazy { WelcomeViewModel(repository, handle) }
 
     private val step get() = viewModel.state.value.step
 

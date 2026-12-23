@@ -151,6 +151,7 @@ class HomeViewModelTest {
         profile.loadResult = Outcome.Success(Profile(displayName = "Asha", sessionMinutes = listOf(5, 10, 20)))
 
         val model = viewModel()
+        model.refresh()
 
         assertEquals(listOf(5, 10, 20), model.state.value.lengths)
         assertEquals("Asha", model.state.value.name)
@@ -159,6 +160,7 @@ class HomeViewModelTest {
     @Test
     fun `offers 5, 10 and 15 minutes when an older server lists none`() {
         val model = viewModel()
+        model.refresh()
 
         assertEquals(listOf(5, 10, 15), model.state.value.lengths)
     }
