@@ -141,3 +141,19 @@ def test_get_plan_route_export_and_another_user(tmp_path, fakes):
         assert a.get("/me/export").json()["plan"]["steps"]
         assert b.get("/plan").json()["steps"] == []
         assert b.get("/me/export").json()["plan"]["steps"] == []
+
+
+def test_the_dropped_list_keeps_the_newest_titles_in_order():
+    plan = Plan()
+    for n in range(12):
+        plan.steps = [build_plan(None, inputs(top_mistakes=[f"p{n:02d}"])).steps[0]]
+        skip_until_dropped(plan)
+    assert len(plan.dropped) == 10 and plan.dropped[-1] == "p11"
+    assert plan.dropped[0] == "p02"
+
+
+def skip_until_dropped(plan: Plan) -> None:
+    from app.plan import skip
+
+    for _ in range(MAX_SKIPS):
+        skip(plan, plan.steps[0].id)

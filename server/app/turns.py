@@ -223,6 +223,9 @@ def resolve_action(store: Store, request: TutorRequest, turn: TutorTurn) -> tupl
             return "none", None
     if turn.action in ("show_progress", "show_plan"):
         return turn.action, None
+    if turn.action == "change_plan" and turn.plan_change is not None:
+        if store.change_plan(turn.plan_change.op, turn.plan_change.value):
+            return "change_plan", None
     return "none", None
 
 

@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import main as app_main
+from app.schemas import PlanChange
 
 from .test_privacy import make_app, signed_in
 
@@ -215,3 +216,41 @@ def test_the_streamed_turn_line_carries_the_action_and_topic(world):
     lines = [json.loads(line) for line in response.text.splitlines() if line.strip()]
     turn = next(line for line in lines if line["type"] == "turn")
     assert turn["action"] == "resume_activity" and turn["topic"] == "Client call"
+
+
+def test_the_learner_changes_the_plan_by_talking(world):
+    _, client, tutor = world
+    sid = client.post("/sessions").json()["session_id"]
+    talk(client, sid, 1)
+    client.post(f"/sessions/{sid}/end")
+    first = client.get("/plan").json()["steps"][0]
+    sid = client.post("/sessions", json={"topic": "x", "topic_mode": "free"}).json()["session_id"]
+
+    def ask(op, value):
+        tutor.action = "change_plan"
+        tutor.plan_change = PlanChange(op=op, value=value)
+        return client.post(f"/sessions/{sid}/turns", data={"text": "change my plan"}).json()
+
+    assert ask("set_focus", "Interview practice")["action"] == "change_plan"
+    assert client.get("/plan").json()["focus_skill"] == "Interview practice"
+    assert ask("add_step", "Client call")["action"] == "change_plan"
+    steps = client.get("/plan").json()["steps"]
+    assert steps[0]["title"] == "Client call" and len(steps) <= 3
+    assert ask("drop_step", first["title"])["action"] == "change_plan"
+    assert first["title"] not in [s["title"] for s in client.get("/plan").json()["steps"]]
+    assert ask("drop_step", "something not in the plan")["action"] == "none"
+    # Without the structured change, or with an empty value, nothing happens.
+    tutor.plan_change = None
+    reply = client.post(f"/sessions/{sid}/turns", data={"text": "x"}).json()
+    assert reply["action"] == "none"
+    assert ask("set_focus", "   ")["action"] == "none"
+
+
+def test_an_instruction_in_a_plan_change_is_only_stored_as_text(world):
+    _, client, tutor = world
+    sid = client.post("/sessions", json={"topic": "x", "topic_mode": "free"}).json()["session_id"]
+    tutor.action = "change_plan"
+    tutor.plan_change = PlanChange(op="add_step", value=INJECTION[:80])
+    client.post(f"/sessions/{sid}/turns", data={"text": INJECTION})
+    assert client.get("/plan").json()["steps"][0]["title"] == INJECTION[:80]
+    assert client.get("/plan").status_code == 200

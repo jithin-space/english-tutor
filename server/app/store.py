@@ -40,7 +40,7 @@ from .db import (
 )
 from .metrics import Sample, TokenUsage, TurnRecorder
 from .opening import OFFER_MAX_LEARNER_TURNS, Offer
-from .plan import Plan, PlanInputs, build_plan, dump_steps, load_steps, skip
+from .plan import Plan, PlanInputs, apply_change, build_plan, dump_steps, load_steps, skip
 from .profile import Profile, render_profile
 from .schemas import Correction, FactUpdate, Message, SessionReview, SessionSummary
 from .stats import SessionActivity
@@ -799,6 +799,18 @@ class Store:
             days_since_last_session=gap,
         )
         self._write_plan(db, uid, build_plan(previous, data), now)
+
+    def change_plan(self, op: str, value: str) -> bool:
+        """A plan change the learner asked for by talking. The caller has checked the op is
+        in the closed list; False if nothing changed."""
+        with self._db() as db, db.begin():
+            row = db.get(LearningPlanRow, self._uid)
+            plan = self._plan_of(row) if row else Plan()
+            if not apply_change(plan, op, value):
+                return False
+            plan.change_note = row.change_note if row else None
+            self._write_plan(db, self._uid, plan, utcnow())
+            return True
 
     def clear_plan_note(self) -> None:
         """The learner has been told the change: do not tell it again."""

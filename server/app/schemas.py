@@ -35,6 +35,15 @@ class Correction(BaseModel):
     pattern: ErrorPatternName = Field(description="The error category")
 
 
+class PlanChange(BaseModel):
+    """A change to the plan that the learner asked for in words. The server checks it."""
+
+    op: Literal["set_focus", "drop_step", "add_step"]
+    value: str = Field(
+        max_length=80, description="The skill or activity, in a few words, as the learner said it"
+    )
+
+
 class TutorTurn(BaseModel):
     """What the tutor returns for one learner turn."""
 
@@ -53,6 +62,12 @@ class TutorTurn(BaseModel):
         default="none",
         description="none unless the coaching note names an action to use, or the learner asks "
         "to see their progress (show_progress) or plan (show_plan)",
+    )
+    plan_change: PlanChange | None = Field(
+        default=None,
+        description="Only with action change_plan: when the learner asks to change their plan "
+        "(set_focus: 'this week I want interview practice'; drop_step: 'stop the past-tense "
+        "work'; add_step: 'add a client call'). Otherwise null.",
     )
     offer_declined: bool = Field(
         default=False,

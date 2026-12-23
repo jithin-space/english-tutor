@@ -191,3 +191,33 @@ def skip(plan: Plan, step_id: str) -> tuple[bool, str | None]:
                 f"I took {step.title} out of your plan, because you skipped it a few times.",
             )
     return False, None
+
+
+def apply_change(plan: Plan, op: str, value: str) -> bool:
+    """Applies a plan change the learner asked for. `value` is learner-derived text: it is
+    cleaned to one short line and only ever stored and shown back, never obeyed. False when
+    nothing changed (an unknown op, empty text, or no step matches)."""
+    text = " ".join(value.split())[:TITLE_MAX]
+    if not text:
+        return False
+    key = text.lower()
+    if op == "set_focus":
+        plan.focus_skill = text
+        return True
+    if op == "drop_step":
+        for step in plan.steps:
+            if key in step.title.lower() or step.title.lower() in key:
+                plan.steps.remove(step)
+                plan.dropped = [d for d in plan.dropped if d != step.title.lower()]
+                plan.dropped = [*plan.dropped, step.title.lower()][-MAX_DROPPED:]
+                return True
+        return False
+    if op == "add_step":
+        plan.dropped = [d for d in plan.dropped if d != key]
+        plan.steps = [s for s in plan.steps if s.title.lower() != key]
+        plan.steps.insert(
+            0, Step(uuid.uuid4().hex[:8], "topic", text, "You asked for it", topic=text)
+        )
+        del plan.steps[MAX_STEPS:]
+        return True
+    return False
