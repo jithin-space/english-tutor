@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.jithinspace.englishtutor.data.Outcome
 import io.github.jithinspace.englishtutor.data.TutorError
+import io.github.jithinspace.englishtutor.data.profile.AgeGroup
 import io.github.jithinspace.englishtutor.data.profile.Level
 import io.github.jithinspace.englishtutor.data.profile.Profile
 import io.github.jithinspace.englishtutor.data.profile.ProfileRepository
@@ -42,6 +43,8 @@ data class ProfileUiState(
     /** Interests as typed, separated by commas. */
     val interestsText: String = "",
     val dailyTargetMinutes: Int? = null,
+    /** Not edited here yet, but sent back on save: PUT replaces the whole profile. */
+    val ageGroup: AgeGroup? = null,
     val saving: Boolean = false,
     val saved: Boolean = false,
     val saveProblem: ProfileProblem? = null,
@@ -120,6 +123,7 @@ class ProfileViewModel
             nativeLanguage = profile.nativeLanguage,
             interestsText = profile.interests.joinToString(", "),
             dailyTargetMinutes = profile.dailyTargetMinutes,
+            ageGroup = profile.ageGroup,
         )
 
         private fun toProfile(state: ProfileUiState) =
@@ -133,6 +137,7 @@ class ProfileViewModel
                 nativeLanguage = state.nativeLanguage,
                 interests = parseInterests(state.interestsText),
                 dailyTargetMinutes = state.dailyTargetMinutes,
+                ageGroup = state.ageGroup,
             )
 
         private fun problemOf(error: TutorError): ProfileProblem =

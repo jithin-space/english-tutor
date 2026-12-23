@@ -22,6 +22,7 @@ import io.github.jithinspace.englishtutor.data.auth.AccountRepository
 import io.github.jithinspace.englishtutor.data.auth.InviteRedeemer
 import io.github.jithinspace.englishtutor.data.auth.JoinResult
 import io.github.jithinspace.englishtutor.data.consent.ConsentRepository
+import io.github.jithinspace.englishtutor.data.consent.OnboardingStatus
 import io.github.jithinspace.englishtutor.data.feedback.FeedbackKind
 import io.github.jithinspace.englishtutor.data.feedback.FeedbackRepository
 import io.github.jithinspace.englishtutor.data.feedback.FeedbackResult
@@ -146,11 +147,11 @@ class FakeSessionLength(
 }
 
 class FakeConsentRepository : ConsentRepository {
-    var needs = true
+    var status = OnboardingStatus(needsConsent = true, needsWelcome = true)
     var acceptResult: Outcome<Unit> = Outcome.Success(Unit)
     var accepts = 0
 
-    override suspend fun needsConsent(): Boolean = needs
+    override suspend fun status(): OnboardingStatus = status
 
     override suspend fun accept(): Outcome<Unit> {
         accepts++
@@ -172,6 +173,19 @@ class FakeProfileRepository : ProfileRepository {
     override suspend fun save(profile: Profile): Outcome<Profile> {
         saved += profile
         return saveError?.let { Outcome.Failure(it) } ?: Outcome.Success(profile)
+    }
+
+    var welcomeError: TutorError? = null
+
+    /** The answered and skipped steps of each [finishWelcome] call. */
+    val welcomes = mutableListOf<Pair<List<String>, List<String>>>()
+
+    override suspend fun finishWelcome(
+        answered: List<String>,
+        skipped: List<String>,
+    ): Outcome<Profile> {
+        welcomes += answered to skipped
+        return welcomeError?.let { Outcome.Failure(it) } ?: Outcome.Success(saved.lastOrNull() ?: Profile())
     }
 }
 

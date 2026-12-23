@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -29,6 +30,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import dagger.hilt.android.AndroidEntryPoint
+import io.github.jithinspace.englishtutor.data.consent.OnboardingStatus
 import io.github.jithinspace.englishtutor.ui.TutorNameViewModel
 import io.github.jithinspace.englishtutor.ui.connect.ConnectScreen
 import io.github.jithinspace.englishtutor.ui.consent.ConsentScreen
@@ -42,6 +44,7 @@ import io.github.jithinspace.englishtutor.ui.tabs.Tab
 import io.github.jithinspace.englishtutor.ui.tabs.TabBar
 import io.github.jithinspace.englishtutor.ui.theme.EnglishTutorTheme
 import io.github.jithinspace.englishtutor.ui.theme.LocalTutorName
+import io.github.jithinspace.englishtutor.ui.welcome.WelcomeScreen
 import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
@@ -70,12 +73,14 @@ private const val ROUTE_TOKEN = "token"
 private const val ROUTE_FEEDBACK = "feedback"
 private const val ROUTE_PROFILE = "profile"
 private const val ROUTE_CONSENT = "consent"
+private const val ROUTE_WELCOME = "welcome"
 
 @Composable
 private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
     // Checked once at launch: the Connect page is the start until a server is saved, so Home is never first.
-    val configured by produceState<Boolean?>(initialValue = null) { value = root.isConfigured() }
-    val startsConfigured = configured ?: return
+    // A learner who has not agreed yet, or has not seen the welcome flow, starts on those pages.
+    val start by produceState<StartStep?>(initialValue = null) { value = root.startStep() }
+    val startStep = start ?: return
     val navController = rememberNavController()
     // The server refused the token (revoked, or the account was switched off): back to Connect, which says why.
     LaunchedEffect(Unit) {
@@ -103,7 +108,13 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
     ) { padding ->
         NavHost(
             navController = navController,
-            startDestination = if (startsConfigured) Tab.Home.route else ROUTE_CONNECT,
+            startDestination =
+                when (startStep) {
+                    StartStep.Connect -> ROUTE_CONNECT
+                    StartStep.Consent -> ROUTE_CONSENT
+                    StartStep.Welcome -> ROUTE_WELCOME
+                    StartStep.Home -> Tab.Home.route
+                },
             modifier = Modifier.padding(padding).consumeWindowInsets(padding),
         ) {
             composable(Tab.Home.route) {
@@ -133,13 +144,27 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
             composable(ROUTE_CONSENT) {
                 ConsentScreen(
                     onDone = {
-                        if (navController.previousBackStackEntry?.destination?.route == ROUTE_CONNECT) {
-                            // First time, after joining: leave Connect for good, as after a join without this page.
-                            navController.navigate(Tab.Home.route) { popUpTo(ROUTE_CONNECT) { inclusive = true } }
+                        val first =
+                            navController.previousBackStackEntry?.destination?.route.let {
+                                it == null ||
+                                    it == ROUTE_CONNECT
+                            }
+                        if (first) {
+                            // First time: on to the welcome flow, or Home when it is done already.
+                            scope.launch { navController.openFirstPage(root.onboarding()) }
                         } else {
                             navController.popBackStack()
                         }
                     },
+                )
+            }
+            composable(ROUTE_WELCOME) {
+                WelcomeScreen(
+                    onDone = { topic ->
+                        navController.navigate(Tab.Home.route) { popUpTo(navController.graph.id) { inclusive = true } }
+                        if (topic != null) navController.navigate(practiceRoute(topic))
+                    },
+                    onLeave = { navController.popBackStack() },
                 )
             }
             composable(ROUTE_CONNECT) {
@@ -147,10 +172,13 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
                     onJoined = {
                         scope.launch {
                             // Before any question: a new learner agrees first. Back from that page is Connect.
-                            if (root.needsConsent()) {
-                                navController.navigate(ROUTE_CONSENT)
+                            val status = root.onboarding()
+                            if (status.needsConsent) {
+                                navController.navigate(
+                                    ROUTE_CONSENT,
+                                )
                             } else {
-                                navController.navigate(Tab.Home.route) { popUpTo(ROUTE_CONNECT) { inclusive = true } }
+                                navController.openFirstPage(status)
                             }
                         }
                     },
@@ -198,4 +226,10 @@ private fun NavHostController.openTab(tab: Tab) {
         launchSingleTop = true
         restoreState = true
     }
+}
+
+/** After joining and agreeing: the welcome flow for someone new, else Home. Connect and consent leave for good. */
+private fun NavController.openFirstPage(status: OnboardingStatus) {
+    val target = if (status.needsWelcome) ROUTE_WELCOME else Tab.Home.route
+    navigate(target) { popUpTo(graph.id) { inclusive = true } }
 }

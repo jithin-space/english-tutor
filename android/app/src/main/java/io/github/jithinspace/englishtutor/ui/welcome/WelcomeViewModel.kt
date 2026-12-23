@@ -1,0 +1,261 @@
+package io.github.jithinspace.englishtutor.ui.welcome
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.jithinspace.englishtutor.data.Outcome
+import io.github.jithinspace.englishtutor.data.profile.AgeGroup
+import io.github.jithinspace.englishtutor.data.profile.Level
+import io.github.jithinspace.englishtutor.data.profile.Profile
+import io.github.jithinspace.englishtutor.data.profile.ProfileRepository
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+/** Everything the welcome screens show. The answers survive the app being closed (see [WelcomeViewModel]). */
+data class WelcomeUiState(
+    val step: WelcomeStep = WelcomeStep.Name,
+    val name: String = "",
+    val goals: List<Goal> = emptyList(),
+    val work: String = "",
+    val level: Level? = null,
+    val age: AgeGroup? = null,
+    val skipped: Set<WelcomeStep> = emptySet(),
+    val saving: Boolean = false,
+    val failed: Boolean = false,
+    /** Set when everything is saved: the first session opens on [firstTopic] (null: Lily's own greeting). */
+    val done: Boolean = false,
+    val firstTopic: String? = null,
+) {
+    /** Whether Continue can be pressed on the current step. */
+    val canContinue: Boolean
+        get() =
+            when (step) {
+                WelcomeStep.Name -> name.isNotBlank()
+                WelcomeStep.Why -> goals.isNotEmpty()
+                WelcomeStep.Work -> work.isNotBlank()
+                WelcomeStep.Level -> level != null
+                WelcomeStep.Age -> age != null
+                WelcomeStep.Guide -> !saving
+            }
+}
+
+/**
+ * The welcome flow: a name, then why, work, level, age range and a short guide. Only the name is required. Answers
+ * are saved with the profile in one go at the end; until then they live in [SavedStateHandle], so leaving the app
+ * half way does not lose them.
+ */
+@HiltViewModel
+class WelcomeViewModel
+    @Inject
+    constructor(
+        private val repository: ProfileRepository,
+        private val handle: SavedStateHandle,
+    ) : ViewModel() {
+        private val _state = MutableStateFlow(restore())
+        val state: StateFlow<WelcomeUiState> = _state.asStateFlow()
+        private var advanceJob: Job? = null
+
+        fun onNameChange(value: String) = change { it.copy(name = value.take(MAX_NAME), failed = false) }
+
+        fun toggleGoal(goal: Goal) =
+            change {
+                val next =
+                    when {
+                        goal in it.goals -> it.goals - goal
+                        it.goals.size < MAX_GOALS -> it.goals + goal
+                        else -> it.goals
+                    }
+                it.copy(goals = next)
+            }
+
+        fun onWorkChange(value: String) = change { it.copy(work = value.take(MAX_WORK)) }
+
+        /** A tap on a level. With [autoAdvance] the next step follows after a pause; a tap elsewhere cancels it. */
+        fun pickLevel(
+            level: Level,
+            autoAdvance: Boolean,
+        ) {
+            change { it.copy(level = level) }
+            scheduleAdvance(WelcomeStep.Level, autoAdvance)
+        }
+
+        fun pickAge(
+            age: AgeGroup,
+            autoAdvance: Boolean,
+        ) {
+            change { it.copy(age = age) }
+            scheduleAdvance(WelcomeStep.Age, autoAdvance)
+        }
+
+        fun onContinue() {
+            val current = _state.value
+            if (!current.canContinue) return
+            if (current.step == WelcomeStep.Guide) finish() else advance()
+        }
+
+        /** "Skip": this step's answer is dropped and the flow moves on. The name cannot be skipped. */
+        fun skip() {
+            val step = _state.value.step
+            if (step == WelcomeStep.Name || step == WelcomeStep.Guide) return
+            change {
+                val cleared =
+                    when (step) {
+                        WelcomeStep.Why -> it.copy(goals = emptyList())
+                        WelcomeStep.Work -> it.copy(work = "")
+                        WelcomeStep.Level -> it.copy(level = null)
+                        else -> it.copy(age = null)
+                    }
+                cleared.copy(skipped = it.skipped + step)
+            }
+            advance()
+        }
+
+        /** One step back; false on the first step, where the screen leaves the flow instead. */
+        fun back(): Boolean {
+            advanceJob?.cancel()
+            val step = _state.value.step
+            if (step == WelcomeStep.Name) return false
+            change { it.copy(step = WelcomeStep.entries[step.ordinal - 1], failed = false) }
+            return true
+        }
+
+        fun retry() = finish()
+
+        private fun scheduleAdvance(
+            from: WelcomeStep,
+            autoAdvance: Boolean,
+        ) {
+            advanceJob?.cancel()
+            if (!autoAdvance) return
+            advanceJob =
+                viewModelScope.launch {
+                    delay(ADVANCE_MILLIS)
+                    if (_state.value.step == from) advance()
+                }
+        }
+
+        private fun advance() {
+            advanceJob?.cancel()
+            val step = _state.value.step
+            if (step == WelcomeStep.Guide) return
+            change { it.copy(step = WelcomeStep.entries[step.ordinal + 1]) }
+        }
+
+        private fun finish() {
+            val answers = _state.value
+            if (answers.saving) return
+            change { it.copy(saving = true, failed = false) }
+            viewModelScope.launch {
+                val loaded = repository.load() as? Outcome.Success
+                val saved = loaded?.let { repository.save(mergeInto(it.value, answers)) }
+                val told =
+                    if (saved is Outcome.Success) {
+                        repository.finishWelcome(
+                            answeredSteps(answers),
+                            skippedSteps(answers),
+                        )
+                    } else {
+                        null
+                    }
+                if (told is Outcome.Success) {
+                    _state.update { it.copy(saving = false, done = true, firstTopic = firstTopic(answers)) }
+                } else {
+                    _state.update { it.copy(saving = false, failed = true) }
+                }
+            }
+        }
+
+        private fun change(block: (WelcomeUiState) -> WelcomeUiState) {
+            _state.update(block)
+            save(_state.value)
+        }
+
+        private fun save(state: WelcomeUiState) {
+            handle[KEY_STEP] = state.step.ordinal
+            handle[KEY_NAME] = state.name
+            handle[KEY_GOALS] = ArrayList(state.goals.map { it.name })
+            handle[KEY_WORK] = state.work
+            handle[KEY_LEVEL] = state.level?.wire
+            handle[KEY_AGE] = state.age?.wire
+            handle[KEY_SKIPPED] = ArrayList(state.skipped.map { it.name })
+        }
+
+        private fun restore() =
+            WelcomeUiState(
+                step = WelcomeStep.entries.getOrElse(handle[KEY_STEP] ?: 0) { WelcomeStep.Name },
+                name = handle[KEY_NAME] ?: "",
+                goals =
+                    handle.get<ArrayList<String>>(KEY_GOALS).orEmpty().mapNotNull { n ->
+                        Goal.entries.find {
+                            it.name ==
+                                n
+                        }
+                    },
+                work = handle[KEY_WORK] ?: "",
+                level = Level.entries.find { it.wire == handle.get<String>(KEY_LEVEL) },
+                age = AgeGroup.entries.find { it.wire == handle.get<String>(KEY_AGE) },
+                skipped =
+                    handle
+                        .get<ArrayList<String>>(KEY_SKIPPED)
+                        .orEmpty()
+                        .mapNotNull { n -> WelcomeStep.entries.find { it.name == n } }
+                        .toSet(),
+            )
+
+        private companion object {
+            const val MAX_NAME = 50
+            const val MAX_GOALS = 3
+            const val MAX_WORK = 60
+            const val ADVANCE_MILLIS = 600L
+            const val KEY_STEP = "step"
+            const val KEY_NAME = "name"
+            const val KEY_GOALS = "goals"
+            const val KEY_WORK = "work"
+            const val KEY_LEVEL = "level"
+            const val KEY_AGE = "age"
+            const val KEY_SKIPPED = "skipped"
+        }
+    }
+
+/** The loaded profile with the welcome answers on top; whatever the learner skipped stays as it was. */
+internal fun mergeInto(
+    profile: Profile,
+    answers: WelcomeUiState,
+) = profile.copy(
+    displayName = answers.name.trim(),
+    goals = if (answers.goals.isEmpty()) profile.goals else answers.goals.joinToString(", ") { it.topic },
+    jobDomain = answers.work.trim().ifEmpty { profile.jobDomain },
+    level = answers.level ?: profile.level,
+    ageGroup = answers.age ?: profile.ageGroup,
+)
+
+internal fun answeredSteps(answers: WelcomeUiState): List<String> =
+    buildList {
+        add(WelcomeStep.Name.wire)
+        if (answers.goals.isNotEmpty()) add(WelcomeStep.Why.wire)
+        if (answers.work.isNotBlank()) add(WelcomeStep.Work.wire)
+        if (answers.level != null) add(WelcomeStep.Level.wire)
+        if (answers.age != null) add(WelcomeStep.Age.wire)
+        add(WelcomeStep.Guide.wire)
+    }
+
+internal fun skippedSteps(answers: WelcomeUiState): List<String> =
+    listOf(WelcomeStep.Why, WelcomeStep.Work, WelcomeStep.Level, WelcomeStep.Age)
+        .filter { it.wire !in answeredSteps(answers) }
+        .map { it.wire }
+
+/** The first session's topic, from "why" and "work"; null when "why" was skipped (Lily greets as usual). */
+internal fun firstTopic(answers: WelcomeUiState): String? {
+    val goal = answers.goals.firstOrNull()?.topic ?: return null
+    val work = answers.work.trim()
+    return (if (work.isEmpty()) goal else "$goal ($work)").take(MAX_TOPIC)
+}
+
+private const val MAX_TOPIC = 100

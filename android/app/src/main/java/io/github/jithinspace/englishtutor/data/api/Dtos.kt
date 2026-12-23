@@ -146,6 +146,17 @@ data class ProfileDto(
     @SerialName("daily_target_minutes") val dailyTargetMinutes: Int? = null,
     /** The notice version the learner agreed to; null before consent. Read only: the server ignores it on PUT. */
     @SerialName("consent_version") val consentVersion: Int? = null,
+    /** An age bucket (`18_24`, `25_34`, `35_44`, `45_plus`, `prefer_not_to_say`), or null. */
+    @SerialName("age_group") val ageGroup: String? = null,
+    /** When the welcome flow was finished; null before. Read only: the server ignores it on PUT. */
+    @SerialName("welcomed_at") val welcomedAt: String? = null,
+)
+
+/** The body of POST /me/welcome: which steps were answered and which skipped, never the answers. */
+@Serializable
+data class WelcomeDto(
+    val answered: List<String>,
+    val skipped: List<String>,
 )
 
 /** What the learner agreed to (README, "Consent"): the version of the notice shown, and the 18 or older tick. */
