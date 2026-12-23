@@ -36,10 +36,8 @@ def add_fact(app, user_id, sid, key="job"):
         )
 
 
-def test_consent_gate_off_by_default_and_on_when_asked(tmp_path, fakes):
-    with TestClient(make_app(tmp_path, fakes)) as _:
-        pass
-    off = make_app(tmp_path / "a", fakes)
+def test_consent_gate_can_be_turned_off_and_asks_before_a_session_when_on(tmp_path, fakes):
+    off = make_app(tmp_path / "a", fakes, require_consent=False)
     with TestClient(off) as _:
         _, c, _ = signed_in(off)
         sid = c.post("/sessions").json()["session_id"]
@@ -47,13 +45,13 @@ def test_consent_gate_off_by_default_and_on_when_asked(tmp_path, fakes):
     on = make_app(tmp_path / "b", fakes, require_consent=True)
     with TestClient(on) as _:
         _, c, _ = signed_in(on)
-        sid = c.post("/sessions").json()["session_id"]
-        refused = say(c, sid)
+        refused = c.post("/sessions")
         assert refused.status_code == 403 and refused.json()["code"] == "consent_required"
         assert (
             c.post("/me/consent", json={"version": 1, "adult_confirmed": False}).status_code == 422
         )
         assert c.post("/me/consent", json=NOTICE).status_code == 204
+        sid = c.post("/sessions").json()["session_id"]
         assert say(c, sid).status_code == 200
         me = c.get("/me").json()
         assert me["consent_version"] == 1 and me["consent_at"] and me["adult_confirmed_at"]
@@ -377,3 +375,141 @@ def test_without_the_setting_audio_is_still_deleted_at_once(client, tmp_path):
     sid = client.post("/sessions").json()["session_id"]
     client.post(f"/sessions/{sid}/turns", files={"audio": ("t.wav", make_wav(), "audio/wav")})
     assert audio_files(tmp_path, sid) == []
+
+
+# --- The rule for new people (#114): no consent, no voice or text processed ----------------
+
+
+def gated_calls(c, sid):
+    """Every route that records, stores or sends a person's words, as (name, call)."""
+    return {
+        "start session": lambda: c.post("/sessions"),
+        "turn": lambda: c.post(f"/sessions/{sid}/turns", data={"text": "hi"}),
+        "turn with audio": lambda: c.post(
+            f"/sessions/{sid}/turns", files={"audio": ("t.wav", make_wav(), "audio/wav")}
+        ),
+        "turn stream": lambda: c.post(f"/sessions/{sid}/turns/stream", data={"text": "hi"}),
+        "turn stream early": lambda: c.post(
+            f"/sessions/{sid}/turns/stream?early=true", data={"text": "hi"}
+        ),
+        "topic": lambda: c.post(f"/sessions/{sid}/topic", json={"topic": "travel"}),
+        "end session": lambda: c.post(f"/sessions/{sid}/end"),
+        "session feedback": lambda: c.post(
+            f"/sessions/{sid}/feedback", json={"rating": 4, "comment": "ok"}
+        ),
+        "app feedback": lambda: c.post("/feedback", json={"text": "an idea"}),
+        "profile": lambda: c.put("/me", json={"goals": "talk at work"}),
+    }
+
+
+def open_session_for(app, user_id):
+    """A session made straight in the store, because a person without consent cannot start one."""
+    return app.state.store.for_user(user_id).create_session(tutor_name="Lily", topic=None)
+
+
+def test_a_new_invited_person_is_refused_everywhere_until_they_agree(tmp_path, fakes):
+    app = make_app(tmp_path, fakes, require_consent=True)
+    with TestClient(app) as _:
+        uid, c, _ = signed_in(app, "Asha")
+        sid = open_session_for(app, uid)
+        for name, call in gated_calls(c, sid).items():
+            response = call()
+            assert response.status_code == 403, name
+            assert response.json()["code"] == "consent_required", name
+        assert fakes[1].calls == []  # nothing reached Claude
+        assert fakes[2].spoken == []
+        # Their own data and the consent route itself still work.
+        assert c.get("/me").status_code == 200
+        assert c.get("/me/export").status_code == 200
+        assert c.post("/me/consent", json=NOTICE).status_code == 204
+        for name, call in gated_calls(c, sid).items():
+            assert call().status_code != 403, name
+
+
+def test_one_persons_consent_never_counts_for_another(tmp_path, fakes):
+    app = make_app(tmp_path, fakes, require_consent=True)
+    with TestClient(app) as _:
+        _, a, _ = signed_in(app, "Asha")
+        b_uid, b, _ = signed_in(app, "Ben")
+        a.post("/me/consent", json=NOTICE)
+        assert b.post("/sessions").status_code == 403
+        assert a.post("/sessions").status_code == 200
+        assert b.get("/me").json()["consent_version"] is None
+
+
+def test_an_older_notice_version_asks_again_and_withdrawing_stops_the_work(tmp_path, fakes):
+    app = make_app(tmp_path, fakes, require_consent=True, consent_version=2)
+    with TestClient(app) as _:
+        _, c, _ = signed_in(app, "Asha")
+        c.post("/me/consent", json=NOTICE)  # version 1 of a notice that is now at 2
+        assert c.post("/sessions").status_code == 403
+        assert (
+            c.post("/me/consent", json={"version": 2, "adult_confirmed": True}).status_code == 204
+        )
+        sid = c.post("/sessions").json()["session_id"]
+        assert say(c, sid).status_code == 200
+        assert c.delete("/me/consent").status_code == 204
+        assert say(c, sid).json()["code"] == "consent_required"
+        me = c.get("/me").json()
+        assert me["consent_version"] is None and me["adult_confirmed_at"] is None
+        assert c.get("/me/export").status_code == 200  # their data is still theirs to take
+
+
+def test_the_owner_keeps_working_when_the_notice_version_goes_up(tmp_path, fakes):
+    app = make_app(tmp_path, fakes, require_consent=True, consent_version=5)
+    with TestClient(app, headers={"Authorization": f"Bearer {TOKEN}"}) as c:
+        sid = c.post("/sessions").json()["session_id"]
+        assert say(c, sid).status_code == 200
+        assert c.put("/me", json={"goals": "x"}).status_code == 200
+
+
+def test_consent_is_required_by_default(tmp_path, monkeypatch):
+    monkeypatch.delenv("REQUIRE_CONSENT")
+    assert Settings(api_token=TOKEN, data_dir=tmp_path).require_consent is True
+
+
+# --- Calls to Claude that are not turns: the same checks (security review) -----------------
+
+
+def test_a_person_at_the_daily_limit_cannot_start_a_session_or_change_topic_but_can_end(
+    tmp_path, fakes
+):
+    app = make_app(tmp_path, fakes, user_daily_turn_limit=1)
+    with TestClient(app) as _:
+        _, c, _ = signed_in(app, "Asha")
+        sid = c.post("/sessions").json()["session_id"]
+        assert say(c, sid).status_code == 200  # the one turn of the day
+        calls = len(fakes[1].calls) + len(fakes[1].greets)
+        for refused in (
+            c.post("/sessions"),
+            c.post(f"/sessions/{sid}/topic", json={"topic": "travel"}),
+            say(c, sid),
+        ):
+            assert refused.status_code == 429 and refused.json()["code"] == "daily_limit"
+        assert len(fakes[1].calls) + len(fakes[1].greets) == calls  # Claude was not called
+        ended = c.post(f"/sessions/{sid}/end")  # the summary is never lost
+        assert ended.status_code == 200 and ended.json()["summary"]
+
+
+def test_a_person_cannot_start_unlimited_sessions_even_with_no_turns(tmp_path, fakes):
+    app = make_app(tmp_path, fakes, user_daily_session_limit=3)
+    with TestClient(app) as _:
+        _, c, _ = signed_in(app, "Asha")
+        for _ in range(3):
+            assert c.post("/sessions").status_code == 200
+        refused = c.post("/sessions")
+        assert refused.status_code == 429 and refused.json()["code"] == "daily_limit"
+        _, other, _ = signed_in(app, "Ben")
+        assert other.post("/sessions").status_code == 200  # their own count
+
+
+def test_error_messages_never_carry_the_values_of_a_query(tmp_path, fakes):
+    from sqlalchemy import text
+    from sqlalchemy.exc import SQLAlchemyError
+
+    app = make_app(tmp_path, fakes)
+    with TestClient(app) as _:
+        engine = app.state.store._engine
+        with pytest.raises(SQLAlchemyError) as caught, engine.begin() as conn:
+            conn.execute(text("INSERT INTO no_such_table VALUES (:v)"), {"v": "my private words"})
+        assert "private" not in str(caught.value)

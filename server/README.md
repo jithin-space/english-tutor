@@ -224,8 +224,13 @@ and `age_group` empty.
 ### Privacy: consent, export, erase, notes, recordings, daily limit
 
 - `POST /me/consent {"version": 1, "adult_confirmed": true}` (204) stores the notice version,
-  the time and the 18+ confirmation. With `REQUIRE_CONSENT=true` the two turn routes answer 403
-  `consent_required` until then (default off; the owner is already recorded as consented).
+  the time and the 18+ confirmation. `REQUIRE_CONSENT` is on by default: until then every route
+  that records, stores or sends a person's words answers 403 `consent_required`: `POST /sessions`,
+  both turn routes (and the stream), `/end`, `/topic`, both feedback routes and `PUT /me`.
+  `GET /me`, `/me/consent`, export, erase and the notes routes stay open. The owner is recorded as
+  consented (version 0) and is never asked. A notice older than `CONSENT_VERSION` (default 1) asks
+  again, so raise it when the text changes. `DELETE /me/consent` (204) withdraws consent without
+  erasing anything.
 - `GET /me/export` is one JSON file: profile (with consent), sessions with turns and
   corrections and summaries, the tutor's notes, the error log and feedback. Nothing of
   anyone else.
@@ -355,3 +360,18 @@ Tests use fake speech-to-text, tutor and voice, so they never call paid APIs.
 | `app/stt.py`, `app/tts.py` | faster-whisper and Kokoro adapters |
 | `app/db.py`, `app/store.py` | SQLAlchemy models and data access |
 | `migrations/` | Alembic migrations (run on start-up; `alembic upgrade head` by hand) |
+
+### Request limits (before any route runs)
+
+A middleware (`app/limits.py`) runs first. A request with a body to any route that needs a token
+is refused with 401 before a byte of the body is read, unless it carries a token that exists
+and is not switched off. A body over the limit is refused with 413, by `Content-Length` and
+also while it streams in (so a missing or wrong length does not help): 20 MB plus form overhead
+for a recording (`audio_too_long`), 256 KB for the text routes, 8 KB for `/auth/redeem` and the
+admin sign-in (`request_too_large`). Wrong invite codes are counted per caller: the
+`X-Forwarded-For` address is believed only when the connection comes from `TRUSTED_PROXIES`
+(default loopback and private ranges), reading the list from the right; there is also a cap for
+everyone together. `POST /sessions` and `/topic` obey the daily turn limit and
+`USER_DAILY_SESSION_LIMIT` (default 50); ending a session never does, so a summary is not lost.
+`API_TOKEN` needs 32 characters and 12 different ones. Database errors hide the values of a
+query, so logged errors never carry what a learner said.

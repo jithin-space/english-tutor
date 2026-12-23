@@ -118,7 +118,7 @@ private fun Choice(
         detail = stringResource(R.string.topic_pick_detail),
         onClick = onTutorPick,
     )
-    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 @Composable
@@ -128,7 +128,7 @@ private fun ChoiceRow(
     detail: String,
     onClick: () -> Unit,
 ) {
-    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.m),

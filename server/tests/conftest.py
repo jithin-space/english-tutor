@@ -14,7 +14,7 @@ from app.schemas import Correction, ErrorPattern, FactUpdate, Message, SessionRe
 from app.stt import UnreadableAudio
 from app.tutor import TutorUnavailable
 
-TOKEN = "test-token-0123456789"
+TOKEN = "test-token-0123456789-abcdefghijklmnop"
 
 
 class FakeTranscriber:
@@ -154,6 +154,13 @@ class FakeSpeaker:
         if self.fail:
             raise RuntimeError("TTS down")
         return b"ID3fake-mp3"
+
+
+@pytest.fixture(autouse=True)
+def consent_off_unless_a_test_asks(monkeypatch):
+    """REQUIRE_CONSENT is on by default; most tests are about something else, so they run with it
+    off. The consent tests pass require_consent=True to their settings."""
+    monkeypatch.setenv("REQUIRE_CONSENT", "false")
 
 
 @pytest.fixture

@@ -160,7 +160,7 @@ private fun ScanTopBar(
     }
 }
 
-/** A dimmed scrim with a clear square and four terracotta corner marks. The frame is static. */
+/** A dimmed scrim with a clear square and four accent corner marks. The frame is static. */
 @Composable
 private fun FrameOverlay(modifier: Modifier) {
     val accent = MaterialTheme.colorScheme.primary

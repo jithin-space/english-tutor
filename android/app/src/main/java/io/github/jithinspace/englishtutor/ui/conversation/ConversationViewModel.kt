@@ -123,10 +123,10 @@ class ConversationViewModel
                 _state.update {
                     it.copy(
                         isRecording = true,
+                        liveText = null,
                         notice = null,
                         error = null,
                         retryAction = null,
-                        sayAgain = null,
                         topicFailed = null,
                     )
                 }
@@ -135,10 +135,25 @@ class ConversationViewModel
             }
         }
 
+        /** A short tap started the recording: it stays on until the next tap sends it, or Cancel discards it. */
+        fun onTapModeStarted() {
+            if (_state.value.isRecording) _state.update { it.copy(tapMode = true) }
+        }
+
+        /** The app left the screen: a recording is thrown away rather than kept running in the background. */
+        fun onAppStopped() = onTalkCancelled()
+
+        /** Throws the recording away without sending anything (Cancel in tap mode, a slide away in hold mode). */
+        fun onTalkCancelled() {
+            if (!_state.value.isRecording) return
+            recorder.cancel()
+            _state.update { it.copy(isRecording = false, tapMode = false, notice = Notice.Cancelled) }
+        }
+
         fun onTalkReleased() {
             if (!_state.value.isRecording) return
             // Busy until the file is finished, so a quick second press cannot start a new recording.
-            _state.update { it.copy(isRecording = false, sendingSinceMillis = monotonicMillis()) }
+            _state.update { it.copy(isRecording = false, tapMode = false, sendingSinceMillis = monotonicMillis()) }
             turnJob =
                 viewModelScope.launch {
                     val recording = recorder.stop()
@@ -167,6 +182,7 @@ class ConversationViewModel
                 it.copy(
                     phase = Phase.Ending,
                     isRecording = false,
+                    tapMode = false,
                     error = null,
                     retryAction = null,
                     frozenElapsedMillis = it.timerStartMillis?.let { start -> monotonicMillis() - start },
@@ -207,11 +223,6 @@ class ConversationViewModel
         fun dismissError() {
             discardPending()
             _state.update { it.copy(error = null, retryAction = null) }
-        }
-
-        /** "Say it again": the learner will repeat the corrected sentence; the status line shows it. */
-        fun onSayAgain(correction: Correction) {
-            _state.update { it.copy(sayAgain = correction.corrected) }
         }
 
         fun dismissNotice() {
@@ -305,6 +316,7 @@ class ConversationViewModel
                                 it.copy(
                                     sendingSinceMillis = null,
                                     messages = it.messages + learner + tutor,
+                                    liveText = it.liveText.takeIf { _ -> it.playingMessageId != null },
                                 )
                             }
                             timing.turnKnown(shown.turnId)
@@ -327,6 +339,7 @@ class ConversationViewModel
             _state.update {
                 it.copy(
                     sendingSinceMillis = null,
+                    liveText = null,
                     phase = phase,
                     error = error,
                     retryAction = action.takeIf { error.isRetryable },
@@ -354,12 +367,24 @@ class ConversationViewModel
                     _state.update { it.copy(playingMessageId = message.id) }
                     val heard = mutableListOf<ReplyAudio>()
                     var started = false
+                    var spoken = 0
                     try {
                         sentences.buffer(Channel.UNLIMITED).collect { sentence ->
                             heard += sentence
+                            // The "Mm-hm" clip has no sentence, so it does not move the position in the reply.
+                            val index = if (sentence.ack) spoken else spoken++
+                            // Streamed replies show their words sentence by sentence, as each one starts to be heard.
+                            val words = if (chunks != null) sentence.text ?: sentenceAt(message.text, index) else null
                             player.play(sentence) {
                                 if (!started) onStarted()
                                 started = true
+                                if (words != null) {
+                                    _state.update {
+                                        it.copy(
+                                            liveText = listOfNotNull(it.liveText, words).joinToString(" "),
+                                        )
+                                    }
+                                }
                             }
                         }
                     } finally {
@@ -367,6 +392,8 @@ class ConversationViewModel
                         val whole = heard.joined()
                         _state.update { state ->
                             state.copy(
+                                // An early reply has no text yet: keep the spoken words until the text arrives.
+                                liveText = state.liveText.takeIf { message.text.isBlank() },
                                 playingMessageId = state.playingMessageId.takeIf { it != message.id },
                                 messages =
                                     if (message.audio == null && whole != null) {

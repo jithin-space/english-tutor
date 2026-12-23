@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     # Shared secret the Android app sends as "Authorization: Bearer <token>".
-    api_token: str = Field(min_length=16)
+    api_token: str = Field(min_length=32)
 
     # Claude. ANTHROPIC_API_KEY is read by the SDK itself.
     claude_model: str = "claude-opus-5-5"
@@ -47,6 +47,9 @@ class Settings(BaseSettings):
 
     # Interactive API docs at /docs. Off by default on a public server.
     enable_api_docs: bool = False
+    # Proxies whose X-Forwarded-For is believed (only for counting wrong invite codes): the
+    # local Caddy or Tailscale. A connection from anywhere else is counted by its own address.
+    trusted_proxies: str = "127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
 
     # Daily practice streak: a day counts when a session that day has at least this
     # many learner turns. Days are calendar days in the learner's time zone.
@@ -71,12 +74,18 @@ class Settings(BaseSettings):
     # also be given --server).
     invite_days: int = Field(default=7, ge=1, le=60)
     public_url: str | None = None
-    # Privacy (ADR 0007). REQUIRE_CONSENT makes turns answer 403 consent_required until the person
-    # has accepted the notice (POST /me/consent); keep it off until the app has its consent
-    # screen. A recording is deleted right after it is transcribed unless KEEP_AUDIO_DAYS is
-    # above 0. USER_DAILY_TURN_LIMIT is per person per day in LEARNER_TIMEZONE (0 = no limit);
-    # the admin can set another limit for one person.
-    require_consent: bool = False
+    # Privacy (ADR 0007). REQUIRE_CONSENT (on by default) makes every route that records or
+    # processes a person's voice or text answer 403 consent_required until they have accepted the
+    # notice (POST /me/consent). The owner is recorded as consented (version 0) and is not asked.
+    # CONSENT_VERSION is the current notice: raise it when the text changes and everyone with an
+    # older version is asked again. A recording is deleted right after it is transcribed unless
+    # KEEP_AUDIO_DAYS is above 0. USER_DAILY_TURN_LIMIT is per person per day in LEARNER_TIMEZONE
+    # (0 = no limit); the admin can set another limit for one person.
+    # Most sessions a person may start in a day (each makes a Claude call for the greeting).
+    # Ending a session is always allowed, so the summary is never lost. 0 = no limit.
+    user_daily_session_limit: int = Field(default=50, ge=0)
+    require_consent: bool = True
+    consent_version: int = Field(default=1, ge=1)
     keep_audio_days: int = Field(default=0, ge=0, le=365)
     # Keep a recording until its session ends, then delete it (what the v0.2 pronunciation
     # check needs). Sessions that are never ended lose their recordings after 24 hours.
@@ -95,7 +104,8 @@ class Settings(BaseSettings):
     @field_validator("api_token")
     @classmethod
     def _reject_placeholder_token(cls, value: str) -> str:
-        if "change-me" in value.lower() or len(set(value)) < 8:
+        # It is also the admin sign-in, and the server may be reachable from the internet.
+        if "change-me" in value.lower() or len(set(value)) < 12:
             raise ValueError("API_TOKEN looks like a placeholder; generate one with openssl")
         return value
 

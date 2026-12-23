@@ -1,5 +1,6 @@
 package io.github.jithinspace.englishtutor.ui.conversation
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,11 +8,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -62,10 +65,17 @@ internal fun EndSessionButton(
     val waiting = state.isSending && !stuck
     val enabled = state.phase == Phase.Active && !state.isRecording && !waiting
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        TextButton(
+        // A clear outlined pill with strong contrast: the learner must be able to find it at a glance.
+        OutlinedButton(
             onClick = { sheetOpen = true },
             enabled = enabled,
-            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+            shape = CircleShape,
+            border =
+                BorderStroke(
+                    1.5.dp,
+                    if (enabled) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant,
+                ),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
             modifier = Modifier.heightIn(min = 48.dp),
         ) {
             Row(
@@ -76,7 +86,7 @@ internal fun EndSessionButton(
                 Text(
                     stringResource(R.string.end_session),
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                 )
             }
         }

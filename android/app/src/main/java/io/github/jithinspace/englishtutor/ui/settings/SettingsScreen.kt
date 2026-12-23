@@ -155,7 +155,7 @@ private fun LinkRow(
     label: Int,
     onClick: () -> Unit,
 ) {
-    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.m),
@@ -175,7 +175,7 @@ private fun LinkRow(
             modifier = Modifier.size(24.dp),
         )
     }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 @Composable

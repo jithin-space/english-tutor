@@ -54,7 +54,8 @@
     <string name="mic_allow">Allow microphone</string>
     <string name="notice_mic_denied">Microphone access is off, so the tutor cannot hear you. You can turn it on in system settings.</string>
     <string name="notice_mic_unavailable">The microphone could not be opened. Another app may be using it.</string>
-    <string name="notice_too_short">That was too short. Hold the button while you speak.</string>
+    <string name="notice_too_short">Too short, nothing sent.</string>
+    <string name="notice_cancelled">Cancelled. Nothing was sent.</string>
 
     <string name="summary_title">Session summary</string>
     <string name="summary_default_focus">Good session.</string>
@@ -142,15 +143,23 @@
     <string name="practice_getting_ready">%1$s is getting ready…</string>
     <string name="correction_label">Correction</string>
     <string name="say_it_again">Say it again</string>
+    <string name="correction_quiet">%1$s, not %2$s</string>
     <string name="hold_to_speak">Hold to speak</string>
-    <string name="status_hold">Hold to speak</string>
+    <string name="talk_hold">Hold to talk</string>
+    <string name="talk_release">Release to send</string>
+    <string name="talk_tap_send">Tap to send</string>
+    <string name="talk_slide_hint">Slide away to cancel</string>
+    <string name="talk_cancel">Cancel</string>
+    <string name="talk_cancel_semantics">Cancel recording. Double-tap to discard. Nothing is sent.</string>
+    <string name="talk_semantics_idle">Talk. Double-tap to start, double-tap again to send.</string>
+    <string name="talk_semantics_listening">Listening. Double-tap to send.</string>
+    <string name="status_hold"></string>
     <string name="status_listening">Listening</string>
     <string name="status_timer">%1$d:%2$02d</string>
     <string name="talkback_toggle_recording">start or stop recording</string>
     <string name="status_thinking">Thinking…</string>
     <string name="status_slow">Your network seems slow. Still working…</string>
     <string name="status_speaking">%1$s is speaking</string>
-    <string name="status_say_again">Hold and say: “%1$s”</string>
 
     <string name="settings_intro">Where your tutor server is, and the token that lets this app in.</string>
     <string name="progress_loading">Loading your progress…</string>
@@ -302,4 +311,17 @@
     <string name="scan_torch_off">Torch off</string>
     <string name="join_confirm_title">Join as a learner at %1$s?</string>
     <string name="join_confirm_body">Your voice and your words will be sent to this server. Only join one that you know and trust.</string>
+    <!-- Consent page (#114). Draft wording until the legal check. -->
+    <string name="consent_eyebrow">Before we start</string>
+    <string name="consent_title">How Lilibo uses your data</string>
+    <string name="consent_voice">We record your voice to turn it into text. The recording is deleted right after.</string>
+    <string name="consent_ai">The text of what you say, and your profile answers, including your age group, is sent to Anthropic\'s Claude to write Lily\'s replies.</string>
+    <string name="consent_keep">We keep your sessions, corrections and answers on our server, to coach you and show your progress.</string>
+    <string name="consent_erase">Export or erase everything any time in Settings. Erased data leaves our backups within 14 days.</string>
+    <string name="consent_adult">I am 18 or older</string>
+    <string name="consent_agree">I agree to this</string>
+    <string name="consent_continue">Continue</string>
+    <string name="consent_draft">Draft wording until the legal check.</string>
+    <string name="consent_failed">Could not save your choice. Check your connection and try again.</string>
+    <string name="error_consent_required">Please read and agree to how Lilibo uses your data first. Then try again.</string>
 </resources>

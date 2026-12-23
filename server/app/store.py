@@ -175,7 +175,9 @@ class Store:
     def __init__(self, database_url: str) -> None:
         self._user_id: int | None = None
         migrate(database_url)
-        self._engine = create_engine(database_url)
+        # hide_parameters: an error message must never carry the learner's words (they are the
+        # values of the INSERT), because errors are logged with their traceback.
+        self._engine = create_engine(database_url, hide_parameters=True)
         if self._engine.dialect.name == "sqlite":
             _configure_sqlite(self._engine)
         self._sessions = sessionmaker(self._engine, expire_on_commit=False)
@@ -1068,6 +1070,15 @@ class Store:
             row = db.get(UserProfileRow, self._uid)
             return row.consent_version if row else None
 
+    def withdraw_consent(self) -> None:
+        """Takes the consent back: routes that process the person's words refuse again."""
+        with self._db() as db, db.begin():
+            row = db.get(UserProfileRow, self._uid)
+            if row is not None:
+                row.consent_version = None
+                row.consent_at = None
+                row.adult_confirmed_at = None
+
     def record_consent(self, version: int, now: datetime) -> None:
         """Stores which notice the person accepted, and when, with the 18+ confirmation."""
         with self._db() as db, db.begin():
@@ -1091,6 +1102,17 @@ class Store:
                         SessionRow.user_id == self._uid,
                         TurnRow.role == "learner",
                         TurnRow.created_at >= start,
+                    )
+                )
+                or 0
+            )
+
+    def sessions_started_since(self, start: datetime) -> int:
+        with self._db() as db:
+            return (
+                db.scalar(
+                    select(func.count(SessionRow.id)).where(
+                        SessionRow.user_id == self._uid, SessionRow.started_at >= start
                     )
                 )
                 or 0

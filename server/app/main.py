@@ -22,6 +22,7 @@ from . import admin, auth, backup, cost, metrics, streaming, turns
 from .ack import Acknowledger
 from .config import Settings, get_settings
 from .db import OWNER_ID
+from .limits import MAX_AUDIO_BYTES, RequestGuard, client_ip, parse_networks
 from .profile import Profile
 from .schemas import (
     AppFeedbackIn,
@@ -58,7 +59,6 @@ from .tutor import ClaudeTutor, Tutor, TutorRefused, TutorUnavailable
 
 log = logging.getLogger("english_tutor")
 
-MAX_AUDIO_BYTES = 20 * 1024 * 1024  # about 10 minutes of 16 kHz mono WAV
 # "Another topic" makes a Claude call, so a session may change its topic this often.
 MAX_TOPIC_CHANGES = 10
 TOPIC_SWITCH = "Sure, let's talk about {topic}. What would you like to say about it?"
@@ -225,6 +225,8 @@ def create_app(
     )
     app.add_exception_handler(TurnError, turn_error_handler)
     app.add_middleware(ReceivedAtMiddleware)
+    app.add_middleware(RequestGuard)  # added last, so it runs first
+    trusted_proxies = parse_networks(settings.trusted_proxies)
     if settings.admin_enabled:
         app.include_router(admin.build_router(settings, now))
     bearer = HTTPBearer(auto_error=False)
@@ -259,10 +261,18 @@ def create_app(
         return user
 
     def require_consent(store: Store) -> None:
-        if settings.require_consent and store.consent_version() is None:
+        """Version 0 is the owner (the app's author). Anyone else needs the current notice."""
+        if not settings.require_consent:
+            return
+        agreed = store.consent_version()
+        if agreed is None or 0 < agreed < settings.consent_version:
             raise TurnError(
                 status.HTTP_403_FORBIDDEN, "consent_required", "Please accept the notice first"
             )
+
+    def needs_consent(request: Request) -> None:
+        """For routes that record, store or send a person's words: no consent, no work."""
+        require_consent(request.state.store)
 
     def allow_turn(request: Request, session_id: str) -> None:
         """Consent and the daily limit, checked before any work is done for a turn. A retry
@@ -275,15 +285,34 @@ def create_app(
         key = idempotency_key(request)
         if key and turns.stored_turn(store, session_id, key):
             return
+        if store.completed_turns_since(start_of_today()) >= limit:
+            raise daily_limit_error()
+
+    def start_of_today() -> datetime:
         tz = settings.timezone
         today = now().astimezone(tz).date()
-        start = datetime(today.year, today.month, today.day, tzinfo=tz).astimezone(UTC)
-        if store.completed_turns_since(start) >= limit:
-            raise TurnError(
-                status.HTTP_429_TOO_MANY_REQUESTS,
-                "daily_limit",
-                "That is all for today. Come back tomorrow.",
-            )
+        return datetime(today.year, today.month, today.day, tzinfo=tz).astimezone(UTC)
+
+    def daily_limit_error() -> TurnError:
+        return TurnError(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "daily_limit",
+            "That is all for today. Come back tomorrow.",
+        )
+
+    def allow_claude_call(request: Request) -> None:
+        """For the routes that make a Claude call without being a turn (a new session's greeting,
+        a topic change): consent, the person's turn limit, and a hard cap on sessions per day.
+        Ending a session is not checked here, so the summary of a session is never lost."""
+        store: Store = request.state.store
+        require_consent(store)
+        start = start_of_today()
+        limit = store.daily_limit(settings.user_daily_turn_limit)
+        if limit and store.completed_turns_since(start) >= limit:
+            raise daily_limit_error()
+        cap = settings.user_daily_session_limit
+        if cap and request.url.path == "/sessions" and store.sessions_started_since(start) >= cap:
+            raise daily_limit_error()
 
     def open_session(
         request: Request, session_id: str, _user: auth.AuthUser = Depends(require_user)
@@ -443,7 +472,7 @@ def create_app(
 
     @app.post(
         "/sessions/{session_id}/feedback",
-        dependencies=[Depends(require_user)],
+        dependencies=[Depends(require_user), Depends(needs_consent)],
         response_model=FeedbackAck,
     )
     async def session_feedback(
@@ -459,7 +488,11 @@ def create_app(
         )
         return FeedbackAck(id=new_id, replaced=replaced)
 
-    @app.post("/feedback", dependencies=[Depends(require_user)], response_model=FeedbackAck)
+    @app.post(
+        "/feedback",
+        dependencies=[Depends(require_user), Depends(needs_consent)],
+        response_model=FeedbackAck,
+    )
     async def app_feedback(request: Request, body: AppFeedbackIn) -> FeedbackAck:
         """Feedback that is not about one session (a bug, an idea). Needs some text."""
         new_id, _ = request.state.store.save_feedback(None, rating=None, **feedback_fields(body))
@@ -485,7 +518,11 @@ def create_app(
     async def redeem_invite(request: Request, body: RedeemIn) -> RedeemOut:
         """Pairs a phone with a person: a one-time invite code in, that phone's own token out.
         Public, so it is rate limited, and a wrong code waits a moment before it answers."""
-        ip = request.client.host if request.client else "unknown"
+        ip = client_ip(
+            request.client.host if request.client else None,
+            request.headers.get("x-forwarded-for"),
+            trusted_proxies,
+        )
         token = auth.new_token()
         result = request.app.state.store.redeem_invite(
             auth.hash_invite_code(body.code), auth.hash_secret(token), body.device_name, now()
@@ -533,7 +570,11 @@ def create_app(
     async def get_me(request: Request) -> ProfileOut:
         return profile_out(request.state.user, request.state.store)
 
-    @app.put("/me", dependencies=[Depends(require_user)], response_model=ProfileOut)
+    @app.put(
+        "/me",
+        dependencies=[Depends(require_user), Depends(needs_consent)],
+        response_model=ProfileOut,
+    )
     async def put_me(request: Request, body: ProfileIn) -> ProfileOut:
         """Saves what the learner says about themselves. The whole profile is replaced: a field
         left out is cleared, except display_name, which stays as it is."""
@@ -567,6 +608,12 @@ def create_app(
     @app.post("/me/consent", dependencies=[Depends(require_user)], status_code=204)
     async def give_consent(request: Request, body: ConsentIn) -> None:
         request.state.store.record_consent(body.version, now())
+
+    @app.delete("/me/consent", dependencies=[Depends(require_user)], status_code=204)
+    async def withdraw_consent(request: Request) -> None:
+        """Takes consent back. Nothing is erased (DELETE /me does that); routes that process
+        words answer 403 consent_required until the notice is accepted again."""
+        request.state.store.withdraw_consent()
 
     @app.get("/me/export", dependencies=[Depends(require_user)])
     async def export_me(request: Request) -> JSONResponse:
@@ -603,7 +650,11 @@ def create_app(
         if not request.state.store.delete_fact(key):
             raise TurnError(status.HTTP_404_NOT_FOUND, "fact_not_found", "No such note")
 
-    @app.post("/sessions", dependencies=[Depends(require_user)], response_model=SessionOut)
+    @app.post(
+        "/sessions",
+        dependencies=[Depends(require_user), Depends(allow_claude_call)],
+        response_model=SessionOut,
+    )
     async def start_session(request: Request, body: SessionIn | None = None) -> SessionOut:
         """Starts a session. The body is optional: {"tutor_name": "Lily"} names the tutor for
         this session, otherwise TUTOR_NAME from the settings is used."""
@@ -629,7 +680,7 @@ def create_app(
 
     @app.post(
         "/sessions/{session_id}/topic",
-        dependencies=[Depends(require_user)],
+        dependencies=[Depends(require_user), Depends(allow_claude_call)],
         response_model=TopicOut,
     )
     async def change_topic(
@@ -1035,7 +1086,7 @@ def create_app(
 
     @app.post(
         "/sessions/{session_id}/end",
-        dependencies=[Depends(require_user)],
+        dependencies=[Depends(require_user), Depends(needs_consent)],
         response_model=SessionEndOut,
     )
     async def end_session(
