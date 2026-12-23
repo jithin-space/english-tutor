@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.ui.tabs.AvatarViewModel
 import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
+import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 
 /**
@@ -39,18 +40,19 @@ import io.github.jithinspace.englishtutor.ui.theme.Spacing
  */
 @Composable
 internal fun AccountSection(
+    part: AccountPart,
     onSignedOut: () -> Unit,
     viewModel: AccountViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var confirming by remember { mutableStateOf(false) }
-    LaunchedEffect(state.signedOut) { if (state.signedOut) onSignedOut() }
+    LaunchedEffect(state.signedOut) { if (state.signedOut && part == AccountPart.SignOut) onSignedOut() }
     if (!state.loaded) return
     val named = !state.displayName.isNullOrBlank()
     // The name the learner gave in their profile, as the avatar shows it; the invite's name only when it is empty.
     val profileName by hiltViewModel<AvatarViewModel>().name.collectAsStateWithLifecycle()
     val shownName = profileName.ifBlank { state.displayName.orEmpty() }
-    Column {
+    if (part == AccountPart.Who) {
         Text(
             text =
                 if (named) {
@@ -58,30 +60,29 @@ internal fun AccountSection(
                 } else {
                     stringResource(R.string.account_signed_in_token)
                 },
-            style = RowTitleStyle,
-            modifier = Modifier.padding(top = Spacing.s),
+            style = SecondaryStyle,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp, bottom = Spacing.l),
         )
-        HorizontalDivider(
-            color = MaterialTheme.colorScheme.outlineVariant,
-            modifier = Modifier.padding(top = Spacing.s),
-        )
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.m),
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp)
-                    .clickable(enabled = !state.signingOut, role = Role.Button) { confirming = true }
-                    .padding(vertical = Spacing.s),
-        ) {
-            Icon(painterResource(R.drawable.ic_sign_out), contentDescription = null, modifier = Modifier.size(24.dp))
-            Text(
-                stringResource(if (named) R.string.account_sign_out else R.string.account_remove_token),
-                style = RowTitleStyle,
-            )
-        }
+        return
     }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .clickable(enabled = !state.signingOut, role = Role.Button) { confirming = true }
+                .padding(vertical = Spacing.s),
+    ) {
+        Icon(painterResource(R.drawable.ic_sign_out), contentDescription = null, modifier = Modifier.size(24.dp))
+        Text(
+            stringResource(if (named) R.string.account_sign_out else R.string.account_remove_token),
+            style = RowTitleStyle,
+        )
+    }
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     if (confirming) {
         ConfirmSignOut(
             named = named,
