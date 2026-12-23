@@ -83,13 +83,6 @@ data class ConversationUiState(
     /** The tutor's latest words: the question in focus. */
     val question: ChatMessage.Tutor? get() = messages.lastOrNull { it is ChatMessage.Tutor } as? ChatMessage.Tutor
 
-    /** The learner's latest sentence, with its correction notes. */
-    val yourWords: ChatMessage.Learner?
-        get() = messages.lastOrNull { it is ChatMessage.Learner } as? ChatMessage.Learner
-
-    /** Everything before the exchange in focus, oldest first. */
-    val earlier: List<ChatMessage> get() = messages.filter { it !== question && it !== yourWords }
-
     val canTalk: Boolean
         get() = phase == Phase.Active && !isSending && !changingTopic
 

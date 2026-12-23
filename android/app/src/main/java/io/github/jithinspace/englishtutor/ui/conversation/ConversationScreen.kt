@@ -33,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -41,7 +40,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
-import io.github.jithinspace.englishtutor.data.SessionSummary
 import io.github.jithinspace.englishtutor.data.TutorError
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.feedback.FeedbackViewModel
@@ -71,7 +69,6 @@ fun ConversationScreen(
 /** What the body's buttons do, kept apart so the screen's own function stays short. */
 private class PhaseActions(
     val onChooseTopic: () -> Unit,
-    val onChangeTopic: () -> Unit,
     val onOpenSettings: () -> Unit,
     val onHome: () -> Unit,
 )
@@ -79,18 +76,13 @@ private class PhaseActions(
 @Composable
 private fun PhaseBody(
     state: ConversationUiState,
-    viewModel: ConversationViewModel,
     feedback: FeedbackViewModel,
     actions: PhaseActions,
 ) {
     when (state.phase) {
         Phase.Idle -> StartPanel(state.isConfigured, actions.onChooseTopic, actions.onOpenSettings)
-        Phase.Starting, Phase.Active, Phase.Ending ->
-            PracticeBody(
-                state = state,
-                onReplay = viewModel::replay,
-                topicActions = TopicActions(onAnother = actions.onChangeTopic, onRetry = viewModel::changeTopic),
-            )
+        // The session itself is the conversation list, laid out by the screen: it scrolls on its own.
+        Phase.Starting, Phase.Active, Phase.Ending -> Unit
         Phase.Ended ->
             state.summary?.let {
                 SummaryPanel(
@@ -147,8 +139,6 @@ private fun ConversationBody(
         GoodbyeEffect(state, pendingEnd)
         PracticeTopBar(
             state = state,
-            showEarlierInMenu = inSession && state.messages.size > 2,
-            earlier = state.earlier,
             onOpenSettings = onOpenSettings,
             endButton = {
                 if (inSession) {
@@ -176,31 +166,32 @@ private fun ConversationBody(
                 onOpenSettings = onOpenSettings,
             )
         }
-        // The body scrolls between the fixed top bar and the fixed orb zone (200% text).
-        Column(
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    // The orb zone keeps clear of the system bars while in a session; the start and summary
-                    // screens have no orb zone, so the body does it, or the buttons end up under the nav bar.
-                    .then(if (inSession) Modifier else Modifier.navigationBarsPadding())
-                    .padding(start = Spacing.page, end = Spacing.page, bottom = Spacing.l),
-            verticalArrangement = Arrangement.spacedBy(Spacing.m),
-        ) {
-            PhaseBody(
-                state = state,
-                viewModel = viewModel,
-                feedback = feedback,
-                actions =
-                    PhaseActions(
-                        onChooseTopic = { choosingTopic = true },
-                        onChangeTopic = { changingTopic = true },
-                        onOpenSettings = onOpenSettings,
-                        onHome = onHome,
-                    ),
-            )
+        if (inSession) {
+            SessionBody(state, viewModel, onChangeTopic = { changingTopic = true }, modifier = Modifier.weight(1f))
+        } else {
+            // The start and summary screens scroll as one page between the top bar and the screen's end.
+            Column(
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        // No talk button here, so the body keeps clear of the navigation bar itself.
+                        .navigationBarsPadding()
+                        .padding(start = Spacing.page, end = Spacing.page, bottom = Spacing.l),
+                verticalArrangement = Arrangement.spacedBy(Spacing.m),
+            ) {
+                PhaseBody(
+                    state = state,
+                    feedback = feedback,
+                    actions =
+                        PhaseActions(
+                            onChooseTopic = { choosingTopic = true },
+                            onOpenSettings = onOpenSettings,
+                            onHome = onHome,
+                        ),
+                )
+            }
         }
         if (inSession) {
             OrbZone(
@@ -235,6 +226,27 @@ private fun ConversationBody(
             },
             onDismiss = { choosingTopic = false },
         )
+    }
+}
+
+/**
+ * During a session: the topic line stays at the top, then the conversation, which is the only part that scrolls.
+ * The timer in the top bar and the talk button below stay put.
+ */
+@Composable
+private fun SessionBody(
+    state: ConversationUiState,
+    viewModel: ConversationViewModel,
+    onChangeTopic: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        if (state.phase == Phase.Active) {
+            Column(modifier = Modifier.padding(horizontal = Spacing.page, vertical = Spacing.s)) {
+                TopicBar(state, TopicActions(onAnother = onChangeTopic, onRetry = viewModel::changeTopic))
+            }
+        }
+        ConversationList(state, onReplay = viewModel::replay, modifier = Modifier.weight(1f))
     }
 }
 
