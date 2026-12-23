@@ -49,6 +49,9 @@ private val Target = 48.dp
 private val ChipShape = RoundedCornerShape(percent = 50)
 private const val TEXT_LINES = 3
 
+@Composable
+private fun muted() = MaterialTheme.colorScheme.onSurfaceVariant
+
 /** The free text, with a microphone for dictation. The learner can edit what was dictated before sending. */
 @Composable
 internal fun FeedbackTextField(
