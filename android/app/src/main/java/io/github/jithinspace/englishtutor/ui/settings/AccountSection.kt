@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
+import io.github.jithinspace.englishtutor.ui.tabs.AvatarViewModel
 import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 
@@ -46,11 +47,14 @@ internal fun AccountSection(
     LaunchedEffect(state.signedOut) { if (state.signedOut) onSignedOut() }
     if (!state.loaded) return
     val named = !state.displayName.isNullOrBlank()
+    // The name the learner gave in their profile, as the avatar shows it; the invite's name only when it is empty.
+    val profileName by hiltViewModel<AvatarViewModel>().name.collectAsStateWithLifecycle()
+    val shownName = profileName.ifBlank { state.displayName.orEmpty() }
     Column {
         Text(
             text =
                 if (named) {
-                    stringResource(R.string.account_signed_in_as, state.displayName.orEmpty())
+                    stringResource(R.string.account_signed_in_as, shownName)
                 } else {
                     stringResource(R.string.account_signed_in_token)
                 },

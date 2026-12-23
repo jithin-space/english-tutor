@@ -58,8 +58,8 @@ fun ConsentScreen(
             Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = Spacing.page),
     ) {
         Spacer(Modifier.height(Spacing.xl))

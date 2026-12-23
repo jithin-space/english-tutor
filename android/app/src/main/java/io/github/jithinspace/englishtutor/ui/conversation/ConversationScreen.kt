@@ -238,7 +238,10 @@ private fun ConversationScroll(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+    // Outside the scroll, so the text ends above the navigation bar instead of running under it (Summary).
+    BoxWithConstraints(
+        modifier = modifier.fillMaxWidth().then(if (inSession) Modifier else Modifier.navigationBarsPadding()),
+    ) {
         val scroll = rememberScrollState()
         LaunchedEffect(scroll.maxValue, inSession) { if (inSession) scroll.scrollTo(scroll.maxValue) }
         val spacing = Spacing.m
@@ -248,9 +251,6 @@ private fun ConversationScroll(
                     .fillMaxWidth()
                     .verticalScroll(scroll)
                     .heightIn(min = maxHeight)
-                    // The orb zone keeps clear of the system bars while in a session; the start and summary
-                    // screens have no orb zone, so the body does it, or the buttons end up under the nav bar.
-                    .then(if (inSession) Modifier else Modifier.navigationBarsPadding())
                     .padding(start = Spacing.page, end = Spacing.page, bottom = Spacing.l),
             verticalArrangement =
                 if (inSession) Arrangement.spacedBy(spacing, Alignment.Bottom) else Arrangement.spacedBy(spacing),
