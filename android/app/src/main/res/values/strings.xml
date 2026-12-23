@@ -3,6 +3,15 @@
     <string name="app_name">Lilibo</string>
     <string name="settings_title">Settings</string>
     <string name="retry">Retry</string>
+    <string name="plan_title">%1$s’s plan</string>
+    <string name="plan_loading">Loading the plan…</string>
+    <string name="plan_failed">Couldn’t load the plan.</string>
+    <string name="plan_empty">%1$s will make a plan after your first sessions.</string>
+    <string name="plan_focus">This week: %1$s</string>
+    <string name="plan_close">Close</string>
+    <string name="settings_plan">Lily’s plan</string>
+    <string name="chip_show_progress">Show my progress</string>
+    <string name="chip_show_plan">See my plan</string>
     <string name="dismiss">Dismiss</string>
     <string name="open_settings">Open settings</string>
     <string name="open_system_settings">Open system settings</string>
@@ -420,6 +429,10 @@
     <string name="home_minutes_short">%1$d min</string>
     <string name="home_start_minutes">Start a %1$d-minute session</string>
     <string name="home_start_first">Start your first session</string>
+    <string name="home_suggestion_start">Start: %1$s</string>
+    <string name="home_suggestion_continue">Continue: %1$s</string>
+    <string name="home_suggestion_recap">%1$s said last: “%2$s”</string>
+    <string name="home_suggestion_not_now">Not now</string>
     <string name="avatar_description">Settings and account</string>
     <!-- Settings behind the avatar (#168) -->
     <string name="settings_about">About</string>
@@ -434,4 +447,5 @@
     <string name="switch_confirm_title">Switch to a new server?</string>
     <string name="switch_confirm_body">Your practice here stays on the old server. New server: %1$s. Your voice and your words will be sent to it, so only switch to one you know and trust.</string>
     <string name="switch_confirm_button">Switch</string>
+    <!-- Practice: the conversation list (#167) -->
 </resources>

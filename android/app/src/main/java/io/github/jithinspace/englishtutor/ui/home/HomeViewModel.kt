@@ -7,6 +7,7 @@ import io.github.jithinspace.englishtutor.data.ConnectionNotice
 import io.github.jithinspace.englishtutor.data.FocusArea
 import io.github.jithinspace.englishtutor.data.Outcome
 import io.github.jithinspace.englishtutor.data.PracticeStats
+import io.github.jithinspace.englishtutor.data.Suggestion
 import io.github.jithinspace.englishtutor.data.TutorRepository
 import io.github.jithinspace.englishtutor.data.feedback.FeedbackRepository
 import io.github.jithinspace.englishtutor.data.focus.FocusRepository
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
 data class HomeUiState(
@@ -36,12 +38,19 @@ data class HomeUiState(
     val selectedMinutes: Int = SessionLength.DEFAULT_MINUTES,
     /** Today's topic when the learner changed it; null: the tutor picks. */
     val topic: String? = null,
+    /** Lily's suggestion from GET /opening; null: show today's Start button. */
+    val suggestion: Suggestion? = null,
+    /** A plan change in one sentence, told once. */
+    val openingNote: String? = null,
 ) {
     /** A learner with no finished session yet: no streak, no skills, and a first-session button. */
     val isNewLearner: Boolean get() = stats?.totalSessions == 0
 }
 
 private val DEFAULT_LENGTHS = listOf(5, 10, 15)
+
+/** Home waits this long for Lily's suggestion; a slower answer is not worth a late jump on the screen. */
+private const val OPENING_TIMEOUT_MS = 3_000L
 
 @HiltViewModel
 class HomeViewModel
@@ -56,6 +65,8 @@ class HomeViewModel
         private val profile: ProfileRepository,
         private val sessionLength: SessionLength,
     ) : ViewModel() {
+        private var dismissedSuggestion: String? = null
+        private var toldNote: String? = null
         private val _state = MutableStateFlow(HomeUiState())
         val state: StateFlow<HomeUiState> = _state.asStateFlow()
 
@@ -94,8 +105,35 @@ class HomeViewModel
                     if (nearest != kept) sessionLength.set(nearest)
                 }
             }
+            viewModelScope.launch { loadOpening() }
             // Feedback that could not go out earlier is tried again whenever Home comes back into view.
             viewModelScope.launch { feedback.flush() }
+        }
+
+        /**
+         * Asks Lily what she suggests. It is quick and optional: after [OPENING_TIMEOUT_MS], on any failure, or from an
+         * old server, Home just shows today's Start button.
+         */
+        private suspend fun loadOpening() {
+            val result = withTimeoutOrNull(OPENING_TIMEOUT_MS) { repository.opening() }
+            val opening = (result as? Outcome.Success)?.value
+            // A reload that fails or is slow keeps the card that is shown, instead of flicking back to Start.
+            if (opening == null && _state.value.suggestion != null) return
+            val suggestion = opening?.suggestion?.takeIf { it.id != dismissedSuggestion }
+            val note = opening?.note?.takeIf { suggestion != null && it != toldNote }
+            _state.update { it.copy(suggestion = suggestion, openingNote = note) }
+        }
+
+        /** "Not now": today's Start button comes back, and this suggestion stays away until Lily offers another. */
+        fun dismissSuggestion() {
+            dismissedSuggestion = _state.value.suggestion?.id
+            noteTold()
+            _state.update { it.copy(suggestion = null, openingNote = null) }
+        }
+
+        /** The learner acted on the suggestion (or its note): the note has been told and is not shown again. */
+        fun noteTold() {
+            toldNote = _state.value.openingNote ?: toldNote
         }
 
         fun dismissNotice() = notice.clear()

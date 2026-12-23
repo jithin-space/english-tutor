@@ -742,7 +742,7 @@ class ConversationViewModelTest {
     }
 
     @Test
-    fun `puts the latest exchange in focus and the rest in earlier`() {
+    fun `keeps the whole conversation, oldest first, with the latest question in focus`() {
         startActiveSession()
         repository.turnResults += Outcome.Success(turn)
         speak()
@@ -751,8 +751,10 @@ class ConversationViewModelTest {
 
         val state = viewModel.state.value
         assertEquals("Third?", state.question?.text)
-        assertEquals("Second", state.yourWords?.transcript)
-        assertEquals(listOf("Hi there!", "I goed to office", "Which office?"), state.earlier.map(::textOf))
+        assertEquals(
+            listOf("Hi there!", "I goed to office", "Which office?", "Second", "Third?"),
+            state.messages.map(::textOf),
+        )
     }
 
     private fun textOf(message: ChatMessage) =

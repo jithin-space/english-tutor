@@ -20,6 +20,14 @@ interface TutorApi {
     @GET("stats")
     suspend fun stats(): StatsDto
 
+    /** What Lily would suggest now: read only, no session and no turn. 403 `consent_required` before consent. */
+    @GET("opening")
+    suspend fun opening(): OpeningDto
+
+    /** Lily's plan, read only. */
+    @GET("plan")
+    suspend fun plan(): PlanDto
+
     @POST("sessions")
     suspend fun startSession(
         @Body body: SessionRequestDto,

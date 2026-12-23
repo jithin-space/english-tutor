@@ -4,6 +4,8 @@ import io.github.jithinspace.englishtutor.audio.AudioCompressor
 import io.github.jithinspace.englishtutor.audio.CompressedAudio
 import io.github.jithinspace.englishtutor.data.api.CorrectionDto
 import io.github.jithinspace.englishtutor.data.api.FirstSoundDto
+import io.github.jithinspace.englishtutor.data.api.OpeningDto
+import io.github.jithinspace.englishtutor.data.api.PlanDto
 import io.github.jithinspace.englishtutor.data.api.SessionEndDto
 import io.github.jithinspace.englishtutor.data.api.SessionRequestDto
 import io.github.jithinspace.englishtutor.data.api.StatsDto
@@ -45,7 +47,14 @@ interface TutorRepository {
     suspend fun startSession(
         topic: String? = null,
         minutes: Int? = null,
+        suggestionId: String? = null,
     ): Outcome<SessionStart>
+
+    /** What Lily suggests now. Read only: no session starts and no turn is counted. */
+    suspend fun opening(): Outcome<Opening>
+
+    /** Lily's plan, read only. */
+    suspend fun plan(): Outcome<LearnerPlan>
 
     /**
      * Sends one recorded turn, a 16 kHz mono WAV file (compressed first when that works). Use the same
@@ -97,12 +106,25 @@ class DefaultTutorRepository
         override suspend fun startSession(
             topic: String?,
             minutes: Int?,
+            suggestionId: String?,
         ): Outcome<SessionStart> =
             call { api ->
-                val dto = api.startSession(sessionRequest(topic, minutes))
+                val dto = api.startSession(sessionRequest(topic, minutes, suggestionId))
                 val audio = decodeAudio(dto.audioBase64, dto.audioFormat)
-                SessionStart(dto.sessionId, dto.greeting, audio, dto.topic, dto.tutorName, dto.minutes)
+                SessionStart(
+                    dto.sessionId,
+                    dto.greeting,
+                    audio,
+                    dto.topic,
+                    dto.tutorName,
+                    dto.minutes,
+                    dto.suggestionAccepted,
+                )
             }
+
+        override suspend fun opening(): Outcome<Opening> = call { api -> api.opening().toModel() }
+
+        override suspend fun plan(): Outcome<LearnerPlan> = call { api -> api.plan().toModel() }
 
         override suspend fun sendTurn(
             sessionId: String,
@@ -170,6 +192,8 @@ class DefaultTutorRepository
                 turnId = dto.turnId,
                 chunks = audio?.let { flowOf(it) },
                 endSession = dto.endSession,
+                action = LilyAction.parse(dto.action),
+                topic = dto.topic,
             )
         }
 
@@ -337,8 +361,25 @@ private const val FIRST_SOUND_RETRY_MS = 1_000L
 private fun sessionRequest(
     topic: String?,
     minutes: Int?,
+    suggestionId: String?,
 ) = if (topic.isNullOrBlank()) {
-    SessionRequestDto(topicMode = "tutor_pick", minutes = minutes)
+    SessionRequestDto(topicMode = "tutor_pick", minutes = minutes, suggestionId = suggestionId)
 } else {
-    SessionRequestDto(topicMode = "free", topic = topic, minutes = minutes)
+    SessionRequestDto(topicMode = "free", topic = topic, minutes = minutes, suggestionId = suggestionId)
 }
+
+/** A suggestion with no title says nothing to the learner, so it is dropped and Home keeps its Start button. */
+private fun OpeningDto.toModel(): Opening {
+    val shown = suggestion?.takeIf { it.id.isNotBlank() && it.title.isNotBlank() }
+    return Opening(
+        suggestion = shown?.let { Suggestion(it.id, it.type, it.title, it.why, it.recap) },
+        note = note?.takeIf { it.isNotBlank() },
+    )
+}
+
+private fun PlanDto.toModel() =
+    LearnerPlan(
+        focusSkill = focusSkill,
+        steps = steps.map { PlanStep(it.id, it.title, it.why) },
+        changeNote = changeNote?.takeIf { it.isNotBlank() },
+    )
