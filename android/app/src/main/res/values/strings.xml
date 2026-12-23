@@ -159,6 +159,8 @@
     <string name="talk_cancel">Cancel</string>
     <string name="end_session_ending">Ending the session…</string>
     <string name="end_session_undo">Undo</string>
+    <string name="end_session_now">End now</string>
+    <string name="end_session_preparing">%1$s is preparing your summary. This can take a little while.</string>
     <string name="talk_cancel_semantics">Cancel recording. Double-tap to discard. Nothing is sent.</string>
     <string name="talk_semantics_idle">Talk. Double-tap to start, double-tap again to send.</string>
     <string name="talk_semantics_listening">Listening. Double-tap to send.</string>
