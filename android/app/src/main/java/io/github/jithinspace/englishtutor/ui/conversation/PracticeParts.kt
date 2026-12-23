@@ -165,6 +165,7 @@ internal fun OrbZone(
                 onTapStart = onTapStart,
                 onRelease = onRelease,
                 onCancel = onCancel,
+                level = level,
             )
             Spacer(Modifier.width(CANCEL_SLOT_DP.dp))
         }
