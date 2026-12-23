@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.Correction
+import io.github.jithinspace.englishtutor.data.settings.TalkMode
 import io.github.jithinspace.englishtutor.ui.components.OrbState
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.TalkButton
@@ -281,6 +282,7 @@ internal fun OrbZone(
     state: ConversationUiState,
     level: State<Float>,
     hasMic: Boolean,
+    talkMode: TalkMode,
     onAskForMic: () -> Unit,
     onPress: () -> Unit,
     onTapStart: () -> Unit,
@@ -333,6 +335,7 @@ internal fun OrbZone(
                 state = orbState,
                 tapMode = state.tapMode,
                 enabled = state.canTalk,
+                talkMode = talkMode,
                 onPress = onPress,
                 onTapStart = onTapStart,
                 onRelease = onRelease,
@@ -340,7 +343,7 @@ internal fun OrbZone(
             )
             Spacer(Modifier.width(CANCEL_SLOT_DP.dp))
         }
-        val label = talkLabel(orbState, state.tapMode)
+        val label = talkLabel(orbState, state.tapMode, talkMode)
         Text(
             text = stringResource(label.text),
             style = MaterialTheme.typography.titleMedium,

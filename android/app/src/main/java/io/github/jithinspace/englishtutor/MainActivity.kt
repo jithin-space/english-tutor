@@ -1,10 +1,13 @@
 package io.github.jithinspace.englishtutor
 
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
@@ -12,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -31,6 +35,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.jithinspace.englishtutor.data.consent.OnboardingStatus
+import io.github.jithinspace.englishtutor.data.settings.ThemeChoice
 import io.github.jithinspace.englishtutor.ui.TutorNameViewModel
 import io.github.jithinspace.englishtutor.ui.connect.ConnectScreen
 import io.github.jithinspace.englishtutor.ui.consent.ConsentScreen
@@ -39,6 +44,7 @@ import io.github.jithinspace.englishtutor.ui.feedback.FeedbackScreen
 import io.github.jithinspace.englishtutor.ui.home.HomeScreen
 import io.github.jithinspace.englishtutor.ui.profile.ProfileScreen
 import io.github.jithinspace.englishtutor.ui.progress.ProgressScreen
+import io.github.jithinspace.englishtutor.ui.settings.DisplayPrefsViewModel
 import io.github.jithinspace.englishtutor.ui.settings.SettingsScreen
 import io.github.jithinspace.englishtutor.ui.tabs.Tab
 import io.github.jithinspace.englishtutor.ui.tabs.TabBar
@@ -56,7 +62,25 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            EnglishTutorTheme {
+            val theme by hiltViewModel<DisplayPrefsViewModel>().theme.collectAsStateWithLifecycle()
+            val dark =
+                when (theme) {
+                    ThemeChoice.System -> isSystemInDarkTheme()
+                    ThemeChoice.Light -> false
+                    ThemeChoice.Dark -> true
+                }
+            // The status and navigation bars follow the chosen theme, not only the phone's.
+            DisposableEffect(dark) {
+                val bar =
+                    if (dark) {
+                        SystemBarStyle.dark(Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                    }
+                enableEdgeToEdge(statusBarStyle = bar, navigationBarStyle = bar)
+                onDispose {}
+            }
+            EnglishTutorTheme(darkTheme = dark) {
                 val tutorName by hiltViewModel<TutorNameViewModel>().name.collectAsStateWithLifecycle()
                 CompositionLocalProvider(LocalTutorName provides tutorName) {
                     TutorNavigation()
