@@ -88,6 +88,10 @@ class HomeViewModel
                 if (loaded is Outcome.Success) {
                     val offered = loaded.value.sessionMinutes.ifEmpty { DEFAULT_LENGTHS }
                     _state.update { it.copy(name = loaded.value.displayName, lengths = offered) }
+                    // A length the server no longer offers would be refused when the session starts.
+                    val kept = sessionLength.current()
+                    val nearest = nearestLength(offered, kept)
+                    if (nearest != kept) sessionLength.set(nearest)
                 }
             }
             // Feedback that could not go out earlier is tried again whenever Home comes back into view.
@@ -114,3 +118,9 @@ class HomeViewModel
             _state.update { it.copy(openArea = if (it.openArea == index) null else index) }
         }
     }
+
+/** The offered length closest to [wanted]; the shorter one when two are equally close. */
+internal fun nearestLength(
+    offered: List<Int>,
+    wanted: Int,
+): Int = offered.sorted().minByOrNull { kotlin.math.abs(it - wanted) } ?: wanted

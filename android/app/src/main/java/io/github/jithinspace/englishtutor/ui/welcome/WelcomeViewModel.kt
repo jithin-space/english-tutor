@@ -62,19 +62,25 @@ class WelcomeViewModel
         val state: StateFlow<WelcomeUiState> = _state.asStateFlow()
         private var advanceJob: Job? = null
 
+        /** True once the learner typed in the name field, so a late answer from the profile never replaces it. */
+        private var nameEdited = false
+
         init {
             // Someone who already has a name (an existing install seeing the flow once) does not type it again.
             if (_state.value.name.isEmpty()) {
                 viewModelScope.launch {
                     val known = (repository.load() as? Outcome.Success)?.value?.displayName.orEmpty()
-                    if (known.isNotBlank() && _state.value.name.isEmpty()) {
+                    if (known.isNotBlank() && !nameEdited && _state.value.name.isEmpty()) {
                         change { it.copy(name = known.take(MAX_NAME)) }
                     }
                 }
             }
         }
 
-        fun onNameChange(value: String) = change { it.copy(name = value.take(MAX_NAME), failed = false) }
+        fun onNameChange(value: String) {
+            nameEdited = true
+            change { it.copy(name = value.take(MAX_NAME), failed = false) }
+        }
 
         fun toggleGoal(goal: Goal) =
             change {

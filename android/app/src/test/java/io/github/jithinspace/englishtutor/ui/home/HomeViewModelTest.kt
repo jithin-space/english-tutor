@@ -178,4 +178,22 @@ class HomeViewModelTest {
         model.setTopic(null)
         assertNull(model.state.value.topic)
     }
+
+    @Test
+    fun `a stored length the server does not offer is replaced by the nearest one`() {
+        profile.loadResult = Outcome.Success(Profile(sessionMinutes = listOf(5, 10, 15)))
+        sessionLength.minutes = 20
+
+        viewModel().refresh()
+
+        assertEquals(15, sessionLength.minutes)
+    }
+
+    @Test
+    fun `the nearest offered length, the shorter one on a tie`() {
+        assertEquals(10, nearestLength(listOf(5, 10, 15), 10))
+        assertEquals(5, nearestLength(listOf(5, 15), 10))
+        assertEquals(15, nearestLength(listOf(5, 10, 15), 40))
+        assertEquals(7, nearestLength(emptyList(), 7))
+    }
 }
