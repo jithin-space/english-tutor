@@ -153,7 +153,7 @@ private fun ProfileForm(
     ) {
         Spacer(Modifier.height(Spacing.s))
         Text(
-            stringResource(R.string.profile_intro, tutorName()),
+            stringResource(R.string.profile_intro),
             style = SecondaryStyle,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
