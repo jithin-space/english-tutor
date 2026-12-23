@@ -17,6 +17,7 @@ import io.github.jithinspace.englishtutor.data.Suggestion
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
+import io.github.jithinspace.englishtutor.ui.theme.tutorName
 
 /**
  * Lily's suggestion as one button: "Continue ..." when the learner stopped halfway, else "Start ...". Nothing starts
