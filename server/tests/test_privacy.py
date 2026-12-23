@@ -72,7 +72,8 @@ def test_export_has_the_persons_data_and_nothing_of_anyone_else(tmp_path, fakes)
         sid = a.post("/sessions").json()["session_id"]
         say(a, sid, "I goes to office")
         a.post(f"/sessions/{sid}/end")
-        a.put("/me", json={"goals": "talk at work"})
+        a.put("/me", json={"goals": "talk at work", "age_group": "35_44"})
+        a.post("/me/welcome")
         a.post("/feedback", json={"text": "nice app"})
         add_fact(app, uid, sid)
         b_sid = b.post("/sessions").json()["session_id"]
@@ -83,6 +84,7 @@ def test_export_has_the_persons_data_and_nothing_of_anyone_else(tmp_path, fakes)
         text = json.dumps(data)
         assert "Ben" not in text and "private words" not in text
         assert data["profile"]["goals"] == "talk at work"
+        assert data["profile"]["age_group"] == "35_44" and data["profile"]["welcomed_at"]
         assert [s["id"] for s in data["sessions"]] == [sid]
         turns = data["sessions"][0]["turns"]
         assert any(t["text"] == "I goes to office" for t in turns)
