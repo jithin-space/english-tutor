@@ -17,7 +17,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -26,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.SessionSummary
 import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
+import io.github.jithinspace.englishtutor.ui.components.LilyMark
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
 import io.github.jithinspace.englishtutor.ui.feedback.FeedbackBlock
@@ -45,6 +48,9 @@ internal fun sessionMinutes(elapsedMillis: Long?): Int =
  * next and "How did it feel?". The paragraph, all strengths and the talking share are behind "See details". The two
  * buttons are pinned below this panel by the screen ([SummaryButtons]).
  */
+private const val LARGE_TEXT = 1.3f
+private val LILY_SIZE = 72.dp
+
 @Composable
 internal fun SummaryPanel(
     summary: SessionSummary,
@@ -57,12 +63,16 @@ internal fun SummaryPanel(
         modifier = Modifier.fillMaxWidth().padding(top = Spacing.l),
         verticalArrangement = Arrangement.spacedBy(Spacing.xl),
     ) {
-        Text(
-            stringResource(R.string.summary_done_eyebrow),
-            style = DisplayStyle,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.semantics { heading() }.entrance(0),
-        )
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().entrance(0)) {
+            Text(
+                stringResource(R.string.summary_done_eyebrow),
+                style = DisplayStyle,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.weight(1f).semantics { heading() },
+            )
+            // Decorative, and dropped at large text so the heading keeps its room.
+            if (LocalConfiguration.current.fontScale <= LARGE_TEXT) LilyMark(LILY_SIZE, open = true)
+        }
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xl), modifier = Modifier.entrance(1)) {
             if (summary.hasSpeech) {
                 SummaryNumbers(minutes, summary.learnerWords, summary.currentStreakDays)
