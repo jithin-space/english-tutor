@@ -26,7 +26,7 @@ import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
 import io.github.jithinspace.englishtutor.ui.feedback.FeedbackBlock
 import io.github.jithinspace.englishtutor.ui.feedback.FeedbackViewModel
-import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
+import io.github.jithinspace.englishtutor.ui.theme.DisplayStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 
@@ -43,7 +43,7 @@ internal fun SummaryPanel(
     onHome: () -> Unit,
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(top = Spacing.m),
+        modifier = Modifier.fillMaxWidth().padding(top = Spacing.l),
         verticalArrangement = Arrangement.spacedBy(Spacing.xl),
     ) {
         Intro(summary, topic, Modifier.entrance(0))
@@ -83,9 +83,9 @@ private fun Intro(
     var cutOff by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s), modifier = modifier) {
         Text(
-            stringResource(R.string.summary_done_eyebrow).uppercase(),
-            style = EyebrowStyle,
-            color = MaterialTheme.colorScheme.primary,
+            stringResource(R.string.summary_done_eyebrow),
+            style = DisplayStyle,
+            color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.semantics { heading() },
         )
         if (!topic.isNullOrBlank()) {

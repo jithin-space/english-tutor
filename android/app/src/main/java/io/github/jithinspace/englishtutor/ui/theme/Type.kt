@@ -41,8 +41,11 @@ private fun grotesk(
 /** Home title and the summary focus line. */
 val DisplayStyle = grotesk(34, 36, FontWeight.ExtraBold, (-0.035).em)
 
-/** The tutor's question. */
-val TutorQuestionStyle = grotesk(34, 36, FontWeight.ExtraBold, (-0.035).em)
+/** The tutor's question: fixed size, so streamed text never jumps. */
+val TutorQuestionStyle = grotesk(26, 32, FontWeight.ExtraBold, (-0.02).em)
+
+/** The main button's label. */
+val ButtonLabelStyle = grotesk(17, 22, FontWeight.Bold)
 
 /** The learner's own words. */
 val LearnerWordsStyle = grotesk(17, 26)
@@ -71,7 +74,7 @@ val TutorTypography =
         bodyLarge = LearnerWordsStyle,
         bodyMedium = grotesk(16, 24),
         bodySmall = SecondaryStyle,
-        labelLarge = grotesk(13, 18, FontWeight.SemiBold),
+        labelLarge = grotesk(15, 20, FontWeight.Bold),
         labelMedium = grotesk(13, 18, FontWeight.SemiBold),
         labelSmall = grotesk(12, 16),
     )

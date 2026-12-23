@@ -14,7 +14,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import io.github.jithinspace.englishtutor.ui.theme.ButtonLabelStyle
 import io.github.jithinspace.englishtutor.ui.theme.Motion
 import io.github.jithinspace.englishtutor.ui.theme.PillShape
 import io.github.jithinspace.englishtutor.ui.theme.TutorTheme
@@ -55,6 +57,6 @@ fun PrimaryButton(
                     scaleY = scale
                 },
     ) {
-        Text(text, style = MaterialTheme.typography.labelLarge)
+        Text(text, style = ButtonLabelStyle, textAlign = TextAlign.Center)
     }
 }

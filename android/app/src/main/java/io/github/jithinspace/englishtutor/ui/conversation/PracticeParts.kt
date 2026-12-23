@@ -78,7 +78,7 @@ import kotlinx.coroutines.delay
 /** Above this system font scale, "Earlier in this session" moves into the overflow menu (token sheet). */
 private const val ORB_ZONE_MIN_DP = 200
 private const val MAX_TAP_MILLIS = 60_000L
-private const val CANCEL_SLOT_DP = 104
+private const val CANCEL_SLOT_DP = 96
 
 @Composable
 internal fun PracticeTopBar(
@@ -88,7 +88,7 @@ internal fun PracticeTopBar(
     // Timer on the left, End session on the right. Settings is not reachable inside a session: the way out is End.
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = Spacing.page, end = 16.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = Spacing.page, end = 16.dp),
     ) {
         SessionTimer(state)
         // The tutor's name stays as the screen heading for TalkBack, but takes no room.
@@ -101,6 +101,8 @@ internal fun PracticeTopBar(
         )
         endButton()
     }
+    // A thin line, so text scrolled under the bar is cut at an edge.
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 /** The exchange in focus, then (at normal text size) the earlier ones. */
