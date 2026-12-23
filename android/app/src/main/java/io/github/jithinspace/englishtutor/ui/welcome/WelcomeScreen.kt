@@ -85,14 +85,13 @@ private fun rememberAssistiveTechOn(): Boolean {
     return manager?.isTouchExplorationEnabled == true
 }
 
+/** Five segments for the five questions ("1 of 5" to "5 of 5"); the guide page after them shows all five filled. */
 @Composable
 private fun ProgressSegments(step: WelcomeStep) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-        WelcomeStep.entries.forEach {
+        WelcomeStep.entries.filter { it != WelcomeStep.Guide }.forEach {
             val color =
-                if (it.ordinal <=
-                    step.ordinal
-                ) {
+                if (it.ordinal <= step.ordinal) {
                     MaterialTheme.colorScheme.onBackground
                 } else {
                     MaterialTheme.colorScheme.outlineVariant
