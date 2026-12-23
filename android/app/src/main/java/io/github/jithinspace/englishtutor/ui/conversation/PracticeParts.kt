@@ -65,6 +65,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.Correction
 import io.github.jithinspace.englishtutor.ui.components.OrbState
@@ -87,6 +88,7 @@ import kotlinx.coroutines.delay
 private const val LARGE_TEXT_SCALE = 1.3f
 private const val ORB_ZONE_MIN_DP = 200
 private const val MAX_TAP_MILLIS = 60_000L
+private const val CANCEL_SLOT_DP = 104
 
 @Composable
 internal fun PracticeTopBar(
@@ -94,6 +96,7 @@ internal fun PracticeTopBar(
     showEarlierInMenu: Boolean,
     earlier: List<ChatMessage>,
     onOpenSettings: () -> Unit,
+    endButton: @Composable () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     var sheetOpen by remember { mutableStateOf(false) }
@@ -110,6 +113,7 @@ internal fun PracticeTopBar(
             modifier = Modifier.weight(1f).semantics { heading() },
         )
         SessionTimer(state)
+        endButton()
         Box {
             TextButton(onClick = { menuOpen = true }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Icon(
@@ -282,8 +286,6 @@ internal fun OrbZone(
     onTapStart: () -> Unit,
     onRelease: () -> Unit,
     onCancel: () -> Unit,
-    onEnd: () -> Unit,
-    onCancelAndEnd: () -> Unit,
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -322,15 +324,22 @@ internal fun OrbZone(
         }
         StatusLine(orbState, state)
         WaveStrip(listening = orbState == OrbState.Listening, level = level)
-        TalkButton(
-            state = orbState,
-            tapMode = state.tapMode,
-            enabled = state.canTalk,
-            onPress = onPress,
-            onTapStart = onTapStart,
-            onRelease = onRelease,
-            onCancel = onCancel,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+            // Cancel sits left of the talk button in tap mode; an equal gap on the right keeps the button centred.
+            Box(Modifier.width(CANCEL_SLOT_DP.dp), contentAlignment = Alignment.CenterEnd) {
+                if (orbState == OrbState.Listening && state.tapMode) CancelRecordingButton(onCancel)
+            }
+            TalkButton(
+                state = orbState,
+                tapMode = state.tapMode,
+                enabled = state.canTalk,
+                onPress = onPress,
+                onTapStart = onTapStart,
+                onRelease = onRelease,
+                onCancel = onCancel,
+            )
+            Spacer(Modifier.width(CANCEL_SLOT_DP.dp))
+        }
         val label = talkLabel(orbState, state.tapMode)
         Text(
             text = stringResource(label.text),
@@ -338,21 +347,14 @@ internal fun OrbZone(
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(top = Spacing.s).clearAndSetSemantics {},
         )
-        if (orbState == OrbState.Listening) {
-            if (state.tapMode) {
-                CancelRecordingButton(onCancel)
-            } else {
-                Text(
-                    text = stringResource(R.string.talk_slide_hint),
-                    style = SecondaryStyle,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clearAndSetSemantics {},
-                )
-            }
+        if (orbState == OrbState.Listening && !state.tapMode) {
+            Text(
+                text = stringResource(R.string.talk_slide_hint),
+                style = SecondaryStyle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.clearAndSetSemantics {},
+            )
         }
-        // Cancel and End session are kept far apart, so an accidental tap cannot end the session.
-        Spacer(Modifier.height(if (orbState == OrbState.Listening) 48.dp else Spacing.m))
-        EndSessionButton(state, onEnd = onEnd, onCancelAndEnd = onCancelAndEnd)
     }
 }
 
@@ -378,7 +380,10 @@ private fun StatusLine(
             OrbState.Speaking -> stringResource(R.string.status_speaking, tutor)
             OrbState.Idle -> stringResource(R.string.status_hold)
         }
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(
             text = text,
             style = MaterialTheme.typography.labelLarge,
@@ -390,8 +395,9 @@ private fun StatusLine(
             // The timer is for the eyes only: reading it out every second would drown out the learner.
             Text(
                 text = stringResource(R.string.status_timer, seconds / 60, seconds % 60),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.headlineSmall.copy(fontSize = 26.sp, fontFeatureSettings = "tnum"),
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.clearAndSetSemantics {},
             )
         }

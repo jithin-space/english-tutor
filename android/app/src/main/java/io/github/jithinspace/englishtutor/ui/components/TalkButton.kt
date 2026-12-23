@@ -46,8 +46,11 @@ import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.ui.theme.rememberReduceMotion
 import kotlinx.coroutines.CancellationException
 
-private val ButtonSize = 140.dp
-private const val RING_DP = 2f
+private val ButtonSize = 72.dp
+private const val RING_DP = 1.5f
+private const val RING_LISTENING_DP = 2.5f
+private const val REST_PETAL_ALPHA = 0.2f
+private const val REST_PETAL_LENGTH = 0.55f
 private const val ARC_MS = 2200
 private const val ARC_SWEEP = 100f
 private const val UNITS = 100f
@@ -182,8 +185,8 @@ private suspend fun AwaitPointerEventScope.runTalkGesture(
         try {
             trackPointer(down.id)
         } catch (cancelled: CancellationException) {
-            // The gesture was cut off (the screen went away): never leave the microphone on.
-            talk.actions.onRelease()
+            // The gesture was cut off (the screen went away): never leave the microphone on, never send.
+            talk.actions.onCancel()
             throw cancelled
         }
     when {
@@ -217,9 +220,14 @@ private fun DrawScope.drawTalkFace(
     val accent = colors.accent
     val edge = colors.edge
     val fill = colors.fill
-    val ring = RING_DP.dp.toPx()
+    val listening = state == OrbState.Listening
+    val ring = (if (listening) RING_LISTENING_DP else RING_DP).dp.toPx()
     drawCircle(fill)
-    drawCircle(edge, radius = size.minDimension / 2 - ring / 2, style = Stroke(ring))
+    drawCircle(
+        if (listening) accent else edge,
+        radius = size.minDimension / 2 - ring / 2,
+        style = Stroke(ring),
+    )
     if (state == OrbState.Thinking) {
         val inset = ring / 2
         drawArc(
@@ -237,17 +245,26 @@ private fun DrawScope.drawTalkFace(
     if (state == OrbState.Speaking) {
         drawBud(unit, accent, ink, line)
     } else {
-        drawPetals(unit, accent, ink, line, if (state == OrbState.Listening) PETAL_OPEN_DEGREES else 0f)
+        // At rest the petals are short, thin and only faintly tinted; rose appears only while listening.
+        val petalFill = if (listening) accent else accent.copy(alpha = REST_PETAL_ALPHA)
+        val length = if (listening) 1f else REST_PETAL_LENGTH
+        drawPetals(unit, PetalLook(petalFill, ink, line), if (listening) PETAL_OPEN_DEGREES else 0f, length)
         drawMic(unit, ink, line)
     }
 }
 
+/** The fill, outline colour and outline stroke of the petals. */
+private class PetalLook(
+    val fill: Color,
+    val ink: Color,
+    val line: Stroke,
+)
+
 private fun DrawScope.drawPetals(
     unit: Float,
-    accent: Color,
-    ink: Color,
-    line: Stroke,
+    look: PetalLook,
     open: Float,
+    length: Float = 1f,
 ) {
     val petal =
         Path().apply {
@@ -257,15 +274,17 @@ private fun DrawScope.drawPetals(
             close()
         }
     val pivot = Offset(50f * unit, 68f * unit)
-    rotate(-open, pivot) {
-        drawPath(petal, accent)
-        drawPath(petal, ink, style = line)
-    }
-    // The right petal is the left one mirrored.
-    scale(-1f, 1f, Offset(50f * unit, 0f)) {
+    scale(length, length, pivot) {
         rotate(-open, pivot) {
-            drawPath(petal, accent)
-            drawPath(petal, ink, style = line)
+            drawPath(petal, look.fill)
+            drawPath(petal, look.ink, style = look.line)
+        }
+        // The right petal is the left one mirrored.
+        scale(-1f, 1f, Offset(50f * unit, 0f)) {
+            rotate(-open, pivot) {
+                drawPath(petal, look.fill)
+                drawPath(petal, look.ink, style = look.line)
+            }
         }
     }
 }
@@ -309,7 +328,7 @@ private fun DrawScope.drawBud(
             cubicTo(62f * unit, 36f * unit, 62f * unit, 54f * unit, 50f * unit, 66f * unit)
             close()
         }
-    drawPetals(unit, accent, ink, line, PETAL_OPEN_DEGREES)
+    drawPetals(unit, PetalLook(accent, ink, line), PETAL_OPEN_DEGREES)
     drawPath(centre, accent)
     drawPath(centre, ink, style = line)
     val stem =

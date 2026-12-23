@@ -608,6 +608,26 @@ class ConversationViewModelTest {
     }
 
     @Test
+    fun `an early reply whose text arrives during the sound keeps its text and offers replay`() {
+        val later = CompletableDeferred<Outcome<TurnResult>>()
+        val soundEnds = CompletableDeferred<Unit>()
+        startActiveSession()
+        repository.turnResults +=
+            Outcome.Success(earlyTurn(later).copy(chunks = flow { emit(replyAudio).also { soundEnds.await() } }))
+        speak()
+
+        later.complete(Outcome.Success(turn.copy(chunks = null)))
+        soundEnds.complete(Unit)
+
+        val state = viewModel.state.value
+        val tutor = state.messages.last() as ChatMessage.Tutor
+        assertEquals("Which office?", tutor.text)
+        assertNull(state.liveText)
+        assertNull(state.playingMessageId)
+        assertNotNull(tutor.audio)
+    }
+
+    @Test
     fun `stopping the sound of an early reply does not lose its text`() {
         val later = CompletableDeferred<Outcome<TurnResult>>()
         startActiveSession()

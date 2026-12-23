@@ -1,40 +1,41 @@
 package io.github.jithinspace.englishtutor.ui.conversation
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.jithinspace.englishtutor.R
-import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
-import io.github.jithinspace.englishtutor.ui.theme.SheetShape
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 import io.github.jithinspace.englishtutor.ui.theme.tutorName
 import kotlinx.coroutines.delay
@@ -42,18 +43,53 @@ import kotlinx.coroutines.delay
 /** After this long without a reply, "End session" becomes "Cancel and end". */
 private const val STUCK_AFTER_MILLIS = 20_000L
 
+/** How long the learner can take back "End session". */
+internal const val END_UNDO_MILLIS = 5_000L
+
+private val StopSquare = 14.dp
+
+/** Why the session is about to end: the learner pressed End session, or Lily said goodbye. */
+internal enum class EndReason { Asked, Goodbye }
+
 /**
- * The "End session" button under the orb. It is never silently inert: while the tutor is replying it is
- * disabled with a caption, and after 20 s it offers "Cancel and end". Tapping it opens a confirm sheet.
+ * One short wait before a session ends by itself, with a way to take it back: the same 5 s for "End session" and
+ * for Lily's goodbye, because a wrong goodbye flag must never end a session the learner wants to go on with.
+ */
+@Stable
+internal class PendingEnd {
+    var reason by mutableStateOf<EndReason?>(null)
+        private set
+
+    fun start(why: EndReason) {
+        reason = why
+    }
+
+    fun undo() {
+        reason = null
+    }
+}
+
+/** Runs [onEnd] once [END_UNDO_MILLIS] after [PendingEnd.start], unless it is undone first. */
+@Composable
+internal fun rememberPendingEnd(onEnd: () -> Unit): PendingEnd {
+    val pending = remember { PendingEnd() }
+    val latest by rememberUpdatedState(onEnd)
+    LaunchedEffect(pending.reason) {
+        if (pending.reason != null) {
+            delay(END_UNDO_MILLIS)
+            pending.undo()
+            latest()
+        }
+    }
+    return pending
+}
+
+/**
+ * True once a reply has been awaited for 20 s. Derived from when the wait began (kept in the view model), so turning
+ * the phone does not restart the 20 s.
  */
 @Composable
-internal fun EndSessionButton(
-    state: ConversationUiState,
-    onEnd: () -> Unit,
-    onCancelAndEnd: () -> Unit,
-) {
-    var sheetOpen by remember { mutableStateOf(false) }
-    // Derived from when the wait began (kept in the view model), so turning the phone does not restart the 20 s.
+internal fun rememberEndStuck(state: ConversationUiState): Boolean {
     val since = state.sendingSinceMillis
     var stuck by remember(since) { mutableStateOf(since != null && monotonicMillis() - since >= STUCK_AFTER_MILLIS) }
     LaunchedEffect(since) {
@@ -62,78 +98,115 @@ internal fun EndSessionButton(
             stuck = true
         }
     }
-    val waiting = state.isSending && !stuck
-    val enabled = state.phase == Phase.Active && !state.isRecording && !waiting
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        // A clear outlined pill with strong contrast: the learner must be able to find it at a glance.
-        OutlinedButton(
-            onClick = { sheetOpen = true },
-            enabled = enabled,
-            shape = CircleShape,
-            border =
-                BorderStroke(
-                    1.5.dp,
-                    if (enabled) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant,
-                ),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-            modifier = Modifier.heightIn(min = 48.dp),
-        ) {
+    return stuck
+}
+
+/** True when "End session" can be pressed: never while recording, and not while a reply is still arriving. */
+internal fun endEnabled(
+    state: ConversationUiState,
+    stuck: Boolean,
+): Boolean = state.phase == Phase.Active && !state.isRecording && !(state.isSending && !stuck)
+
+/**
+ * The "End session" button in the top bar: a clear pill with a stop square, strong contrast, one tap. It only asks
+ * to end; the screen shows a 5 s "Undo" before the session really ends.
+ */
+@Composable
+internal fun EndSessionButton(
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val edge = if (enabled) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = CircleShape,
+        border = BorderStroke(1.5.dp, edge),
+        colors =
+            ButtonDefaults.outlinedButtonColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ),
+        modifier = modifier.heightIn(min = 52.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Spacing.s),
-            ) {
-                Icon(painterResource(R.drawable.ic_flag), contentDescription = null, modifier = Modifier.size(20.dp))
-                Text(
-                    stringResource(R.string.end_session),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
+                Modifier
+                    .size(StopSquare)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline)
+                    .clearAndSetSemantics {},
+            ) {}
+            Text(stringResource(R.string.end_session), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
         }
-        val caption =
-            when {
-                waiting -> stringResource(R.string.end_session_wait, tutorName())
-                state.isSending -> stringResource(R.string.end_session_cancel_and_end)
-                else -> null
-            }
-        caption?.let { Text(it, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-    }
-    if (sheetOpen) {
-        EndSessionSheet(
-            onConfirm = {
-                sheetOpen = false
-                if (state.isSending) onCancelAndEnd() else onEnd()
-            },
-            onDismiss = { sheetOpen = false },
-        )
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** A line under the top bar while the tutor is replying: why "End session" waits, or that it can cancel and end. */
 @Composable
-private fun EndSessionSheet(
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
+internal fun EndSessionCaption(
+    state: ConversationUiState,
+    stuck: Boolean,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, shape = SheetShape) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(Spacing.m),
-            modifier = Modifier.padding(horizontal = Spacing.page).navigationBarsPadding().padding(bottom = Spacing.m),
-        ) {
-            Text(
-                stringResource(R.string.end_session_title),
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(
-                stringResource(R.string.end_session_message),
-                style = SecondaryStyle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            PrimaryButton(stringResource(R.string.end_session_confirm), onClick = onConfirm)
-            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.keep_practising))
-            }
+    val caption =
+        when {
+            state.isSending && !stuck -> stringResource(R.string.end_session_wait, tutorName())
+            state.isSending -> stringResource(R.string.end_session_cancel_and_end)
+            else -> null
         }
+    caption?.let { Text(it, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+}
+
+/** "Ending the session" with Undo, shown for [END_UNDO_MILLIS] after the learner taps End session. */
+@Composable
+internal fun EndUndoBar(
+    reason: EndReason,
+    onUndo: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .padding(start = Spacing.m)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Text(
+            stringResource(
+                if (reason == EndReason.Goodbye) R.string.end_session_goodbye else R.string.end_session_ending,
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        TextButton(onClick = onUndo, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text(
+                stringResource(
+                    if (reason ==
+                        EndReason.Goodbye
+                    ) {
+                        R.string.keep_practising
+                    } else {
+                        R.string.end_session_undo
+                    },
+                ),
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+    }
+}
+
+/** Pressing the talk button while "Undo" is showing counts as Undo: the learner is going on, not leaving. */
+@Composable
+internal fun UndoOnTalk(
+    state: ConversationUiState,
+    pendingEnd: PendingEnd,
+) {
+    LaunchedEffect(state.isRecording) {
+        if (state.isRecording) pendingEnd.undo()
     }
 }

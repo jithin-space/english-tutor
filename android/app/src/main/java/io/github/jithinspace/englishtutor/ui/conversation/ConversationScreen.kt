@@ -68,6 +68,49 @@ fun ConversationScreen(
     }
 }
 
+/** What the body's buttons do, kept apart so the screen's own function stays short. */
+private class PhaseActions(
+    val onChooseTopic: () -> Unit,
+    val onChangeTopic: () -> Unit,
+    val onOpenSettings: () -> Unit,
+    val onHome: () -> Unit,
+)
+
+@Composable
+private fun PhaseBody(
+    state: ConversationUiState,
+    viewModel: ConversationViewModel,
+    feedback: FeedbackViewModel,
+    actions: PhaseActions,
+) {
+    when (state.phase) {
+        Phase.Idle -> StartPanel(state.isConfigured, actions.onChooseTopic, actions.onOpenSettings)
+        Phase.Starting, Phase.Active, Phase.Ending ->
+            PracticeBody(
+                state = state,
+                onReplay = viewModel::replay,
+                topicActions = TopicActions(onAnother = actions.onChangeTopic, onRetry = viewModel::changeTopic),
+            )
+        Phase.Ended ->
+            state.summary?.let {
+                SummaryPanel(
+                    summary = it,
+                    topic = state.topic,
+                    sessionId = state.summarySessionId,
+                    feedback = feedback,
+                    onNewSession = {
+                        feedback.onLeave()
+                        actions.onChooseTopic()
+                    },
+                    onHome = {
+                        feedback.onLeave()
+                        actions.onHome()
+                    },
+                )
+            }
+    }
+}
+
 @Composable
 private fun ConversationBody(
     onOpenSettings: () -> Unit,
@@ -96,12 +139,38 @@ private fun ConversationBody(
 
     Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
         val inSession = state.phase == Phase.Active || state.phase == Phase.Starting || state.phase == Phase.Ending
+        val endStuck = rememberEndStuck(state)
+        // One tap asks to end; the session really ends after a 5 s "Undo" window.
+        val pendingEnd =
+            rememberPendingEnd { if (state.isSending) viewModel.cancelTurnAndEnd() else viewModel.endSession() }
+        UndoOnTalk(state, pendingEnd)
         PracticeTopBar(
             state = state,
             showEarlierInMenu = inSession && state.messages.size > 2,
             earlier = state.earlier,
             onOpenSettings = onOpenSettings,
+            endButton = {
+                if (inSession) {
+                    EndSessionButton(
+                        enabled = endEnabled(state, endStuck) && pendingEnd.reason == null,
+                        onClick = { pendingEnd.start(EndReason.Asked) },
+                        modifier = Modifier.padding(end = Spacing.s),
+                    )
+                }
+            },
         )
+        if (inSession) {
+            Column(modifier = Modifier.padding(horizontal = Spacing.page)) {
+                val reason = pendingEnd.reason
+                if (reason !=
+                    null
+                ) {
+                    EndUndoBar(reason, onUndo = pendingEnd::undo)
+                } else {
+                    EndSessionCaption(state, endStuck)
+                }
+            }
+        }
         // Pinned under the top bar, so an error or notice stays visible at large text.
         Column(modifier = Modifier.padding(horizontal = Spacing.page)) {
             Banners(
@@ -126,36 +195,18 @@ private fun ConversationBody(
                     .padding(start = Spacing.page, end = Spacing.page, bottom = Spacing.l),
             verticalArrangement = Arrangement.spacedBy(Spacing.m),
         ) {
-            when (state.phase) {
-                Phase.Idle -> StartPanel(state.isConfigured, { choosingTopic = true }, onOpenSettings)
-                Phase.Starting, Phase.Active, Phase.Ending ->
-                    PracticeBody(
-                        state = state,
-                        onReplay = viewModel::replay,
-                        topicActions =
-                            TopicActions(
-                                onAnother = { changingTopic = true },
-                                onRetry = viewModel::changeTopic,
-                            ),
-                    )
-                Phase.Ended ->
-                    state.summary?.let {
-                        SummaryPanel(
-                            summary = it,
-                            topic = state.topic,
-                            sessionId = state.summarySessionId,
-                            feedback = feedback,
-                            onNewSession = {
-                                feedback.onLeave()
-                                choosingTopic = true
-                            },
-                            onHome = {
-                                feedback.onLeave()
-                                onHome()
-                            },
-                        )
-                    }
-            }
+            PhaseBody(
+                state = state,
+                viewModel = viewModel,
+                feedback = feedback,
+                actions =
+                    PhaseActions(
+                        onChooseTopic = { choosingTopic = true },
+                        onChangeTopic = { changingTopic = true },
+                        onOpenSettings = onOpenSettings,
+                        onHome = onHome,
+                    ),
+            )
         }
         if (inSession) {
             OrbZone(
@@ -167,8 +218,6 @@ private fun ConversationBody(
                 onTapStart = viewModel::onTapModeStarted,
                 onRelease = viewModel::onTalkReleased,
                 onCancel = viewModel::onTalkCancelled,
-                onEnd = viewModel::endSession,
-                onCancelAndEnd = viewModel::cancelTurnAndEnd,
             )
         }
     }
