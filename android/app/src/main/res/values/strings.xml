@@ -142,6 +142,17 @@
     <string name="correction_quiet">%1$s, not %2$s</string>
     <string name="hold_to_speak">Hold to speak</string>
     <string name="talk_hold">Hold to talk</string>
+    <string name="talk_tap">Tap to talk</string>
+    <string name="talk_tap_or_hold">Tap or hold to talk</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_system">Same as phone</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_talk_mode">Talk button</string>
+    <string name="settings_talk_mode_hint">How you speak to Lily.</string>
+    <string name="settings_talk_both">Tap or hold</string>
+    <string name="settings_talk_tap">Tap to start, tap to send</string>
+    <string name="settings_talk_hold">Hold while you speak</string>
     <string name="talk_release">Release to send</string>
     <string name="talk_tap_send">Tap to send</string>
     <string name="talk_slide_hint">Slide away to cancel</string>

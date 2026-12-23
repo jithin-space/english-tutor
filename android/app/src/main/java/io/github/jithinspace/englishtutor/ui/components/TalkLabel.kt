@@ -2,12 +2,15 @@ package io.github.jithinspace.englishtutor.ui.components
 
 import androidx.annotation.StringRes
 import io.github.jithinspace.englishtutor.R
+import io.github.jithinspace.englishtutor.data.settings.TalkMode
 
 /** What the line under the talk button says. It never shows two of these at once. */
 enum class TalkLabel(
     @param:StringRes val text: Int,
 ) {
     HoldToTalk(R.string.talk_hold),
+    TapToTalk(R.string.talk_tap),
+    TapOrHoldToTalk(R.string.talk_tap_or_hold),
     ReleaseToSend(R.string.talk_release),
     TapToSend(R.string.talk_tap_send),
 }
@@ -16,9 +19,15 @@ enum class TalkLabel(
 fun talkLabel(
     state: OrbState,
     tapMode: Boolean,
+    talkMode: TalkMode = TalkMode.Hold,
 ): TalkLabel =
     when {
-        state != OrbState.Listening -> TalkLabel.HoldToTalk
+        state != OrbState.Listening ->
+            when (talkMode) {
+                TalkMode.Both -> TalkLabel.TapOrHoldToTalk
+                TalkMode.Tap -> TalkLabel.TapToTalk
+                TalkMode.Hold -> TalkLabel.HoldToTalk
+            }
         tapMode -> TalkLabel.TapToSend
         else -> TalkLabel.ReleaseToSend
     }
