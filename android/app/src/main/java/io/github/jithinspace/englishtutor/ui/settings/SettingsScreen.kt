@@ -147,17 +147,18 @@ fun SettingsScreen(
             Spacer(Modifier.height(Spacing.l))
         }
         if (!showFields) {
-            AccountSection(onSignedOut)
+            AccountSection(AccountPart.Who, onSignedOut)
             LinkRow(R.drawable.ic_user, R.string.settings_your_profile, onOpenProfile)
             LinkRow(R.drawable.ic_chat_text, R.string.settings_send_feedback, onOpenFeedback)
-            ThemeRow()
             TalkModeRow()
             EarlyRepliesRow()
+            ThemeRow()
             AboutSection(
                 advancedAvailable = account.loaded && account.displayName.isNullOrBlank(),
                 onOpenAdvanced = onOpenAdvanced,
                 onScanNewCode = onScanNewCode,
             )
+            AccountSection(AccountPart.SignOut, onSignedOut)
         }
         Spacer(Modifier.height(Spacing.xl))
     }
