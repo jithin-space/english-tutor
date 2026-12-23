@@ -59,8 +59,9 @@ private const val ARC_MS = 2200
 private const val ARC_SWEEP = 100f
 
 /**
- * The Lilibo talk button: a 140 dp circle with a drawn bud. Fixed states, no morphing: idle is a mic with petals,
- * listening opens the petals wider, thinking adds a slow arc on the ring, speaking is the bud alone.
+ * The Lilibo talk button: a 72 dp circle with a mic and two petals. Idle: the petals breathe. Listening: they open
+ * with the mic [level]. Thinking: they close and a slow arc runs on the ring. Speaking: the mic crossfades to a bud
+ * and the petals pulse (see [rememberPetalPose]).
  *
  * A press shorter than [TAP_MAX_MILLIS] is a tap: [onTapStart] runs after [onPress] and the recording stays on until
  * the next tap calls [onRelease]. A longer press is a hold: letting go calls [onRelease], and ending the press more
