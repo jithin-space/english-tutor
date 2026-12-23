@@ -8,6 +8,8 @@ import io.github.jithinspace.englishtutor.audio.Recording
 import io.github.jithinspace.englishtutor.data.ConnectionChecker
 import io.github.jithinspace.englishtutor.data.ConnectionResult
 import io.github.jithinspace.englishtutor.data.FocusArea
+import io.github.jithinspace.englishtutor.data.LearnerPlan
+import io.github.jithinspace.englishtutor.data.Opening
 import io.github.jithinspace.englishtutor.data.Outcome
 import io.github.jithinspace.englishtutor.data.PracticeStats
 import io.github.jithinspace.englishtutor.data.ReplyAudio
@@ -63,12 +65,24 @@ class FakeTutorRepository : TutorRepository {
     /** The length asked for in each [startSession] call, in order (null: no time limit). */
     val startMinutes = mutableListOf<Int?>()
 
+    /** The suggestion id sent in each [startSession] call, in order (null: none). */
+    val startSuggestionIds = mutableListOf<String?>()
+
+    var openingResult: Outcome<Opening> = Outcome.Failure(TutorError.Network)
+    var planResult: Outcome<LearnerPlan> = Outcome.Failure(TutorError.Network)
+
+    override suspend fun opening(): Outcome<Opening> = openingResult
+
+    override suspend fun plan(): Outcome<LearnerPlan> = planResult
+
     override suspend fun startSession(
         topic: String?,
         minutes: Int?,
+        suggestionId: String?,
     ): Outcome<SessionStart> {
         startTopics += topic
         startMinutes += minutes
+        startSuggestionIds += suggestionId
         return startResults.removeFirst()
     }
 

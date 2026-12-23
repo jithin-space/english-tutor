@@ -9,6 +9,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
+import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -64,6 +65,7 @@ class RetrofitTutorApiFactory
                     .newBuilder()
                     .header("X-App-Version", info.appVersion())
                     .header("X-Network-Type", info.networkType())
+                    .header("X-Timezone", ZoneId.systemDefault().id)
             if (token != null) builder.header("Authorization", "Bearer $token")
             return builder.build()
         }

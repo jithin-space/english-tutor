@@ -14,6 +14,8 @@ data class SessionDto(
     @SerialName("tutor_name") val tutorName: String? = null,
     /** The length the session was started with; null when it has no time limit. */
     val minutes: Int? = null,
+    /** True or false when the app sent a suggestion id: whether the server took it. Null: none was sent. */
+    @SerialName("suggestion_accepted") val suggestionAccepted: Boolean? = null,
 )
 
 /** The body of POST /auth/redeem: the invite code and the phone's name. */
@@ -53,6 +55,8 @@ data class SessionRequestDto(
     val topic: String? = null,
     /** The session length; the server ends it with a goodbye when the time is up. Left out: no time limit. */
     val minutes: Int? = null,
+    /** The id of the suggestion the learner tapped; an unknown or stale id starts a normal session. */
+    @SerialName("suggestion_id") val suggestionId: String? = null,
 )
 
 @Serializable
@@ -73,6 +77,10 @@ data class TurnDto(
     @SerialName("end_session") val endSession: Boolean = false,
     @SerialName("audio_format") val audioFormat: String? = null,
     @SerialName("audio_base64") val audioBase64: String? = null,
+    /** What Lily's reply asks the app to do; an unknown word is ignored. */
+    val action: String? = null,
+    /** The topic now in use, only when a spoken start or resume was accepted just now. */
+    val topic: String? = null,
 )
 
 @Serializable
@@ -197,4 +205,44 @@ data class StreamLineDto(
     val ack: Boolean = false,
     /** On a `turn` line: the reply is a goodbye. */
     @SerialName("end_session") val endSession: Boolean = false,
+    /** On a `turn` line: see [TurnDto.action] and [TurnDto.topic]. */
+    val action: String? = null,
+    val topic: String? = null,
+)
+
+/** One suggestion from GET /opening. The id is opaque: send it back unchanged. */
+@Serializable
+data class SuggestionDto(
+    val id: String,
+    val type: String = "",
+    val title: String = "",
+    val why: String = "",
+    /** Only for a resume offer: Lily's last line before the learner stopped. */
+    val recap: String? = null,
+)
+
+/** GET /opening: what Lily would suggest now. Opening the app costs no session and no turn. */
+@Serializable
+data class OpeningDto(
+    val kind: String = "free",
+    val suggestion: SuggestionDto? = null,
+    /** A plan change, in one sentence, to tell the learner once. */
+    val note: String? = null,
+    val actions: List<String> = emptyList(),
+)
+
+@Serializable
+data class PlanStepDto(
+    val id: String,
+    val kind: String = "",
+    val title: String = "",
+    val why: String = "",
+)
+
+/** GET /plan: Lily's plan, read only. */
+@Serializable
+data class PlanDto(
+    @SerialName("focus_skill") val focusSkill: String? = null,
+    val steps: List<PlanStepDto> = emptyList(),
+    @SerialName("change_note") val changeNote: String? = null,
 )
