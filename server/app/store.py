@@ -282,6 +282,7 @@ class Store:
         ).all():
             self._settle_activity(db, row, finished=False)
         db.flush()
+        self._keep_newest_unfinished(db)
         db.execute(
             delete(ActivityRow).where(
                 ActivityRow.user_id == uid,
@@ -307,6 +308,17 @@ class Store:
                 updated_at=now,
             )
         )
+
+    def _keep_newest_unfinished(self, db: Session) -> None:
+        """Only the newest unfinished activity of this person is kept."""
+        db.flush()
+        ids = db.scalars(
+            select(ActivityRow.id)
+            .where(ActivityRow.user_id == self._uid, ActivityRow.state == "unfinished")
+            .order_by(ActivityRow.updated_at.desc(), ActivityRow.id.desc())
+        ).all()
+        if len(ids) > 1:
+            db.execute(delete(ActivityRow).where(ActivityRow.id.in_(ids[1:])))
 
     @staticmethod
     def _settle_activity(db: Session, row: ActivityRow, *, finished: bool) -> None:
@@ -335,6 +347,7 @@ class Store:
                     ),
                 )
                 .order_by(ActivityRow.updated_at.desc())
+                .limit(1)
             ).all()
             return _activity(rows[0]) if rows else None
 
@@ -624,12 +637,16 @@ class Store:
                 )
             )
             if activity is not None:
+                # The last tutor turn decides: a goodbye the learner took back ("Keep
+                # practising") and then went on is not a finished activity.
                 said_goodbye = db.scalar(
-                    select(func.count(TurnRow.id)).where(
-                        TurnRow.session_id == session_id, TurnRow.end_session.is_(True)
-                    )
+                    select(TurnRow.end_session)
+                    .where(TurnRow.session_id == session_id, TurnRow.role == "tutor")
+                    .order_by(TurnRow.id.desc())
+                    .limit(1)
                 )
                 self._settle_activity(db, activity, finished=bool(said_goodbye))
+                self._keep_newest_unfinished(db)
             self._update_error_log(db, self._uid, summary, now, self._is_evidence(db, session_id))
             self._refresh_plan(db, session_id, summary, now)
             self._apply_fact_updates(db, self._uid, review.profile_updates, session_id, now)

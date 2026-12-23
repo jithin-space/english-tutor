@@ -87,6 +87,43 @@ def test_the_goodbye_makes_it_finished_and_it_is_not_offered_to_resume(tmp_path)
     assert [(a.name, a.state) for a in today] == [("Football", "finished")]
 
 
+def test_a_goodbye_the_learner_took_back_is_not_finished(tmp_path):
+    store = store_for(tmp_path)
+    sid = store.create_session(topic="Football")
+    talk(store, sid, 2)
+    store.add_exchange(
+        sid,
+        learner_text="ok",
+        audio_path=None,
+        corrections=[],
+        tutor_reply="Goodbye!",
+        end_session=True,
+    )
+    talk(store, sid, 2, line="Where were we?")  # "Keep practising", then went on
+    store.end_session(sid, review())
+    found = store.unfinished_activity(CUTOFF)
+    assert found is not None and found.state == "unfinished"
+    assert found.last_tutor_line == "Where were we?"
+
+
+def test_only_the_newest_unfinished_activity_is_kept(tmp_path):
+    store = store_for(tmp_path)
+    for name in ("One", "Two", "Three"):
+        sid = store.create_session(topic=name)
+        talk(store, sid, 3)
+        store.end_session(sid, review())
+    with store._db() as db:
+        rows = [(a.name, a.state) for a in db.query(ActivityRow).all()]
+    assert rows == [("Three", "unfinished")]
+    # A cut-off session opened later also leaves only itself behind.
+    sid = store.create_session(topic="Four")
+    talk(store, sid, 3)
+    store.create_session(topic="Five")
+    with store._db() as db:
+        names = sorted(a.name for a in db.query(ActivityRow).all())
+    assert names == ["Five", "Four"]
+
+
 def test_a_barely_started_activity_is_dropped_not_kept(tmp_path):
     store = store_for(tmp_path)
     sid = store.create_session(topic="Interview")
@@ -106,7 +143,7 @@ def test_a_cut_off_session_is_unfinished_after_the_timeout(tmp_path):
     assert found is not None and found.name == "Client call"
 
 
-def test_resuming_replaces_the_unfinished_one_and_only_the_latest_is_kept(tmp_path):
+def test_resuming_an_activity_replaces_its_unfinished_row(tmp_path):
     store = store_for(tmp_path)
     first = store.create_session(topic="Client call")
     talk(store, first, 3)
@@ -121,7 +158,7 @@ def test_resuming_replaces_the_unfinished_one_and_only_the_latest_is_kept(tmp_pa
     names = []
     with store._db() as db:
         names = sorted((a.name, a.state) for a in db.query(ActivityRow).all())
-    assert names == [("Client call", "unfinished"), ("Football", "unfinished")]
+    assert names == [("Client call", "unfinished")]
     assert store.unfinished_activity(CUTOFF).name == "Client call"  # type: ignore[union-attr]
 
 
