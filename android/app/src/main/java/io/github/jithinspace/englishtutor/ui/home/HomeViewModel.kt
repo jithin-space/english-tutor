@@ -117,6 +117,8 @@ class HomeViewModel
         private suspend fun loadOpening() {
             val result = withTimeoutOrNull(OPENING_TIMEOUT_MS) { repository.opening() }
             val opening = (result as? Outcome.Success)?.value
+            // A reload that fails or is slow keeps the card that is shown, instead of flicking back to Start.
+            if (opening == null && _state.value.suggestion != null) return
             val suggestion = opening?.suggestion?.takeIf { it.id != dismissedSuggestion }
             val note = opening?.note?.takeIf { suggestion != null && it != toldNote }
             _state.update { it.copy(suggestion = suggestion, openingNote = note) }

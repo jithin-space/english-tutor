@@ -70,6 +70,18 @@ class HomeOpeningTest {
     }
 
     @Test
+    fun `a reload that fails keeps the suggestion that is shown`() {
+        repository.openingResult = Outcome.Success(Opening(resume, null))
+        val model = viewModel()
+        model.refresh()
+
+        repository.openingResult = Outcome.Failure(TutorError.Network)
+        model.refresh()
+
+        assertEquals(resume, model.state.value.suggestion)
+    }
+
+    @Test
     fun `a slow server does not hold Home back`() {
         repository.openingGate = CompletableDeferred()
         repository.openingResult = Outcome.Success(Opening(resume, null))
