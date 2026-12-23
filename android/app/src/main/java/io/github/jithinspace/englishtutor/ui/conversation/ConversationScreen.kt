@@ -151,19 +151,17 @@ private fun ConversationBody(
         val pendingEnd = rememberPendingEnd(endNow)
         UndoOnTalk(state, pendingEnd)
         GoodbyeEffect(state, pendingEnd)
-        PracticeTopBar(
-            state = state,
-            endButton = {
-                if (inSession) {
+        if (inSession) {
+            PracticeTopBar(
+                state = state,
+                endButton = {
                     EndSessionButton(
                         enabled = endEnabled(state, endStuck) && pendingEnd.reason == null,
                         onClick = { pendingEnd.start(EndReason.Asked) },
                         modifier = Modifier.padding(end = Spacing.s),
                     )
-                }
-            },
-        )
-        if (inSession) {
+                },
+            )
             Column(modifier = Modifier.padding(horizontal = Spacing.page)) {
                 EndBar(state, endStuck, pendingEnd, viewModel::keepPractising, endNow)
             }

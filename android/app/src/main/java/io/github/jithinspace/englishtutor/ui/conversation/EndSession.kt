@@ -29,7 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -162,9 +161,6 @@ internal fun EndSessionCaption(
     caption?.let { Text(it, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
-/** At this font scale the message and the buttons no longer fit on one line, so the buttons get their own line. */
-private const val LARGE_TEXT_SCALE = 1.3f
-
 /** "Ending the session" with Undo and End now, shown for [END_UNDO_MILLIS] after the learner taps End session. */
 @Composable
 internal fun EndUndoBar(
@@ -183,19 +179,10 @@ internal fun EndUndoBar(
     val goodbye = reason == EndReason.Goodbye
     val message = stringResource(if (goodbye) R.string.end_session_goodbye else R.string.end_session_ending)
     val undoLabel = stringResource(if (goodbye) R.string.keep_practising else R.string.end_session_undo)
-    if (LocalConfiguration.current.fontScale > LARGE_TEXT_SCALE) {
-        Column(modifier = modifier.padding(start = Spacing.m)) {
-            UndoMessage(message, Modifier.padding(top = Spacing.s, end = Spacing.m))
-            Row(modifier = Modifier.align(Alignment.End)) { UndoButtons(undoLabel, onUndo, onEndNow) }
-        }
-    } else {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = modifier.padding(start = Spacing.m),
-        ) {
-            UndoMessage(message, Modifier.weight(1f).padding(vertical = Spacing.s))
-            UndoButtons(undoLabel, onUndo, onEndNow)
-        }
+    // Two lines at every size: the words on top, the buttons under them on the right.
+    Column(modifier = modifier.padding(start = Spacing.m)) {
+        UndoMessage(message, Modifier.padding(top = Spacing.s, end = Spacing.m))
+        Row(modifier = Modifier.align(Alignment.End)) { UndoButtons(undoLabel, onUndo, onEndNow) }
     }
 }
 

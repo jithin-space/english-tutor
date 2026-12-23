@@ -88,8 +88,9 @@ internal fun PracticeTopBar(
     // Timer on the left, End session on the right. Settings is not reachable inside a session: the way out is End.
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = Spacing.page, end = Spacing.s),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = Spacing.page, end = Spacing.m),
     ) {
+        SessionTimer(state)
         // The tutor's name stays as the screen heading for TalkBack, but takes no room.
         val name = tutorName()
         Spacer(
@@ -98,7 +99,6 @@ internal fun PracticeTopBar(
                 contentDescription = name
             },
         )
-        SessionTimer(state)
         endButton()
     }
 }
@@ -112,61 +112,79 @@ internal fun PracticeBody(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.l), modifier = Modifier.padding(top = Spacing.m)) {
         if (state.phase == Phase.Active) TopicBar(state, topicActions)
-        val question = state.question
-        // A streamed reply shows its words sentence by sentence as they are spoken; never ahead of the voice.
-        val questionText = state.liveText ?: question?.text
-        if (questionText == null) {
-            // First turn: the tutor is getting ready.
-            Text(
-                stringResource(R.string.practice_getting_ready, tutorName()),
-                style = TutorQuestionStyle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.entrance(0),
-            )
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s), modifier = Modifier.entrance(0)) {
-                Text(questionText, style = TutorQuestionStyle, color = MaterialTheme.colorScheme.onBackground)
-                if (question?.audio != null && state.liveText == null) {
-                    TextButton(
-                        onClick = { onReplay(question.id) },
-                        enabled = state.playingMessageId != question.id,
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) {
-                        val playing = state.playingMessageId == question.id
-                        Text(stringResource(if (playing) R.string.playing else R.string.replay))
-                    }
-                }
-            }
-        }
-        state.yourWords?.let { words ->
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s), modifier = Modifier.entrance(1)) {
-                Eyebrow(stringResource(R.string.you_label), MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(modifier = Modifier.height(IntrinsicSize.Min)) {
-                    Box(
-                        Modifier
-                            .width(3.dp)
-                            .fillMaxHeight()
-                            .background(MaterialTheme.colorScheme.primary)
-                            .clearAndSetSemantics {},
-                    )
-                    Text(
-                        words.transcript,
-                        style = LearnerWordsStyle,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.padding(start = Spacing.m),
-                    )
-                }
-                // One quiet line, after Lily has finished speaking. Nothing to tap: the rest goes to the summary.
-                if (state.playingMessageId == null) words.corrections.firstOrNull()?.let { QuietCorrection(it) }
-            }
-        }
         if (state.earlier.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
                 Eyebrow(stringResource(R.string.earlier_title), MaterialTheme.colorScheme.onSurfaceVariant)
                 EarlierList(state.earlier)
             }
         }
+        // The last two lines in the order they were said, so the newest sits next to the talk button.
+        val words = state.yourWords
+        val wordsFirst = words != null && state.messages.indexOf(words) < state.messages.indexOf(state.question)
+        if (wordsFirst && words != null) YourWords(words, state)
+        TutorQuestion(state, onReplay)
+        if (!wordsFirst && words != null) YourWords(words, state)
         Spacer(Modifier.size(Spacing.m))
+    }
+}
+
+@Composable
+private fun TutorQuestion(
+    state: ConversationUiState,
+    onReplay: (Long) -> Unit,
+) {
+    val question = state.question
+    // A streamed reply shows its words sentence by sentence as they are spoken; never ahead of the voice.
+    val questionText = state.liveText ?: question?.text
+    if (questionText == null) {
+        // First turn: the tutor is getting ready.
+        Text(
+            stringResource(R.string.practice_getting_ready, tutorName()),
+            style = TutorQuestionStyle,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.entrance(0),
+        )
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.s), modifier = Modifier.entrance(0)) {
+            Text(questionText, style = TutorQuestionStyle, color = MaterialTheme.colorScheme.onBackground)
+            if (question?.audio != null && state.liveText == null) {
+                TextButton(
+                    onClick = { onReplay(question.id) },
+                    enabled = state.playingMessageId != question.id,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    val playing = state.playingMessageId == question.id
+                    Text(stringResource(if (playing) R.string.playing else R.string.replay))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun YourWords(
+    words: ChatMessage.Learner,
+    state: ConversationUiState,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s), modifier = Modifier.entrance(1)) {
+        Eyebrow(stringResource(R.string.you_label), MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(modifier = Modifier.height(IntrinsicSize.Min)) {
+            Box(
+                Modifier
+                    .width(3.dp)
+                    .fillMaxHeight()
+                    .background(MaterialTheme.colorScheme.primary)
+                    .clearAndSetSemantics {},
+            )
+            Text(
+                words.transcript,
+                style = LearnerWordsStyle,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(start = Spacing.m),
+            )
+        }
+        // One quiet line, after Lily has finished speaking. Nothing to tap: the rest goes to the summary.
+        if (state.playingMessageId == null) words.corrections.firstOrNull()?.let { QuietCorrection(it) }
     }
 }
 
