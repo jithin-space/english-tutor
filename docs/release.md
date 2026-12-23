@@ -85,8 +85,16 @@ signature". If it ever differs, stop and check the secrets.
    git tag v0.1.0 && git push origin v0.1.0
    ```
 
+   **From the phone, without a computer:** open
+   `https://github.com/jithin-space/english-tutor/releases/new`, type the new
+   tag (for example `v0.1.0`) in "Choose a tag" and pick "Create new tag on
+   publish", set the target to `main`, write the notes, and press **Publish
+   release**. Publishing creates the tag, which starts the workflow below. The
+   workflow then adds the signed APK to that release and keeps your notes. (The
+   release shows no APK for a few minutes while it builds.)
+
 3. The **Android release** workflow builds the APK, checks its signature,
-   prints the fingerprint and creates a GitHub Release with the APK attached.
+   prints the fingerprint and attaches the APK to the GitHub Release (it creates the release if you did not).
 4. On the phone, install the new APK over the old one. Settings are kept.
 
 `versionName` is the tag without the `v` (`0.1.0`). `versionCode` is
