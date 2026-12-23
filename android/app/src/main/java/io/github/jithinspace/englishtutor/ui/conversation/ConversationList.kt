@@ -2,6 +2,7 @@ package io.github.jithinspace.englishtutor.ui.conversation
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -83,8 +85,9 @@ internal fun ConversationList(
     val atBottom by remember(followPx) {
         derivedStateOf { distanceFromBottom(listState) <= followPx }
     }
-    var following by remember { mutableStateOf(true) }
-    var hasNew by remember { mutableStateOf(false) }
+    // Saved, so turning the phone while scrolled up keeps the reader where they were.
+    var following by rememberSaveable { mutableStateOf(true) }
+    var hasNew by rememberSaveable { mutableStateOf(false) }
     // The reader decides: a finished scroll (by hand) sets whether new text is followed.
     LaunchedEffect(listState) {
         snapshotFlow { listState.isScrollInProgress }.filter { !it }.collect {
@@ -95,14 +98,14 @@ internal fun ConversationList(
     val latestLily = rows.lastOrNull { it is TranscriptRow.Lily } as? TranscriptRow.Lily
     val growth = Triple(rows.size, latestLily?.id, latestLily?.text?.length)
     LaunchedEffect(growth) {
-        if (following) listState.scrollToItem(rows.lastIndex.coerceAtLeast(0)) else hasNew = true
+        if (following) listState.scrollToEnd(rows.lastIndex) else hasNew = true
     }
     // Pressing the talk button: always to the bottom, without animation.
     LaunchedEffect(state.isRecording) {
         if (state.isRecording) {
             following = true
             hasNew = false
-            listState.scrollToItem(rows.lastIndex.coerceAtLeast(0))
+            listState.scrollToEnd(rows.lastIndex)
         }
     }
     Box(modifier = modifier) {
@@ -121,15 +124,26 @@ internal fun ConversationList(
                 onClick = {
                     following = true
                     hasNew = false
-                    scope.launch {
-                        val last = rows.lastIndex.coerceAtLeast(0)
-                        if (reduceMotion) listState.scrollToItem(last) else listState.animateScrollToItem(last)
-                    }
+                    scope.launch { listState.scrollToEnd(rows.lastIndex, animate = !reduceMotion) }
                 },
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = Spacing.m),
             )
         }
     }
+}
+
+/**
+ * Scrolls so that the end of the last row is at the bottom. A row taller than the area (a long reply at large text)
+ * is scrolled to its end too, so the newest words stay in view and the list keeps following them.
+ */
+internal suspend fun LazyListState.scrollToEnd(
+    lastIndex: Int,
+    animate: Boolean = false,
+) {
+    val last = lastIndex.coerceAtLeast(0)
+    if (animate) animateScrollToItem(last) else scrollToItem(last)
+    val rest = distanceFromBottom(this)
+    if (rest in 1 until Int.MAX_VALUE) scrollBy(rest.toFloat())
 }
 
 /** How far the end of the list is below the bottom of the area, in pixels; 0 when the end is in view. */
