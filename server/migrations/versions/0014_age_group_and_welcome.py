@@ -19,7 +19,9 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    # Both stay empty for people who already exist: they are not asked again.
+    # Both stay empty for people who already exist. An empty welcomed_at means the app shows the
+    # welcome flow once, so an existing install sees it once after the update (wanted: the owner
+    # tests that flow). It is not backfilled.
     with op.batch_alter_table("user_profiles") as batch:
         batch.add_column(sa.Column("age_group", sa.String(length=20), nullable=True))
         batch.add_column(sa.Column("welcomed_at", sa.DateTime(), nullable=True))
