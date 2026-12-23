@@ -157,3 +157,18 @@ def skip_until_dropped(plan: Plan) -> None:
 
     for _ in range(MAX_SKIPS):
         skip(plan, plan.steps[0].id)
+
+
+def test_pinned_steps_and_candidates_never_make_more_than_three():
+    from app.plan import Step
+
+    pinned = [
+        Step(str(n), "topic", f"Asked {n}", "You asked for it", pinned=True) for n in range(4)
+    ]
+    previous = Plan(steps=pinned[:3])
+    plan = build_plan(previous, inputs(top_mistakes=["articles", "past_tense"], goal="calls"))
+    assert [s.title for s in plan.steps] == ["Asked 0", "Asked 1", "Asked 2"]
+    two = build_plan(Plan(steps=pinned[:2]), inputs(top_mistakes=["articles", "past_tense"]))
+    assert [s.title for s in two.steps] == ["Asked 0", "Asked 1", "Articles"]
+    over = build_plan(Plan(steps=pinned), inputs())  # more pinned than the cap
+    assert len(over.steps) == MAX_STEPS

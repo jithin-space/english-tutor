@@ -161,7 +161,10 @@ def build_plan(previous: Plan | None, data: PlanInputs) -> Plan:
     for kept in previous.steps if previous else []:
         if kept.pinned and kept.title.lower() not in done | dropped_titles:
             steps.append(kept)
+    del steps[MAX_STEPS:]
     for candidate in _candidates(data):
+        if len(steps) >= MAX_STEPS:
+            break
         key = candidate.title.lower()
         if key in dropped_titles or any(s.title.lower() == key for s in steps):
             continue
@@ -169,8 +172,6 @@ def build_plan(previous: Plan | None, data: PlanInputs) -> Plan:
         candidate.id = known.id if known else uuid.uuid4().hex[:8]
         candidate.skips = known.skips if known else 0
         steps.append(candidate)
-        if len(steps) == MAX_STEPS:
-            break
     pinned_focus = bool(previous and previous.focus_pinned and previous.focus_skill)
     focus = pattern_title(data.top_mistakes[0]) if data.top_mistakes else None
     if focus is None and data.last_focus_titles:
