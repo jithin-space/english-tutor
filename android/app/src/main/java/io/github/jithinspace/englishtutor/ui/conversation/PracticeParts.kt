@@ -88,7 +88,7 @@ internal fun PracticeTopBar(
     // Timer on the left, End session on the right. Settings is not reachable inside a session: the way out is End.
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = Spacing.page, end = Spacing.m),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = Spacing.page, end = 16.dp),
     ) {
         SessionTimer(state)
         // The tutor's name stays as the screen heading for TalkBack, but takes no room.
