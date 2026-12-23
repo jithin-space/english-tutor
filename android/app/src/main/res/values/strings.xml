@@ -61,6 +61,12 @@
     <string name="summary_strengths">What went well</string>
     <string name="summary_focus">Next time</string>
     <string name="summary_done_eyebrow">Session done</string>
+    <string name="summary_stat_minutes">minutes</string>
+    <string name="summary_stat_words">words</string>
+    <string name="summary_stat_streak">day streak</string>
+    <string name="summary_practise_this">Practise this</string>
+    <string name="summary_see_details">See details</string>
+    <string name="summary_hide_details">Hide details</string>
     <string name="summary_show_more">Show more</string>
     <string name="summary_show_less">Show less</string>
     <string name="summary_you_spoke">You spoke %1$d%% of the time</string>
@@ -142,12 +148,25 @@
     <string name="correction_quiet">%1$s, not %2$s</string>
     <string name="hold_to_speak">Hold to speak</string>
     <string name="talk_hold">Hold to talk</string>
+    <string name="talk_tap">Tap to talk</string>
+    <string name="talk_tap_or_hold">Tap or hold to talk</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_system">Same as phone</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_talk_mode">Talk button</string>
+    <string name="settings_talk_mode_hint">How you speak to Lily.</string>
+    <string name="settings_talk_both">Tap or hold</string>
+    <string name="settings_talk_tap">Tap to start, tap to send</string>
+    <string name="settings_talk_hold">Hold while you speak</string>
     <string name="talk_release">Release to send</string>
     <string name="talk_tap_send">Tap to send</string>
     <string name="talk_slide_hint">Slide away to cancel</string>
     <string name="talk_cancel">Cancel</string>
     <string name="end_session_ending">Ending the session…</string>
     <string name="end_session_undo">Undo</string>
+    <string name="end_session_now">End now</string>
+    <string name="end_session_preparing">%1$s is preparing your summary. This can take a little while.</string>
     <string name="talk_cancel_semantics">Cancel recording. Double-tap to discard. Nothing is sent.</string>
     <string name="talk_semantics_idle">Talk. Double-tap to start, double-tap again to send.</string>
     <string name="talk_semantics_listening">Listening. Double-tap to send.</string>
@@ -155,7 +174,7 @@
     <string name="status_listening">Listening</string>
     <string name="status_timer">%1$d:%2$02d</string>
     <string name="talkback_toggle_recording">start or stop recording</string>
-    <string name="status_thinking">Thinking…</string>
+    <string name="status_thinking">%1$s is thinking</string>
     <string name="status_slow">Your network seems slow. Still working…</string>
     <string name="status_speaking">%1$s is speaking</string>
 
@@ -173,10 +192,12 @@
         <item quantity="other">%1$s: %2$d sessions</item>
     </plurals>
     <string name="progress_numbers">In numbers</string>
-    <string name="progress_streak">Current streak (days)</string>
-    <string name="progress_longest">Longest streak (days)</string>
-    <string name="progress_days_30">Practice days, last 30</string>
-    <string name="progress_sessions">Sessions so far</string>
+    <string name="progress_streak">Current streak</string>
+    <string name="progress_sessions">Sessions</string>
+    <plurals name="progress_streak_spoken">
+        <item quantity="one">Current streak, %d day</item>
+        <item quantity="other">Current streak, %d days</item>
+    </plurals>
     <string name="progress_speaking">Your speaking</string>
     <string name="progress_fillers">Filler words</string>
     <string name="progress_restarts">Restarts</string>
@@ -187,8 +208,9 @@
 
     <string name="feedback_title">How did it feel?</string>
     <string name="feedback_hard">Hard</string>
+    <string name="feedback_okay">Okay</string>
+    <string name="feedback_tell_more">Tell us more</string>
     <string name="feedback_great">Great</string>
-    <string name="feedback_rating_desc">Rating %1$d of %2$d</string>
     <string name="feedback_improve_label">What should improve? (optional)</string>
     <string name="feedback_dictate">Speak your feedback</string>
     <string name="feedback_kind_bug">Bug</string>
@@ -200,19 +222,19 @@
     <string name="feedback_sent">Thanks, that helps.</string>
     <string name="feedback_saved">Saved on this phone. We\'ll send it when you\'re online.</string>
     <string name="feedback_send_now">Send now</string>
-    <string name="feedback_caption">Sent with your app version and phone model. No conversation is attached.</string>
+    <string name="feedback_caption">Sent with your app version and phone model, not your conversation.</string>
     <string name="feedback_screen_title">Send feedback</string>
     <string name="feedback_screen_label">What should we know?</string>
     <string name="feedback_send_short">Send</string>
     <string name="feedback_write_first">Write a few words first</string>
     <string name="feedback_back">Back to settings</string>
     <string name="settings_send_feedback">Send feedback</string>
-    <string name="settings_early_replies">Faster replies (experimental)</string>
-    <string name="settings_early_replies_hint">The tutor starts speaking before it has finished its corrections. Needs an up-to-date server.</string>
+    <string name="settings_early_replies">Faster replies</string>
+    <string name="settings_early_replies_hint">Lily answers sooner.</string>
     <string name="settings_your_profile">Your profile</string>
     <string name="profile_title">Your profile</string>
     <string name="profile_back">Back to settings</string>
-    <string name="profile_intro">%1$s uses this to fit the practice to you. Everything is optional, and you can change it any time.</string>
+    <string name="profile_intro">Everything is optional.</string>
     <string name="profile_loading">Loading your profile…</string>
     <string name="profile_retry">Try again</string>
     <string name="profile_name">Your name</string>
@@ -337,7 +359,10 @@
     <string name="welcome_name_help">Only your name is needed. Everything after this is optional.</string>
     <string name="welcome_name_label">Your name</string>
     <string name="welcome_why_title">Why do you want better English?</string>
-    <string name="welcome_why_help">Pick up to 3, so Lily can choose role-plays that fit.</string>
+    <string name="welcome_why_help">Choose up to three.</string>
+    <string name="welcome_why_count">%1$d of %2$d chosen</string>
+    <string name="welcome_why_limit">That is three. Tap one to remove it if you want another.</string>
+    <string name="welcome_other_label">Tell us in a few words</string>
     <string name="welcome_goal_interviews">Job interviews</string>
     <string name="welcome_goal_meetings">Meetings and calls</string>
     <string name="welcome_goal_clients">Talking to clients</string>
@@ -357,7 +382,7 @@
     <string name="welcome_work_student">Student</string>
     <string name="welcome_work_business">Business owner</string>
     <string name="welcome_level_title">Which sounds most like you?</string>
-    <string name="welcome_level_help">Lily adjusts her words and speed, and checks again after your first session.</string>
+    <string name="welcome_level_help">Lily will match your level.</string>
     <string name="welcome_level_starting">Starting out</string>
     <string name="welcome_level_starting_text">I can talk about simple things, but I stop to find words.</string>
     <string name="welcome_level_getting">Getting there</string>
@@ -384,10 +409,13 @@
     <string name="home_greeting_afternoon_named">Good afternoon, %1$s</string>
     <string name="home_greeting_evening_named">Good evening, %1$s</string>
     <string name="home_hello_named">Hello, %1$s</string>
+    <string name="home_hello">Hello</string>
+    <string name="home_hi_named">Hi, %1$s</string>
+    <string name="home_start_talking">Start talking</string>
     <string name="home_new_learner_line">%1$s will ask a few easy questions. Just talk.</string>
     <string name="home_new_learner_hint">No streak, words or skills yet. They appear after your first session.</string>
     <string name="home_today_with">Today with %1$s:</string>
-    <string name="home_topic_pick">%1$s\'s pick</string>
+    <string name="home_topic_pick">%1$s picks the topic</string>
     <string name="home_topic_change">Change</string>
     <string name="home_minutes_short">%1$d min</string>
     <string name="home_start_minutes">Start a %1$d-minute session</string>

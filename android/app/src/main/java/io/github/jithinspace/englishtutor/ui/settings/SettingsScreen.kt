@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -51,7 +52,6 @@ import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.ConnectionResult
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
-import io.github.jithinspace.englishtutor.ui.theme.DisplayStyle
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.NoteShape
 import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
@@ -97,6 +97,7 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .imePadding()
+                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = Spacing.page),
     ) {
@@ -128,7 +129,7 @@ fun SettingsScreen(
                     else -> R.string.settings_title
                 },
             ),
-            style = DisplayStyle,
+            style = MaterialTheme.typography.headlineLarge,
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.semantics { heading() }.entrance(0),
         )
@@ -146,15 +147,18 @@ fun SettingsScreen(
             Spacer(Modifier.height(Spacing.l))
         }
         if (!showFields) {
-            AccountSection(onSignedOut)
+            AccountSection(AccountPart.Who, onSignedOut)
             LinkRow(R.drawable.ic_user, R.string.settings_your_profile, onOpenProfile)
             LinkRow(R.drawable.ic_chat_text, R.string.settings_send_feedback, onOpenFeedback)
+            TalkModeRow()
             EarlyRepliesRow()
+            ThemeRow()
             AboutSection(
                 advancedAvailable = account.loaded && account.displayName.isNullOrBlank(),
                 onOpenAdvanced = onOpenAdvanced,
                 onScanNewCode = onScanNewCode,
             )
+            AccountSection(AccountPart.SignOut, onSignedOut)
         }
         Spacer(Modifier.height(Spacing.xl))
     }

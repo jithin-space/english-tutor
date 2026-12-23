@@ -36,10 +36,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -50,8 +47,8 @@ import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
 import io.github.jithinspace.englishtutor.ui.tabs.AvatarButton
 import io.github.jithinspace.englishtutor.ui.theme.DisplayStyle
-import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.PillShape
+import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 import io.github.jithinspace.englishtutor.ui.theme.TutorTheme
@@ -79,19 +76,12 @@ fun HomeScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = Spacing.page),
     ) {
-        HomeTopRow(onOpenSettings)
-        Greeting(state.name, state.isNewLearner, Modifier.entrance(0))
+        HomeTopRow(state.name, onOpenSettings)
         state.connectedHost?.let { host ->
             Spacer(Modifier.height(Spacing.s))
             ConnectedNotice(host, onDismiss = viewModel::dismissNotice)
         }
-        if (state.isNewLearner) {
-            Text(
-                stringResource(R.string.home_new_learner_line, tutorName()),
-                style = SecondaryStyle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else {
+        if (!state.isNewLearner) {
             Spacer(Modifier.height(Spacing.l))
             StreakBlock(state.stats, Modifier.entrance(1))
         }
@@ -104,23 +94,6 @@ fun HomeScreen(
             onOpenSettings = onOpenSettings,
             modifier = Modifier.entrance(2),
         )
-        if (state.isNewLearner) {
-            Text(
-                stringResource(R.string.home_new_learner_hint),
-                style = SecondaryStyle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = Spacing.m),
-            )
-        } else {
-            Spacer(Modifier.height(Spacing.xl))
-            FocusAreas(
-                areas = state.focusAreas,
-                openArea = state.openArea,
-                onOpen = viewModel::toggleArea,
-                onClose = viewModel::closeArea,
-                modifier = Modifier.entrance(3),
-            )
-        }
         Spacer(Modifier.height(Spacing.xl))
     }
     if (choosingTopic) {
@@ -135,43 +108,33 @@ fun HomeScreen(
     }
 }
 
-/** "LILIBO" in the accent colour on the left, the avatar (Settings and account) on the right. */
+/** The greeting on the left, the avatar (Settings and account) on the right. */
 @Composable
-private fun HomeTopRow(onOpenSettings: () -> Unit) {
+private fun HomeTopRow(
+    name: String,
+    onOpenSettings: () -> Unit,
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
         modifier = Modifier.fillMaxWidth().padding(top = Spacing.s),
     ) {
+        val who = name.trim()
         Text(
-            stringResource(R.string.home_eyebrow),
-            style = EyebrowStyle,
-            color = MaterialTheme.colorScheme.primary,
+            text =
+                if (who.isEmpty()) {
+                    stringResource(
+                        R.string.home_hello,
+                    )
+                } else {
+                    stringResource(R.string.home_hi_named, who)
+                },
+            style = DisplayStyle,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.weight(1f).entrance(0),
         )
         AvatarButton(onClick = onOpenSettings)
     }
-}
-
-/**
- * The greeting, with the learner's name when the profile has one. The clock is read again on every resume: the app
- * can stay in memory overnight, and nothing else would make this text recompose.
- */
-@Composable
-private fun Greeting(
-    name: String,
-    isNewLearner: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    var hour by remember { mutableIntStateOf(LocalTime.now().hour) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { hour = LocalTime.now().hour }
-    val who = name.trim()
-    val text =
-        when {
-            who.isEmpty() -> stringResource(greetingRes(hour))
-            isNewLearner -> stringResource(R.string.home_hello_named, who)
-            else -> stringResource(greetingNamedRes(hour), who)
-        }
-    Text(text, style = DisplayStyle, color = MaterialTheme.colorScheme.onBackground, modifier = modifier.fillMaxWidth())
 }
 
 @Composable
@@ -195,15 +158,7 @@ private fun NextStep(
         }
         TopicLine(state.topic, onChange)
         LengthPicker(state.lengths, state.selectedMinutes, onSelectMinutes)
-        PrimaryButton(
-            text =
-                if (state.isNewLearner) {
-                    stringResource(R.string.home_start_first)
-                } else {
-                    stringResource(R.string.home_start_minutes, state.selectedMinutes)
-                },
-            onClick = onStart,
-        )
+        PrimaryButton(text = stringResource(R.string.home_start_talking), onClick = onStart)
     }
 }
 
@@ -215,15 +170,8 @@ private fun TopicLine(
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
         Text(
-            text =
-                buildAnnotatedString {
-                    append(stringResource(R.string.home_today_with, tutorName()))
-                    append(" ")
-                    withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) {
-                        append(topic ?: stringResource(R.string.home_topic_pick, tutorName()))
-                    }
-                },
-            style = SecondaryStyle,
+            text = topic ?: stringResource(R.string.home_topic_pick, tutorName()),
+            style = RowTitleStyle,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )

@@ -60,7 +60,7 @@ internal fun WaveStrip(
     val track = TutorTheme.colors.track
     Canvas(modifier = modifier.fillMaxWidth().height(StripHeight).clearAndSetSemantics {}) {
         when {
-            reduceMotion -> drawLevelBar(if (listening) level.value else 0f, track, accent)
+            reduceMotion -> if (listening) drawLevelBar(level.value, track, accent)
             else -> drawWave(bars, listening, muted, accent)
         }
     }
@@ -72,10 +72,14 @@ private fun DrawScope.drawWave(
     muted: Color,
     accent: Color,
 ) {
+    if (!listening) return
     val width = BarWidth.toPx()
     val pitch = width + BarGap.toPx()
-    val left = (size.width - (BAR_COUNT * pitch - BarGap.toPx())) / 2
-    bars.forEachIndexed { index, value ->
+    // A narrow screen shows fewer, newest bars, so the strip never runs off the edge.
+    val fit = ((size.width + BarGap.toPx()) / pitch).toInt().coerceIn(1, BAR_COUNT)
+    val shown = bars.takeLast(fit)
+    val left = (size.width - (fit * pitch - BarGap.toPx())) / 2
+    shown.forEachIndexed { index, value ->
         // Silence is a flat muted line, so the learner sees that the microphone hears nothing.
         val silent = !listening || value <= 0.02f
         val height = if (silent) FlatBar.toPx() else barHeightDp(value).dp.toPx()

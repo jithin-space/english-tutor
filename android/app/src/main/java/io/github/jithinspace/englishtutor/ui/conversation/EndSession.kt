@@ -3,6 +3,7 @@ package io.github.jithinspace.englishtutor.ui.conversation
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -158,45 +160,61 @@ internal fun EndSessionCaption(
     caption?.let { Text(it, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
-/** "Ending the session" with Undo, shown for [END_UNDO_MILLIS] after the learner taps End session. */
+/** "Ending the session" with Undo and End now, shown for [END_UNDO_MILLIS] after the learner taps End session. */
 @Composable
 internal fun EndUndoBar(
     reason: EndReason,
     onUndo: () -> Unit,
+    onEndNow: () -> Unit,
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .padding(start = Spacing.m)
-                .semantics { liveRegion = LiveRegionMode.Polite },
-    ) {
+    val shape = RoundedCornerShape(12.dp)
+    val modifier =
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .semantics { liveRegion = LiveRegionMode.Polite }
+    val goodbye = reason == EndReason.Goodbye
+    val message = stringResource(if (goodbye) R.string.end_session_goodbye else R.string.end_session_ending)
+    val undoLabel = stringResource(if (goodbye) R.string.keep_practising else R.string.end_session_undo)
+    // Two lines at every size: the words on top, the buttons under them on the right.
+    Column(modifier = modifier.padding(start = Spacing.m)) {
+        UndoMessage(message, Modifier.padding(top = Spacing.s, end = Spacing.m))
+        Row(modifier = Modifier.align(Alignment.End).padding(end = Spacing.s)) {
+            UndoButtons(undoLabel, onUndo, onEndNow)
+        }
+    }
+}
+
+@Composable
+private fun UndoMessage(
+    text: String,
+    modifier: Modifier,
+) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun UndoButtons(
+    undoLabel: String,
+    onUndo: () -> Unit,
+    onEndNow: () -> Unit,
+) {
+    TextButton(onClick = onEndNow, modifier = Modifier.heightIn(min = 48.dp)) {
         Text(
-            stringResource(
-                if (reason == EndReason.Goodbye) R.string.end_session_goodbye else R.string.end_session_ending,
-            ),
-            style = MaterialTheme.typography.bodyMedium,
+            stringResource(R.string.end_session_now),
+            fontWeight = FontWeight.ExtraBold,
             color = MaterialTheme.colorScheme.onSurface,
         )
-        TextButton(onClick = onUndo, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text(
-                stringResource(
-                    if (reason ==
-                        EndReason.Goodbye
-                    ) {
-                        R.string.keep_practising
-                    } else {
-                        R.string.end_session_undo
-                    },
-                ),
-                fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
+    }
+    TextButton(onClick = onUndo, modifier = Modifier.heightIn(min = 48.dp)) {
+        Text(undoLabel, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
     }
 }
 
@@ -229,17 +247,47 @@ internal fun EndBar(
     stuck: Boolean,
     pendingEnd: PendingEnd,
     onKeepPractising: () -> Unit,
+    onEndNow: () -> Unit,
 ) {
     val reason = pendingEnd.reason
-    if (reason == null) {
-        EndSessionCaption(state, stuck)
-    } else {
-        EndUndoBar(
-            reason,
-            onUndo = {
-                pendingEnd.undo()
-                onKeepPractising()
-            },
+    when {
+        reason != null ->
+            EndUndoBar(
+                reason,
+                onUndo = {
+                    pendingEnd.undo()
+                    onKeepPractising()
+                },
+                onEndNow = {
+                    pendingEnd.undo()
+                    onEndNow()
+                },
+            )
+        state.phase == Phase.Ending -> PreparingSummary()
+        else -> EndSessionCaption(state, stuck)
+    }
+}
+
+/** Shown from the moment the session really ends until the summary arrives, so the screen never looks stuck. */
+@Composable
+internal fun PreparingSummary() {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .padding(Spacing.m)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 3.dp)
+        Text(
+            stringResource(R.string.end_session_preparing, tutorName()),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
         )
     }
 }
