@@ -2,6 +2,7 @@ package io.github.jithinspace.englishtutor.ui.components
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
@@ -70,7 +71,8 @@ internal fun rememberPetalPose(
     val angle = remember { Animatable(PetalMotion.IDLE) }
     val bud = remember { Animatable(0f) }
     LaunchedEffect(state, reduceMotion) {
-        val crossfade = if (reduceMotion) snap() else tween(PetalMotion.CROSSFADE_MS)
+        val crossfade: FiniteAnimationSpec<Float> =
+            if (reduceMotion) snap() else tween(PetalMotion.CROSSFADE_MS)
         launch { bud.animateTo(if (state == OrbState.Speaking) 1f else 0f, crossfade) }
         if (reduceMotion) {
             angle.snapTo(restingAngle(state))
@@ -95,7 +97,7 @@ private suspend fun followLevel(
     snapshotFlow { level?.value ?: 0f }.collectLatest { value ->
         val target = listeningAngle(value)
         val ms = if (target > angle.value) PetalMotion.ATTACK_MS else PetalMotion.RELEASE_MS
-        angle.animateTo(target, tween(ms))
+        angle.animateTo(target, tween<Float>(ms))
     }
 }
 
