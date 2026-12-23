@@ -213,7 +213,7 @@
     <string name="feedback_sent">Thanks, that helps.</string>
     <string name="feedback_saved">Saved on this phone. We\'ll send it when you\'re online.</string>
     <string name="feedback_send_now">Send now</string>
-    <string name="feedback_caption">Your conversation is not sent.</string>
+    <string name="feedback_caption">Sent with your app version and phone model, not your conversation.</string>
     <string name="feedback_screen_title">Send feedback</string>
     <string name="feedback_screen_label">What should we know?</string>
     <string name="feedback_send_short">Send</string>
