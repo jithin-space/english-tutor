@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -179,37 +180,19 @@ private fun ConversationBody(
                 onOpenSettings = onOpenSettings,
             )
         }
-        // The body scrolls between the fixed top bar and the fixed orb zone (200% text). In a session it sits at the
-        // bottom, close to the talk button, and follows new text; the start and summary screens start at the top.
-        BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            val scroll = rememberScrollState()
-            LaunchedEffect(scroll.maxValue, inSession) { if (inSession) scroll.scrollTo(scroll.maxValue) }
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(scroll)
-                        .heightIn(min = maxHeight)
-                        // The orb zone keeps clear of the system bars while in a session; the start and summary
-                        // screens have no orb zone, so the body does it, or the buttons end up under the nav bar.
-                        .then(if (inSession) Modifier else Modifier.navigationBarsPadding())
-                        .padding(start = Spacing.page, end = Spacing.page, bottom = Spacing.l),
-                verticalArrangement =
-                    if (inSession) Arrangement.spacedBy(Spacing.m, Alignment.Bottom) else Arrangement.spacedBy(Spacing.m),
-            ) {
-                PhaseBody(
-                    state = state,
-                    viewModel = viewModel,
-                    feedback = feedback,
-                    actions =
-                        PhaseActions(
-                            onChooseTopic = { choosingTopic = true },
-                            onChangeTopic = { changingTopic = true },
-                            onOpenSettings = onOpenSettings,
-                            onHome = onHome,
-                        ),
-                )
-            }
+        ConversationScroll(inSession = inSession, modifier = Modifier.weight(1f)) {
+            PhaseBody(
+                state = state,
+                viewModel = viewModel,
+                feedback = feedback,
+                actions =
+                    PhaseActions(
+                        onChooseTopic = { choosingTopic = true },
+                        onChangeTopic = { changingTopic = true },
+                        onOpenSettings = onOpenSettings,
+                        onHome = onHome,
+                    ),
+            )
         }
         if (inSession) {
             OrbZone(
@@ -243,6 +226,37 @@ private fun ConversationBody(
                 viewModel.startSession(chosen)
             },
             onDismiss = { choosingTopic = false },
+        )
+    }
+}
+
+/**
+ * The body scrolls between the fixed top bar and the fixed orb zone (200% text). In a session it sits at the bottom,
+ * close to the talk button, and follows new text; the start and summary screens start at the top.
+ */
+@Composable
+private fun ConversationScroll(
+    inSession: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val scroll = rememberScrollState()
+        LaunchedEffect(scroll.maxValue, inSession) { if (inSession) scroll.scrollTo(scroll.maxValue) }
+        val spacing = Spacing.m
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(scroll)
+                    .heightIn(min = maxHeight)
+                    // The orb zone keeps clear of the system bars while in a session; the start and summary
+                    // screens have no orb zone, so the body does it, or the buttons end up under the nav bar.
+                    .then(if (inSession) Modifier else Modifier.navigationBarsPadding())
+                    .padding(start = Spacing.page, end = Spacing.page, bottom = Spacing.l),
+            verticalArrangement =
+                if (inSession) Arrangement.spacedBy(spacing, Alignment.Bottom) else Arrangement.spacedBy(spacing),
+            content = content,
         )
     }
 }
