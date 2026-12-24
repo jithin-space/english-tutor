@@ -662,6 +662,39 @@ class PlanOut(BaseModel):
     updated_at: datetime | None = None
 
 
+class ConversationOut(BaseModel):
+    id: str
+    title: str = Field(description="The topic or card title, or 'Free talk'")
+    started_at: dt.datetime
+    minutes: float = Field(description="Start to the learner's last answer, an hour at most")
+    learner_share: int | None = Field(
+        description="Percent of the spoken words that were the learner's; null if none"
+    )
+    stopped_halfway: bool = Field(
+        description="Cut off: never ended and not touched for the cut-off time. A conversation "
+        "the learner ended on purpose is false."
+    )
+    last_tutor_line: str | None = Field(description="The tutor's last sentence, at most 200 chars")
+    situation_id: str | None = None
+
+
+class ConversationListOut(BaseModel):
+    conversations: list[ConversationOut]
+    next_before: dt.datetime | None = Field(
+        description="Send as ?before= to get the next page; null when there is no more"
+    )
+
+
+class ConversationMessageOut(BaseModel):
+    role: str = Field(description="learner or tutor")
+    text: str
+    at: dt.datetime
+
+
+class ConversationDetailOut(ConversationOut):
+    messages: list[ConversationMessageOut]
+
+
 class SituationOut(BaseModel):
     id: str
     title: str

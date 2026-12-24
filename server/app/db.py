@@ -116,6 +116,9 @@ class SessionRow(Base):
     offer_state: Mapped[str | None] = mapped_column(String(10))
     # The situation card the learner started this session from (issue 200), or NULL.
     situation_id: Mapped[str | None] = mapped_column(String(40))
+    # Set when the learner deletes the conversation (issue 304). The words, summary and topic are
+    # gone; the row and the numbers of its turns stay, so streaks and counts do not change.
+    deleted_at: Mapped[datetime | None]
 
     turns: Mapped[list["TurnRow"]] = relationship(back_populates="session", order_by="TurnRow.id")
 
