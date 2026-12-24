@@ -26,7 +26,7 @@ Each agent lists its repo skills in `skill_map` in its frontmatter; CI (`scripts
 
 | Agent | Skills |
 |---|---|
-| arjun | animate, animation-vocabulary, apple-design, break-ui, choreograph, emil-design-eng, find-animation-opportunities, gestures, improve-animations, interrupt-ui, learn-taste, prototype, remove-animations, review-animations |
+| arjun | animate, animation-vocabulary, apple-design, break-ui, choreograph, emil-design-eng, find-animation-opportunities, gestures, improve-animations, interrupt-ui, learn-taste, prototype, remove-animations, review-animations, unslop |
 | jimmy | oss-evaluation, spike-report, source-verification, paper-lookup, scientific-critical-thinking |
 | others | none yet |
 
@@ -47,6 +47,7 @@ Skill gaps found in real use go to Vikram in the hand-off; he batches them into 
 
 | Date | Change | PR / issue | Why |
 |---|---|---|---|
+| 2026-12-24 | Added the `unslop` design skill to Arjun (CC BY 4.0, third party, explicit-call; scripts and images left out) | (this PR) | Jithin asked for it; credit and licence file kept in the skill folder |
 | 2026-12-22 | Added Srinath, server administrator (Sonnet) | #146 | Jithin approved the role to own hosting, deployments, backups and monitoring, starting with the Railway move |
 | 2026-12-12 | Jimmy's 5 research skills added (2 ours, 3 MIT third party), all explicit-call | #54 | Jithin approved the picks in Vikram's research note |
 | 2026-12-12 | Added Jimmy, technical researcher (Sonnet) | #53 | Jithin approved the role for spikes such as pronunciation scoring |
