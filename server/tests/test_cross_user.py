@@ -396,6 +396,16 @@ def test_a_full_session_leaves_no_text_or_token_in_the_logs(world, caplog):
     assert all(t not in caplog.text for t in tokens)
 
 
+@case("POST", "/speak")
+def _(w):
+    from app.main import SPEAK_LINES_PER_DAY
+
+    for _i in range(SPEAK_LINES_PER_DAY):
+        assert w.b.post("/speak", json={"text": "Hi"}).status_code == 200
+    assert w.b.post("/speak", json={"text": "Hi"}).status_code == 429
+    assert w.a.post("/speak", json={"text": "Hi"}).status_code == 200  # A's limit is A's own
+
+
 @case("POST", "/tips/{kind}/dismiss")
 def _(w):
     assert w.b.post("/tips/soften_requests/dismiss").status_code == 204
