@@ -11,6 +11,9 @@ class TapCounter(
     private var count = 0
     private var lastTap = 0L
 
+    /** Taps still needed to reach [required], counting from the last tap. */
+    val tapsLeft: Int get() = required - count
+
     fun tap(nowMillis: Long): Boolean {
         count = if (count > 0 && nowMillis - lastTap <= windowMillis) count + 1 else 1
         lastTap = nowMillis

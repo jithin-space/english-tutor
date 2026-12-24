@@ -30,4 +30,13 @@ class TapCounterTest {
 
         assertFalse(counter.tap(800L))
     }
+
+    @Test
+    fun `it says how many taps are left`() {
+        val counter = TapCounter(required = 7)
+
+        repeat(3) { counter.tap(it * 100L) }
+
+        assertEquals(4, counter.tapsLeft)
+    }
 }
