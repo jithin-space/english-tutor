@@ -361,3 +361,16 @@ sealed interface SummaryStatus {
 
     data object Failed : SummaryStatus
 }
+
+/** Where a pattern stands: still being worked on, or it came back after seeming fixed. */
+enum class KeepWorkingState { Working, CameBack }
+
+/** The one pattern Lily suggests to keep working on (#203). [title] is also the topic when the learner practises it. */
+data class KeepWorking(
+    val title: String,
+    val state: KeepWorkingState,
+    val why: String,
+    val example: String,
+    val fix: String,
+    val talks: Int,
+)
