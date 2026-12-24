@@ -417,7 +417,7 @@
     <string name="welcome_back">Back</string>
     <string name="welcome_choose_error">Choose one to continue.</string>
     <string name="welcome_why_error">Choose at least one to continue.</string>
-    <string name="welcome_tutor_error">Write a name, or choose one, to continue.</string>
+    <string name="welcome_tutor_error">Use letters only, up to 20, to continue.</string>
     <string name="welcome_own_error">Write your own to continue.</string>
     <string name="welcome_continue">Continue</string>
     <string name="welcome_skip">Skip</string>

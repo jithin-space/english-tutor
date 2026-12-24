@@ -74,11 +74,12 @@ class ContinueErrorTest {
     }
 
     @Test
-    fun `an empty Something else name on the tutor step explains itself after Continue`() {
+    fun `a Something else name with a digit on the tutor step explains itself after Continue`() {
         viewModel.onNameChange("Asha")
         viewModel.onContinue()
         assertEquals(WelcomeStep.Tutor, state.step)
         viewModel.toggleTutorElse()
+        viewModel.onTutorChange("R2D2")
 
         viewModel.onContinue()
 
