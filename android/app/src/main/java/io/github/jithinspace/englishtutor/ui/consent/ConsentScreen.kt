@@ -1,5 +1,6 @@
 package io.github.jithinspace.englishtutor.ui.consent
 
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -44,9 +45,14 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
+import io.github.jithinspace.englishtutor.data.guide.GuideClip
+import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.components.ONBOARDING_STEPS
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.StepProgress
+import io.github.jithinspace.englishtutor.ui.guide.GuidePill
+import io.github.jithinspace.englishtutor.ui.guide.GuidePillEnd
+import io.github.jithinspace.englishtutor.ui.guide.GuideViewModel
 import io.github.jithinspace.englishtutor.ui.theme.DisplayStyle
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
@@ -69,6 +75,12 @@ fun ConsentScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.done) { if (state.done) onDone() }
+    val guide: GuideViewModel = hiltViewModel()
+    val openLine = state.open?.let { stringResource(it.full) }
+    // Opening a line reads its full sentence when the spoken guide is On (spec 11); closing it reads nothing.
+    LaunchedEffect(openLine) {
+        openLine?.let { guide.pageOpened(GuideClip("consent_line", it, closing = false), autoRead = true) }
+    }
     // At large text the ticks scroll with the points, so Continue never takes more than the lower part of the screen.
     val largeText = LocalConfiguration.current.fontScale > LARGE_TEXT
     Column(
@@ -81,13 +93,37 @@ fun ConsentScreen(
     ) {
         Spacer(Modifier.height(Spacing.m))
         if (withWelcome) StepProgress(filled = 1)
-        Spacer(Modifier.height(Spacing.l))
+        ConsentTopRow(GuideClip("consent", consentSpokenText()))
+        Spacer(Modifier.height(Spacing.s))
         Header(withWelcome)
         Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Points(state.open, viewModel::onTogglePoint)
             if (largeText) Choices(state, viewModel)
         }
         Footer(state, viewModel, showChoices = !largeText)
+    }
+}
+
+/** What the tutor reads on this page: the title and the five short lines exactly as shown (the server adds the end). */
+@Composable
+private fun consentSpokenText(): String =
+    (listOf(stringResource(R.string.consent_title)) + ConsentPoint.entries.map { stringResource(it.short) })
+        .joinToString("\n")
+
+/** Back (the system Back: leaves without saving) on the margin and the speaker pill in its fixed place. */
+@Composable
+private fun ConsentTopRow(clip: GuideClip) {
+    val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    Box(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        EdgeTextButton(onClick = { dispatcher?.onBackPressed() }, modifier = Modifier.align(Alignment.CenterStart)) {
+            Icon(
+                painterResource(R.drawable.ic_arrow_left),
+                contentDescription = null,
+                modifier = Modifier.padding(end = 6.dp),
+            )
+            Text(stringResource(R.string.welcome_back), style = SecondaryStyle)
+        }
+        GuidePill(clip, modifier = Modifier.align(Alignment.CenterEnd).padding(end = GuidePillEnd))
     }
 }
 

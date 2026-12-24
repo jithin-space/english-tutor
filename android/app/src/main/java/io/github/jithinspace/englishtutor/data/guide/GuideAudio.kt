@@ -12,6 +12,8 @@ import javax.inject.Singleton
 data class GuideClip(
     val key: String,
     val text: String? = null,
+    /** Consent only: whether the server adds its closing line (the whole page yes, one opened line no). */
+    val closing: Boolean = true,
 )
 
 /** The audio of the spoken guide. Null on any failure: the pill then shows Off and nothing speaks. */
@@ -40,8 +42,9 @@ class ServerGuideAudio
         private suspend fun fetch(clip: GuideClip): ReplyAudio? {
             val baseUrl = settings.serverUrl() ?: return null
             val api = apiFactory.createGuide(baseUrl)
+            val text = clip.text
             return try {
-                val body = if (clip.text != null) api.consent(GuideConsentDto(clip.text)) else api.clip(clip.key)
+                val body = if (text != null) api.consent(GuideConsentDto(text, clip.closing)) else api.clip(clip.key)
                 ReplyAudio(body.use { it.bytes() }, FORMAT)
             } catch (_: HttpException) {
                 null

@@ -38,6 +38,7 @@ import io.github.jithinspace.englishtutor.ui.components.ONBOARDING_STEPS
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.StepProgress
 import io.github.jithinspace.englishtutor.ui.guide.GuidePill
+import io.github.jithinspace.englishtutor.ui.guide.GuidePillEnd
 import io.github.jithinspace.englishtutor.ui.guide.GuideViewModel
 import io.github.jithinspace.englishtutor.ui.theme.DisplayStyle
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
@@ -115,7 +116,7 @@ private fun TopRow(
                 Text(stringResource(R.string.welcome_back), style = SecondaryStyle)
             }
         }
-        GuidePill(guide, modifier = Modifier.align(Alignment.CenterEnd).padding(end = GUIDE_PILL_END))
+        GuidePill(guide, modifier = Modifier.align(Alignment.CenterEnd).padding(end = GuidePillEnd))
         if (showSkip) {
             EdgeTextButton(onClick = onSkip, atRight = true, modifier = Modifier.align(Alignment.CenterEnd)) {
                 Text(stringResource(R.string.welcome_skip), style = SecondaryStyle)
@@ -123,8 +124,6 @@ private fun TopRow(
         }
     }
 }
-
-private val GUIDE_PILL_END = 68.dp
 
 @Composable
 internal fun StepHeader(
