@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -31,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -44,6 +46,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.Suggestion
+import io.github.jithinspace.englishtutor.ui.components.LilyMark
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
 import io.github.jithinspace.englishtutor.ui.tabs.AvatarButton
@@ -69,38 +72,48 @@ fun HomeScreen(
     // Home stays on the back stack during a session, so reload the streak when we come back to it.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
     // The body scrolls (large text); the tab bar below it stays fixed.
-    Column(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = Spacing.page),
-    ) {
-        HomeTopRow(state.name, onOpenSettings)
-        state.connectedHost?.let { host ->
-            Spacer(Modifier.height(Spacing.s))
-            ConnectedNotice(host, onDismiss = viewModel::dismissNotice)
+    val configuration = LocalConfiguration.current
+    val largeText = configuration.fontScale > LARGE_TEXT
+    // On a short screen or at large text the Start button is pinned under the scrolling part, so it never scrolls away.
+    val pinStart = configuration.screenHeightDp < PIN_START_BELOW_DP || largeText
+    val showStart = state.isConfigured && state.suggestion == null
+    Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+        Column(
+            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.page),
+        ) {
+            HomeTopRow(state.name, onOpenSettings)
+            state.connectedHost?.let { host ->
+                Spacer(Modifier.height(Spacing.s))
+                ConnectedNotice(host, onDismiss = viewModel::dismissNotice)
+            }
+            if (!state.isNewLearner) {
+                Spacer(Modifier.height(Spacing.l))
+                StreakBlock(state.stats, Modifier.entrance(1))
+            }
+            Spacer(Modifier.height(Spacing.xl))
+            // The open lily fills the free space on a tall screen at normal text size.
+            if (!pinStart && configuration.screenHeightDp >= LILY_MIN_SCREEN_DP) {
+                Box(Modifier.fillMaxWidth().padding(bottom = Spacing.l), contentAlignment = Alignment.Center) {
+                    LilyMark(LILY_SIZE, open = true)
+                }
+            }
+            NextStep(
+                state = state,
+                onChange = { choosingTopic = true },
+                onSelectMinutes = viewModel::selectMinutes,
+                showStart = showStart && !pinStart,
+                onStart = { onStartSession(state.topic, null) },
+                onAcceptSuggestion = { suggestion ->
+                    viewModel.noteTold()
+                    onStartSession(null, suggestion.id)
+                },
+                onNotNow = viewModel::dismissSuggestion,
+                onOpenSettings = onOpenSettings,
+                modifier = Modifier.entrance(2),
+            )
+            Spacer(Modifier.height(Spacing.xl))
         }
-        if (!state.isNewLearner) {
-            Spacer(Modifier.height(Spacing.l))
-            StreakBlock(state.stats, Modifier.entrance(1))
-        }
-        Spacer(Modifier.height(Spacing.xl))
-        NextStep(
-            state = state,
-            onChange = { choosingTopic = true },
-            onSelectMinutes = viewModel::selectMinutes,
-            onStart = { onStartSession(state.topic, null) },
-            onAcceptSuggestion = { suggestion ->
-                viewModel.noteTold()
-                onStartSession(null, suggestion.id)
-            },
-            onNotNow = viewModel::dismissSuggestion,
-            onOpenSettings = onOpenSettings,
-            modifier = Modifier.entrance(2),
-        )
-        Spacer(Modifier.height(Spacing.xl))
+        if (showStart && pinStart) PinnedStart(onStart = { onStartSession(state.topic, null) })
     }
     if (choosingTopic) {
         TopicSheet(
@@ -148,6 +161,7 @@ private fun NextStep(
     state: HomeUiState,
     onChange: () -> Unit,
     onSelectMinutes: (Int) -> Unit,
+    showStart: Boolean,
     onStart: () -> Unit,
     onAcceptSuggestion: (Suggestion) -> Unit,
     onNotNow: () -> Unit,
@@ -172,9 +186,27 @@ private fun NextStep(
         }
         TopicLine(state.topic, onChange)
         LengthPicker(state.lengths, state.selectedMinutes, onSelectMinutes)
-        PrimaryButton(text = stringResource(R.string.home_start_talking), onClick = onStart)
+        if (showStart) PrimaryButton(text = stringResource(R.string.home_start_talking), onClick = onStart)
     }
 }
+
+/** The Start button under the scrolling part, with a line above it. */
+@Composable
+private fun PinnedStart(onStart: () -> Unit) {
+    Column {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        PrimaryButton(
+            text = stringResource(R.string.home_start_talking),
+            onClick = onStart,
+            modifier = Modifier.padding(horizontal = Spacing.page, vertical = Spacing.s),
+        )
+    }
+}
+
+private const val LARGE_TEXT = 1.3f
+private const val PIN_START_BELOW_DP = 700
+private const val LILY_MIN_SCREEN_DP = 760
+private val LILY_SIZE = 168.dp
 
 /** "Today with Lily: Meetings at work  Change": what the session will be about, and a way to change it. */
 @Composable
