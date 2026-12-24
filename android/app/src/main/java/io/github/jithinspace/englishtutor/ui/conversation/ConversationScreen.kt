@@ -310,6 +310,12 @@ private fun LilyShortcut(
     if (showingPlan) PlanSheet(onDismiss = { showingPlan = false })
 }
 
+/** In a session the newest line is at the bottom; the Summary (and the start page) always open at the top. */
+internal fun scrollTarget(
+    inSession: Boolean,
+    maxValue: Int,
+): Int = if (inSession) maxValue else 0
+
 /**
  * The body scrolls between the fixed top bar and the fixed orb zone (200% text). In a session it sits at the bottom,
  * close to the talk button, and follows new text; the start and summary screens start at the top.
@@ -335,7 +341,7 @@ private fun ConversationScroll(
             ),
     ) {
         val scroll = rememberScrollState()
-        LaunchedEffect(scroll.maxValue, inSession) { if (inSession) scroll.scrollTo(scroll.maxValue) }
+        LaunchedEffect(scroll.maxValue, inSession) { scroll.scrollTo(scrollTarget(inSession, scroll.maxValue)) }
         val spacing = Spacing.m
         Column(
             modifier =
