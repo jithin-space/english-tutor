@@ -60,7 +60,6 @@ import androidx.compose.ui.unit.sp
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.Correction
 import io.github.jithinspace.englishtutor.data.settings.TalkMode
-import io.github.jithinspace.englishtutor.ui.components.LilyMark
 import io.github.jithinspace.englishtutor.ui.components.OrbState
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.TalkButton
@@ -82,7 +81,6 @@ private const val ORB_ZONE_MIN_DP = 200
 private const val MAX_TAP_MILLIS = 60_000L
 private const val CANCEL_SLOT_DP = 96
 private const val THINKING_ALPHA = 0.55f
-private val GETTING_READY_LILY = 144.dp
 
 @Composable
 internal fun PracticeTopBar(
@@ -159,7 +157,6 @@ private fun TutorQuestion(
             verticalArrangement = Arrangement.spacedBy(Spacing.m),
             modifier = Modifier.fillMaxWidth().entrance(0),
         ) {
-            LilyMark(GETTING_READY_LILY, open = false)
             Text(
                 stringResource(R.string.practice_getting_ready, tutorName()),
                 style = GettingReadyStyle,

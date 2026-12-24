@@ -178,7 +178,13 @@ private fun ConversationBody(
             )
         }
         val summaryShown = state.phase == Phase.Ended && state.summary != null
-        if (inSession) LilyShortcut(state.actionChip, viewModel, onOpenProgress)
+        if (inSession) {
+            LilyStrip(
+                speaking = state.playingMessageId != null,
+                level = viewModel.replyLevel.collectAsStateWithLifecycle(),
+            )
+            LilyShortcut(state.actionChip, viewModel, onOpenProgress)
+        }
         ConversationScroll(inSession = inSession, padNav = !summaryShown, modifier = Modifier.weight(1f)) {
             PhaseBody(
                 state = state,

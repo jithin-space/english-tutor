@@ -46,7 +46,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.Suggestion
-import io.github.jithinspace.englishtutor.ui.components.LilyMark
+import io.github.jithinspace.englishtutor.ui.components.LilyFace
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
 import io.github.jithinspace.englishtutor.ui.tabs.AvatarButton
@@ -91,10 +91,10 @@ fun HomeScreen(
                 StreakBlock(state.stats, Modifier.entrance(1))
             }
             Spacer(Modifier.height(Spacing.xl))
-            // The open lily fills the free space on a tall screen at normal text size.
+            // Lily's face fills the free space on a tall screen at normal text size.
             if (!pinStart && configuration.screenHeightDp >= LILY_MIN_SCREEN_DP) {
                 Box(Modifier.fillMaxWidth().padding(bottom = Spacing.l), contentAlignment = Alignment.Center) {
-                    LilyMark(LILY_SIZE, open = true)
+                    LilyFace(if (configuration.screenWidthDp <= NARROW_DP) LILY_SIZE_NARROW else LILY_SIZE)
                 }
             }
             NextStep(
@@ -206,7 +206,9 @@ private fun PinnedStart(onStart: () -> Unit) {
 private const val LARGE_TEXT = 1.3f
 private const val PIN_START_BELOW_DP = 700
 private const val LILY_MIN_SCREEN_DP = 760
-private val LILY_SIZE = 168.dp
+private val LILY_SIZE = 140.dp
+private val LILY_SIZE_NARROW = 120.dp
+private const val NARROW_DP = 320
 
 /** "Today with Lily: Meetings at work  Change": what the session will be about, and a way to change it. */
 @Composable

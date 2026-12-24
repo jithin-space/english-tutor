@@ -29,6 +29,7 @@ import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
+import io.github.jithinspace.englishtutor.ui.theme.tutorName
 
 /**
  * About: the version, and the connection as one word ("Connected") with a single action, "Scan a new code". The
@@ -100,6 +101,12 @@ internal fun AboutSection(
             }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Text(
+            stringResource(R.string.settings_about_ai_face, tutorName()),
+            style = SecondaryStyle,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = Spacing.s),
+        )
     }
 }
 
