@@ -8,6 +8,7 @@ import io.github.jithinspace.englishtutor.testing.FakePlayer
 import io.github.jithinspace.englishtutor.testing.FakeRecorder
 import io.github.jithinspace.englishtutor.testing.FakeSessionLength
 import io.github.jithinspace.englishtutor.testing.FakeSettingsRepository
+import io.github.jithinspace.englishtutor.testing.FakeSummarySource
 import io.github.jithinspace.englishtutor.testing.FakeTutorRepository
 import io.github.jithinspace.englishtutor.testing.MainDispatcherRule
 import kotlinx.coroutines.flow.flowOf
@@ -50,6 +51,7 @@ class ReplayClipTest {
                 player,
                 FakeSettingsRepository("https://tutor.example.org/", "test-token"),
                 FakeSessionLength(),
+                FakeSummarySource(repository),
             )
         repository.startResults += Outcome.Success(SessionStart("s1", "Hi there!", null))
         viewModel.startSession()

@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.jithinspace.englishtutor.R
+import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 import io.github.jithinspace.englishtutor.ui.theme.tutorName
@@ -257,6 +258,7 @@ internal fun EndBar(
     pendingEnd: PendingEnd,
     onKeepPractising: () -> Unit,
     onEndNow: () -> Unit,
+    onRetrySummary: () -> Unit,
 ) {
     val reason = pendingEnd.reason
     when {
@@ -272,14 +274,23 @@ internal fun EndBar(
                     onEndNow()
                 },
             )
-        state.phase == Phase.Ending -> PreparingSummary()
+        state.phase == Phase.Ending -> PreparingSummary(state, onRetrySummary)
         else -> EndSessionCaption(state, stuck)
     }
 }
 
 /** Shown from the moment the session really ends until the summary arrives, so the screen never looks stuck. */
 @Composable
-internal fun PreparingSummary() {
+internal fun PreparingSummary(
+    state: ConversationUiState,
+    onRetry: () -> Unit,
+) {
+    val message =
+        when {
+            state.summaryFailed -> stringResource(R.string.end_session_failed)
+            state.summarySlow -> stringResource(R.string.end_session_slow)
+            else -> stringResource(R.string.end_session_preparing, tutorName())
+        }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.m),
@@ -291,12 +302,22 @@ internal fun PreparingSummary() {
                 .padding(Spacing.m)
                 .semantics { liveRegion = LiveRegionMode.Polite },
     ) {
-        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 3.dp)
+        if (!state.summaryFailed) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 3.dp)
         Text(
-            stringResource(R.string.end_session_preparing, tutorName()),
+            message,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
         )
+        if (state.summaryFailed) {
+            EdgeTextButton(onClick = onRetry, atRight = true) {
+                Text(
+                    stringResource(R.string.end_session_try_again),
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
     }
 }

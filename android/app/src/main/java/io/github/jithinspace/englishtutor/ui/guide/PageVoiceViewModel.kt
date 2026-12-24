@@ -26,5 +26,10 @@ class PageVoiceViewModel
             text: String,
         ) = voice.toggle(page, text)
 
+        fun linesOpened(
+            page: String,
+            texts: List<String>,
+        ) = voice.linesOpened(page, texts)
+
         fun stop() = voice.stop()
     }
