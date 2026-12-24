@@ -19,6 +19,7 @@ import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.ui.components.ChoiceTile
 import io.github.jithinspace.englishtutor.ui.components.Chooser
 import io.github.jithinspace.englishtutor.ui.components.LilyFace
+import io.github.jithinspace.englishtutor.ui.components.ONBOARDING_STEPS
 import io.github.jithinspace.englishtutor.ui.theme.DisplayStyle
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
@@ -31,13 +32,13 @@ import io.github.jithinspace.englishtutor.ui.theme.tutorName
  */
 @Composable
 internal fun TutorStep(
-    eyebrow: String,
     state: WelcomeUiState,
     viewModel: WelcomeViewModel,
 ) {
     val current = tutorName()
     val shown = state.tutor.trim().ifEmpty { current }
-    Text(eyebrow, style = EyebrowStyle, color = MaterialTheme.colorScheme.primary)
+    val eyebrow = stringResource(R.string.welcome_eyebrow_tutor, WelcomeStep.Tutor.ordinal + 2, ONBOARDING_STEPS)
+    Text(eyebrow.uppercase(), style = EyebrowStyle, color = MaterialTheme.colorScheme.primary)
     Spacer(Modifier.size(Spacing.s))
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
         LilyFace(size = 80.dp, animate = false)
@@ -56,22 +57,16 @@ internal fun TutorStep(
         }
     }
     Spacer(Modifier.size(Spacing.l))
-    TileGrid(TUTOR_NAMES + if (state.tutorElse) emptyList() else listOf(null)) { name, cell ->
-        if (name == null) {
-            TutorElseTile(selected = false, state, viewModel, cell)
-        } else {
-            ChoiceTile(
-                selected = !state.tutorElse && shown.equals(name, ignoreCase = true),
-                onClick = { viewModel.pickTutor(name) },
-                label = name,
-                modifier = cell,
-            )
-        }
+    TileGrid(TUTOR_NAMES) { name, cell ->
+        ChoiceTile(
+            selected = !state.tutorElse && shown.equals(name, ignoreCase = true),
+            onClick = { viewModel.pickTutor(name) },
+            label = name,
+            modifier = cell,
+        )
     }
-    if (state.tutorElse) {
-        Spacer(Modifier.size(Chooser.TileGap))
-        TutorElseTile(selected = true, state, viewModel, Modifier.fillMaxWidth())
-    }
+    Spacer(Modifier.size(Chooser.TileGap))
+    TutorElseTile(selected = state.tutorElse, state, viewModel, Modifier.fillMaxWidth())
 }
 
 @Composable
