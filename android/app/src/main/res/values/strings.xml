@@ -287,6 +287,16 @@
     <string name="progress_fillers_steady">Filler words and restarts: about the same</string>
     <string name="progress_fillers_up">Filler words and restarts: going up</string>
     <string name="progress_best_streak_label">Best streak</string>
+    <string name="voice_home_ready">Hello. Ready when you are.</string>
+    <string name="voice_home_ready_named">Hi %1$s. Ready when you are.</string>
+    <string name="voice_home_idea">Hello. Today I suggest this: %1$s.</string>
+    <string name="voice_home_idea_named">Hi %1$s. Today I suggest this: %2$s.</string>
+    <string name="voice_progress_longer">Your answers are longer than last week. Nice work.</string>
+    <string name="voice_progress_more">You are doing more of the talking than last week. Nice work.</string>
+    <plurals name="voice_progress_days">
+        <item quantity="one">You practised on %d day this week.</item>
+        <item quantity="other">You practised on %d days this week.</item>
+    </plurals>
     <string name="progress_this_week">This week</string>
     <plurals name="progress_days_of_7">
         <item quantity="one">%d day of 7</item>

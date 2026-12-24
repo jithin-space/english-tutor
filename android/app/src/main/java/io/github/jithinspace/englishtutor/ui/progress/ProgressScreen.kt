@@ -46,6 +46,8 @@ import io.github.jithinspace.englishtutor.data.PracticeStats
 import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
+import io.github.jithinspace.englishtutor.ui.guide.PageVoicePill
+import io.github.jithinspace.englishtutor.ui.guide.SilenceWhileScrolling
 import io.github.jithinspace.englishtutor.ui.plan.PlanUiState
 import io.github.jithinspace.englishtutor.ui.plan.PlanViewModel
 import io.github.jithinspace.englishtutor.ui.tabs.AvatarButton
@@ -72,13 +74,15 @@ fun ProgressScreen(
         viewModel.refresh()
         planViewModel.load()
     }
+    val scroll = rememberScrollState()
+    SilenceWhileScrolling(scroll)
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier =
                 Modifier
                     .fillMaxSize()
                     .statusBarsPadding()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scroll)
                     .padding(horizontal = Spacing.page),
         ) {
             // The title and the avatar share a row, so the title is not pushed down by a row of its own.
@@ -93,6 +97,7 @@ fun ProgressScreen(
                     color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.weight(1f).semantics { heading() }.entrance(0),
                 )
+                PageVoicePill("progress", progressLine(state.stats))
                 AvatarButton(onClick = onOpenSettings)
             }
             Spacer(Modifier.height(Spacing.l))
@@ -235,6 +240,23 @@ private fun FillersLine(direction: Direction?) {
             null -> return
         }
     Text(stringResource(text), style = RowTitleStyle, color = MaterialTheme.colorScheme.onSurface)
+}
+
+/** The one sentence Lily says on Progress: the first trend that moved up, else the days practised. */
+@Composable
+private fun progressLine(stats: PracticeStats?): String? {
+    if (stats == null || stats.totalSessions == 0) return null
+    val progress = stats.progress
+    return when {
+        (progress?.wordsPerAnswer?.delta ?: 0.0) > 0.0 -> stringResource(R.string.voice_progress_longer)
+        (progress?.talkingShare?.delta ?: 0.0) > 0.0 -> stringResource(R.string.voice_progress_more)
+        else ->
+            pluralStringResource(
+                R.plurals.voice_progress_days,
+                stats.practiceDaysLast7,
+                stats.practiceDaysLast7,
+            )
+    }
 }
 
 /** After this many talks the starting-point card goes away. */

@@ -37,7 +37,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
-import io.github.jithinspace.englishtutor.audio.GuideState
 import io.github.jithinspace.englishtutor.data.guide.GuideClip
 import io.github.jithinspace.englishtutor.ui.components.LilyFace
 
@@ -81,14 +80,17 @@ fun GuidePill(
                     role = Role.Button
                 },
     ) {
-        PillBody(state)
+        PillBody(on = state.on, speaking = state.speaking)
     }
 }
 
+/** The pill's look, shared with the speaker on Home, Summary, Progress and Settings. */
 @Composable
-private fun PillBody(state: GuideState) {
+internal fun PillBody(
+    on: Boolean,
+    speaking: Boolean,
+) {
     val ink0 = MaterialTheme.colorScheme.onSurface
-    val speaking = state.speaking
     val shape = PillShape
     val base =
         Modifier
@@ -97,7 +99,7 @@ private fun PillBody(state: GuideState) {
     val (fill, edge, ink) =
         when {
             speaking -> Triple(Color.Transparent, ink0, ink0)
-            state.on -> Triple(Color.Transparent, ink0, ink0)
+            on -> Triple(Color.Transparent, ink0, ink0)
             else ->
                 Triple(
                     Color.Transparent,
@@ -111,12 +113,12 @@ private fun PillBody(state: GuideState) {
         modifier =
             base
                 .background(fill, shape)
-                .border(BorderStroke(if (state.on || speaking) 2.dp else 1.5.dp, edge), shape)
+                .border(BorderStroke(if (on || speaking) 2.dp else 1.5.dp, edge), shape)
                 .padding(horizontal = 6.dp),
     ) {
         LilyFace(size = 28.dp, animate = false)
         Icon(
-            painterResource(if (state.on || speaking) R.drawable.ic_speaker_high else R.drawable.ic_speaker_off),
+            painterResource(if (on || speaking) R.drawable.ic_speaker_high else R.drawable.ic_speaker_off),
             contentDescription = null,
             tint = ink,
             modifier = Modifier.size(20.dp),
