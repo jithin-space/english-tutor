@@ -351,7 +351,11 @@ only removed automatically in the until-end mode.
 
 Everyone has their own data and their own token per phone (ADR 0007). Your `API_TOKEN` is the
 owner's token and the admin's, so your own phone keeps working. Run the commands inside the
-api container:
+api container.
+
+The owner's phone joins with your `API_TOKEN` instead of an invite: on the first page of the app, tap the
+small "Lilibo <version>" line at the bottom seven times in a row. The access-token page opens (learners never
+see a link to it).
 
 ```sh
 docker compose exec api python -m app.admin invite "Asha" --server https://tutor.example.org

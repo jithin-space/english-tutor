@@ -17,7 +17,8 @@ private const val MAX_CODE = 64
 
 /**
  * Reads `englishtutor://connect?server=<https address>&code=<code>`, or null for anything else (another kind of QR
- * code, an http address, a missing code). The link is read only from the scanner and is never opened from outside.
+ * code, an http address, a missing code). It comes from the scanner or, since #268, from the invite page. Either way
+ * it is untrusted: the app shows the server and joins only after the learner's tap.
  */
 fun parseInviteLink(text: String): InviteLink? {
     val uri =

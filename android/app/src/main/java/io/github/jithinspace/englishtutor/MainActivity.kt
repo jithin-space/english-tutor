@@ -1,5 +1,6 @@
 package io.github.jithinspace.englishtutor
 
+import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
@@ -26,6 +27,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -34,10 +36,12 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import dagger.hilt.android.AndroidEntryPoint
+import io.github.jithinspace.englishtutor.data.auth.InviteInbox
 import io.github.jithinspace.englishtutor.data.consent.OnboardingStatus
 import io.github.jithinspace.englishtutor.data.settings.ThemeChoice
 import io.github.jithinspace.englishtutor.ui.TutorNameViewModel
 import io.github.jithinspace.englishtutor.ui.connect.ConnectScreen
+import io.github.jithinspace.englishtutor.ui.connect.InviteScreen
 import io.github.jithinspace.englishtutor.ui.consent.ConsentScreen
 import io.github.jithinspace.englishtutor.ui.conversation.ConversationScreen
 import io.github.jithinspace.englishtutor.ui.feedback.FeedbackScreen
@@ -53,14 +57,18 @@ import io.github.jithinspace.englishtutor.ui.theme.LocalTutorName
 import io.github.jithinspace.englishtutor.ui.welcome.WelcomeScreen
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject lateinit var inviteInbox: InviteInbox
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // The splash goes with the first drawn frame. No keep-on-screen condition, so it never waits for the network.
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) offerInvite(intent)
         setContent {
             val theme by hiltViewModel<DisplayPrefsViewModel>().theme.collectAsStateWithLifecycle()
             val dark =
@@ -88,6 +96,15 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        offerInvite(intent)
+    }
+
+    private fun offerInvite(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_VIEW) inviteInbox.offer(intent.dataString)
+    }
 }
 
 private const val ROUTE_PRACTICE = "practice"
@@ -103,6 +120,39 @@ private const val ROUTE_ADVANCED = "advanced"
 private const val ROUTE_SWITCH = "switch"
 private const val ROUTE_CONSENT = "consent"
 private const val ROUTE_WELCOME = "welcome"
+private const val ROUTE_INVITE = "invite"
+
+/** An invite link opened the app (#268): the "You're invited" page, over wherever the learner is. */
+private fun NavGraphBuilder.inviteRoute(
+    navController: NavController,
+    root: RootViewModel,
+    scope: CoroutineScope,
+    connected: Boolean,
+) {
+    composable(ROUTE_INVITE) {
+        InviteScreen(
+            incoming = root::takeInvite,
+            onJoined = { navController.openAfterJoin(scope, root) },
+            onClose = { if (!navController.popBackStack()) navController.navigate(ROUTE_CONNECT) },
+            onTypeInstead = {
+                // A learner who already has a server gets the page with Cancel.
+                val target = if (connected) ROUTE_SWITCH else ROUTE_CONNECT
+                navController.navigate(target) { popUpTo(ROUTE_INVITE) { inclusive = true } }
+            },
+        )
+    }
+}
+
+@Composable
+private fun InviteLinkEffect(
+    root: RootViewModel,
+    navController: NavController,
+) {
+    val incoming by root.incomingInvite.collectAsStateWithLifecycle()
+    LaunchedEffect(incoming) {
+        if (incoming != null) navController.navigate(ROUTE_INVITE) { launchSingleTop = true }
+    }
+}
 
 @Composable
 private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
@@ -126,6 +176,7 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
             }
         }
     }
+    InviteLinkEffect(root, navController)
     val scope = rememberCoroutineScope()
     val route by navController.currentBackStackEntryAsState()
     val tab = Tab.entries.find { it.route == route?.destination?.route }
@@ -222,6 +273,7 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
                     onLeave = { navController.popBackStack() },
                 )
             }
+            inviteRoute(navController, root, scope, connected = startStep != StartStep.Connect)
             composable(ROUTE_CONNECT) {
                 ConnectScreen(
                     // Before any question: a new learner agrees first. Back from that page is Connect.

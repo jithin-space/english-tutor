@@ -342,6 +342,12 @@
     <string name="join_scan_frame">Point the camera at the QR code from your invite.</string>
     <string name="join_version">Lilibo %1$s</string>
     <string name="join_version_more">%1$d more taps</string>
+    <string name="invite_title">Practise English with %1$s</string>
+    <string name="invite_line">Your invite is ready. Nothing to type.</string>
+    <string name="invite_not_now">Not now</string>
+    <string name="invite_error_title">This invite can\'t be used</string>
+    <string name="invite_error_body">It has already been used, or it has expired. Ask the person who invited you for a new link.</string>
+    <string name="invite_type_instead">Type a code instead</string>
     <string name="join_sheet_title">Join this tutor?</string>
     <string name="join_sheet_server">SERVER</string>
     <string name="join_sheet_body">Your voice and your words go to this server. Join only if you know and trust who runs it.</string>
