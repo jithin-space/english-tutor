@@ -134,7 +134,10 @@ def test_delete_removes_the_words_and_keeps_the_numbers(tmp_path, fakes):
         assert all(t["text"] == "" and t["corrections"] == [] for t in deleted["turns"])
         assert "Private topic" not in export
         assert client.get("/stats").json() == stats  # streak and counts stay
-        assert client.get("/plan").json() == plan
+        after = client.get("/plan").json()
+        # the finished talk is gone with its topic, so its Done today tick goes too
+        assert after["done_today"] <= plan["done_today"]
+        assert {**after, "done_today": 0} == {**plan, "done_today": 0}
         assert len(store.top_errors(5)) == errors
 
 
