@@ -44,7 +44,9 @@ import io.github.jithinspace.englishtutor.data.guide.PageAudio
 import io.github.jithinspace.englishtutor.data.guide.ServerGuideAudio
 import io.github.jithinspace.englishtutor.data.guide.ServerPageAudio
 import io.github.jithinspace.englishtutor.data.profile.DefaultProfileRepository
+import io.github.jithinspace.englishtutor.data.profile.NameVoice
 import io.github.jithinspace.englishtutor.data.profile.ProfileRepository
+import io.github.jithinspace.englishtutor.data.profile.ServerNameVoice
 import io.github.jithinspace.englishtutor.data.settings.DataStoreEarlyReplies
 import io.github.jithinspace.englishtutor.data.settings.DataStoreLilySpeaks
 import io.github.jithinspace.englishtutor.data.settings.DataStoreListenFirst
@@ -192,6 +194,9 @@ abstract class VoiceBindingsModule {
 
     @Binds
     abstract fun politeness(impl: AndroidPoliteness): Politeness
+
+    @Binds
+    abstract fun nameVoice(impl: ServerNameVoice): NameVoice
 
     @Binds
     abstract fun wordsSource(impl: ServerWordsSource): WordsSource

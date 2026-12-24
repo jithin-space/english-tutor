@@ -7,6 +7,7 @@ import io.github.jithinspace.englishtutor.data.profile.AgeGroup
 import io.github.jithinspace.englishtutor.data.profile.Level
 import io.github.jithinspace.englishtutor.data.profile.Profile
 import io.github.jithinspace.englishtutor.data.profile.Strictness
+import io.github.jithinspace.englishtutor.testing.FakeNameVoice
 import io.github.jithinspace.englishtutor.testing.FakeProfileRepository
 import io.github.jithinspace.englishtutor.testing.MainDispatcherRule
 import kotlinx.coroutines.test.advanceTimeBy
@@ -26,7 +27,7 @@ class WelcomeViewModelTest {
     private val handle = SavedStateHandle()
 
     // Built on first use, inside the test: its scope must see the test dispatcher the rule sets.
-    private val viewModel by lazy { WelcomeViewModel(repository, handle) }
+    private val viewModel by lazy { WelcomeViewModel(repository, handle, FakeNameVoice()) }
 
     private val step get() = viewModel.state.value.step
 
@@ -54,7 +55,7 @@ class WelcomeViewModelTest {
     fun `starts with the name the profile already has`() {
         repository.loadResult = Outcome.Success(Profile(displayName = "Jithin"))
 
-        val model = WelcomeViewModel(repository, SavedStateHandle())
+        val model = WelcomeViewModel(repository, SavedStateHandle(), FakeNameVoice())
 
         assertEquals("Jithin", model.state.value.name)
         assertTrue(model.state.value.canContinue)
@@ -145,7 +146,7 @@ class WelcomeViewModelTest {
         viewModel.onContinue()
         viewModel.onWorkChange("Software")
 
-        val reopened = WelcomeViewModel(repository, handle).state.value
+        val reopened = WelcomeViewModel(repository, handle, FakeNameVoice()).state.value
 
         assertEquals(WelcomeStep.Work, reopened.step)
         assertEquals("Asha", reopened.name)

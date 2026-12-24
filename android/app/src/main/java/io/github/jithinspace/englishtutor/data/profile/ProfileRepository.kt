@@ -60,6 +60,8 @@ data class Profile(
     val sessionMinutes: List<Int> = emptyList(),
     /** Wording tips on or off; null from an older server (the Settings switch is then hidden). */
     val wordingTips: Boolean? = null,
+    /** English letters for how the name sounds (#278); empty: the name is said as it is written. */
+    val nameSound: String = "",
 )
 
 interface ProfileRepository {
@@ -141,6 +143,7 @@ private fun ProfileDto.toModel() =
         welcomed = welcomedAt != null,
         sessionMinutes = sessionMinutes,
         wordingTips = wordingTips,
+        nameSound = nameSound.orEmpty(),
     )
 
 private fun Profile.toDto() =
@@ -156,4 +159,5 @@ private fun Profile.toDto() =
         dailyTargetMinutes = dailyTargetMinutes,
         ageGroup = ageGroup?.wire,
         wordingTips = wordingTips,
+        nameSound = nameSound.trim().ifEmpty { null },
     )

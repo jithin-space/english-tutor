@@ -511,6 +511,15 @@
     <string name="consent_operator">The person who runs Lilibo can see your practice numbers, the types of mistakes you repeat, and any feedback you send. Their admin page doesn\'t show what you say in your sessions.</string>
     <string name="consent_erase_short">Export or erase everything, any time.</string>
     <string name="consent_erase">Export or erase everything any time in Settings. Erased data leaves our backups within 14 days.</string>
+    <string name="name_sound_label">How does it sound?</string>
+    <string name="name_sound_hint">Optional. Your tutor says your name this way. It stays spelled as you wrote it.</string>
+    <string name="name_sound_invalid">Use English letters only, the way it sounds (for example Ah-nya).</string>
+    <string name="name_hear">Hear it</string>
+    <string name="name_hearing">Hearing…</string>
+    <string name="name_hear_not_speakable">That could not be said. Write it in English letters, the way it sounds.</string>
+    <string name="name_hear_limit">That is all for today. Try again tomorrow.</string>
+    <string name="name_hear_offline">No internet connection. Try again.</string>
+    <string name="name_hear_failed">Could not play it. Try again in a moment.</string>
     <string name="consent_row_closed">Collapsed. Double-tap to read more.</string>
     <string name="consent_row_open">Expanded. Double-tap to close.</string>
     <string name="consent_adult">I am 18 or older</string>

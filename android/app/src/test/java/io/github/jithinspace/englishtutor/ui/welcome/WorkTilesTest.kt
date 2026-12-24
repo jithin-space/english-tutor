@@ -1,6 +1,7 @@
 package io.github.jithinspace.englishtutor.ui.welcome
 
 import androidx.lifecycle.SavedStateHandle
+import io.github.jithinspace.englishtutor.testing.FakeNameVoice
 import io.github.jithinspace.englishtutor.testing.FakeProfileRepository
 import io.github.jithinspace.englishtutor.testing.MainDispatcherRule
 import org.junit.Assert.assertEquals
@@ -15,7 +16,7 @@ class WorkTilesTest {
     val mainDispatcher = MainDispatcherRule()
 
     private val handle = SavedStateHandle()
-    private val viewModel by lazy { WelcomeViewModel(FakeProfileRepository(), handle) }
+    private val viewModel by lazy { WelcomeViewModel(FakeProfileRepository(), handle, FakeNameVoice()) }
 
     private val state get() = viewModel.state.value
 
@@ -68,7 +69,7 @@ class WorkTilesTest {
         viewModel.toggleWorkElse()
         viewModel.onWorkChange("Beekeeping")
 
-        val again = WelcomeViewModel(FakeProfileRepository(), handle)
+        val again = WelcomeViewModel(FakeProfileRepository(), handle, FakeNameVoice())
 
         assertTrue(again.state.value.workElse)
         assertEquals("Beekeeping", again.state.value.work)

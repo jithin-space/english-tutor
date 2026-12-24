@@ -1,6 +1,7 @@
 package io.github.jithinspace.englishtutor.ui.welcome
 
 import androidx.lifecycle.SavedStateHandle
+import io.github.jithinspace.englishtutor.testing.FakeNameVoice
 import io.github.jithinspace.englishtutor.testing.FakeProfileRepository
 import io.github.jithinspace.englishtutor.testing.MainDispatcherRule
 import org.junit.Assert.assertEquals
@@ -14,7 +15,7 @@ class ContinueErrorTest {
     @get:Rule
     val mainDispatcher = MainDispatcherRule()
 
-    private val viewModel by lazy { WelcomeViewModel(FakeProfileRepository(), SavedStateHandle()) }
+    private val viewModel by lazy { WelcomeViewModel(FakeProfileRepository(), SavedStateHandle(), FakeNameVoice()) }
     private val state get() = viewModel.state.value
 
     private fun toWhy() {

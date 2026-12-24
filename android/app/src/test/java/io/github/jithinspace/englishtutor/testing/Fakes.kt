@@ -36,6 +36,8 @@ import io.github.jithinspace.englishtutor.data.feedback.FeedbackResult
 import io.github.jithinspace.englishtutor.data.feedback.FeedbackTopic
 import io.github.jithinspace.englishtutor.data.focus.FocusRepository
 import io.github.jithinspace.englishtutor.data.focus.focusAreasOf
+import io.github.jithinspace.englishtutor.data.profile.NameHeard
+import io.github.jithinspace.englishtutor.data.profile.NameVoice
 import io.github.jithinspace.englishtutor.data.profile.Profile
 import io.github.jithinspace.englishtutor.data.profile.ProfileRepository
 import io.github.jithinspace.englishtutor.data.settings.EarlyReplies
@@ -242,6 +244,18 @@ class FakeSessionLength(
 
     override suspend fun set(minutes: Int) {
         this.minutes = minutes
+    }
+}
+
+class FakeNameVoice : NameVoice {
+    var result = NameHeard.Played
+
+    /** What was asked to be said, in order. */
+    val heard = mutableListOf<String>()
+
+    override suspend fun hear(sound: String): NameHeard {
+        heard += sound
+        return result
     }
 }
 

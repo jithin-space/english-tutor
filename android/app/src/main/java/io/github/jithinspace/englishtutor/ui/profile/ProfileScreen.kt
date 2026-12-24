@@ -149,8 +149,20 @@ private fun ProfileForm(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Field(R.string.profile_name, state.displayName, MAX_NAME_CHARS) { text ->
+            viewModel.hearing.reset()
             viewModel.edit { it.copy(displayName = text) }
         }
+        val hearing by viewModel.hearing.state.collectAsStateWithLifecycle()
+        NameSoundField(
+            name = state.displayName,
+            sound = state.nameSound,
+            hearing = hearing,
+            onSoundChange = { text ->
+                viewModel.hearing.reset()
+                viewModel.edit { it.copy(nameSound = text.take(MAX_NAME_CHARS)) }
+            },
+            onHear = viewModel.hearing::hear,
+        )
         Field(R.string.profile_tutor_name, state.tutorName, MAX_NAME_CHARS) { text ->
             viewModel.edit { it.copy(tutorName = text) }
         }
