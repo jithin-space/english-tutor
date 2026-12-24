@@ -24,7 +24,7 @@ class SummaryStatusTest {
     fun `ready brings the summary with its spoken lines`() {
         val status =
             read(
-                """{"status":"ready","result":{"summary":"Good talk.","spoken":[
+                """{"status":"ready","result":{"session_id":"s1","summary":"Good talk.","spoken":[
                 {"text":"That went well.","tag":"summary.went_well","action":null},
                 {"text":"Next, articles.","tag":"summary.next_step","action":"practise_next"},
                 {"text":" ","tag":"summary.how_it_went"},
