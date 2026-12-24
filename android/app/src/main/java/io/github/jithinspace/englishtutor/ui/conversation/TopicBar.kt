@@ -56,10 +56,11 @@ internal fun TopicBar(
             modifier =
                 Modifier
                     .fillMaxWidth()
+                    .heightIn(min = 48.dp)
                     .semantics(mergeDescendants = true) {},
         ) {
             Text(
-                topic.orEmpty(),
+                topicTitle(topic),
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -72,12 +73,15 @@ internal fun TopicBar(
     }
 }
 
+/** The topic as the row shows it: the learner's own words with a capital letter; empty when the tutor picks. */
+internal fun topicTitle(topic: String?): String = topic.orEmpty().replaceFirstChar { it.uppercase() }
+
 @Composable
 private fun AnotherTopic(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    EdgeTextButton(onClick = onClick, enabled = enabled) {
+    EdgeTextButton(onClick = onClick, enabled = enabled, atRight = true) {
         Icon(painterResource(R.drawable.ic_swap), contentDescription = null, modifier = Modifier.size(20.dp))
         Text(stringResource(R.string.practice_another_topic), modifier = Modifier.padding(start = Spacing.s))
     }
