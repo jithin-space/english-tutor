@@ -43,6 +43,7 @@ import io.github.jithinspace.englishtutor.ui.TutorNameViewModel
 import io.github.jithinspace.englishtutor.ui.connect.ConnectScreen
 import io.github.jithinspace.englishtutor.ui.connect.InviteScreen
 import io.github.jithinspace.englishtutor.ui.consent.ConsentScreen
+import io.github.jithinspace.englishtutor.ui.consent.KeepsScreen
 import io.github.jithinspace.englishtutor.ui.conversation.ConversationScreen
 import io.github.jithinspace.englishtutor.ui.feedback.FeedbackScreen
 import io.github.jithinspace.englishtutor.ui.home.HomeScreen
@@ -122,6 +123,7 @@ private const val KEY_DELETE = "delete"
 private const val ROUTE_CONNECT = "connect"
 private const val ROUTE_TOKEN = "token"
 private const val ROUTE_FEEDBACK = "feedback"
+private const val ROUTE_KEEPS = "keeps"
 private const val ROUTE_PROFILE = "profile"
 private const val ROUTE_SETTINGS = "settings"
 private const val ROUTE_ADVANCED = "advanced"
@@ -251,6 +253,7 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
                     onBack = { navController.popBackStack() },
                     onSaved = { navController.openTab(Tab.Home) },
                     onOpenFeedback = { navController.navigate(ROUTE_FEEDBACK) },
+                    onOpenKeeps = { navController.navigate(ROUTE_KEEPS) },
                     onOpenProfile = { navController.navigate(ROUTE_PROFILE) },
                     onOpenAdvanced = { navController.navigate(ROUTE_ADVANCED) },
                     onScanNewCode = { navController.navigate(ROUTE_SWITCH) },
@@ -282,6 +285,7 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
                 )
             }
             composable(ROUTE_PROFILE) { ProfileScreen(onBack = { navController.popBackStack() }) }
+            composable(ROUTE_KEEPS) { KeepsScreen(onBack = { navController.popBackStack() }) }
             composable(ROUTE_FEEDBACK) { FeedbackScreen(onBack = { navController.popBackStack() }) }
             composable(ROUTE_CONSENT) {
                 // First time (from Connect or the first start) the welcome questions follow; a later ask is alone.

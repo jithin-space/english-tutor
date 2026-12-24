@@ -71,6 +71,7 @@ fun SettingsScreen(
     onSaved: () -> Unit,
     onBack: (() -> Unit)? = null,
     onOpenFeedback: () -> Unit = {},
+    onOpenKeeps: () -> Unit = {},
     onOpenProfile: () -> Unit = {},
     onSignedOut: () -> Unit = {},
     onOpenAdvanced: () -> Unit = {},
@@ -157,6 +158,7 @@ fun SettingsScreen(
             GroupTitle(R.string.settings_group_help)
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             LinkRow(R.drawable.ic_chat_text, stringResource(R.string.settings_send_feedback), onOpenFeedback)
+            LinkRow(R.drawable.ic_eye, stringResource(R.string.keeps_title), onOpenKeeps)
             DataSection(onErased = onSignedOut)
             AboutSection(
                 advancedAvailable = account.loaded && account.displayName.isNullOrBlank(),
