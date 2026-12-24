@@ -3,6 +3,7 @@
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from fastapi.testclient import TestClient
 from sqlalchemy import update
 
 from app.db import ErrorLogRow
@@ -160,3 +161,25 @@ def test_a_deleted_talk_keeps_its_numbers_in_progress(tmp_path, fakes):
         after = client.get("/stats").json()["progress"]
         assert after["words_per_answer"] == before["words_per_answer"] == after["words_per_answer"]
         assert after["words_per_answer"]["value"] == 5.0  # the count stays, the text is gone
+
+
+def test_another_persons_words_and_mistakes_never_appear_in_the_progress_block(tmp_path, fakes):
+    from .test_accounts import signed_in
+    from .test_privacy import make_app
+
+    app = make_app(tmp_path, fakes)
+    with TestClient(app):
+        _, a, _ = signed_in(app, "Asha")
+        _, b, _ = signed_in(app, "Ben")
+        for _ in range(3):  # three talks make the mistakes visible to Asha
+            sid = a.post("/sessions").json()["session_id"]
+            for _ in range(6):
+                a.post(f"/sessions/{sid}/turns", data={"text": "I go to office today"})
+            a.post(f"/sessions/{sid}/end")
+        mine = a.get("/stats").json()["progress"]
+        assert mine["mistakes"] and mine["mistakes"][0]["example"] == "I go to office"
+        assert mine["words_per_answer"]["value"] == 5.0 and mine["starting_point"]
+        theirs = b.get("/stats").json()["progress"]
+        assert theirs["mistakes"] == [] and theirs["starting_point"] is None
+        assert theirs["words_per_answer"]["value"] is None and theirs["words_per_answer"]["need"]
+        assert "office" not in str(theirs)
