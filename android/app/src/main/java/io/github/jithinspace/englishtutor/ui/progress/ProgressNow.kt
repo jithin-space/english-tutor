@@ -48,15 +48,22 @@ import kotlin.math.roundToInt
 /** Changes smaller than this count as "about the same". */
 private const val STEADY_DELTA = 0.5
 
+/** The change from last week as a whole number; 0 = about the same; null = the weeks cannot be compared. */
+internal fun signedChange(delta: Double?): Int? =
+    when {
+        delta == null -> null
+        abs(delta) < STEADY_DELTA -> 0
+        else -> delta.roundToInt()
+    }
+
 /** The trend in words: an arrow is never alone. Null when this week cannot be compared with last. */
 @Composable
 internal fun trendWords(metric: Metric): String? {
-    val delta = metric.delta ?: return null
-    val amount = abs(delta).roundToInt()
+    val change = signedChange(metric.delta) ?: return null
     return when {
-        abs(delta) < STEADY_DELTA || amount == 0 -> stringResource(R.string.metric_trend_same)
-        delta > 0 -> stringResource(R.string.metric_trend_up, amount)
-        else -> stringResource(R.string.metric_trend_down, amount)
+        change == 0 -> stringResource(R.string.metric_trend_same)
+        change > 0 -> stringResource(R.string.metric_trend_up, change)
+        else -> stringResource(R.string.metric_trend_down, -change)
     }
 }
 
