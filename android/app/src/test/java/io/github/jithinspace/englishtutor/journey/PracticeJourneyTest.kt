@@ -61,7 +61,10 @@ class PracticeJourneyTest : JourneyTest() {
             )
     }
 
-    /** The talk button answers a double-tap action (what TalkBack uses), so the test needs no finger. [described] tells it from the Cancel button. */
+    /**
+     * The talk button answers a double-tap action (what TalkBack uses), so the test needs no finger. [described]
+     * tells it from the Cancel button, which also says "Double-tap".
+     */
     private fun pressTalkButton(described: String) {
         step("talk button on screen") {
             compose.onAllNodes(hasContentDescription(described, substring = true)).fetchSemanticsNodes().isNotEmpty()
