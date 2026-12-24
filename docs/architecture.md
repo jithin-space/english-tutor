@@ -35,6 +35,14 @@ summary.
 Why turn-based first: it matches the MVP in the design doc, keeps every turn's
 raw audio for analysis, and is easy to test end to end. Streaming comes later.
 
+## Session time limits (issue 188)
+
+A session started with a length gets one 5-minute extension (`POST /sessions/{id}/extend`, only
+when the time is up). Turns are refused with 409 `session_too_long` at three times the chosen
+length; the app treats that as "go to the summary", not as an error, and `/end` still works. The
+limit counts wall-clock time since the start, including time the phone spent in the background:
+that is intended, so a forgotten session ends.
+
 ## Roadmap
 
 1. Repository scaffold.
