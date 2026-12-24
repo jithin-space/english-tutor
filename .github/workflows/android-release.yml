@@ -84,6 +84,20 @@ jobs:
             exit 1
           fi
 
+      # The certificate fingerprint is public. Print it on its own so it can be compared at the next release.
+      - name: Print the signer fingerprint
+        run: |
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
+          "$apksigner" verify --print-certs "lilibo-${GITHUB_REF_NAME}.apk" > certs.txt
+          fingerprint="$(grep -i "SHA-256" certs.txt | head -1 | sed 's/.*: *//')"
+          if [ -z "$fingerprint" ]; then
+            echo "::warning::apksigner printed no SHA-256 fingerprint."
+          else
+            echo "Signer SHA-256: $fingerprint"
+            echo "Signer SHA-256: \`$fingerprint\`" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          rm -f certs.txt
+
       - name: Remove the signing key from the runner
         if: always()
         run: rm -f "$RUNNER_TEMP/release.jks"
