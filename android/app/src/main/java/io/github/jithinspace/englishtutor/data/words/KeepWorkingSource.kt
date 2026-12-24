@@ -2,6 +2,8 @@ package io.github.jithinspace.englishtutor.data.words
 
 import io.github.jithinspace.englishtutor.data.KeepWorking
 import io.github.jithinspace.englishtutor.data.KeepWorkingState
+import io.github.jithinspace.englishtutor.data.Outcome
+import io.github.jithinspace.englishtutor.data.TutorError
 import io.github.jithinspace.englishtutor.data.api.FocusOutDto
 import io.github.jithinspace.englishtutor.data.api.TutorApiFactory
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
@@ -10,9 +12,12 @@ import retrofit2.HttpException
 import java.io.IOException
 import javax.inject.Inject
 
-/** The pattern to keep working on (#203). Null for "show nothing": none, an old server, a failure. */
+/**
+ * The pattern to keep working on (#203). Success(null) is the server saying there is none (the card goes); a failure
+ * (old server, no network) is a Failure, so the card that is shown stays.
+ */
 interface KeepWorkingSource {
-    suspend fun current(): KeepWorking?
+    suspend fun current(): Outcome<KeepWorking?>
 }
 
 class ServerKeepWorkingSource
@@ -21,16 +26,16 @@ class ServerKeepWorkingSource
         private val settings: SettingsRepository,
         private val apiFactory: TutorApiFactory,
     ) : KeepWorkingSource {
-        override suspend fun current(): KeepWorking? {
-            val server = settings.serverSettings() ?: return null
+        override suspend fun current(): Outcome<KeepWorking?> {
+            val server = settings.serverSettings() ?: return Outcome.Failure(TutorError.NotConfigured)
             return try {
-                apiFactory.create(server).focus().toModel()
+                Outcome.Success(apiFactory.create(server).focus().toModel())
             } catch (_: HttpException) {
-                null
+                Outcome.Failure(TutorError.Network)
             } catch (_: IOException) {
-                null
+                Outcome.Failure(TutorError.Network)
             } catch (_: SerializationException) {
-                null
+                Outcome.Failure(TutorError.Network)
             }
         }
     }

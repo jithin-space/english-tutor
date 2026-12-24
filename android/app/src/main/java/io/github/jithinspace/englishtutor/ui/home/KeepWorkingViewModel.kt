@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.jithinspace.englishtutor.data.KeepWorking
+import io.github.jithinspace.englishtutor.data.Outcome
 import io.github.jithinspace.englishtutor.data.words.KeepWorkingSource
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,11 +22,12 @@ class KeepWorkingViewModel
         private val _focus = MutableStateFlow<KeepWorking?>(null)
         val focus: StateFlow<KeepWorking?> = _focus.asStateFlow()
 
-        /** Called whenever Home comes back into view. A failed reload keeps the card that is shown. */
+        /** Called whenever Home comes back into view. */
         fun refresh() {
             viewModelScope.launch {
+                // "None" from the server removes the card; a failed load keeps the one that is shown.
                 val loaded = source.current()
-                if (loaded != null || _focus.value == null) _focus.value = loaded
+                if (loaded is Outcome.Success) _focus.value = loaded.value
             }
         }
     }
