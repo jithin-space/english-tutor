@@ -2,6 +2,18 @@
 <resources>
     <string name="app_name">Lilibo</string>
     <string name="settings_title">Settings</string>
+    <string name="tile_practice">Practice</string>
+    <string name="tile_practice_hint">Talk button · Faster replies</string>
+    <string name="tile_look">Look &amp; sound</string>
+    <string name="tile_look_hint">Theme · Voice</string>
+    <string name="tile_data">Your data</string>
+    <string name="tile_data_hint">Download · Erase</string>
+    <string name="tile_feedback">Feedback</string>
+    <string name="tile_feedback_hint">Rate · Privacy · About</string>
+    <string name="settings_tutor_role">Your tutor</string>
+    <string name="settings_rename">Rename</string>
+    <string name="settings_profile_hint">Your profile, level and goals</string>
+    <string name="settings_data_intro">Your conversations, mistakes, plan and progress belong to you.</string>
     <string name="retry">Retry</string>
     <string name="plan_title">%1$s’s plan</string>
     <string name="plan_loading">Loading the plan…</string>

@@ -54,6 +54,9 @@ import io.github.jithinspace.englishtutor.ui.profile.ProfileScreen
 import io.github.jithinspace.englishtutor.ui.progress.LateSummaryScreen
 import io.github.jithinspace.englishtutor.ui.progress.ProgressScreen
 import io.github.jithinspace.englishtutor.ui.settings.DisplayPrefsViewModel
+import io.github.jithinspace.englishtutor.ui.settings.SettingsPage
+import io.github.jithinspace.englishtutor.ui.settings.SettingsPageActions
+import io.github.jithinspace.englishtutor.ui.settings.SettingsPageScreen
 import io.github.jithinspace.englishtutor.ui.settings.SettingsScreen
 import io.github.jithinspace.englishtutor.ui.tabs.Tab
 import io.github.jithinspace.englishtutor.ui.tabs.TabBar
@@ -130,6 +133,8 @@ private const val ROUTE_KEEPS = "keeps"
 private const val ROUTE_PROFILE = "profile"
 private const val ROUTE_SETTINGS = "settings"
 private const val ROUTE_ADVANCED = "advanced"
+private const val ROUTE_SETTINGS_PAGE = "settings-page"
+private const val SETTINGS_PAGE_ARG = "page"
 private const val ROUTE_SWITCH = "switch"
 private const val ROUTE_CONSENT = "consent"
 private const val ROUTE_WELCOME = "welcome"
@@ -259,20 +264,29 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
                 SettingsScreen(
                     onBack = { navController.popBackStack() },
                     onSaved = { navController.openTab(Tab.Home) },
-                    onOpenFeedback = { navController.navigate(ROUTE_FEEDBACK) },
-                    onOpenKeeps = { navController.navigate(ROUTE_KEEPS) },
+                    onOpenPage = { navController.navigate("$ROUTE_SETTINGS_PAGE/${it.name}") },
                     onOpenProfile = { navController.navigate(ROUTE_PROFILE) },
-                    onOpenAdvanced = { navController.navigate(ROUTE_ADVANCED) },
-                    onScanNewCode = { navController.navigate(ROUTE_SWITCH) },
-                    onSignedOut = {
-                        navController.navigate(ROUTE_CONNECT) {
-                            popUpTo(navController.graph.id) {
-                                inclusive =
-                                    true
-                            }
-                        }
-                    },
+                    onSignedOut = { navController.signedOut() },
                 )
+            }
+            composable(
+                "$ROUTE_SETTINGS_PAGE/{$SETTINGS_PAGE_ARG}",
+                arguments = listOf(navArgument(SETTINGS_PAGE_ARG) { type = NavType.StringType }),
+            ) { entry ->
+                val page = SettingsPage.entries.firstOrNull { it.name == entry.arguments?.getString(SETTINGS_PAGE_ARG) }
+                if (page != null) {
+                    SettingsPageScreen(
+                        page,
+                        SettingsPageActions(
+                            onBack = { navController.popBackStack() },
+                            onOpenFeedback = { navController.navigate(ROUTE_FEEDBACK) },
+                            onOpenKeeps = { navController.navigate(ROUTE_KEEPS) },
+                            onSignedOut = { navController.signedOut() },
+                            onOpenAdvanced = { navController.navigate(ROUTE_ADVANCED) },
+                            onScanNewCode = { navController.navigate(ROUTE_SWITCH) },
+                        ),
+                    )
+                }
             }
             composable(ROUTE_ADVANCED) {
                 SettingsScreen(
@@ -389,6 +403,11 @@ private fun practiceRoute(
             continueId?.let { "$ARG_CONTINUE=${Uri.encode(it)}" },
         )
     return if (args.isEmpty()) ROUTE_PRACTICE else "$ROUTE_PRACTICE?${args.joinToString("&")}"
+}
+
+/** Back to the Connect page after signing out or erasing: nothing of the old session stays on the stack. */
+internal fun NavHostController.signedOut() {
+    navigate(ROUTE_CONNECT) { popUpTo(graph.id) { inclusive = true } }
 }
 
 /** Settings and the account sit behind the avatar: a page of their own, and Back returns. */
