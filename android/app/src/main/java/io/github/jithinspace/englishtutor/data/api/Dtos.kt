@@ -87,6 +87,24 @@ data class TurnDto(
     @SerialName("words_said") val wordsSaid: List<String> = emptyList(),
 )
 
+/** One pattern to keep working on, from GET /focus (#203). */
+@Serializable
+data class KeepWorkingDto(
+    val pattern: String = "",
+    val title: String = "",
+    val state: String = "",
+    val why: String = "",
+    val example: String = "",
+    val fix: String = "",
+    val talks: Int = 0,
+)
+
+/** GET /focus: `focus` is null when there is nothing to keep working on. */
+@Serializable
+data class FocusOutDto(
+    val focus: KeepWorkingDto? = null,
+)
+
 @Serializable
 data class WordDto(
     val word: String = "",

@@ -61,6 +61,8 @@ import io.github.jithinspace.englishtutor.data.settings.ThemePreference
 import io.github.jithinspace.englishtutor.data.settings.TokenCipher
 import io.github.jithinspace.englishtutor.data.topic.DataStoreRecentTopics
 import io.github.jithinspace.englishtutor.data.topic.RecentTopics
+import io.github.jithinspace.englishtutor.data.words.KeepWorkingSource
+import io.github.jithinspace.englishtutor.data.words.ServerKeepWorkingSource
 import io.github.jithinspace.englishtutor.data.words.ServerWordsSource
 import io.github.jithinspace.englishtutor.data.words.WordsSource
 import kotlinx.serialization.json.Json
@@ -179,6 +181,9 @@ abstract class VoiceBindingsModule {
 
     @Binds
     abstract fun wordsSource(impl: ServerWordsSource): WordsSource
+
+    @Binds
+    abstract fun keepWorkingSource(impl: ServerKeepWorkingSource): KeepWorkingSource
 
     @Binds
     abstract fun lilySpeaks(impl: DataStoreLilySpeaks): LilySpeaks

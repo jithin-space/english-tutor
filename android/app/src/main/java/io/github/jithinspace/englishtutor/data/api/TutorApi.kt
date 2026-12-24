@@ -69,6 +69,10 @@ interface TutorApi {
         @Path("sessionId") sessionId: String,
     ): ExtendDto
 
+    /** The one pattern to keep working on, or null (#203). */
+    @GET("focus")
+    suspend fun focus(): FocusOutDto
+
     /** Today's three words (#198): empty `words` means show nothing. */
     @GET("words/today")
     suspend fun wordsToday(): WordsTodayDto
