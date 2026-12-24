@@ -164,10 +164,15 @@ abstract class BindingsModule {
     abstract fun tutorApiFactory(impl: RetrofitTutorApiFactory): TutorApiFactory
 
     @Binds
-    abstract fun recorder(impl: AudioRecordRecorder): Recorder
-
-    @Binds
     abstract fun guideAudio(impl: ServerGuideAudio): GuideAudio
+}
+
+/** The microphone and the speaker, in a module of their own so a journey test can swap just these two. */
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class AudioBindingsModule {
+    @Binds
+    abstract fun recorder(impl: AudioRecordRecorder): Recorder
 
     @Binds
     abstract fun player(impl: MediaPlayerPlayer): Player
