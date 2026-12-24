@@ -411,6 +411,16 @@ def _(w):
     ]
 
 
+@case("GET", "/sessions/{session_id}/summary")
+def _(w):
+    same_answer(w, lambda sid: w.b.get(f"/sessions/{sid}/summary"))
+
+
+@case("POST", "/sessions/{session_id}/summary/retry")
+def _(w):
+    same_answer(w, lambda sid: w.b.post(f"/sessions/{sid}/summary/retry"))
+
+
 @case("POST", "/speak")
 def _(w):
     from app.main import SPEAK_LINES_PER_DAY

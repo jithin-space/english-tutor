@@ -630,6 +630,55 @@ class Store:
             return None
         return "ended" if row.ended_at else "open"
 
+    # --- ending in the background (issue 291) ---
+
+    def begin_end(self, session_id: str) -> None:
+        """Marks the session ended at once and its summary as being made. The talk is saved
+        whatever happens next."""
+        with self._db() as db, db.begin():
+            row = self._owned(db, session_id)
+            row.ended_at = utcnow()
+            row.summary_status = "pending"
+
+    def restart_summary(self, session_id: str) -> bool:
+        """Try again after a failure. False unless the summary had failed."""
+        with self._db() as db, db.begin():
+            row = self._owned(db, session_id)
+            if row.summary_status != "failed":
+                return False
+            row.summary_status = "pending"
+            row.ended_at = utcnow()  # the clock for "taking too long" starts again
+            return True
+
+    def save_end_result(self, session_id: str, result_json: str) -> None:
+        with self._db() as db, db.begin():
+            row = self._owned(db, session_id)
+            row.end_result_json = result_json
+            row.summary_status = None
+
+    def fail_summary(self, session_id: str) -> None:
+        with self._db() as db, db.begin():
+            row = self._owned(db, session_id)
+            if row.summary_status == "pending":
+                row.summary_status = "failed"
+
+    def end_state(self, session_id: str, stuck_after: timedelta) -> tuple[str, str | None] | None:
+        """('pending' | 'failed' | 'ready', the saved answer) of a session, or None if it is not
+        the caller's. A summary pending for longer than `stuck_after` (the server restarted while
+        making it) counts as failed, so the app can offer Try again. A session that has not been
+        ended has no summary: 'open'."""
+        with self._db() as db, db.begin():
+            row = self._owned_or_none(db, session_id)
+            if row is None:
+                return None
+            if row.ended_at is None:
+                return "open", None
+            if row.summary_status == "pending" and utcnow() - _utc(row.ended_at) > stuck_after:
+                row.summary_status = "failed"
+            if row.summary_status:
+                return row.summary_status, None
+            return "ready", row.end_result_json
+
     def add_turn(self, session_id: str, role: str, text: str, audio_path: str | None = None) -> int:
         with self._db() as db, db.begin():
             self._owned(db, session_id)
@@ -1051,7 +1100,7 @@ class Store:
             )
             states = db.scalars(select(ToneTipRow).where(ToneTipRow.user_id == self._uid)).all()
             dismissed = {s.kind for s in states if s.dismissed_at is not None}
-            shown = [s.shown_at for s in states if s.shown_at is not None]
+            shown = [_utc(s.shown_at) for s in states if s.shown_at is not None]
             picked = tone.pick_tip(notes, recent, dismissed, max(shown, default=None), now)
             if picked is not None:
                 state = db.get(ToneTipRow, (self._uid, picked.kind))
@@ -2344,6 +2393,7 @@ class Store:
                 )
             )
             row.summary_json = None
+            row.end_result_json = None
             row.topic = None
             row.offer_ref = row.offer_type = row.offer_title = row.offer_topic = None
             row.situation_id = None

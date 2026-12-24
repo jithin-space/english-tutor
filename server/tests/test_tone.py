@@ -135,3 +135,15 @@ def test_a_long_or_unknown_note_is_not_kept(client, fakes):
     ]
     talk(client)
     assert client.get("/me/export").json()["wording_notes"] == []
+
+
+def test_the_cooldown_is_read_from_the_database_and_ends(client, fakes, monkeypatch):
+    fakes[1].tone_notes = [BLUNT]
+    for _ in range(5):
+        talk(client)
+    assert client.post("/tips/soften_requests/practise").status_code == 204  # unrelated
+    store = client.app.state.store.for_user(1)
+    later = datetime.now(UTC) + timedelta(days=15)
+    assert store.next_tone_tip(datetime.now(UTC)) is None  # shown on the 5th talk: cooling down
+    picked = store.next_tone_tip(later)  # no error comparing with the stored time
+    assert picked is not None and picked.kind == "soften_requests"
