@@ -153,3 +153,69 @@ def test_a_session_without_a_length_never_ends_by_itself(client, fakes, monkeypa
     clock_at(monkeypatch, started + timedelta(hours=3))
     reply = client.post(f"/sessions/{sid}/turns", data={"text": "still here"}).json()
     assert reply["end_session"] is False and "goodbye" not in fakes[1].coaching[-1]
+
+
+# --- Keep going: 5 more minutes, once, and the hard stop (#188) ---------------------------
+
+
+def test_the_extension_is_offered_once_and_only_when_the_time_is_up(client, monkeypatch):
+    started = datetime.now(UTC)
+    clock_at(monkeypatch, started)
+    sid = start(client, minutes=5).json()["session_id"]
+    clock_at(monkeypatch, started + timedelta(minutes=3))
+    early_try = client.post(f"/sessions/{sid}/extend")
+    assert early_try.status_code == 409 and early_try.json()["code"] == "not_time_yet"
+    clock_at(monkeypatch, started + timedelta(minutes=5, seconds=10))
+    ok = client.post(f"/sessions/{sid}/extend")
+    assert ok.status_code == 200 and ok.json()["extension_minutes"] == 5
+    assert 4.7 < ok.json()["minutes_left"] <= 5.0
+    again = client.post(f"/sessions/{sid}/extend")
+    assert again.status_code == 409 and again.json()["code"] == "already_extended"
+
+
+def test_no_extension_without_a_time_limit_or_after_the_session_ended(client):
+    sid = start(client).json()["session_id"]
+    assert client.post(f"/sessions/{sid}/extend").json()["code"] == "no_time_limit"
+    client.post(f"/sessions/{sid}/turns", data={"text": "hello"})
+    client.post(f"/sessions/{sid}/end")
+    assert client.post(f"/sessions/{sid}/extend").json()["code"] == "session_ended"
+    assert client.post("/sessions/nope/extend").status_code == 404
+
+
+def test_the_extra_time_moves_the_goodbye_note_and_the_clock(client, fakes, monkeypatch):
+    started = datetime.now(UTC)
+    clock_at(monkeypatch, started)
+    sid = start(client, minutes=5).json()["session_id"]
+    clock_at(monkeypatch, started + timedelta(minutes=5, seconds=5))
+    client.post(f"/sessions/{sid}/extend")
+    clock_at(monkeypatch, started + timedelta(minutes=7))  # 3 minutes of the extra time left
+    client.post(f"/sessions/{sid}/turns", data={"text": "I like trains"})
+    assert "goodbye" not in fakes[1].coaching[-1]
+    clock_at(monkeypatch, started + timedelta(minutes=10, seconds=5))  # the extra time is over
+    client.post(f"/sessions/{sid}/turns", data={"text": "Sure"})
+    assert "This reply is the goodbye" in fakes[1].coaching[-1]
+
+
+def test_a_turn_is_refused_at_three_times_the_length_and_the_summary_still_works(
+    client, monkeypatch
+):
+    started = datetime.now(UTC)
+    clock_at(monkeypatch, started)
+    sid = start(client, minutes=5).json()["session_id"]
+    client.post(f"/sessions/{sid}/turns", data={"text": "hello"})
+    clock_at(monkeypatch, started + timedelta(minutes=14))
+    assert client.post(f"/sessions/{sid}/turns", data={"text": "still here"}).status_code == 200
+    clock_at(monkeypatch, started + timedelta(minutes=15, seconds=5))
+    refused = client.post(f"/sessions/{sid}/turns", data={"text": "forgot"})
+    assert refused.status_code == 409 and refused.json()["code"] == "session_too_long"
+    streamed = stream(client, sid, text="forgot")
+    assert streamed.status_code == 409 and streamed.json()["code"] == "session_too_long"
+    assert client.post(f"/sessions/{sid}/end").status_code == 200  # the app shows the summary
+
+
+def test_a_session_without_a_limit_never_hits_the_hard_stop(client, monkeypatch):
+    started = datetime.now(UTC)
+    clock_at(monkeypatch, started)
+    sid = start(client).json()["session_id"]
+    clock_at(monkeypatch, started + timedelta(hours=30))
+    assert client.post(f"/sessions/{sid}/turns", data={"text": "hello"}).status_code == 200

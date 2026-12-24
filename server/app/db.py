@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, String, Text, false
+from sqlalchemy import CheckConstraint, ForeignKey, Index, String, Text, false, true
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -82,6 +82,8 @@ class UserProfileRow(Base):
     age_group: Mapped[str | None] = mapped_column(String(20))
     name_sound: Mapped[str | None] = mapped_column(String(40))  # English letters the voice reads
     welcomed_at: Mapped[datetime | None]  # when the welcome flow was finished or skipped
+    # Settings > Practice > Wording tips (issue 265); on unless the learner turned it off.
+    wording_tips: Mapped[bool] = mapped_column(default=True, server_default=true())
 
 
 def user_fk() -> Mapped[int]:
@@ -108,6 +110,8 @@ class SessionRow(Base):
     )
     # How long the learner chose for this session, in minutes; NULL means no time limit.
     target_minutes: Mapped[int | None]
+    # The one extension a session gets ("Keep going: 5 more minutes", issue 188): 0 or 5.
+    extended_minutes: Mapped[int] = mapped_column(default=0, server_default="0")
     # The one offer Lily made in the greeting (issue #209): "a12" or "s3f9c1d2", its type and
     # title, and where it stands (offered, accepted or declined).
     offer_ref: Mapped[str | None] = mapped_column(String(20))
@@ -185,6 +189,32 @@ class ErrorLogRow(Base):
     last_fix: Mapped[str] = mapped_column(Text)
     # Set when a pattern marked fixed shows up again; cleared when it is fixed again.
     returned_at: Mapped[datetime | None]
+
+
+class ToneNoteRow(Base):
+    """A sentence of the learner's that was blunt for a polite setting, with a friendlier way
+    (issue 265). Kept as wording tips data; a tip needs several talks with the same kind."""
+
+    __tablename__ = "tone_notes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = user_fk()
+    session_id: Mapped[str] = mapped_column(String(32), index=True)
+    kind: Mapped[str] = mapped_column(String(30))
+    example: Mapped[str] = mapped_column(String(100))
+    better: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class ToneTipRow(Base):
+    """When a tip of one kind was last shown, and whether the learner said "Not for me"."""
+
+    __tablename__ = "tone_tips"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(30), primary_key=True)
+    shown_at: Mapped[datetime | None]
+    dismissed_at: Mapped[datetime | None]
 
 
 class AdminAuditRow(Base):

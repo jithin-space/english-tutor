@@ -244,7 +244,8 @@ internal fun GoodbyeEffect(
     pendingEnd: PendingEnd,
 ) {
     LaunchedEffect(state.goodbyeHeard) {
-        if (state.goodbyeHeard && pendingEnd.reason == null) pendingEnd.start(EndReason.Goodbye)
+        // When the time ran out the time-is-up card asks instead (#188).
+        if (state.goodbyeHeard && !state.timeUp && pendingEnd.reason == null) pendingEnd.start(EndReason.Goodbye)
     }
 }
 

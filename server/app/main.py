@@ -32,11 +32,12 @@ from . import (
     situations,
     streaming,
     suggest,
+    tone,
     turns,
 )
 from .ack import Acknowledger
 from .config import Settings, get_settings
-from .db import OWNER_ID
+from .db import OWNER_ID, utcnow
 from .limits import MAX_AUDIO_BYTES, RequestGuard, client_ip, parse_networks
 from .opening import (
     ACTIONS,
@@ -60,6 +61,7 @@ from .schemas import (
     ConversationMessageOut,
     ConversationOut,
     CostOut,
+    ExtendOut,
     FactOut,
     FeedbackAck,
     FeedbackListOut,
@@ -85,10 +87,12 @@ from .schemas import (
     SessionFeedbackIn,
     SessionIn,
     SessionOut,
+    SessionReview,
     SituationListOut,
     SituationOut,
     StatsOut,
     SuggestionOut,
+    ToneTipOut,
     TopicIn,
     TopicOut,
     TurnOut,
@@ -107,6 +111,8 @@ log = logging.getLogger("english_tutor")
 # "Another topic" makes a Claude call, so a session may change its topic this often.
 MAX_TOPIC_CHANGES = 10
 TOPIC_SWITCH = "Sure, let's talk about {topic}. What would you like to say about it?"
+HARD_STOP_TIMES = 3  # turns stop at this many times the chosen length
+EXTENSION_MINUTES = 5  # "Keep going: 5 more minutes", once per session
 NAME_CHECKS_PER_DAY = 20  # "How do you say it?" tries a person gets each day
 TOPIC_GREETING = "Hi, I'm {name}! Let's talk about {topic}. What would you like to say about it?"
 GREETING = "Hi, I'm {name}! It's good to hear from you. What's been happening in your day so far?"
@@ -374,6 +380,17 @@ def create_app(
             raise TurnError(status.HTTP_409_CONFLICT, "session_ended", "Session has ended")
         return session_id
 
+    def within_time(request: Request, session_id: str = Depends(open_session)) -> str:
+        """A turn is refused once the session has run three times the chosen length (a forgotten
+        session). The app then goes to the summary page; it is not an error for the learner."""
+        if request.state.store.too_long(session_id, HARD_STOP_TIMES):
+            raise TurnError(
+                status.HTTP_409_CONFLICT,
+                "session_too_long",
+                "This talk ran well past the time. Please end it to see your summary.",
+            )
+        return session_id
+
     async def speak(request: Request, text: str) -> tuple[str | None, str | None]:
         """Returns (format, base64 audio), or (None, None) if TTS is unavailable."""
         speaker: Speaker = request.app.state.speaker
@@ -424,11 +441,47 @@ def create_app(
     def known_facts_with_topic(store: Store, session_id: str) -> str:
         """The known facts, plus the topic the learner chose (quoted), for the summary."""
         facts = store.known_facts_text()
+        if asks_for_polite_words(store, session_id):
+            facts += (
+                "\nThis talk was a role-play that asks for polite wording (work, customer or "
+                "stranger): fill tone_notes."
+            )
         topic = store.session_topic(session_id)
         if not topic:
             return facts
         return (
             f"{facts}\nTopic the learner chose for this session (quoted data): {json.dumps(topic)}"
+        )
+
+    def asks_for_polite_words(store: Store, session_id: str) -> bool:
+        """True for a talk from a situation card that needs polite wording (work, customer,
+        stranger), never for a free talk or a chat with a friend."""
+        card_id = store.session_situation(session_id)
+        card = situations.find(situations.current(), card_id) if card_id else None
+        return card is not None and bool(set(card.tags) & tone.TONE_TAGS)
+
+    def wording_tip_after(
+        store: Store, session_id: str, review: SessionReview
+    ) -> ToneTipOut | None:
+        """Keeps this talk's wording notes and returns a tip when the rules say so. A failure
+        here must never turn a saved summary into an error."""
+        try:
+            if store.get_profile().wording_tips and asks_for_polite_words(store, session_id):
+                store.add_tone_notes(session_id, review.tone_notes)
+            found = store.next_tone_tip(utcnow())
+        except Exception:
+            log.exception("Could not work out a wording tip")
+            return None
+        if found is None:
+            return None
+        info = tone.KINDS[found.kind]
+        return ToneTipOut(
+            kind=info.id,
+            title=info.title,
+            why=info.why,
+            instead_of=found.example,
+            example=found.better,
+            note="I can only read your words, not how they sound.",
         )
 
     def prices() -> cost.Prices:
@@ -546,6 +599,21 @@ def create_app(
             note=opening.note,
             actions=list(ACTIONS),
         )
+
+    def tip_kind(kind: str) -> str:
+        if kind not in tone.KINDS:
+            raise TurnError(status.HTTP_404_NOT_FOUND, "tip_not_found", "No such tip")
+        return kind
+
+    @app.post("/tips/{kind}/dismiss", dependencies=[Depends(require_user)], status_code=204)
+    async def dismiss_tip(request: Request, kind: str) -> None:
+        """ "Not for me": the tip of this kind is not shown again."""
+        request.state.store.dismiss_tone(tip_kind(kind), utcnow())
+
+    @app.post("/tips/{kind}/practise", dependencies=[Depends(require_user)], status_code=204)
+    async def practise_tip(request: Request, kind: str) -> None:
+        """ "Practise this": the first step of the plan becomes a talk for this kind of tip."""
+        request.state.store.add_tone_step(tip_kind(kind))
 
     @app.get("/plan", dependencies=[Depends(require_user)], response_model=PlanOut)
     async def get_plan(request: Request) -> PlanOut:
@@ -748,7 +816,10 @@ def create_app(
                 name = validate_person_name(name)
             except ValueError as error:
                 raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
-        store.save_profile(Profile(**{**body.model_dump(), "display_name": name}))
+        tips = current.wording_tips if body.wording_tips is None else body.wording_tips
+        store.save_profile(
+            Profile(**{**body.model_dump(), "display_name": name, "wording_tips": tips})
+        )
         return profile_out(request.state.user, store)
 
     @app.post("/me/name/speak", dependencies=[Depends(require_user)], response_model=NameSpeakOut)
@@ -779,6 +850,7 @@ def create_app(
         headers = {"Cache-Control": "public, max-age=86400"}
         media = "audio/mpeg" if speaker.audio_format == "mp3" else f"audio/{speaker.audio_format}"
         if path.exists():
+            path.touch()  # a used clip stays among the newest, so the fixed lines are kept
             return Response(path.read_bytes(), media_type=media, headers=headers)
         try:
             audio = await speaker.speak(text)
@@ -1339,7 +1411,7 @@ def create_app(
     )
     async def take_turn(
         request: Request,
-        session_id: str = Depends(open_session),
+        session_id: str = Depends(within_time),
         audio: UploadFile | None = None,
         text: str | None = Form(default=None),
     ) -> TurnOut:
@@ -1384,7 +1456,7 @@ def create_app(
     )
     async def take_turn_streamed(
         request: Request,
-        session_id: str = Depends(open_session),
+        session_id: str = Depends(within_time),
         audio: UploadFile | None = None,
         text: str | None = Form(default=None),
         early: bool = Query(
@@ -1521,6 +1593,25 @@ def create_app(
             headers=headers,
         )
 
+    @app.post("/sessions/{session_id}/extend", response_model=ExtendOut)
+    async def extend_session(
+        request: Request, session_id: str = Depends(open_session)
+    ) -> ExtendOut:
+        """ "Keep going: 5 more minutes": once, when the time is up. A second one, a session
+        without a time limit, or one whose time is not up yet gets 409 with a code. After the
+        extra time, a turn is still refused at three times the chosen length."""
+        store: Store = request.state.store
+        refused = {
+            "no_time_limit": "This talk has no time limit.",
+            "already_extended": "You already had the extra five minutes.",
+            "not_time_yet": "There is still time left.",
+        }
+        result = store.extend_session(session_id, EXTENSION_MINUTES)
+        if result != "ok":
+            raise TurnError(status.HTTP_409_CONFLICT, result, refused[result])
+        left = store.minutes_left(session_id)
+        return ExtendOut(minutes_left=left or 0.0, extension_minutes=EXTENSION_MINUTES)
+
     @app.post(
         "/sessions/{session_id}/end",
         dependencies=[Depends(require_user), Depends(needs_consent)],
@@ -1555,6 +1646,7 @@ def create_app(
         if settings.keep_audio_until_end and not settings.keep_audio_days:
             store.delete_session_audio(session_id, settings.data_dir)
         log_session_cost(store, session_id)
+        tip = wording_tip_after(store, session_id, review)
         learner_words, tutor_words = store.word_counts(session_id)
         # The session is already saved: a stats failure must not turn the summary into
         # a 500 (a retry would get 409), so fall back to "no streak shown".
@@ -1571,7 +1663,8 @@ def create_app(
             learner_words=learner_words,
             tutor_words=tutor_words,
             learner_word_share=round(learner_words / max(learner_words + tutor_words, 1), 2),
-            **review.model_dump(exclude={"profile_updates"}),
+            tone_tip=tip,
+            **review.model_dump(exclude={"profile_updates", "tone_notes"}),
         )
 
     return app

@@ -128,11 +128,27 @@ class FactUpdate(BaseModel):
         return key or "fact"
 
 
+ToneKindName = Literal["soften_requests", "thank_and_close", "soften_disagreement"]
+
+
+class ToneNote(BaseModel):
+    """One sentence of the learner's that was too blunt for the setting, with a friendlier way."""
+
+    kind: ToneKindName
+    example: str = Field(max_length=100, description="The learner's own sentence, quoted")
+    better: str = Field(max_length=100, description="A friendlier way to say the same")
+
+
 class SessionReview(SessionSummary):
     """What Claude returns at the end of a session: the summary plus profile changes."""
 
     profile_updates: list[FactUpdate] = Field(
         description="Durable facts learned or changed this session; empty if none"
+    )
+    tone_notes: list[ToneNote] = Field(
+        default_factory=list,
+        description="At most two blunt sentences, only for a role-play that asked for polite "
+        "wording; empty otherwise",
     )
 
 
@@ -299,6 +315,22 @@ class TurnOut(BaseModel):
     audio_base64: str | None = None
 
 
+class ExtendOut(BaseModel):
+    minutes_left: float = Field(description="Time left now, counted from the chosen length plus 5")
+    extension_minutes: int = Field(description="What was added (5); a second one is not offered")
+
+
+class ToneTipOut(BaseModel):
+    """One wording tip for the Summary card (issue 265). Words only, never a score."""
+
+    kind: str = Field(description="Send it back to /tips/{kind}/dismiss or /tips/{kind}/practise")
+    title: str = Field(description="For example 'Softer requests'")
+    why: str
+    instead_of: str = Field(description="The learner's own sentence")
+    example: str = Field(description="A friendlier way to say it")
+    note: str = Field(description="Always shown under the example")
+
+
 class SessionEndOut(SessionSummary):
     session_id: str
     learner_words: int
@@ -308,6 +340,10 @@ class SessionEndOut(SessionSummary):
     )
     current_streak_days: int = Field(description="Practice days in a row, as in GET /stats")
     practised_today: bool
+    tone_tip: ToneTipOut | None = Field(
+        default=None,
+        description="A wording tip for the Summary card, or null: then the app shows nothing",
+    )
 
 
 class SpeakingRates(BaseModel):
@@ -649,6 +685,9 @@ class ProfileIn(BaseModel):
     daily_target_minutes: int | None = Field(default=None, ge=5, le=60)
     age_group: Literal["18_24", "25_34", "35_44", "45_plus", "prefer_not_to_say"] | None = None
     name_sound: str | None = None
+    wording_tips: bool | None = Field(
+        default=None, description="Wording tips on or off; left out keeps what is saved"
+    )
 
     @field_validator("name_sound")
     @classmethod
@@ -707,6 +746,7 @@ class ProfileOut(BaseModel):
     age_group: str | None
     name_sound: str | None  # English letters for how to say the name; null when not given
     welcomed_at: str | None  # null until the welcome flow is done: a new phone skips it if set
+    wording_tips: bool  # Settings > Practice > Wording tips; on by default
 
 
 class ConsentGuideIn(BaseModel):

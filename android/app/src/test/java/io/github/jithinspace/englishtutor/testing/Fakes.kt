@@ -9,6 +9,7 @@ import io.github.jithinspace.englishtutor.data.ConnectionChecker
 import io.github.jithinspace.englishtutor.data.ConnectionResult
 import io.github.jithinspace.englishtutor.data.ConversationDetail
 import io.github.jithinspace.englishtutor.data.ConversationPage
+import io.github.jithinspace.englishtutor.data.Extension
 import io.github.jithinspace.englishtutor.data.FocusArea
 import io.github.jithinspace.englishtutor.data.LearnerPlan
 import io.github.jithinspace.englishtutor.data.Opening
@@ -92,6 +93,14 @@ class FakeTutorRepository : TutorRepository {
     var situationsResult: Outcome<List<Situation>> = Outcome.Success(emptyList())
 
     override suspend fun situations(): Outcome<List<Situation>> = situationsResult
+
+    var extendResult: Outcome<Extension> = Outcome.Success(Extension(5.0, 5))
+    val extended = mutableListOf<String>()
+
+    override suspend fun extendSession(sessionId: String): Outcome<Extension> {
+        extended += sessionId
+        return extendResult
+    }
 
     var conversationsResult: Outcome<ConversationPage> = Outcome.Success(ConversationPage(emptyList(), null))
     val conversationPagesAsked = mutableListOf<String?>()

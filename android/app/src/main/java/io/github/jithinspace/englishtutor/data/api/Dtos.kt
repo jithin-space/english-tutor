@@ -98,6 +98,12 @@ data class ErrorPatternDto(
 )
 
 @Serializable
+data class ExtendDto(
+    @SerialName("minutes_left") val minutesLeft: Double = 0.0,
+    @SerialName("extension_minutes") val extensionMinutes: Int = 5,
+)
+
+@Serializable
 data class SessionEndDto(
     @SerialName("session_id") val sessionId: String,
     val summary: String,
