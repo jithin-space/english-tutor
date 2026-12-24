@@ -8,6 +8,7 @@ import io.github.jithinspace.englishtutor.data.FocusArea
 import io.github.jithinspace.englishtutor.data.Idea
 import io.github.jithinspace.englishtutor.data.Outcome
 import io.github.jithinspace.englishtutor.data.PracticeStats
+import io.github.jithinspace.englishtutor.data.Situation
 import io.github.jithinspace.englishtutor.data.TutorRepository
 import io.github.jithinspace.englishtutor.data.feedback.FeedbackRepository
 import io.github.jithinspace.englishtutor.data.focus.FocusRepository
@@ -44,6 +45,10 @@ data class HomeUiState(
     val ideas: List<Idea> = emptyList(),
     /** Index in [ideas] of the main card; a tap on a card in "More ideas" swaps it in. */
     val mainIdea: Int = 0,
+    /** Situation cards from GET /situations; empty when none loaded (the Change window then leaves them out). */
+    val situations: List<Situation> = emptyList(),
+    /** The card chosen in the Change window for today's session, or null. */
+    val situation: Situation? = null,
 ) {
     /** The main card, or null when there are no ideas. */
     val main: Idea? get() = ideas.getOrNull(mainIdea)
@@ -113,6 +118,11 @@ class HomeViewModel
                 }
             }
             viewModelScope.launch { loadOpening() }
+            viewModelScope.launch {
+                // Optional: with no cards (old server, no network) the Change window just has two choices.
+                val cards = (repository.situations() as? Outcome.Success)?.value
+                if (cards != null) _state.update { it.copy(situations = cards) }
+            }
             // Feedback that could not go out earlier is tried again whenever Home comes back into view.
             viewModelScope.launch { feedback.flush() }
         }
@@ -151,7 +161,12 @@ class HomeViewModel
         /** "Change": today's topic, or null to let the tutor pick again. */
         fun setTopic(topic: String?) {
             // Choosing in the Change list answers the suggestions: the topic line (or the tutor's pick) replaces them.
-            _state.update { it.copy(topic = topic, ideas = emptyList(), mainIdea = 0) }
+            _state.update { it.copy(topic = topic, situation = null, ideas = emptyList(), mainIdea = 0) }
+        }
+
+        /** "Change" > a situation card: today's session is that role-play; it starts as suggestion `c:<id>`. */
+        fun setSituation(situation: Situation) {
+            _state.update { it.copy(situation = situation, topic = null, ideas = emptyList(), mainIdea = 0) }
         }
 
         fun closeArea() {

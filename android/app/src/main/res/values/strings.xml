@@ -294,6 +294,10 @@
     <string name="topic_anything_detail">Pick your own topic</string>
     <string name="topic_pick">Let %1$s pick</string>
     <string name="topic_pick_detail">A topic chosen for you</string>
+    <string name="topic_pick_title">%1$s picks the topic</string>
+    <string name="topic_situations">Or practise a situation</string>
+    <string name="topic_situations_help">%1$s plays the other person.</string>
+    <string name="topic_done">Done</string>
     <string name="topic_back">Back</string>
     <string name="topic_your">Your topic</string>
     <string name="topic_label">Topic</string>
@@ -486,6 +490,7 @@
     <string name="home_new_learner_hint">No streak, words or skills yet. They appear after your first session.</string>
     <string name="home_today_with">Today with %1$s:</string>
     <string name="home_topic_pick">%1$s picks the topic</string>
+    <string name="home_situation">Situation: %1$s</string>
     <string name="home_topic_change">Change</string>
     <string name="home_minutes_short">%1$d min</string>
     <string name="home_start_minutes">Talk for %1$d minutes</string>
