@@ -6,40 +6,39 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-// Values come from the design token sheet (docs/design-tokens.md, v4, the Lilibo look).
-// One colour, one meaning: accent = act and voice, blue = correction, green = progress.
-// Red is only for real errors and the live mic.
+// Values come from the design token sheet (docs/design-tokens.md, v5, palette B: softer rose, used less).
+// Neutral surfaces and text. Rose is only the one main action of a screen; links, tabs, ticks and chosen borders are
+// neutral. Green only for done or fixed, red only for errors. No blue and no tinted fills.
 // Material "outline" is the control edge (3:1); hairline dividers use "outlineVariant".
 
 /**
- * The one place the accent colour is defined. Jithin is still choosing between rose, deep green and plum, so every
- * other colour in the app is derived from here or from the neutral tokens. To try another accent, change only this
- * object (and re-run ContrastTest).
+ * The one place the accent colour is defined (Jithin chose rose, softer on dark). Every other colour is a neutral
+ * token below. To try another accent, change only this object (and re-run ContrastTest).
  */
 internal object Accent {
-    // Rose (design-tokens v4 draft). Contrast on the page background: 6.6 light, 5.3 dark.
+    // Rose (tokens v5). Contrast on the page background: 6.75 light, 6.0 dark.
     val light = Color(0xFFA3214F)
-    val dark = Color(0xFFE5568F)
+    val dark = Color(0xFFD67498)
 
     /** Text and icons on a filled accent area. */
     val onLight = Color(0xFFFFFFFF)
-    val onDark = Color(0xFF121615)
+    val onDark = Color(0xFF17110F)
 
     /** Filled accent while pressed. */
     val pressedLight = Color(0xFF8A1A42)
-    val pressedDark = Color(0xFFF07FAA)
+    val pressedDark = Color(0xFFE08CAA)
 }
 
-private val PaperLight = Color(0xFFF4F3F0)
-private val SurfaceLight = Color(0xFFE9E7E3)
-private val DividerLight = Color(0xFFD9D6D1)
-private val InkLight = Color(0xFF17191A)
-private val InkSoftLight = Color(0xFF55595B)
-private val PaperDark = Color(0xFF121615)
-private val SurfaceDark = Color(0xFF1D2321)
-private val DividerDark = Color(0xFF2A312F)
-private val InkDark = Color(0xFFECEFED)
-private val InkSoftDark = Color(0xFFA9B2AE)
+private val PaperLight = Color(0xFFFAF6F0)
+private val SurfaceLight = Color(0xFFEFE9DF)
+private val DividerLight = Color(0xFFDDD6CB)
+private val InkLight = Color(0xFF1B1A18)
+private val InkSoftLight = Color(0xFF665F58)
+private val PaperDark = Color(0xFF151312)
+private val SurfaceDark = Color(0xFF1F1C1A)
+private val DividerDark = Color(0xFF302B28)
+private val InkDark = Color(0xFFF1EDE7)
+private val InkSoftDark = Color(0xFFB0AAA3)
 
 internal val LightColors =
     lightColorScheme(
@@ -51,10 +50,10 @@ internal val LightColors =
         onSecondary = Color(0xFFFFFFFF),
         secondaryContainer = SurfaceLight,
         onSecondaryContainer = InkLight,
-        tertiary = Color(0xFF2A5FA0),
-        onTertiary = Color(0xFFFFFFFF),
-        tertiaryContainer = Color(0xFFDDE8F7),
-        onTertiaryContainer = Color(0xFF2A5FA0),
+        tertiary = InkLight,
+        onTertiary = PaperLight,
+        tertiaryContainer = SurfaceLight,
+        onTertiaryContainer = InkLight,
         background = PaperLight,
         onBackground = InkLight,
         surface = PaperLight,
@@ -66,12 +65,12 @@ internal val LightColors =
         surfaceContainer = SurfaceLight,
         surfaceContainerHigh = SurfaceLight,
         surfaceContainerHighest = SurfaceLight,
-        outline = Color(0xFF807C77),
+        outline = Color(0xFF857D74),
         outlineVariant = DividerLight,
-        error = Color(0xFFB3382C),
+        error = Color(0xFFC5221F),
         onError = Color(0xFFFFFFFF),
-        errorContainer = Color(0xFFFFDAD6),
-        onErrorContainer = Color(0xFF410002),
+        errorContainer = SurfaceLight,
+        onErrorContainer = InkLight,
     )
 
 internal val DarkColors =
@@ -84,10 +83,10 @@ internal val DarkColors =
         onSecondary = PaperDark,
         secondaryContainer = SurfaceDark,
         onSecondaryContainer = InkDark,
-        tertiary = Color(0xFF8DB8E8),
+        tertiary = InkDark,
         onTertiary = PaperDark,
-        tertiaryContainer = Color(0xFF1C2B3D),
-        onTertiaryContainer = Color(0xFF8DB8E8),
+        tertiaryContainer = SurfaceDark,
+        onTertiaryContainer = InkDark,
         background = PaperDark,
         onBackground = InkDark,
         surface = PaperDark,
@@ -99,12 +98,12 @@ internal val DarkColors =
         surfaceContainer = SurfaceDark,
         surfaceContainerHigh = SurfaceDark,
         surfaceContainerHighest = SurfaceDark,
-        outline = Color(0xFF86918C),
+        outline = Color(0xFF8F8880),
         outlineVariant = DividerDark,
-        error = Color(0xFFFFB4AB),
-        onError = Color(0xFF690003),
-        errorContainer = Color(0xFF5C1A14),
-        onErrorContainer = Color(0xFFFFDAD6),
+        error = Color(0xFFF4504E),
+        onError = Color(0xFF17110F),
+        errorContainer = SurfaceDark,
+        onErrorContainer = InkDark,
     )
 
 /** Roles the Material scheme has no slot for. */
@@ -112,45 +111,53 @@ internal val DarkColors =
 data class TutorColors(
     /** Streak, wins and an improving trend. */
     val success: Color,
-    /** The live microphone only. */
+    /** The live microphone only (the error red). */
     val recording: Color,
     val micFill: Color,
     val onMicFill: Color,
     val disabled: Color,
     /** CTA pressed or hovered. */
     val primaryPressed: Color,
-    /** Border of the correction note. */
-    val correctionBorder: Color,
     /** Chart bars. */
     val barMuted: Color,
     /** Chart and progress tracks. */
     val track: Color,
+    /** Fill of a chosen chooser: a neutral lift, never tinted. */
+    val chosenFill: Color,
+    /** Fill of a chooser while pressed: one step stronger than [chosenFill]. */
+    val pressedFill: Color,
+    /** The 2 dp edge of a chosen chooser. */
+    val chosenEdge: Color,
 )
 
 internal val LightTutorColors =
     TutorColors(
         success = Color(0xFF216348),
-        recording = Color(0xFFB3382C),
+        recording = Color(0xFFC5221F),
         micFill = Accent.light,
         onMicFill = Accent.onLight,
         disabled = Color(0xFFE1DEDA),
         primaryPressed = Accent.pressedLight,
-        correctionBorder = Color(0xFFB9CDE6),
-        barMuted = Color(0xFFC9C5BF),
+        barMuted = Color(0xFF948C82),
         track = SurfaceLight,
+        chosenFill = Color(0xFFE6DFD3),
+        pressedFill = Color(0xFFDCD3C5),
+        chosenEdge = InkLight,
     )
 
 internal val DarkTutorColors =
     TutorColors(
         success = Color(0xFF7CD3A0),
-        recording = Color(0xFFFFB4AB),
+        recording = Color(0xFFF4504E),
         micFill = Accent.dark,
         onMicFill = Accent.onDark,
         disabled = DividerDark,
         primaryPressed = Accent.pressedDark,
-        correctionBorder = Color(0xFF34506F),
-        barMuted = Color(0xFF3A4440),
+        barMuted = Color(0xFF6B655F),
         track = SurfaceDark,
+        chosenFill = Color(0xFF272220),
+        pressedFill = Color(0xFF322C29),
+        chosenEdge = Color(0xFFD9D4CD),
     )
 
 internal val LocalTutorColors = staticCompositionLocalOf { LightTutorColors }

@@ -59,12 +59,7 @@ fun ChoiceTile(
     val scheme = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val container =
-        when {
-            pressed -> Chooser.tint(Chooser.PRESSED_ALPHA)
-            selected -> Chooser.tint(Chooser.TINT_ALPHA)
-            else -> scheme.background
-        }
+    val container = Chooser.fill(pressed, selected)
     val press =
         if (multiple) {
             Modifier.toggleable(
