@@ -361,6 +361,7 @@ def build_router(settings: Settings, clock: Callable[[], datetime]) -> APIRouter
             log.warning("Admin login refused: too many failed attempts")
             return page("login", 429, error="Too many attempts. Try again in a few minutes.")
         sessions.failed()
+        request.app.state.store.add_audit("login_failed")  # no token, no address
         log.warning("Admin login failed")  # never the attempted token
         await asyncio.sleep(WRONG_TOKEN_DELAY)
         return page("login", 401, error="That token was not accepted.")

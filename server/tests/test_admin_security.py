@@ -104,7 +104,7 @@ def test_sign_in_and_out_are_written_to_the_audit_log_without_secrets(tmp_path, 
         b.post("/admin/login", data={"token": ADMIN})
         b.post("/admin/logout", data={"csrf": csrf_of(b.get("/admin").text)})
         log = app.state.store.audit_log()
-        assert [action for _at, action, _uid in log] == ["logout", "login"]
+        assert [action for _at, action, _uid in log] == ["logout", "login", "login_failed"]
         assert all(uid is None for _at, _action, uid in log)
 
 
@@ -116,3 +116,14 @@ def test_the_audit_log_keeps_a_user_id_after_the_person_is_erased(tmp_path, fake
         store.add_audit("invite", uid)
         store.for_user(uid).erase()
         assert [(a, u) for _t, a, u in store.audit_log()] == [("invite", uid)]
+
+
+@pytest.mark.parametrize("blank", ["", "   "])
+def test_a_blank_admin_token_means_view_only_and_the_server_still_starts(tmp_path, fakes, blank):
+    # `ADMIN_TOKEN=` in .env, or ${ADMIN_TOKEN:-} through compose, must not stop the API
+    assert Settings(api_token=TOKEN, data_dir=tmp_path, admin_token=blank).admin_token is None
+    app = make(tmp_path, fakes, admin_token=blank)
+    with TestClient(app):
+        b = browser(app)
+        assert b.post("/admin/login", data={"token": TOKEN}).status_code == 303
+        assert "Add person" not in b.get("/admin/people").text

@@ -23,7 +23,10 @@ open, protection against forged forms from other sites, and a record of what was
   there is no JavaScript on the pages.
 - **Audit log** (`admin_audit`): when, actor (`admin`), kind of action and the user id it
   touched. Never a name, token, code, email or any text. `user_id` is a plain column, so the
-  line stays after a person is erased. Sign-in and sign-out are logged too.
+  line stays after a person is erased. Sign-in, sign-out and failed sign-ins
+  (`login_failed`, no token, no address) are logged too.
+- **The sign-in form has no CSRF token, on purpose:** a forged login needs the secret, and it
+  gives an attacker nothing. Sessions live in memory, so a server restart signs the admin out.
 - **Each action asks to confirm** and names the person; the code of an invite is shown once.
 - One admin only (the owner). Making another admin stays a command-line step.
 

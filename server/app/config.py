@@ -76,7 +76,7 @@ class Settings(BaseSettings):
     # The sign-in of the admin page. When set, it (not API_TOKEN) opens /admin, and the page may
     # change things (add a person, ...). When unset the page stays view-only and API_TOKEN
     # opens it, as before. ADR 0008.
-    admin_token: str | None = Field(default=None, min_length=32)
+    admin_token: str | None = None
     admin_cookie_secure: bool | None = None
     # How long a new invite code works, and the address printed in its QR code (the CLI can
     # also be given --server).
@@ -137,11 +137,13 @@ class Settings(BaseSettings):
             raise ValueError("API_TOKEN looks like a placeholder; generate one with openssl")
         return value
 
-    @field_validator("admin_token")
+    @field_validator("admin_token", mode="before")
     @classmethod
     def _valid_admin_token(cls, value: str | None) -> str | None:
-        if not value:
-            return None
+        if value is None or not str(value).strip():
+            return None  # a blank line in .env or compose means "no admin token"
+        if len(value) < 32:
+            raise ValueError("ADMIN_TOKEN must be at least 32 characters; use openssl rand")
         if "change-me" in value.lower() or len(set(value)) < 12:
             raise ValueError("ADMIN_TOKEN looks like a placeholder; generate one with openssl")
         return value
