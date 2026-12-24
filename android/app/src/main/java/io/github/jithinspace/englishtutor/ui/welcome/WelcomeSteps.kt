@@ -55,7 +55,7 @@ internal fun StepContent(
         }
     when (state.step) {
         WelcomeStep.Name -> NameStep(eyebrow, state, viewModel)
-        WelcomeStep.Tutor -> TutorStep(eyebrow, state, viewModel)
+        WelcomeStep.Tutor -> TutorStep(state, viewModel)
         WelcomeStep.Why -> WhyStep(eyebrow, state, viewModel)
         WelcomeStep.Work -> WorkStep(eyebrow, state, viewModel)
         WelcomeStep.Level -> LevelStep(eyebrow, state, viewModel)

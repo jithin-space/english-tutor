@@ -415,6 +415,7 @@
     <string name="welcome_start">Let\'s start talking</string>
     <string name="welcome_failed">Could not save your answers. Check your connection and try again.</string>
     <string name="welcome_eyebrow_ready">You are ready</string>
+    <string name="welcome_eyebrow_tutor">Your tutor · %1$d of %2$d</string>
     <string name="welcome_eyebrow_step">About you · %1$d of %2$d</string>
     <string name="welcome_name_title">What should we call you?</string>
     <string name="welcome_name_help">Only your name is needed. Everything after this is optional.</string>
