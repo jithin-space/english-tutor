@@ -406,6 +406,9 @@
     <string name="welcome_eyebrow_step">About you · %1$d of %2$d</string>
     <string name="welcome_name_title">What should we call you?</string>
     <string name="welcome_name_help">Only your name is needed. Everything after this is optional.</string>
+    <string name="welcome_name_rule">Letters, spaces and dashes. Up to 40 characters.</string>
+    <string name="welcome_name_letters_only">Please use letters only. Numbers and symbols cannot be spoken.</string>
+    <string name="welcome_name_too_long">Please use 40 characters or fewer.</string>
     <string name="welcome_name_label">Your name</string>
     <string name="welcome_why_title">Why do you want better English?</string>
     <string name="welcome_why_help">Choose up to three.</string>
