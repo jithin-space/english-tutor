@@ -60,6 +60,9 @@ class ConversationViewModel
         val replyPosition: StateFlow<Int> get() = player.position
 
         private var sessionId: String? = null
+
+        /** The talk that is open or just ended (the Preparing page keeps it for Progress). */
+        val currentSessionId: String? get() = sessionId
         private var pendingRecording: Recording? = null
         private var pendingKey = UUID.randomUUID().toString()
         private var playJob: Job? = null

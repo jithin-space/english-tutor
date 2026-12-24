@@ -25,11 +25,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.components.LilyFace
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
+import io.github.jithinspace.englishtutor.ui.progress.LateSummaryViewModel
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 
@@ -45,6 +47,7 @@ internal fun PreparingPage(
     onHome: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val late: LateSummaryViewModel = hiltViewModel()
     // No way back into the talk: the session has ended.
     BackHandler(enabled = true) {}
     Column(
@@ -60,7 +63,17 @@ internal fun PreparingPage(
     ) {
         LilyFace(PAGE_FACE, animate = false)
         PreparingText(preparingStage(state))
-        PreparingActions(preparingStage(state), onRetry = viewModel::retrySummary, onHome = onHome)
+        PreparingActions(
+            preparingStage(state),
+            onRetry = viewModel::retrySummary,
+            onHome = {
+                // The summary is still being made: Progress shows it when it is ready.
+                viewModel.currentSessionId?.takeIf { state.summary == null }?.let {
+                    late.keepWaiting(it, sessionMinutes(state.frozenElapsedMillis))
+                }
+                onHome()
+            },
+        )
     }
 }
 

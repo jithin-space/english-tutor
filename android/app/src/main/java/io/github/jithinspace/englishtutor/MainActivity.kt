@@ -51,6 +51,7 @@ import io.github.jithinspace.englishtutor.ui.past.PAST_ID_ARG
 import io.github.jithinspace.englishtutor.ui.past.PastConversationsScreen
 import io.github.jithinspace.englishtutor.ui.past.PastDetailScreen
 import io.github.jithinspace.englishtutor.ui.profile.ProfileScreen
+import io.github.jithinspace.englishtutor.ui.progress.LateSummaryScreen
 import io.github.jithinspace.englishtutor.ui.progress.ProgressScreen
 import io.github.jithinspace.englishtutor.ui.settings.DisplayPrefsViewModel
 import io.github.jithinspace.englishtutor.ui.settings.SettingsScreen
@@ -119,6 +120,7 @@ private const val ARG_CONTINUE = "continue"
 private const val ROUTE_PRACTICE_PATTERN =
     "$ROUTE_PRACTICE?$ARG_TOPIC={$ARG_TOPIC}&$ARG_SUGGESTION={$ARG_SUGGESTION}&$ARG_CONTINUE={$ARG_CONTINUE}"
 private const val ROUTE_PAST = "past"
+private const val ROUTE_LATE_SUMMARY = "late-summary"
 private const val ROUTE_PAST_DETAIL = "$ROUTE_PAST/{$PAST_ID_ARG}"
 private const val KEY_DELETE = "delete"
 private const val ROUTE_CONNECT = "connect"
@@ -223,7 +225,11 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
                     onOpenSettings = { navController.openSettings() },
                     onOpenPast = { navController.navigate(ROUTE_PAST) },
                     onPractise = { navController.navigate(practiceRoute(null)) },
+                    onOpenLateSummary = { navController.navigate(ROUTE_LATE_SUMMARY) },
                 )
+            }
+            composable(ROUTE_LATE_SUMMARY) {
+                LateSummaryScreen(onBack = { navController.popBackStack() })
             }
             composable(ROUTE_PAST) { entry ->
                 val deleteRequest by entry.savedStateHandle.getStateFlow<String?>(KEY_DELETE, null).collectAsState()

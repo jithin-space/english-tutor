@@ -739,8 +739,17 @@
     <string name="preparing_title">Preparing your summary</string>
     <string name="preparing_body">This can take a little while.</string>
     <string name="preparing_slow_title">Taking longer than usual</string>
-    <string name="preparing_slow_body">Your session is saved. You can wait here or go to Home.</string>
+    <string name="preparing_slow_body">Your session is saved. Your summary will be in Progress when it is ready.</string>
     <string name="preparing_failed_title">We couldn\'t make your summary</string>
     <string name="preparing_failed_body">Your session is saved. You can try again or go to Home.</string>
+    <string name="late_summary_pending">Your summary is still being made</string>
+    <string name="late_summary_pending_hint">It will appear here when it is ready.</string>
+    <string name="late_summary_ready">Your summary is ready</string>
+    <string name="late_summary_read">Read it</string>
+    <string name="late_summary_failed">We couldn\'t make your last summary</string>
+    <string name="late_summary_retry">Try again</string>
+    <string name="late_summary_dismiss">Not now</string>
+    <string name="late_summary_back">Back</string>
+    <string name="late_summary_done">Done</string>
     <string name="preparing_home">Go to Home</string>
 </resources>

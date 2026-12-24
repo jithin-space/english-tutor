@@ -15,6 +15,8 @@ internal object UserData {
     val SESSION_MINUTES = intPreferencesKey("session_minutes")
     val RECENT_TOPICS = stringPreferencesKey("recent_topics")
     val FEEDBACK_QUEUE = stringPreferencesKey("feedback_queue")
+    val LATE_SUMMARY = stringPreferencesKey("late_summary")
 
-    val ALL: List<Preferences.Key<*>> = listOf(FOCUS_AREAS, SESSION_MINUTES, RECENT_TOPICS, FEEDBACK_QUEUE)
+    val ALL: List<Preferences.Key<*>> =
+        listOf(FOCUS_AREAS, SESSION_MINUTES, RECENT_TOPICS, FEEDBACK_QUEUE, LATE_SUMMARY)
 }
