@@ -51,17 +51,22 @@ internal fun SessionTimer(
             delay(TICK_MILLIS)
         }
     }
-    val seconds = timerSeconds(frozen ?: (now - start), state.minutes)
+    val seconds = timerSeconds(frozen ?: (now - start), state.totalMinutes)
     val minutes = seconds / SECONDS_PER_MINUTE
     val rest = seconds % SECONDS_PER_MINUTE
     val spoken =
         stringResource(
-            if (state.minutes == null) R.string.session_time_spoken else R.string.session_time_left_spoken,
+            if (state.totalMinutes == null) R.string.session_time_spoken else R.string.session_time_left_spoken,
             minutes.toInt(),
             rest.toInt(),
         )
     Text(
-        text = stringResource(R.string.session_time, minutes.toInt(), rest.toInt()),
+        text =
+            if (state.timeUp) {
+                stringResource(R.string.time_up_label)
+            } else {
+                stringResource(R.string.session_time, minutes.toInt(), rest.toInt())
+            },
         // Big enough to read at a glance: 30 sp, heavy, tabular figures so the digits do not jiggle.
         style = MaterialTheme.typography.headlineSmall.copy(fontSize = 30.sp),
         fontWeight = FontWeight.ExtraBold,
