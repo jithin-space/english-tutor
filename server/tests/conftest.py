@@ -17,6 +17,7 @@ from app.schemas import (
     Message,
     PlanChange,
     SessionReview,
+    ToneNote,
     TutorTurn,
 )
 from app.stt import UnreadableAudio
@@ -47,6 +48,7 @@ class FakeTutor:
         self.coaching: list[str] = []
         self.known_facts = ""
         self.greet_notes = ""
+        self.tone_notes: list[ToneNote] = []
         self.profile_updates: list[FactUpdate] = [
             FactUpdate(
                 action="add",
@@ -140,6 +142,7 @@ class FakeTutor:
             ],
             focus_next=["Past tense in stories"],
             profile_updates=self.profile_updates,
+            tone_notes=self.tone_notes,
         )
 
     async def greet(

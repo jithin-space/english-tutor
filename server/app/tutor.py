@@ -75,7 +75,13 @@ goals, people they talk with, upcoming events (with dates if given), interests a
 situations they find hard. Skip one-off details and passing moods. Compare with the \
 known facts: reuse a fact's key to update it when it has changed, remove a fact that \
 is no longer true, and add only genuinely new facts. Return an empty list if nothing \
-durable was said.\
+durable was said.
+
+3. Only when the notes say this talk asked for polite wording: in tone_notes, quote at \
+most two sentences the learner said that were too blunt for the setting, each with a \
+friendlier way to say the same thing, using one of the kinds. Judge words only, never \
+how the learner sounded, and never call anyone rude. Leave tone_notes empty when nothing \
+was blunt, and always when the notes do not say so.\
 """
 
 

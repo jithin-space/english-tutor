@@ -39,6 +39,7 @@ STEP_ICONS = {
     "roleplay": "people",
     "mistake_practice": "book",
     "words": "spark",
+    "tone": "chat",
     "free_chat": "chat",
     "topic": "spark",
 }

@@ -10,6 +10,7 @@ import logging
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
@@ -393,6 +394,20 @@ def test_a_full_session_leaves_no_text_or_token_in_the_logs(world, caplog):
         assert private not in caplog.text
     tokens = [h for h in world.b.headers.get("authorization", "").split()][-1:]
     assert all(t not in caplog.text for t in tokens)
+
+
+@case("POST", "/tips/{kind}/dismiss")
+def _(w):
+    assert w.b.post("/tips/soften_requests/dismiss").status_code == 204
+    assert w.app.state.store.for_user(1).next_tone_tip(datetime.now(UTC)) is None
+    assert w.b.post("/tips/not_a_tip/dismiss").status_code == 404
+
+
+@case("POST", "/tips/{kind}/practise")
+def _(w):
+    assert w.b.post("/tips/soften_requests/practise").status_code == 204
+    assert w.b.get("/plan").json()["steps"][0]["kind"] == "tone"
+    assert w.a.get("/plan").json()["steps"] == []  # A's plan has no step from B's tap
 
 
 @case("GET", "/plan")

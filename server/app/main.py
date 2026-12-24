@@ -32,11 +32,12 @@ from . import (
     situations,
     streaming,
     suggest,
+    tone,
     turns,
 )
 from .ack import Acknowledger
 from .config import Settings, get_settings
-from .db import OWNER_ID
+from .db import OWNER_ID, utcnow
 from .limits import MAX_AUDIO_BYTES, RequestGuard, client_ip, parse_networks
 from .opening import (
     ACTIONS,
@@ -86,10 +87,12 @@ from .schemas import (
     SessionFeedbackIn,
     SessionIn,
     SessionOut,
+    SessionReview,
     SituationListOut,
     SituationOut,
     StatsOut,
     SuggestionOut,
+    ToneTipOut,
     TopicIn,
     TopicOut,
     TurnOut,
@@ -438,11 +441,47 @@ def create_app(
     def known_facts_with_topic(store: Store, session_id: str) -> str:
         """The known facts, plus the topic the learner chose (quoted), for the summary."""
         facts = store.known_facts_text()
+        if asks_for_polite_words(store, session_id):
+            facts += (
+                "\nThis talk was a role-play that asks for polite wording (work, customer or "
+                "stranger): fill tone_notes."
+            )
         topic = store.session_topic(session_id)
         if not topic:
             return facts
         return (
             f"{facts}\nTopic the learner chose for this session (quoted data): {json.dumps(topic)}"
+        )
+
+    def asks_for_polite_words(store: Store, session_id: str) -> bool:
+        """True for a talk from a situation card that needs polite wording (work, customer,
+        stranger), never for a free talk or a chat with a friend."""
+        card_id = store.session_situation(session_id)
+        card = situations.find(situations.current(), card_id) if card_id else None
+        return card is not None and bool(set(card.tags) & tone.TONE_TAGS)
+
+    def wording_tip_after(
+        store: Store, session_id: str, review: SessionReview
+    ) -> ToneTipOut | None:
+        """Keeps this talk's wording notes and returns a tip when the rules say so. A failure
+        here must never turn a saved summary into an error."""
+        try:
+            if store.get_profile().wording_tips and asks_for_polite_words(store, session_id):
+                store.add_tone_notes(session_id, review.tone_notes)
+            found = store.next_tone_tip(utcnow())
+        except Exception:
+            log.exception("Could not work out a wording tip")
+            return None
+        if found is None:
+            return None
+        info = tone.KINDS[found.kind]
+        return ToneTipOut(
+            kind=info.id,
+            title=info.title,
+            why=info.why,
+            instead_of=found.example,
+            example=found.better,
+            note="I can only read your words, not how they sound.",
         )
 
     def prices() -> cost.Prices:
@@ -560,6 +599,21 @@ def create_app(
             note=opening.note,
             actions=list(ACTIONS),
         )
+
+    def tip_kind(kind: str) -> str:
+        if kind not in tone.KINDS:
+            raise TurnError(status.HTTP_404_NOT_FOUND, "tip_not_found", "No such tip")
+        return kind
+
+    @app.post("/tips/{kind}/dismiss", dependencies=[Depends(require_user)], status_code=204)
+    async def dismiss_tip(request: Request, kind: str) -> None:
+        """ "Not for me": the tip of this kind is not shown again."""
+        request.state.store.dismiss_tone(tip_kind(kind), utcnow())
+
+    @app.post("/tips/{kind}/practise", dependencies=[Depends(require_user)], status_code=204)
+    async def practise_tip(request: Request, kind: str) -> None:
+        """ "Practise this": the first step of the plan becomes a talk for this kind of tip."""
+        request.state.store.add_tone_step(tip_kind(kind))
 
     @app.get("/plan", dependencies=[Depends(require_user)], response_model=PlanOut)
     async def get_plan(request: Request) -> PlanOut:
@@ -762,7 +816,10 @@ def create_app(
                 name = validate_person_name(name)
             except ValueError as error:
                 raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
-        store.save_profile(Profile(**{**body.model_dump(), "display_name": name}))
+        tips = current.wording_tips if body.wording_tips is None else body.wording_tips
+        store.save_profile(
+            Profile(**{**body.model_dump(), "display_name": name, "wording_tips": tips})
+        )
         return profile_out(request.state.user, store)
 
     @app.post("/me/name/speak", dependencies=[Depends(require_user)], response_model=NameSpeakOut)
@@ -1589,6 +1646,7 @@ def create_app(
         if settings.keep_audio_until_end and not settings.keep_audio_days:
             store.delete_session_audio(session_id, settings.data_dir)
         log_session_cost(store, session_id)
+        tip = wording_tip_after(store, session_id, review)
         learner_words, tutor_words = store.word_counts(session_id)
         # The session is already saved: a stats failure must not turn the summary into
         # a 500 (a retry would get 409), so fall back to "no streak shown".
@@ -1605,7 +1663,8 @@ def create_app(
             learner_words=learner_words,
             tutor_words=tutor_words,
             learner_word_share=round(learner_words / max(learner_words + tutor_words, 1), 2),
-            **review.model_dump(exclude={"profile_updates"}),
+            tone_tip=tip,
+            **review.model_dump(exclude={"profile_updates", "tone_notes"}),
         )
 
     return app
