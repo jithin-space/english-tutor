@@ -44,6 +44,7 @@ import io.github.jithinspace.englishtutor.data.Direction
 import io.github.jithinspace.englishtutor.data.PracticeDay
 import io.github.jithinspace.englishtutor.data.PracticeStats
 import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
+import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
 import io.github.jithinspace.englishtutor.ui.plan.PlanUiState
 import io.github.jithinspace.englishtutor.ui.plan.PlanViewModel
@@ -66,48 +67,66 @@ fun ProgressScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val plan by planViewModel.state.collectAsStateWithLifecycle()
+    val next = if (state.stats?.progress != null && !state.isFirstDay) nextStep(plan) else null
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.refresh()
         planViewModel.load()
     }
-    Column(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = Spacing.page),
-    ) {
-        // The title and the avatar share a row, so the title is not pushed down by a row of its own.
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s),
-            modifier = Modifier.fillMaxWidth().padding(top = Spacing.s),
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = Spacing.page),
         ) {
-            Text(
-                stringResource(R.string.tab_progress),
-                style = MaterialTheme.typography.headlineLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.weight(1f).semantics { heading() }.entrance(0),
-            )
-            AvatarButton(onClick = onOpenSettings)
-        }
-        Spacer(Modifier.height(Spacing.l))
-        val stats = state.stats
-        when {
-            stats == null && state.loading -> Loading()
-            stats == null && !state.loaded -> Unit
-            stats == null -> LoadFailed(onRetry = viewModel::refresh)
-            state.isFirstDay -> Message(R.string.progress_first_day)
-            else -> {
-                ProgressBody(stats, plan, onPractise)
-                Spacer(Modifier.height(Spacing.l))
-                PastConversationsRow(onOpenPast)
+            // The title and the avatar share a row, so the title is not pushed down by a row of its own.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+                modifier = Modifier.fillMaxWidth().padding(top = Spacing.s),
+            ) {
+                Text(
+                    stringResource(R.string.tab_progress),
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.weight(1f).semantics { heading() }.entrance(0),
+                )
+                AvatarButton(onClick = onOpenSettings)
             }
+            Spacer(Modifier.height(Spacing.l))
+            val stats = state.stats
+            when {
+                stats == null && state.loading -> Loading()
+                stats == null && !state.loaded -> Unit
+                stats == null -> LoadFailed(onRetry = viewModel::refresh)
+                state.isFirstDay -> Message(R.string.progress_first_day)
+                else -> {
+                    ProgressBody(stats, plan)
+                    Spacer(Modifier.height(Spacing.l))
+                    PastConversationsRow(onOpenPast)
+                }
+            }
+            // Clear of the pinned button, so the last card is never hidden behind it.
+            Spacer(Modifier.height(if (next != null) PINNED_CLEARANCE_DP.dp else Spacing.xl))
         }
-        Spacer(Modifier.height(Spacing.xl))
+        next?.let {
+            PrimaryButton(
+                stringResource(R.string.path_practise, it.title),
+                onClick = onPractise,
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(horizontal = Spacing.page, vertical = Spacing.m),
+            )
+        }
     }
 }
+
+/** The space under the last card: the button, its margins and some air. */
+private const val PINNED_CLEARANCE_DP = 80
 
 @Composable
 private fun Loading() {
@@ -149,7 +168,6 @@ private fun Message(text: Int) {
 private fun ProgressBody(
     stats: PracticeStats,
     plan: PlanUiState,
-    onPractise: () -> Unit,
 ) {
     val progress = stats.progress
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xl)) {
@@ -162,7 +180,7 @@ private fun ProgressBody(
             FillersLine(progress.fillers.direction)
             NoticedSection(progress)
             UnlocksSection(progress)
-            PathSection(plan, onPractise)
+            PathSection(plan)
         }
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.m), modifier = Modifier.entrance(1)) {
             Eyebrow(stringResource(R.string.progress_this_week))

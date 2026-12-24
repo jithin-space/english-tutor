@@ -13,18 +13,17 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.PlanStep
-import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.plan.PlanUiState
 import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 
-/** "Your path": the next step with its reason, then the steps after it. The one main button starts it. */
+/** The step Lily suggests next; its button is pinned at the bottom of Progress (it is the one rose element). */
+internal fun nextStep(plan: PlanUiState): PlanStep? = plan.plan?.steps?.firstOrNull()
+
+/** "Your path": the next step with its reason, then the steps after it. */
 @Composable
-internal fun PathSection(
-    plan: PlanUiState,
-    onPractise: () -> Unit,
-) {
+internal fun PathSection(plan: PlanUiState) {
     val steps = plan.plan?.steps.orEmpty()
     val next = steps.firstOrNull() ?: return
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
@@ -34,11 +33,6 @@ internal fun PathSection(
         }
         StepBlock(next, stringResource(R.string.path_next))
         steps.drop(1).forEach { StepBlock(it, stringResource(R.string.path_then)) }
-        PrimaryButton(
-            stringResource(R.string.path_practise, next.title),
-            onClick = onPractise,
-            modifier = Modifier.fillMaxWidth(),
-        )
     }
 }
 
