@@ -3,10 +3,10 @@ package io.github.jithinspace.englishtutor.data.focus
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.stringPreferencesKey
 import io.github.jithinspace.englishtutor.data.FocusArea
 import io.github.jithinspace.englishtutor.data.SessionSummary
 import io.github.jithinspace.englishtutor.data.patternLabel
+import io.github.jithinspace.englishtutor.data.settings.UserData
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
@@ -84,6 +84,6 @@ class DataStoreFocusRepository
             }
 
         private companion object {
-            val KEY = stringPreferencesKey("focus_areas")
+            val KEY = UserData.FOCUS_AREAS
         }
     }

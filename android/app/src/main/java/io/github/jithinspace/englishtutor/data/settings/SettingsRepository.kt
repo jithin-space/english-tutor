@@ -1,6 +1,7 @@
 package io.github.jithinspace.englishtutor.data.settings
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -79,8 +80,11 @@ class DataStoreSettingsRepository
                 prefs.remove(TOKEN_CIPHERTEXT)
                 prefs.remove(TOKEN_HINT)
                 prefs.remove(DISPLAY_NAME)
+                removeUserData(prefs)
             }
         }
+
+        private fun removeUserData(prefs: MutablePreferences) = UserData.ALL.forEach { prefs.remove(it) }
 
         override suspend fun displayName(): String? = dataStore.data.first()[DISPLAY_NAME]
 
@@ -91,6 +95,8 @@ class DataStoreSettingsRepository
         ) {
             val ciphertext = token?.let(cipher::encrypt)
             dataStore.edit { prefs ->
+                // A new token on a phone that already had one is another person (or another account): start clean.
+                if (ciphertext != null && prefs[TOKEN_CIPHERTEXT] != null) removeUserData(prefs)
                 prefs[SERVER_URL] = serverUrl
                 if (ciphertext != null) {
                     prefs[TOKEN_CIPHERTEXT] = ciphertext

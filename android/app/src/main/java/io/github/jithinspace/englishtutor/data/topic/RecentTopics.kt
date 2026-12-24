@@ -3,7 +3,7 @@ package io.github.jithinspace.englishtutor.data.topic
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.stringPreferencesKey
+import io.github.jithinspace.englishtutor.data.settings.UserData
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.SerializationException
@@ -65,6 +65,6 @@ class DataStoreRecentTopics
             }
 
         private companion object {
-            val KEY = stringPreferencesKey("recent_topics")
+            val KEY = UserData.RECENT_TOPICS
         }
     }
