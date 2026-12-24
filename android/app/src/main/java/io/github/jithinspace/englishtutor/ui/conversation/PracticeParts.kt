@@ -118,6 +118,7 @@ internal fun PracticeBody(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.l), modifier = Modifier.padding(top = Spacing.m)) {
         if (state.phase == Phase.Active) TopicBar(state, topicActions)
+        if (state.phase == Phase.Active) SessionWords(state.wordsSaid)
         if (state.earlier.isNotEmpty()) {
             EdgeTextButton(onClick = onShowEarlier) {
                 Text(
