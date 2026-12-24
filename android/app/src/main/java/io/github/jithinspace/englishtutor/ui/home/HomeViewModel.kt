@@ -52,7 +52,13 @@ data class HomeUiState(
     val situation: Situation? = null,
     /** The newest past conversation (GET /conversations), or null: none yet, or not loaded. */
     val lastTalk: Conversation? = null,
+    /** True once the suggestions and the last talk have each answered (or failed): Lily may now speak the page. */
+    val openingAnswered: Boolean = false,
+    val lastTalkAnswered: Boolean = false,
 ) {
+    /** What Lily says on Home is known only when both have answered, so she speaks once and is not cut off. */
+    val settled: Boolean get() = openingAnswered && lastTalkAnswered
+
     /**
      * The conversation the Continue card offers: the newest one, when it was cut off, for a learner who has not
      * picked something else for today. A conversation the learner ended on purpose is not offered again.
@@ -136,7 +142,10 @@ class HomeViewModel
             viewModelScope.launch {
                 // Optional too: an old server or no network leaves Home as it was.
                 val page = (repository.conversations() as? Outcome.Success)?.value
-                if (page != null) _state.update { it.copy(lastTalk = page.items.firstOrNull()) }
+                _state.update {
+                    val latest = if (page != null) page.items.firstOrNull() else it.lastTalk
+                    it.copy(lastTalk = latest, lastTalkAnswered = true)
+                }
             }
             // Feedback that could not go out earlier is tried again whenever Home comes back into view.
             viewModelScope.launch { feedback.flush() }
@@ -150,10 +159,13 @@ class HomeViewModel
             val result = withTimeoutOrNull(OPENING_TIMEOUT_MS) { repository.opening() }
             val opening = (result as? Outcome.Success)?.value
             // A reload that fails or is slow keeps the card that is shown, instead of flicking back to Start.
-            if (opening == null && _state.value.ideas.isNotEmpty()) return
+            if (opening == null && _state.value.ideas.isNotEmpty()) {
+                _state.update { it.copy(openingAnswered = true) }
+                return
+            }
             val ideas = opening?.ideas.orEmpty()
             val note = opening?.note?.takeIf { ideas.isNotEmpty() && it != toldNote }
-            _state.update { it.copy(openingNote = note, ideas = ideas, mainIdea = 0) }
+            _state.update { it.copy(openingNote = note, ideas = ideas, mainIdea = 0, openingAnswered = true) }
         }
 
         /** A tap on a card under "More ideas": it swaps with the main card, nothing starts. */

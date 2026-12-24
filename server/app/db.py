@@ -121,6 +121,11 @@ class SessionRow(Base):
     offer_state: Mapped[str | None] = mapped_column(String(10))
     # The situation card the learner started this session from (issue 200), or NULL.
     situation_id: Mapped[str | None] = mapped_column(String(40))
+    # Ending in the background (issue 291): "pending" while the summary is being made, "failed"
+    # when it could not be; NULL once it is saved (and for every session before this existed).
+    summary_status: Mapped[str | None] = mapped_column(String(10))
+    # The whole end-of-session answer, kept so a late summary can be fetched once it is ready.
+    end_result_json: Mapped[str | None] = mapped_column(Text)
     # Set when the learner deletes the conversation (issue 304). The words, summary and topic are
     # gone; the row and the numbers of its turns stay, so streaks and counts do not change.
     deleted_at: Mapped[datetime | None]
@@ -215,6 +220,19 @@ class ToneTipRow(Base):
     kind: Mapped[str] = mapped_column(String(30), primary_key=True)
     shown_at: Mapped[datetime | None]
     dismissed_at: Mapped[datetime | None]
+
+
+class DailyWordRow(Base):
+    """One of a learner's three words for a day, and whether they said it (issue 198).
+    Only the word and the day are kept, never what the learner said."""
+
+    __tablename__ = "daily_words"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    day: Mapped[str] = mapped_column(String(10), primary_key=True)  # 2026-12-24
+    word: Mapped[str] = mapped_column(String(30), primary_key=True)
+    said_at: Mapped[datetime | None]
+    session_id: Mapped[str | None] = mapped_column(String(32))  # the talk the word was said in
 
 
 class AdminAuditRow(Base):

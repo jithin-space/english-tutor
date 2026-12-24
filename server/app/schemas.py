@@ -326,8 +326,29 @@ class TurnOut(BaseModel):
     end_session: bool = False  # the reply is a goodbye: play it, then end the session
     action: str = "none"  # see GET /opening; unknown values must be ignored
     topic: str | None = None  # the new topic, only when start/resume was just accepted
+    words_said: list[str] = Field(
+        default_factory=list, description="Today's words this answer ticked (see GET /words/today)"
+    )
     audio_format: str | None = None
     audio_base64: str | None = None
+
+
+class WordOut(BaseModel):
+    word: str
+    meaning: str
+    example: str
+    said: bool = Field(description="The learner said it today; Lily saying it does not count")
+
+
+class WordsOut(BaseModel):
+    """Today's three words (issue 198). Empty `words` means show nothing: a new learner, the
+    feature is off, or it failed."""
+
+    words: list[WordOut] = Field(default_factory=list)
+    said: int = 0
+    total: int = 0
+    week_said: int = Field(default=0, description="Words said in the last 7 days")
+    week_total: int = Field(default=0, description="Words given in the last 7 days")
 
 
 class ExtendOut(BaseModel):
@@ -346,6 +367,19 @@ class ToneTipOut(BaseModel):
     note: str = Field(description="Always shown under the example")
 
 
+class SpokenLine(BaseModel):
+    """One sentence Lily says on the Summary, read aloud with POST /speak."""
+
+    text: str
+    tag: Literal[
+        "summary.how_it_went", "summary.went_well", "summary.worth_fixing", "summary.next_step"
+    ] = Field(description="The part of the page this line is about: scroll to it and light it")
+    action: Literal["practise_next", "go_home"] | None = Field(
+        default=None,
+        description="The next useful button to light after this line; nothing starts without a tap",
+    )
+
+
 class SessionEndOut(SessionSummary):
     session_id: str
     learner_words: int
@@ -355,9 +389,29 @@ class SessionEndOut(SessionSummary):
     )
     current_streak_days: int = Field(description="Practice days in a row, as in GET /stats")
     practised_today: bool
+    spoken: list[SpokenLine] = Field(
+        default_factory=list,
+        description="What Lily says aloud, one or two lines in order; read each with POST /speak",
+    )
+    words: WordsOut | None = Field(
+        default=None,
+        description="Today's words after this talk, with `words_said` listing those it ticked",
+    )
+    words_said: list[str] = Field(
+        default_factory=list, description="Today's words this talk ticked, for the Summary"
+    )
     tone_tip: ToneTipOut | None = Field(
         default=None,
         description="A wording tip for the Summary card, or null: then the app shows nothing",
+    )
+
+
+class SummaryOut(BaseModel):
+    """The summary of an ended talk (issue 291)."""
+
+    status: Literal["pending", "ready", "failed"]
+    result: SessionEndOut | None = Field(
+        default=None, description="Set when ready: the same answer POST /end gives"
     )
 
 
@@ -411,6 +465,26 @@ class MistakeProgress(BaseModel):
     fix: str
     state: Literal["working", "came_back", "fixed"]
     talks: int = Field(description="In how many talks it showed up")
+
+
+class FocusOut(BaseModel):
+    """The one skill to keep working on (Home, issue 203): the learner's top active mistake."""
+
+    pattern: str
+    title: str = Field(description="A short name, for example 'Past tense in stories'")
+    state: Literal["working", "came_back"] = Field(
+        description="working: growing; came_back: a mistake marked fixed that returned (bud)"
+    )
+    why: str = Field(description="One line, for example 'It came back in 3 talks.'")
+    example: str = Field(description="The learner's own last sentence with this mistake")
+    fix: str = Field(description="The better way to say it, for the tiny example box")
+    talks: int
+
+
+class FocusOutWrapper(BaseModel):
+    focus: FocusOut | None = Field(
+        default=None, description="null for a new learner or when nothing is active: show nothing"
+    )
 
 
 class ProgressOut(BaseModel):

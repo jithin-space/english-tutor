@@ -30,10 +30,12 @@ from . import (
     metrics,
     names,
     situations,
+    spoken,
     streaming,
     suggest,
     tone,
     turns,
+    words,
 )
 from .ack import Acknowledger
 from .config import Settings, get_settings
@@ -51,7 +53,7 @@ from .opening import (
     greeting_context,
 )
 from .profile import Profile
-from .progress import compute_progress
+from .progress import compute_progress, pick_focus
 from .schemas import (
     AppFeedbackIn,
     ConsentGuideIn,
@@ -68,6 +70,7 @@ from .schemas import (
     FeedbackOut,
     FeedbackSessionStats,
     FirstSoundIn,
+    FocusOutWrapper,
     IdeaOut,
     KeepOut,
     KeepsOut,
@@ -88,18 +91,22 @@ from .schemas import (
     SessionIn,
     SessionOut,
     SessionReview,
+    SessionSummary,
     SituationListOut,
     SituationOut,
     SpeakIn,
     SpeakOut,
     StatsOut,
     SuggestionOut,
+    SummaryOut,
     ToneTipOut,
     TopicIn,
     TopicOut,
     TurnOut,
     WelcomeIn,
     WhoSeesOut,
+    WordOut,
+    WordsOut,
     validate_person_name,
 )
 from .stats import compute_stats
@@ -115,6 +122,7 @@ MAX_TOPIC_CHANGES = 10
 TOPIC_SWITCH = "Sure, let's talk about {topic}. What would you like to say about it?"
 HARD_STOP_TIMES = 3  # turns stop at this many times the chosen length
 EXTENSION_MINUTES = 5  # "Keep going: 5 more minutes", once per session
+SUMMARY_STUCK_AFTER = timedelta(minutes=3)  # a summary pending this long failed with a restart
 SPEAK_LINES_PER_DAY = 150  # lines of Lily read aloud outside a talk (Home, Summary, Progress)
 NAME_CHECKS_PER_DAY = 20  # "How do you say it?" tries a person gets each day
 TOPIC_GREETING = "Hi, I'm {name}! Let's talk about {topic}. What would you like to say about it?"
@@ -538,6 +546,13 @@ def create_app(
         )
         return result.model_copy(update={"progress": progress})
 
+    @app.get("/focus", dependencies=[Depends(require_user)], response_model=FocusOutWrapper)
+    async def focus(request: Request) -> FocusOutWrapper:
+        """The skill to keep working on, for the Home card. No Claude call."""
+        store: Store = request.state.store
+        talks = len(store.practice_sessions(settings.practice_min_turns))
+        return FocusOutWrapper(focus=pick_focus(store.mistake_rows(), talks))
+
     @app.get(
         "/metrics/performance", dependencies=[Depends(require_admin)], response_model=PerformanceOut
     )
@@ -841,6 +856,32 @@ def create_app(
             )
         audio_format, audio_b64 = await speak(request, text)
         return NameSpeakOut(spoken=text, audio_format=audio_format, audio_base64=audio_b64)
+
+    words.configure(settings.words_enabled, settings.timezone)
+
+    def words_out(store: Store) -> WordsOut:
+        """Today's words, or an empty answer: the screens just leave the card out."""
+        try:
+            given = store.todays_words()
+            week_said, week_total = store.words_week()
+        except Exception:
+            log.exception("Could not read today's words")
+            return WordsOut()
+        return WordsOut(
+            words=[
+                WordOut(word=w.word, meaning=w.meaning, example=w.example, said=said)
+                for w, said in given
+            ],
+            said=sum(said for _, said in given),
+            total=len(given),
+            week_said=week_said,
+            week_total=week_total,
+        )
+
+    @app.get("/words/today", dependencies=[Depends(require_user)], response_model=WordsOut)
+    async def words_today(request: Request) -> WordsOut:
+        """The three words for today and which the learner has said. No Claude call."""
+        return words_out(request.state.store)
 
     speak_lines = names.DailyCap(SPEAK_LINES_PER_DAY)
 
@@ -1474,6 +1515,7 @@ def create_app(
             end_session=result.end_session,
             action=result.action,
             topic=result.topic,
+            words_said=result.words_said,
             audio_format=audio_format,
             audio_base64=audio_b64,
         )
@@ -1642,41 +1684,41 @@ def create_app(
         left = store.minutes_left(session_id)
         return ExtendOut(minutes_left=left or 0.0, extension_minutes=EXTENSION_MINUTES)
 
-    @app.post(
-        "/sessions/{session_id}/end",
-        dependencies=[Depends(require_user), Depends(needs_consent)],
-        response_model=SessionEndOut,
-    )
-    async def end_session(
-        request: Request, session_id: str = Depends(open_session)
-    ) -> SessionEndOut:
-        store: Store = request.state.store
+    def summary_error(exc: Exception) -> TurnError:
+        if isinstance(exc, TutorRefused):
+            return TurnError(status.HTTP_502_BAD_GATEWAY, "tutor_refused", "Could not summarise")
+        assert isinstance(exc, TutorUnavailable)
+        log.warning("%s", exc)
+        return TurnError(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            exc.code,
+            UNAVAILABLE_DETAIL.get(exc.code, UNAVAILABLE_DETAIL["tutor_unavailable"]),
+        )
+
+    async def make_review(app_: FastAPI, store: Store, session_id: str) -> SessionReview:
+        """The one Claude call that summarises a talk. Tokens are counted even when it fails."""
         try:
             with metrics.usage_scope() as used:
                 try:
-                    review = await request.app.state.tutor.summarize(
+                    review: SessionReview = await app_.state.tutor.summarize(
                         store.history(session_id),
                         known_facts_with_topic(store, session_id),
                         session_id=session_id,
                     )
+                    return review
                 finally:
                     store.add_claude_calls(session_id, used)
-        except TutorRefused as exc:
-            raise TurnError(
-                status.HTTP_502_BAD_GATEWAY, "tutor_refused", "Could not summarise"
-            ) from exc
-        except TutorUnavailable as exc:
-            log.warning("%s", exc)
-            raise TurnError(
-                status.HTTP_503_SERVICE_UNAVAILABLE,
-                exc.code,
-                UNAVAILABLE_DETAIL.get(exc.code, UNAVAILABLE_DETAIL["tutor_unavailable"]),
-            ) from exc
+        except (TutorRefused, TutorUnavailable) as exc:
+            raise summary_error(exc) from exc
+
+    def finish_session(store: Store, session_id: str, review: SessionReview) -> SessionEndOut:
+        """Saves the summary and builds the end-of-session answer."""
         store.end_session(session_id, review)
         if settings.keep_audio_until_end and not settings.keep_audio_days:
             store.delete_session_audio(session_id, settings.data_dir)
         log_session_cost(store, session_id)
         tip = wording_tip_after(store, session_id, review)
+        todays = words_out(store)
         learner_words, tutor_words = store.word_counts(session_id)
         # The session is already saved: a stats failure must not turn the summary into
         # a 500 (a retry would get 409), so fall back to "no streak shown".
@@ -1686,6 +1728,7 @@ def create_app(
         except Exception:
             log.exception("Could not compute the practice streak")
             streak, practised_today = 0, False
+        summary = SessionSummary(**review.model_dump(exclude={"profile_updates", "tone_notes"}))
         return SessionEndOut(
             current_streak_days=streak,
             practised_today=practised_today,
@@ -1694,8 +1737,94 @@ def create_app(
             tutor_words=tutor_words,
             learner_word_share=round(learner_words / max(learner_words + tutor_words, 1), 2),
             tone_tip=tip,
-            **review.model_dump(exclude={"profile_updates", "tone_notes"}),
+            words=todays if todays.total else None,
+            words_said=store.words_said_in(session_id),
+            spoken=spoken.build(summary),
+            **summary.model_dump(),
         )
+
+    @app.post(
+        "/sessions/{session_id}/end",
+        dependencies=[Depends(require_user), Depends(needs_consent)],
+        response_model=SessionEndOut | SummaryOut,
+        responses={202: {"model": SummaryOut}},
+    )
+    async def end_session(
+        request: Request, response: Response, session_id: str = Depends(open_session)
+    ) -> SessionEndOut | SummaryOut:
+        """Ends the talk. By default the answer is the whole summary (the app waits for it).
+        With `?background=true` the talk is saved as ended at once (202) and the summary is made
+        in the background: ask GET /sessions/{id}/summary for it."""
+        store: Store = request.state.store
+        if request.query_params.get("background", "").lower() in ("1", "true", "yes"):
+            store.begin_end(session_id)
+            launch_summary(request.app, store, session_id)
+            response.status_code = status.HTTP_202_ACCEPTED
+            return SummaryOut(status="pending")
+        review = await make_review(request.app, store, session_id)
+        done = finish_session(store, session_id, review)
+        store.save_end_result(session_id, done.model_dump_json())  # fetchable later too
+        return done
+
+    summary_tasks: set[asyncio.Task[None]] = set()
+
+    def launch_summary(app_: FastAPI, store: Store, session_id: str) -> None:
+        async def run() -> None:
+            try:
+                review = await make_review(app_, store, session_id)
+                if not store.claim_summary(session_id):
+                    return  # another run already saved it (a retry overtook this one)
+                done = finish_session(store, session_id, review)
+                store.save_end_result(session_id, done.model_dump_json())
+            except Exception:  # the talk stays saved; the app can offer Try again
+                log.exception("The summary could not be made in the background")
+                store.fail_summary(session_id)
+
+        task = asyncio.create_task(run())
+        summary_tasks.add(task)
+        task.add_done_callback(summary_tasks.discard)
+
+    @app.get(
+        "/sessions/{session_id}/summary",
+        dependencies=[Depends(require_user)],
+        response_model=SummaryOut,
+    )
+    async def get_summary(request: Request, session_id: str) -> SummaryOut:
+        """The summary of an ended talk: `pending` while it is being made, `ready` with the
+        answer (the same as POST /end gives), or `failed` (see POST .../summary/retry)."""
+        found = request.state.store.end_state(session_id, SUMMARY_STUCK_AFTER)
+        if found is None:
+            raise TurnError(status.HTTP_404_NOT_FOUND, "session_not_found", "Session not found")
+        state, saved = found
+        if state == "open":
+            raise TurnError(status.HTTP_409_CONFLICT, "session_not_ended", "Not ended yet")
+        if state == "ready" and saved is None:
+            raise TurnError(
+                status.HTTP_404_NOT_FOUND, "summary_not_found", "This talk has no saved summary"
+            )
+        return SummaryOut(
+            status=state,
+            result=SessionEndOut.model_validate_json(saved) if saved else None,
+        )
+
+    @app.post(
+        "/sessions/{session_id}/summary/retry",
+        dependencies=[Depends(require_user), Depends(needs_consent)],
+        response_model=SummaryOut,
+        status_code=202,
+    )
+    async def retry_summary(request: Request, session_id: str) -> SummaryOut:
+        """Try again after a failed summary. 409 unless the summary had failed."""
+        store: Store = request.state.store
+        found = store.end_state(session_id, SUMMARY_STUCK_AFTER)  # a stuck one counts as failed
+        if found is None:
+            raise TurnError(status.HTTP_404_NOT_FOUND, "session_not_found", "Session not found")
+        if not store.restart_summary(session_id):
+            raise TurnError(
+                status.HTTP_409_CONFLICT, "summary_not_failed", "The summary did not fail"
+            )
+        launch_summary(request.app, store, session_id)
+        return SummaryOut(status="pending")
 
     return app
 

@@ -62,7 +62,8 @@ KEEPS: tuple[Keep, ...] = (
         "wording",
         "bulb",
         "Wording tips",
-        "Gentle tips about how you phrase requests. Only you see them.",
+        "Gentle tips about how you phrase requests, with a short sentence of yours as the example. "
+        "Only you see them.",
         "you",
     ),
     Keep(
@@ -126,6 +127,7 @@ TABLE_KINDS: dict[str, str] = {
     "turn_metrics": "app_runs",
     "claude_calls": "app_runs",
     "feedback": "feedback",
+    "daily_words": "practice",
     "tone_notes": "wording",
     "tone_tips": "wording",
     "admin_audit": "internal",

@@ -50,6 +50,8 @@ import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.components.LilyFace
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
+import io.github.jithinspace.englishtutor.ui.guide.PageVoicePill
+import io.github.jithinspace.englishtutor.ui.guide.SilenceWhileScrolling
 import io.github.jithinspace.englishtutor.ui.tabs.AvatarButton
 import io.github.jithinspace.englishtutor.ui.theme.DisplayStyle
 import io.github.jithinspace.englishtutor.ui.theme.PillShape
@@ -84,11 +86,13 @@ fun HomeScreen(
     val resume = state.continueCard
     val start = homeStart(state, viewModel, onStartSession, onContinue)
     val startText = startLabel(state)
+    val scroll = rememberScrollState()
+    SilenceWhileScrolling(scroll)
     Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
         Column(
-            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.page),
+            modifier = Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = Spacing.page),
         ) {
-            HomeTopRow(state.name, onOpenSettings)
+            HomeTopRow(state.name, homeLine(state), onOpenSettings)
             state.connectedHost?.let { host ->
                 Spacer(Modifier.height(Spacing.s))
                 ConnectedNotice(host, onDismiss = viewModel::dismissNotice)
@@ -196,6 +200,7 @@ private fun startIdea(
 @Composable
 private fun HomeTopRow(
     name: String,
+    line: String?,
     onOpenSettings: () -> Unit,
 ) {
     Row(
@@ -217,7 +222,22 @@ private fun HomeTopRow(
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.weight(1f).entrance(0),
         )
+        PageVoicePill("home", line)
         AvatarButton(onClick = onOpenSettings)
+    }
+}
+
+/** The one sentence Lily says on Home: the greeting and today's suggestion. Null until there is something to say. */
+@Composable
+private fun homeLine(state: HomeUiState): String? {
+    if (!state.isConfigured || !state.settled) return null
+    val who = state.name.trim()
+    val title = state.continueCard?.let { shownTitle(it) } ?: state.main?.title
+    return when {
+        title == null && who.isEmpty() -> stringResource(R.string.voice_home_ready)
+        title == null -> stringResource(R.string.voice_home_ready_named, who)
+        who.isEmpty() -> stringResource(R.string.voice_home_idea, title)
+        else -> stringResource(R.string.voice_home_idea_named, who, title)
     }
 }
 

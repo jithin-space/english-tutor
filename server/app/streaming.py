@@ -94,6 +94,7 @@ async def stream_turn(
             "end_session": result.end_session,
             "action": result.action,
             "topic": result.topic,
+            "words_said": result.words_said,
         }
     )
     first_audio_ms: float | None = None
@@ -214,6 +215,7 @@ def _turn_line(result: TurnResult) -> bytes:
             "end_session": result.end_session,
             "action": result.action,
             "topic": result.topic,
+            "words_said": result.words_said,
         }
     )
 

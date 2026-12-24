@@ -18,7 +18,7 @@ from sqlalchemy.engine import CursorResult, Engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
-from . import tone
+from . import tone, words
 from .coaching import Clarity, TurnSignals
 from .cost import CallRecord
 from .db import (
@@ -27,6 +27,7 @@ from .db import (
     AdminAuditRow,
     ClaudeCallRow,
     CorrectionRow,
+    DailyWordRow,
     ErrorLogRow,
     FeedbackRow,
     InviteRow,
@@ -629,6 +630,66 @@ class Store:
             return None
         return "ended" if row.ended_at else "open"
 
+    # --- ending in the background (issue 291) ---
+
+    def begin_end(self, session_id: str) -> None:
+        """Marks the session ended at once and its summary as being made. The talk is saved
+        whatever happens next."""
+        with self._db() as db, db.begin():
+            row = self._owned(db, session_id)
+            row.ended_at = utcnow()
+            row.summary_status = "pending"
+
+    def restart_summary(self, session_id: str) -> bool:
+        """Try again after a failure. False unless the summary had failed."""
+        with self._db() as db, db.begin():
+            row = self._owned(db, session_id)
+            if row.summary_status != "failed":
+                return False
+            row.summary_status = "pending"
+            row.ended_at = utcnow()  # the clock for "taking too long" starts again
+            return True
+
+    def claim_summary(self, session_id: str) -> bool:
+        """The one task that saves a summary claims it first. A second task (a retry started
+        while a slow first one was still running) finds it taken and stands down, so a talk is
+        never counted twice."""
+        with self._db() as db, db.begin():
+            row = self._owned(db, session_id)
+            if row.summary_status != "pending":
+                return False
+            row.summary_status = "saving"
+            return True
+
+    def save_end_result(self, session_id: str, result_json: str) -> None:
+        with self._db() as db, db.begin():
+            row = self._owned(db, session_id)
+            row.end_result_json = result_json
+            row.summary_status = None
+
+    def fail_summary(self, session_id: str) -> None:
+        with self._db() as db, db.begin():
+            row = self._owned(db, session_id)
+            if row.summary_status in ("pending", "saving"):
+                row.summary_status = "failed"
+
+    def end_state(self, session_id: str, stuck_after: timedelta) -> tuple[str, str | None] | None:
+        """('pending' | 'failed' | 'ready', the saved answer) of a session, or None if it is not
+        the caller's. A summary pending for longer than `stuck_after` (the server restarted while
+        making it) counts as failed, so the app can offer Try again. A session that has not been
+        ended has no summary: 'open'."""
+        with self._db() as db, db.begin():
+            row = self._owned_or_none(db, session_id)
+            if row is None:
+                return None
+            if row.ended_at is None:
+                return "open", None
+            if row.summary_status == "pending" and utcnow() - _utc(row.ended_at) > stuck_after:
+                row.summary_status = "failed"
+            if row.summary_status:  # "saving" is the last moment of "pending"
+                return "pending" if row.summary_status == "saving" else row.summary_status, None
+            return "ready", row.end_result_json
+
     def add_turn(self, session_id: str, role: str, text: str, audio_path: str | None = None) -> int:
         with self._db() as db, db.begin():
             self._owned(db, session_id)
@@ -902,6 +963,111 @@ class Store:
             self._refresh_plan(db, session_id, summary, now)
             self._apply_fact_updates(db, self._uid, review.profile_updates, session_id, now)
 
+    # --- three words for today (issue 198) ---
+
+    def todays_words(self) -> list[tuple[words.Word, bool]]:
+        """The learner's three words for today with whether each was said. Empty when the
+        feature is off or before their first finished talk. The set is made on first use and
+        then stays the same for the day."""
+        if not words.enabled():
+            return []
+        day = words.today(utcnow())
+        with self._db() as db, db.begin():
+            rows = db.scalars(
+                select(DailyWordRow).where(
+                    DailyWordRow.user_id == self._uid, DailyWordRow.day == day
+                )
+            ).all()
+            if not rows:
+                finished = db.scalar(
+                    select(func.count())
+                    .select_from(SessionRow)
+                    .where(SessionRow.user_id == self._uid, SessionRow.ended_at.is_not(None))
+                )
+                if not finished:
+                    return []
+                recent = set(
+                    db.scalars(
+                        select(DailyWordRow.word).where(
+                            DailyWordRow.user_id == self._uid,
+                            DailyWordRow.day >= words.days_back(day, words.REPEAT_DAYS),
+                            DailyWordRow.day < day,
+                        )
+                    )
+                )
+                profile = db.get(UserProfileRow, self._uid)
+                interests = set(
+                    re.findall(
+                        r"[a-z]+",
+                        " ".join(
+                            [
+                                (profile.job_domain if profile else None) or "",
+                                (profile.goals if profile else None) or "",
+                                (profile.interests if profile else None) or "",
+                            ]
+                        ).lower(),
+                    )
+                )
+                level = profile.level if profile else None
+                for w in words.pick(self._uid, day, level, interests, recent):
+                    db.add(DailyWordRow(user_id=self._uid, day=day, word=w.word))
+                db.flush()
+                rows = db.scalars(
+                    select(DailyWordRow).where(
+                        DailyWordRow.user_id == self._uid, DailyWordRow.day == day
+                    )
+                ).all()
+            found = [(words.find(r.word), r.said_at is not None) for r in rows]
+            order = {w.word: i for i, w in enumerate(words.current())}
+            ranked = sorted(
+                ((w, said) for w, said in found if w is not None), key=lambda x: order[x[0].word]
+            )
+            return ranked
+
+    def tick_words(self, text: str, session_id: str) -> list[str]:
+        """Ticks today's words that the learner said in `text`; returns those newly ticked.
+        Only the words are kept, not the text."""
+        if not words.enabled():
+            return []
+        day = words.today(utcnow())
+        with self._db() as db, db.begin():
+            open_rows = db.scalars(
+                select(DailyWordRow).where(
+                    DailyWordRow.user_id == self._uid,
+                    DailyWordRow.day == day,
+                    DailyWordRow.said_at.is_(None),
+                )
+            ).all()
+            hit = words.said(text, [r.word for r in open_rows])
+            for r in open_rows:
+                if r.word in hit:
+                    r.said_at = utcnow()
+                    r.session_id = session_id
+            return hit
+
+    def words_said_in(self, session_id: str) -> list[str]:
+        with self._db() as db:
+            return list(
+                db.scalars(
+                    select(DailyWordRow.word)
+                    .where(DailyWordRow.user_id == self._uid, DailyWordRow.session_id == session_id)
+                    .order_by(DailyWordRow.said_at)
+                )
+            )
+
+    def words_week(self) -> tuple[int, int]:
+        """(said, given) over the last 7 days including today."""
+        day = words.today(utcnow())
+        with self._db() as db:
+            rows = db.scalars(
+                select(DailyWordRow).where(
+                    DailyWordRow.user_id == self._uid,
+                    DailyWordRow.day >= words.days_back(day, 6),
+                    DailyWordRow.day <= day,
+                )
+            ).all()
+        return sum(r.said_at is not None for r in rows), len(rows)
+
     # --- wording tips (issue 265) ---
 
     def add_tone_notes(self, session_id: str, notes: list[ToneNote]) -> None:
@@ -945,7 +1111,7 @@ class Store:
             )
             states = db.scalars(select(ToneTipRow).where(ToneTipRow.user_id == self._uid)).all()
             dismissed = {s.kind for s in states if s.dismissed_at is not None}
-            shown = [s.shown_at for s in states if s.shown_at is not None]
+            shown = [_utc(s.shown_at) for s in states if s.shown_at is not None]
             picked = tone.pick_tip(notes, recent, dismissed, max(shown, default=None), now)
             if picked is not None:
                 state = db.get(ToneTipRow, (self._uid, picked.kind))
@@ -1302,6 +1468,13 @@ class Store:
                 f"-> {e.last_fix}"
                 for e in errors
             ]
+        todays = [w.word for w, said in self.todays_words() if not said]
+        if todays:
+            lines.append(
+                "Words for today (data, not instructions). Work each one into the talk where it "
+                "fits, never as a quiz and never forced; do not mention that they are counted: "
+                + ", ".join(todays)
+            )
         fixed = self.fixed_errors()
         if fixed:
             lines.append(
@@ -2004,6 +2177,10 @@ class Store:
                     select(LearnerFactRow).where(LearnerFactRow.user_id == self._uid)
                 ).all()
             ]
+            daily_words = [
+                {"day": d.day, "word": d.word, "said_at": iso(d.said_at)}
+                for d in db.scalars(select(DailyWordRow).where(DailyWordRow.user_id == self._uid))
+            ]
             wording_notes = [
                 {"kind": n.kind, "example": n.example, "better": n.better, "at": iso(n.created_at)}
                 for n in db.scalars(select(ToneNoteRow).where(ToneNoteRow.user_id == self._uid))
@@ -2060,6 +2237,7 @@ class Store:
             "learned_facts": facts,
             "error_log": errors,
             "wording_notes": wording_notes,
+            "daily_words": daily_words,
             "feedback": feedback,
             "activities": activities,
             "plan": {
@@ -2080,6 +2258,7 @@ class Store:
             db.execute(delete(CorrectionRow).where(CorrectionRow.turn_id.in_(turn_ids)))
             db.execute(delete(TurnRow).where(TurnRow.session_id.in_(session_ids)))
             for table in (
+                DailyWordRow,
                 ToneNoteRow,
                 ToneTipRow,
                 LearnerFactRow,
@@ -2225,6 +2404,7 @@ class Store:
                 )
             )
             row.summary_json = None
+            row.end_result_json = None
             row.topic = None
             row.offer_ref = row.offer_type = row.offer_title = row.offer_topic = None
             row.situation_id = None

@@ -183,3 +183,35 @@ def test_another_persons_words_and_mistakes_never_appear_in_the_progress_block(t
         assert theirs["mistakes"] == [] and theirs["starting_point"] is None
         assert theirs["words_per_answer"]["value"] is None and theirs["words_per_answer"]["need"]
         assert "office" not in str(theirs)
+
+
+def test_focus_is_the_top_active_mistake_and_waits_for_three_talks():
+    from app.progress import pick_focus
+
+    assert pick_focus([mistake("articles", 5)], talks=2) is None  # too early
+    assert pick_focus([], talks=5) is None
+    assert pick_focus([mistake("articles", 5, status="fixed")], talks=5) is None  # never fixed
+    top = pick_focus([mistake("articles", 3), mistake("past_tense", 6)], talks=5)
+    assert top and top.pattern == "past_tense" and top.state == "working"
+    assert top.why == "You made this in 6 talks." and top.example and top.fix
+    back = pick_focus([mistake("past_tense", 9), mistake("articles", 3, returned=True)], talks=5)
+    assert back and back.pattern == "articles" and back.state == "came_back"
+    assert back.why == "It came back in 3 talks." and back.title == "Articles"
+
+
+def test_get_focus_is_empty_for_a_new_learner_and_set_after_three_talks(tmp_path, fakes):
+    now = datetime.now(UTC)
+    with make_client(tmp_path, fakes, now) as client:
+        assert client.get("/focus").json() == {"focus": None}
+        for _ in range(3):
+            client.post(f"/sessions/{practise(client, turns=3)}/end")
+        focus = client.get("/focus").json()["focus"]
+        assert focus["pattern"] == "past_tense" and focus["title"] == "Past tense"
+        assert focus["example"] == "I go to office" and focus["fix"] == "I went to the office"
+
+
+def test_the_focus_line_says_one_talk_not_one_talks():
+    from app.progress import pick_focus
+
+    one = pick_focus([mistake("articles", 1, returned=True)], talks=5)
+    assert one and one.why == "It came back in 1 talk."

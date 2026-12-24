@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 from .patterns import label
 from .schemas import (
     FillersDirection,
+    FocusOut,
     Metric,
     MistakeProgress,
     ProgressOut,
@@ -177,6 +178,31 @@ def _state(row: MistakeRow) -> str:
     if row.status == "fixed":
         return "fixed"
     return "came_back" if row.returned else "working"
+
+
+def pick_focus(mistakes: list[MistakeRow], talks: int) -> FocusOut | None:
+    """The mistake to keep working on: one that came back first, then the most frequent
+    active one, ties by the most recent. None before MIN_TALKS_FOR_STATES talks (the same
+    wait as the Progress list) and when nothing is active. A fixed mistake never shows."""
+    if talks < MIN_TALKS_FOR_STATES:
+        return None
+    active = [r for r in mistakes if _state(r) != "fixed"]
+    if not active:
+        return None
+    top = min(active, key=lambda r: (_state(r) != "came_back", -r.count, -r.last_seen.timestamp()))
+    came_back = _state(top) == "came_back"
+    talks_word = "talk" if top.count == 1 else "talks"
+    return FocusOut(
+        pattern=top.pattern,
+        title=label(top.pattern),
+        state="came_back" if came_back else "working",
+        why=f"It came back in {top.count} {talks_word}."
+        if came_back
+        else f"You made this in {top.count} {talks_word}.",
+        example=top.example,
+        fix=top.fix,
+        talks=top.count,
+    )
 
 
 def _starting_point(sessions: list[SessionActivity], tz: ZoneInfo) -> StartingPoint | None:
