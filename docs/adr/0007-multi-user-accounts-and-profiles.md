@@ -246,6 +246,11 @@ version number goes up when any of them changes.
   recordings. An erased person leaves the backups when their files expire, so the notice
   says "up to 14 days", or the longer period if the host's own volume backups (Railway)
   are kept longer.
+- **Who can see what (notice 2, 0.1.1):** "The person who runs Lilibo can see your practice
+  numbers, the types of mistakes you repeat, and any feedback you send. Their admin page doesn't
+  show what you say in your sessions." The admin People page shows only numbers, dates, mistake
+  type names and feedback text (docs/admin.md), so this line stays true while that rule holds.
+  The same words are in the app (`consent_operator`, PR 248).
 - **Limits:** 18 or older only; at most `USER_DAILY_TURN_LIMIT` (200) turns a day.
 
 ## Consequences

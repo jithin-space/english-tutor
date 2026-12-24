@@ -43,7 +43,7 @@ def chips(**kw):
         failed_percent=0.0,
         today_turns=0,
         daily_limit=200,
-        consent_version=1,
+        consent_version=2,
     )
     return [c.kind for c in attention_chips(**{**base, **kw})]
 

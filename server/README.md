@@ -237,7 +237,7 @@ backfilled on purpose).
   that records, stores or sends a person's words answers 403 `consent_required`: `POST /sessions`,
   both turn routes (and the stream), `/end`, `/topic`, both feedback routes and `PUT /me`.
   `GET /me`, `/me/consent`, export, erase and the notes routes stay open. The owner is recorded as
-  consented (version 0) and is never asked. A notice older than `CONSENT_VERSION` (default 1) asks
+  consented (version 0) and is never asked. A notice older than `CONSENT_VERSION` (default 2) asks
   again, so raise it when the text changes. `DELETE /me/consent` (204) withdraws consent without
   erasing anything.
 - `GET /me/export` is one JSON file: profile (with consent), sessions with turns and

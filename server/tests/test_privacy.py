@@ -14,7 +14,7 @@ from app.main import create_app
 from .conftest import TOKEN, make_wav
 from .test_accounts import signed_in
 
-NOTICE = {"version": 1, "adult_confirmed": True}
+NOTICE = {"version": 2, "adult_confirmed": True}
 
 
 def make_app(tmp_path, fakes, **settings):
@@ -48,13 +48,13 @@ def test_consent_gate_can_be_turned_off_and_asks_before_a_session_when_on(tmp_pa
         refused = c.post("/sessions")
         assert refused.status_code == 403 and refused.json()["code"] == "consent_required"
         assert (
-            c.post("/me/consent", json={"version": 1, "adult_confirmed": False}).status_code == 422
+            c.post("/me/consent", json={"version": 2, "adult_confirmed": False}).status_code == 422
         )
         assert c.post("/me/consent", json=NOTICE).status_code == 204
         sid = c.post("/sessions").json()["session_id"]
         assert say(c, sid).status_code == 200
         me = c.get("/me").json()
-        assert me["consent_version"] == 1 and me["consent_at"] and me["adult_confirmed_at"]
+        assert me["consent_version"] == 2 and me["consent_at"] and me["adult_confirmed_at"]
 
 
 def test_the_owner_is_already_consented(tmp_path, fakes):
@@ -440,13 +440,13 @@ def test_one_persons_consent_never_counts_for_another(tmp_path, fakes):
 
 
 def test_an_older_notice_version_asks_again_and_withdrawing_stops_the_work(tmp_path, fakes):
-    app = make_app(tmp_path, fakes, require_consent=True, consent_version=2)
+    app = make_app(tmp_path, fakes, require_consent=True, consent_version=3)
     with TestClient(app) as _:
         _, c, _ = signed_in(app, "Asha")
-        c.post("/me/consent", json=NOTICE)  # version 1 of a notice that is now at 2
+        c.post("/me/consent", json=NOTICE)  # version 2 of a notice that is now at 3
         assert c.post("/sessions").status_code == 403
         assert (
-            c.post("/me/consent", json={"version": 2, "adult_confirmed": True}).status_code == 204
+            c.post("/me/consent", json={"version": 3, "adult_confirmed": True}).status_code == 204
         )
         sid = c.post("/sessions").json()["session_id"]
         assert say(c, sid).status_code == 200
@@ -515,3 +515,19 @@ def test_error_messages_never_carry_the_values_of_a_query(tmp_path, fakes):
         with pytest.raises(SQLAlchemyError) as caught, engine.begin() as conn:
             conn.execute(text("INSERT INTO no_such_table VALUES (:v)"), {"v": "my private words"})
         assert "private" not in str(caught.value)
+
+
+def test_the_current_notice_is_version_2_and_notice_1_is_asked_again(tmp_path, fakes):
+    assert Settings(api_token=TOKEN, data_dir=tmp_path).consent_version == 2
+    app = make_app(tmp_path, fakes, require_consent=True)  # default notice version
+    with TestClient(app) as _:
+        _, c, _ = signed_in(app, "Asha")
+        assert (
+            c.post("/me/consent", json={"version": 1, "adult_confirmed": True}).status_code == 204
+        )  # as 0.1.0 sends
+        refused = c.post("/sessions")
+        assert refused.status_code == 403 and refused.json()["code"] == "consent_required"
+        assert (
+            c.post("/me/consent", json={"version": 2, "adult_confirmed": True}).status_code == 204
+        )
+        assert c.post("/sessions").status_code == 200
