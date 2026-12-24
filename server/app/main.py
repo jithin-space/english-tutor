@@ -806,7 +806,7 @@ def create_app(
     async def spoken_consent(request: Request, body: ConsentGuideIn) -> Response:
         """The consent page read aloud: the text the app shows, word for word, then a closing
         line. Public. The same text is made once; a new text counts against the address."""
-        text = guide.consent_line(body.text)
+        text = guide.consent_line(body.text, body.closing)
         speaker: Speaker = request.app.state.speaker
         voice = f"{settings.tts_voice}:{settings.tts_speed}"
         if not guide.cache_path(guide_dir, text, speaker.audio_format, voice).exists():

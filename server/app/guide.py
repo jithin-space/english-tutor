@@ -47,10 +47,11 @@ LINES: dict[str, str] = {
 CONSENT_CLOSING = "If you agree, tick both boxes, then tap Continue."
 
 
-def consent_line(shown_text: str) -> str:
+def consent_line(shown_text: str, closing: bool = True) -> str:
     """What the consent clip says: the shown title and lines exactly, then a closing line that
-    does not push anyone to agree."""
-    return f"{' '.join(shown_text.split())} {CONSENT_CLOSING}"
+    does not push anyone to agree. An opened line is read alone, without the closing."""
+    text = " ".join(shown_text.split())
+    return f"{text} {CONSENT_CLOSING}" if closing else text
 
 
 def cache_path(directory: Path, text: str, audio_format: str, voice: str) -> Path:

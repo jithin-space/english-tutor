@@ -713,6 +713,11 @@ class ConsentGuideIn(BaseModel):
     text: str = Field(
         min_length=1, max_length=1500, description="The consent title and lines as the app shows"
     )
+    closing: bool = Field(
+        default=True,
+        description="Add 'If you agree, tick both boxes, then tap Continue.'; false for a "
+        "single opened line",
+    )
 
 
 class NameSpeakIn(BaseModel):

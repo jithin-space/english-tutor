@@ -87,3 +87,9 @@ def test_a_new_voice_makes_new_files(tmp_path):
     a = guide.cache_path(tmp_path, "Hi", "mp3", "af_heart:0.95")
     assert a != guide.cache_path(tmp_path, "Hi", "mp3", "bf_emma:0.95")
     assert a == guide.cache_path(tmp_path, "Hi", "mp3", "af_heart:0.95")
+
+
+def test_an_opened_line_can_be_read_without_the_closing_line(app_and_speaker):
+    client, speaker = app_and_speaker
+    r = client.post("/guide/consent", json={"text": "We keep ten things.", "closing": False})
+    assert r.status_code == 200 and speaker.spoken[-1] == "We keep ten things."
