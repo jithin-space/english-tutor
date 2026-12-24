@@ -58,10 +58,15 @@ internal fun signedChange(delta: Double?): Int? =
 
 /** The trend in words: an arrow is never alone. Null when this week cannot be compared with last. */
 @Composable
-internal fun trendWords(metric: Metric): String? {
+internal fun trendWords(
+    kind: MetricKind,
+    metric: Metric,
+): String? {
     val change = signedChange(metric.delta) ?: return null
     return when {
         change == 0 -> stringResource(R.string.metric_trend_same)
+        kind.inPoints && change > 0 -> stringResource(R.string.metric_trend_up_points, change)
+        kind.inPoints -> stringResource(R.string.metric_trend_down_points, -change)
         change > 0 -> stringResource(R.string.metric_trend_up, change)
         else -> stringResource(R.string.metric_trend_down, -change)
     }
@@ -89,7 +94,14 @@ private fun MetricCard(
 ) {
     val label = stringResource(kind.label)
     val value = metric.value?.roundToInt()
-    val trend = if (value == null) null else trendWords(metric) ?: stringResource(R.string.metric_not_enough_words)
+    val trend =
+        if (value ==
+            null
+        ) {
+            null
+        } else {
+            trendWords(kind, metric) ?: stringResource(R.string.metric_not_enough_words)
+        }
     val unit = stringResource(kind.unit)
     val line = trend ?: metric.need?.let { stringResource(R.string.metric_need, it) }
     val spoken = listOfNotNull(label, value?.let { "$it $unit" }, line).joinToString(". ")
@@ -168,7 +180,7 @@ private fun MetricSheet(
                 style = MaterialTheme.typography.headlineSmall,
                 modifier = Modifier.semantics { heading() },
             )
-            trendWords(metric)?.let { Text(it, style = RowTitleStyle) }
+            trendWords(kind, metric)?.let { Text(it, style = RowTitleStyle) }
             SheetBlock(R.string.metric_what, stringResource(kind.meaning))
             SheetBlock(R.string.metric_how, stringResource(kind.how))
             SheetBlock(R.string.metric_maya_says, stringResource(kind.maya, tutorName()))
