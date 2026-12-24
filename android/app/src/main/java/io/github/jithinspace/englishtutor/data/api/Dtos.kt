@@ -85,8 +85,6 @@ data class TurnDto(
     val topic: String? = null,
     /** The three words of today this answer ticked (#199); empty from an older server. */
     @SerialName("words_said") val wordsSaid: List<String> = emptyList(),
-    /** On an `audio` line: when each word of [text] is said, in ms from the start of this sentence's sound. */
-    val words: List<WordTimeDto> = emptyList(),
 )
 
 /** One word of a spoken sentence and when it is said (ms from the start of that sentence's sound). */
@@ -367,6 +365,8 @@ data class StreamLineDto(
     val topic: String? = null,
     /** On a `turn` line: the words of today this answer ticked. */
     @SerialName("words_said") val wordsSaid: List<String> = emptyList(),
+    /** On an `audio` line: when each word of [text] is said, in ms from the start of this sentence's sound. */
+    val words: List<WordTimeDto> = emptyList(),
 )
 
 /** One suggestion from GET /opening. The id is opaque: send it back unchanged. */
