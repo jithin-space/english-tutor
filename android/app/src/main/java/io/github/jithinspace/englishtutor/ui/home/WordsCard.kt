@@ -62,15 +62,16 @@ internal fun WordsCard(words: TodayWords) {
 }
 
 @Composable
-private fun WordPill(
+internal fun WordPill(
     word: TodayWord,
+    said: Boolean = word.said,
     onClick: () -> Unit,
 ) {
-    val said = stringResource(R.string.words_said_description, word.word)
+    val saidText = stringResource(R.string.words_said_description, word.word)
     AssistChip(
         onClick = onClick,
-        label = { Text(if (word.said) "\u2713 ${word.word}" else word.word) },
-        modifier = if (word.said) Modifier.semantics { contentDescription = said } else Modifier,
+        label = { Text(if (said) "\u2713 ${word.word}" else word.word) },
+        modifier = if (said) Modifier.semantics { contentDescription = saidText } else Modifier,
     )
 }
 
