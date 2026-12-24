@@ -153,6 +153,8 @@ fun SettingsScreen(
         }
         if (!showFields) {
             AccountSection(AccountPart.Who, onSignedOut)
+            // One line at the top of the list; every row draws only the line under it.
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             LinkRow(R.drawable.ic_user, R.string.settings_your_profile, onOpenProfile)
             PlanRow()
             LinkRow(R.drawable.ic_chat_text, R.string.settings_send_feedback, onOpenFeedback)
@@ -222,7 +224,6 @@ private fun LinkRow(
     label: Int,
     onClick: () -> Unit,
 ) {
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.m),

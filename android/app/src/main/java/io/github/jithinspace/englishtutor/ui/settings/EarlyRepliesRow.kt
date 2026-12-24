@@ -29,7 +29,6 @@ import io.github.jithinspace.englishtutor.ui.theme.Spacing
 @Composable
 internal fun EarlyRepliesRow(viewModel: EarlyRepliesViewModel = hiltViewModel()) {
     val enabled by viewModel.enabled.collectAsStateWithLifecycle()
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.m),
@@ -38,9 +37,9 @@ internal fun EarlyRepliesRow(viewModel: EarlyRepliesViewModel = hiltViewModel())
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
                 .toggleable(value = enabled, role = Role.Switch, onValueChange = viewModel::set)
-                .padding(vertical = Spacing.s),
+                .padding(vertical = Spacing.m),
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.weight(1f)) {
             Text(stringResource(R.string.settings_early_replies), style = RowTitleStyle)
             Text(
                 stringResource(R.string.settings_early_replies_hint),
@@ -50,4 +49,5 @@ internal fun EarlyRepliesRow(viewModel: EarlyRepliesViewModel = hiltViewModel())
         }
         Switch(checked = enabled, onCheckedChange = null)
     }
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }
