@@ -1,6 +1,7 @@
 package io.github.jithinspace.englishtutor.journey
 
 import android.Manifest
+import android.provider.Settings
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.hasText
@@ -32,12 +33,17 @@ abstract class JourneyTest {
     @get:Rule(order = 0)
     val hilt = HiltAndroidRule(this)
 
-    /** The microphone is allowed before the app opens, so no journey stops at the system's question. */
+    /**
+     * The phone before the app opens: the microphone is allowed (no journey stops at the system's question) and
+     * animations are off (the "reduce motion" setting), so endless animations do not keep the test clock busy.
+     */
     @get:Rule(order = 0)
     val microphone: TestRule =
         object : ExternalResource() {
             override fun before() {
-                shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.RECORD_AUDIO)
+                val app = RuntimeEnvironment.getApplication()
+                shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
+                Settings.Global.putFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
             }
         }
 
