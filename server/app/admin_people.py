@@ -5,7 +5,7 @@ Only numbers, dates, chip words and mistake type names get here; the one free te
 feedback a person sent on purpose.
 """
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -110,8 +110,6 @@ def prices(settings: Settings) -> cost.Prices:
 
 
 def window_start(today: date, days: int, tz: ZoneInfo) -> datetime:
-    from datetime import UTC, timedelta
-
     first = today - timedelta(days=days - 1)
     return datetime(first.year, first.month, first.day, tzinfo=tz).astimezone(UTC)
 
@@ -191,7 +189,9 @@ def person_context(
         )
     consent = (
         "Not accepted"
-        if not row.consent_version
+        if row.consent_version is None
+        else "Owner, not asked"
+        if row.consent_version == 0
         else f"Version {row.consent_version}, accepted "
         + (short_date(local_day(detail.consent_at, tz)) if detail.consent_at else "earlier")
     )

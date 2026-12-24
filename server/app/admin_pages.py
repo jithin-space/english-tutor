@@ -85,6 +85,7 @@ color:var(--muted)}
 .pl{display:none}.pm{border-bottom:1px solid var(--line)}
 .pm .person{padding:14px 0;min-height:64px}
 .pm .top{display:flex;justify-content:space-between;gap:12px}
+.pm .name,.pl .name,.title{overflow-wrap:anywhere}
 .pm .name{font-size:17px;line-height:22px;font-weight:600}
 .pm .last{color:var(--muted);font-size:14px}
 .pm .chips,.pm .spark{margin-top:8px}

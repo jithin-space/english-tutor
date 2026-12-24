@@ -150,9 +150,9 @@ def attention_chips(
     if daily_limit > 0 and today_turns * 100 >= daily_limit * settings.attention_limit_percent:
         chips.append(Chip("near_limit", f"Near limit {today_turns}/{daily_limit}"))
     if settings.require_consent:
-        if not consent_version:
+        if consent_version is None:
             chips.append(Chip("no_consent", "No consent yet"))
-        elif consent_version < settings.consent_version:
+        elif 0 < consent_version < settings.consent_version:
             chips.append(Chip("old_consent", "Old consent"))
     return chips
 
