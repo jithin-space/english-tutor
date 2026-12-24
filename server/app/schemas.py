@@ -224,9 +224,25 @@ class SuggestionOut(BaseModel):
     recap: str | None = Field(default=None, description="Lily's last line, for a resume only")
 
 
+class IdeaOut(BaseModel):
+    """One suggestion for Home. `id` goes back in POST /sessions as suggestion_id."""
+
+    id: str
+    title: str
+    why: str = Field(description="About 40 characters")
+    icon: str = Field(
+        description="brief, people, spark, clock, bank, sun, book, plane, coffee, chat"
+    )
+    kind: Literal["resume", "step", "card", "goal"]
+    situation_id: str | None = None
+
+
 class OpeningOut(BaseModel):
     kind: Literal["resume", "step", "free"]
     suggestion: SuggestionOut | None = None
+    suggestions: list[IdeaOut] = Field(
+        default_factory=list, description="Up to 3 ideas for Home; the first is the main card"
+    )
     note: str | None = Field(
         default=None, description="What Lily changed in the plan, in one sentence"
     )

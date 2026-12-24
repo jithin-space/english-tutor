@@ -12,6 +12,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Literal
 
 if TYPE_CHECKING:
+    from .plan import Step
     from .store import Store
 
 # The closed list of actions in a reply. The server ignores anything else.
@@ -71,16 +72,27 @@ def compute_opening(store: "Store", cutoff_minutes: int, day_start: datetime) ->
     for step in plan.steps:
         if step.title.lower() in done_today:
             continue
-        offer = Offer(
-            ref=f"s{step.id}",
-            kind="step",
-            type=step.kind,
-            title=step.title,
-            why=step.why,
-            topic=None if step.kind == "free_chat" else (step.topic or step.title),
-        )
-        return Opening("step", offer, note)
+        return Opening("step", offer_for_step(step), note)
     return Opening("free", None, note)
+
+
+def offer_for_step(step: "Step") -> Offer:
+    """The offer a plan step makes (also used to start any step of the learner's own plan)."""
+    return Offer(
+        ref=f"s{step.id}",
+        kind="step",
+        type=step.kind,
+        title=step.title,
+        why=step.why,
+        topic=None if step.kind == "free_chat" else (step.topic or step.title),
+    )
+
+
+def find_step_offer(store: "Store", ref: str) -> Offer | None:
+    """The offer for `ref` ("s<id>") if it is a step of this learner's own plan, else None."""
+    plan, _ = store.get_plan()
+    step = next((s for s in plan.steps if f"s{s.id}" == ref), None)
+    return offer_for_step(step) if step else None
 
 
 def _quoted(text: str) -> str:
