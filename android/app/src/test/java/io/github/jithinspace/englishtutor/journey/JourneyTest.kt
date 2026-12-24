@@ -1,0 +1,111 @@
+package io.github.jithinspace.englishtutor.journey
+
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ComposeTimeoutException
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
+import dagger.hilt.android.testing.HiltAndroidRule
+import io.github.jithinspace.englishtutor.MainActivity
+import okhttp3.mockwebserver.MockWebServer
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+
+/**
+ * What every journey test shares (design: docs/e2e.md): the real app under Hilt, a fake HTTPS server, steps that say
+ * which one failed and what the learner saw, and the first steps most journeys start with (type the invite, join).
+ */
+abstract class JourneyTest {
+    @get:Rule(order = -1)
+    val wholeFailure = ShowWholeFailure()
+
+    @get:Rule(order = 0)
+    val hilt = HiltAndroidRule(this)
+
+    @get:Rule(order = 1)
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    protected lateinit var server: MockWebServer
+
+    private val savedHandler = Thread.getDefaultUncaughtExceptionHandler()
+
+    @Before
+    fun startServer() {
+        // Makes a stray failure on another thread visible in the CI log, with its thread's name.
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            System.err.println("UNCAUGHT in ${thread.name}: ${error.stackTraceToString()}")
+        }
+        server = FakeServer.start()
+        hilt.inject()
+    }
+
+    @After
+    fun stopServer() {
+        server.shutdown()
+        Thread.setDefaultUncaughtExceptionHandler(savedHandler)
+    }
+
+    /** Waits for [what] to be on screen. A failed step names itself and prints what the learner saw instead. */
+    protected fun step(
+        name: String,
+        what: () -> Boolean,
+    ) {
+        try {
+            compose.waitUntil(WAIT_MILLIS) { what() }
+        } catch (error: ComposeTimeoutException) {
+            throw AssertionError("Step failed: $name. The screen showed:\n" + compose.screenText(), error)
+        }
+    }
+
+    /** Waits until [text] is on screen. */
+    protected fun see(text: String) = step("\"$text\" on screen") { compose.shows(text) }
+
+    /** Taps the control whose text is [text] (the last one, when a sheet or dialog is above the page). */
+    protected fun tap(text: String) {
+        see(text)
+        compose.onAllNodes(hasText(text, substring = true)).onLast().performSemanticsAction(SemanticsActions.OnClick)
+    }
+
+    /** Taps the control whose whole text is [text] (a longer line that only contains it is not it). */
+    protected fun tapExact(text: String) {
+        step("\"$text\" on screen") { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodes(hasText(text)).onLast().performSemanticsAction(SemanticsActions.OnClick)
+    }
+
+    protected fun typeInto(
+        label: String,
+        text: String,
+    ) {
+        see(label)
+        compose.onNode(hasText(label)).performTextInput(text)
+    }
+
+    /** Types the address and code on the join page and presses Join (the confirm sheet then opens). */
+    protected fun typeInvite(code: String) {
+        see("Join with your invite")
+        tap("Type")
+        typeInto("Server address", FakeServer.address(server))
+        typeInto("Invite code", code)
+        // The page button is the only "Join" while no sheet is open.
+        compose.onNode(hasText("Join")).performSemanticsAction(SemanticsActions.OnClick)
+    }
+
+    /** The sheet's button is the last "Join" on screen. */
+    protected fun pressJoinInSheet() {
+        compose.onAllNodes(hasText("Join")).onLast().performSemanticsAction(SemanticsActions.OnClick)
+    }
+
+    /** Joins with a good code and presses Continue on "You're in": the app then looks at what is still to do. */
+    protected fun joinAndContinue() {
+        typeInvite(code = "TESTCODE")
+        see("Join this tutor?")
+        pressJoinInSheet()
+        see("You're in, Asha.")
+        tapExact("Continue")
+    }
+}
+
+private const val WAIT_MILLIS = 10_000L
