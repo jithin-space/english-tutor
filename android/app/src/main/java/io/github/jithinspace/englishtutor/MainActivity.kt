@@ -198,8 +198,11 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
                     navController.previousBackStackEntry?.destination?.route.let {
                         it == null || it == ROUTE_CONNECT || it == ROUTE_SWITCH
                     }
+                // The "1 of 6" line is for someone whose welcome questions still follow, not for a learner who has
+                // done them and only has to accept a newer notice.
+                val welcomeFollows by produceState(first) { value = root.onboarding().needsWelcome }
                 ConsentScreen(
-                    withWelcome = first,
+                    withWelcome = welcomeFollows,
                     onDone = {
                         if (first) {
                             // First time: on to the welcome flow, or Home when it is done already.
