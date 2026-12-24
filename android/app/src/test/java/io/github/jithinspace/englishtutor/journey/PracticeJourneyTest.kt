@@ -23,17 +23,6 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(application = HiltTestApplication::class, sdk = [34])
 class PracticeJourneyTest : JourneyTest() {
-    /** The server's own answer for a learner who is all set up, at [consent] (the version of the notice agreed to). */
-    private fun learner(consent: Int): MockResponse {
-        val body =
-            FakeServer
-                .fixture("profile.json")
-                .replace("\"consent_version\": 3", "\"consent_version\": $consent")
-                .replace("\"welcomed_at\": null", "\"welcomed_at\": \"<time>\"")
-        check("\"welcomed_at\": \"<time>\"" in body) { "profile.json no longer has the field this test changes" }
-        return MockResponse().setHeader("Content-Type", "application/json").setBody(body)
-    }
-
     private fun turnStream(): MockResponse =
         MockResponse()
             .setHeader("Content-Type", "application/x-ndjson")
@@ -46,7 +35,7 @@ class PracticeJourneyTest : JourneyTest() {
         server.dispatcher =
             FakeServer.routes(
                 "POST /auth/redeem" to { FakeServer.answer("join.json") },
-                "GET /me" to { learner(consent) },
+                "GET /me" to { welcomedLearner(consent) },
                 "GET /me/keeps" to { FakeServer.answer("keeps.json") },
                 "POST /me/consent" to { MockResponse().setResponseCode(NO_CONTENT) },
                 "GET /stats" to { FakeServer.answer("stats.json") },
