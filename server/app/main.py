@@ -88,6 +88,7 @@ from .schemas import (
     TurnOut,
     WelcomeIn,
     WhoSeesOut,
+    validate_person_name,
 )
 from .stats import compute_stats
 from .store import ACTIVITY_MIN_LEARNER_TURNS, Conversation, FeedbackRecord, Store
@@ -702,11 +703,13 @@ def create_app(
         left out is cleared, except display_name, which stays as it is."""
         store: Store = request.state.store
         current = store.get_profile()
-        store.save_profile(
-            Profile(
-                **{**body.model_dump(), "display_name": body.display_name or current.display_name}
-            )
-        )
+        name = body.display_name or current.display_name
+        if name != current.display_name:  # a name kept as it was is never refused (issue 277)
+            try:
+                name = validate_person_name(name)
+            except ValueError as error:
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
+        store.save_profile(Profile(**{**body.model_dump(), "display_name": name}))
         return profile_out(request.state.user, store)
 
     @app.post("/me/welcome", dependencies=[Depends(require_user)], response_model=ProfileOut)
