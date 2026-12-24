@@ -50,6 +50,9 @@ class SettingsJourneyTest : JourneyTest() {
 
         tap("Download · Erase")
         see("Export my data")
+        tapExact("Erase everything")
+        see("Type ERASE to confirm")
+        tapExact("Keep my data")
         tapExact("Back")
 
         tap("Theme · Voice")

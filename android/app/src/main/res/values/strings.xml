@@ -469,7 +469,9 @@
     <string name="data_export_not_saved">The file was not saved.</string>
     <string name="data_export_failed">Could not get your data. Check the connection and try again.</string>
     <string name="data_erase_title">Erase everything?</string>
-    <string name="data_erase_body">This deletes your account, your sessions, your notes and your recordings from the server, and signs you out here. It cannot be undone.</string>
+    <string name="data_erase_body">This deletes your account, your sessions, your notes and your recordings from the server, and signs you out here. It cannot be undone. Download your data first if you want a copy.</string>
+    <string name="data_erase_type">Type ERASE to confirm</string>
+    <string name="data_erase_keep">Keep my data</string>
     <string name="data_erase_confirm">Erase everything</string>
     <string name="data_erase_offline">Could not reach the server. Nothing was erased.</string>
     <string name="data_erase_owner">This is the owner account. It cannot be erased here.</string>
