@@ -194,16 +194,16 @@ def _(w):
 
 @case("DELETE", "/me/consent")
 def _(w):
-    w.a.post("/me/consent", json={"version": 2, "adult_confirmed": True})
-    w.b.post("/me/consent", json={"version": 2, "adult_confirmed": True})
+    w.a.post("/me/consent", json={"version": 3, "adult_confirmed": True})
+    w.b.post("/me/consent", json={"version": 3, "adult_confirmed": True})
     assert w.b.delete("/me/consent").status_code == 204
-    assert w.a.get("/me").json()["consent_version"] == 2
+    assert w.a.get("/me").json()["consent_version"] == 3
     assert w.b.get("/me").json()["consent_version"] is None
 
 
 @case("POST", "/me/consent")
 def _(w):
-    assert w.b.post("/me/consent", json={"version": 2, "adult_confirmed": True}).status_code == 204
+    assert w.b.post("/me/consent", json={"version": 3, "adult_confirmed": True}).status_code == 204
     assert w.a.get("/me").json()["consent_version"] is None
 
 
@@ -464,3 +464,9 @@ def test_nobody_can_continue_a_conversation_of_someone_else(world):
     ghost = world.b.post("/sessions", json={"continue_session_id": GHOST})
     not_found(mine, "A's id")
     assert mine.json() == ghost.json()
+
+
+@case("GET", "/me/keeps")
+def _(w):  # the same words for everyone, nothing of a person
+    assert w.a.get("/me/keeps").json() == w.b.get("/me/keeps").json()
+    assert w.anon.get("/me/keeps").status_code == 401

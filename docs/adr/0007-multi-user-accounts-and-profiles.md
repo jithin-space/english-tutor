@@ -251,6 +251,15 @@ version number goes up when any of them changes.
   show what you say in your sessions." The admin People page shows only numbers, dates, mistake
   type names and feedback text (docs/admin.md), so this line stays true while that rule holds.
   The same words are in the app (`consent_operator`, PR 248).
+- **What Lilibo keeps (notice 3, 0.1.1, #261):** the consent page and Settings > "What Lilibo
+  keeps" list ten kinds of data, each with who sees it (only you, or also the person who runs
+  Lilibo, as numbers and kinds). The ten kinds and their words live in one place,
+  `server/app/keeps.py`, served by `GET /me/keeps`; `tests/test_keeps.py` fails when a table or
+  a column of the turns is not classified there, so stored data cannot be added without being
+  listed. Notice 3 also covers the length of each answer in seconds. `CONSENT_VERSION` is 3:
+  people on notice 1 or 2 are asked again; the owner (recorded as 0) is never asked. The 0.1.1
+  app with the notice 3 text must be installed before a server that requires 3 is deployed,
+  and the server's `.env` must not pin `CONSENT_VERSION`.
 - **Limits:** 18 or older only; at most `USER_DAILY_TURN_LIMIT` (200) turns a day.
 
 ## Consequences

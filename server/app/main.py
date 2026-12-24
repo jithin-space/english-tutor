@@ -19,7 +19,19 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from . import admin, auth, backup, cost, join, metrics, situations, streaming, suggest, turns
+from . import (
+    admin,
+    auth,
+    backup,
+    cost,
+    join,
+    keeps,
+    metrics,
+    situations,
+    streaming,
+    suggest,
+    turns,
+)
 from .ack import Acknowledger
 from .config import Settings, get_settings
 from .db import OWNER_ID
@@ -51,6 +63,8 @@ from .schemas import (
     FeedbackSessionStats,
     FirstSoundIn,
     IdeaOut,
+    KeepOut,
+    KeepsOut,
     MarkReadIn,
     MarkReadOut,
     OpeningOut,
@@ -73,6 +87,7 @@ from .schemas import (
     TopicOut,
     TurnOut,
     WelcomeIn,
+    WhoSeesOut,
 )
 from .stats import compute_stats
 from .store import ACTIVITY_MIN_LEARNER_TURNS, Conversation, FeedbackRecord, Store
@@ -823,6 +838,18 @@ def create_app(
             raise TurnError(
                 status.HTTP_404_NOT_FOUND, "conversation_not_found", "No such conversation"
             )
+
+    @app.get("/me/keeps", dependencies=[Depends(require_user)], response_model=KeepsOut)
+    async def what_we_keep() -> KeepsOut:
+        """The ten kinds of data Lilibo keeps, in plain words, and who sees what: the text of
+        the consent page and of Settings > What Lilibo keeps. The same for everyone;
+        `{tutor}` stands for the tutor's name."""
+        return KeepsOut(
+            version=settings.consent_version,
+            items=[KeepOut(**asdict(k)) for k in keeps.KEEPS],
+            who_sees=[WhoSeesOut(title=t, text=x) for t, x in keeps.WHO_SEES],
+            always=keeps.ALWAYS,
+        )
 
     @app.get("/situations", dependencies=[Depends(require_user)], response_model=SituationListOut)
     async def list_situations() -> SituationListOut:

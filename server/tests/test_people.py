@@ -43,7 +43,7 @@ def chips(**kw):
         failed_percent=0.0,
         today_turns=0,
         daily_limit=200,
-        consent_version=2,
+        consent_version=3,
     )
     return [c.kind for c in attention_chips(**{**base, **kw})]
 
@@ -77,8 +77,8 @@ def test_consent_marks_follow_the_current_notice():
     assert chips(consent_version=None) == ["no_consent"]
     assert chips(consent_version=0) == []  # the owner is recorded as 0 and is never asked
     assert chips(settings=settings(consent_version=3), consent_version=0) == []
-    assert chips(settings=settings(consent_version=2), consent_version=1) == ["old_consent"]
-    assert chips(settings=settings(consent_version=2), consent_version=2) == []
+    assert chips(settings=settings(consent_version=3), consent_version=2) == ["old_consent"]
+    assert chips(settings=settings(consent_version=3), consent_version=3) == []
     assert chips(settings=settings(require_consent=False), consent_version=None) == []
 
 
