@@ -37,6 +37,7 @@ import io.github.jithinspace.englishtutor.data.focus.focusAreasOf
 import io.github.jithinspace.englishtutor.data.profile.Profile
 import io.github.jithinspace.englishtutor.data.profile.ProfileRepository
 import io.github.jithinspace.englishtutor.data.settings.EarlyReplies
+import io.github.jithinspace.englishtutor.data.settings.LilySpeaks
 import io.github.jithinspace.englishtutor.data.settings.ServerSettings
 import io.github.jithinspace.englishtutor.data.settings.SessionLength
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
@@ -276,6 +277,19 @@ class FakeProfileRepository : ProfileRepository {
     ): Outcome<Profile> {
         welcomes += answered to skipped
         return welcomeError?.let { Outcome.Failure(it) } ?: Outcome.Success(saved.lastOrNull() ?: Profile())
+    }
+}
+
+class FakeLilySpeaks(
+    initial: Boolean = true,
+) : LilySpeaks {
+    private val value = MutableStateFlow(initial)
+    override val enabled: Flow<Boolean> = value
+
+    override suspend fun isEnabled(): Boolean = value.value
+
+    override suspend fun setEnabled(value: Boolean) {
+        this.value.value = value
     }
 }
 
