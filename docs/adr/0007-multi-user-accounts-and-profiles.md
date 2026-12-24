@@ -260,6 +260,10 @@ version number goes up when any of them changes.
   people on notice 1 or 2 are asked again; the owner (recorded as 0) is never asked. The 0.1.1
   app with the notice 3 text must be installed before a server that requires 3 is deployed,
   and the server's `.env` must not pin `CONSENT_VERSION`.
+  "Deleted right away" for the voice is true only while `KEEP_AUDIO_DAYS` is 0 and
+  `KEEP_AUDIO_UNTIL_END` is off. When v0.2 pronunciation turns either on, the wording of the
+  "Your voice" item and `CONSENT_VERSION` change in the same PR (also noted in docs/deploy.md).
+  The backup number in the last line comes from `BACKUP_KEEP_DAYS`.
 - **Limits:** 18 or older only; at most `USER_DAILY_TURN_LIMIT` (200) turns a day.
 
 ## Consequences
