@@ -30,9 +30,10 @@ import io.github.jithinspace.englishtutor.ui.theme.rememberReduceMotion
 private const val TINT_ALPHA = 0.2f
 
 /**
- * Lily's reply while she is saying it (#292). With the server's word times the word being said has a rose tint and an
- * underline (not bold: that changes the width and re-wraps the line), the words already said are in full contrast and the coming ones are grey. Without times, or with reduce
- * motion on, the sentence being said is tinted and has a rose bar on its left. Colour is never the only sign.
+ * Lily's reply while she is saying it (#292). With the server's word times the word being said has a rose tint and
+ * an underline (not bold: that changes the width and re-wraps the line), the words already said are in full contrast
+ * and the coming ones are grey. Without times, or with reduce motion on, the sentence being said is tinted and has a
+ * rose bar on its left. Colour is never the only sign.
  * [liveText] ends with the sentence being said; everything before it is already said.
  */
 @Composable
