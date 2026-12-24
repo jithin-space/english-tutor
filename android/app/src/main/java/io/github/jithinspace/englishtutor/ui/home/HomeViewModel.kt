@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.jithinspace.englishtutor.data.ConnectionNotice
 import io.github.jithinspace.englishtutor.data.FocusArea
+import io.github.jithinspace.englishtutor.data.Idea
 import io.github.jithinspace.englishtutor.data.Outcome
 import io.github.jithinspace.englishtutor.data.PracticeStats
 import io.github.jithinspace.englishtutor.data.Suggestion
@@ -42,7 +43,17 @@ data class HomeUiState(
     val suggestion: Suggestion? = null,
     /** A plan change in one sentence, told once. */
     val openingNote: String? = null,
+    /** Up to three ideas from GET /opening; empty: show today's Start card. */
+    val ideas: List<Idea> = emptyList(),
+    /** Index in [ideas] of the main card; a tap on a card in "More ideas" swaps it in. */
+    val mainIdea: Int = 0,
 ) {
+    /** The main card, or null when there are no ideas. */
+    val main: Idea? get() = ideas.getOrNull(mainIdea)
+
+    /** The other ideas, in order, under "More ideas". */
+    val moreIdeas: List<Idea> get() = ideas.filterIndexed { index, _ -> index != mainIdea }
+
     /** A learner with no finished session yet: no streak, no skills, and a first-session button. */
     val isNewLearner: Boolean get() = stats?.totalSessions == 0
 }
@@ -121,14 +132,21 @@ class HomeViewModel
             if (opening == null && _state.value.suggestion != null) return
             val suggestion = opening?.suggestion?.takeIf { it.id != dismissedSuggestion }
             val note = opening?.note?.takeIf { suggestion != null && it != toldNote }
-            _state.update { it.copy(suggestion = suggestion, openingNote = note) }
+            val ideas = opening?.ideas.orEmpty().filter { it.id != dismissedSuggestion }
+            _state.update { it.copy(suggestion = suggestion, openingNote = note, ideas = ideas, mainIdea = 0) }
+        }
+
+        /** A tap on a card under "More ideas": it swaps with the main card, nothing starts. */
+        fun swapIdea(id: String) {
+            val index = _state.value.ideas.indexOfFirst { it.id == id }
+            if (index >= 0) _state.update { it.copy(mainIdea = index) }
         }
 
         /** "Not now": today's Start button comes back, and this suggestion stays away until Lily offers another. */
         fun dismissSuggestion() {
             dismissedSuggestion = _state.value.suggestion?.id
             noteTold()
-            _state.update { it.copy(suggestion = null, openingNote = null) }
+            _state.update { it.copy(suggestion = null, openingNote = null, ideas = emptyList(), mainIdea = 0) }
         }
 
         /** The learner acted on the suggestion (or its note): the note has been told and is not shown again. */
