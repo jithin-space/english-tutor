@@ -102,7 +102,12 @@ internal fun NextTimeSection(
         SectionEyebrow(stringResource(R.string.summary_focus))
         summary.focusNext.take(max).forEachIndexed { index, tip ->
             val title = summary.focusTitles.getOrNull(index)?.takeIf { it.isNotBlank() } ?: shortTitle(tip)
-            FocusCard(title = title, tip = if (withTip) tip else title)
+            FocusCard(
+                title = title,
+                tip = if (withTip) tip else title,
+                why = summary.focusWhy.getOrNull(index).orEmpty(),
+                example = summary.focusExample.getOrNull(index).orEmpty(),
+            )
         }
     }
 }

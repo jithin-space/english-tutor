@@ -149,6 +149,9 @@ data class SessionEndDto(
     val errors: List<ErrorPatternDto> = emptyList(),
     @SerialName("focus_next") val focusNext: List<String> = emptyList(),
     @SerialName("focus_titles") val focusTitles: List<String> = emptyList(),
+    /** Why each focus area matters to this learner, and a better way to say it; in the same order, "" for none. */
+    @SerialName("focus_why") val focusWhy: List<String> = emptyList(),
+    @SerialName("focus_example") val focusExample: List<String> = emptyList(),
     @SerialName("learner_words") val learnerWords: Int = 0,
     @SerialName("tutor_words") val tutorWords: Int = 0,
     @SerialName("learner_word_share") val learnerWordShare: Float = 0f,

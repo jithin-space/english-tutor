@@ -308,6 +308,8 @@ private fun highlighted(
 internal fun FocusCard(
     title: String,
     tip: String,
+    why: String = "",
+    example: String = "",
 ) {
     // A rose rule at the left, no box: this app has no cards.
     Row(
@@ -318,6 +320,14 @@ internal fun FocusCard(
         Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.padding(vertical = 2.dp)) {
             Text(title, style = RowTitleStyle, color = MaterialTheme.colorScheme.onBackground)
             if (tip != title) Text(tip, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (why.isNotBlank()) Text(why, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (example.isNotBlank()) {
+                Text(
+                    stringResource(R.string.summary_focus_example, example),
+                    style = SecondaryStyle,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
         }
     }
 }

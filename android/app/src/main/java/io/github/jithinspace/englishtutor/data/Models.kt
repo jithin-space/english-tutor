@@ -310,6 +310,9 @@ data class SessionSummary(
     val wordsSaid: List<String> = emptyList(),
     /** What Lily says on this page, in order (#299); empty from an older server. */
     val spoken: List<SummaryLine> = emptyList(),
+    /** Why each focus area matters, and a better way to say it (same order as [focusNext]); "" for none. */
+    val focusWhy: List<String> = emptyList(),
+    val focusExample: List<String> = emptyList(),
 ) {
     val hasSpeech: Boolean get() = learnerWords + tutorWords > 0
 }

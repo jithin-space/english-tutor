@@ -376,6 +376,8 @@ internal fun SessionEndDto.toModel() =
         words = words?.toModel(),
         wordsSaid = wordsSaid,
         spoken = spoken.mapNotNull { it.toModel() },
+        focusWhy = focusWhy,
+        focusExample = focusExample,
     )
 
 /** A line without text is dropped; a part or action this app does not know is just not lit. */
