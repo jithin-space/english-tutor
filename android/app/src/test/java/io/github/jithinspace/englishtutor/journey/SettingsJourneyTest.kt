@@ -1,11 +1,16 @@
 package io.github.jithinspace.englishtutor.journey
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performSemanticsAction
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -52,7 +57,10 @@ class SettingsJourneyTest : JourneyTest() {
         see("Export my data")
         tapExact("Erase everything")
         see("Type ERASE to confirm")
+        // The sheet is the safety: the button is off until the word is typed, and Keep my data erases nothing.
+        compose.onAllNodes(hasText("Erase everything") and hasClickAction()).onLast().assertIsNotEnabled()
         tapExact("Keep my data")
+        assertTrue("nothing was erased", requests().none { it.method == "DELETE" && it.path == "/me" })
         tapExact("Back")
 
         tap("Theme · Voice")
