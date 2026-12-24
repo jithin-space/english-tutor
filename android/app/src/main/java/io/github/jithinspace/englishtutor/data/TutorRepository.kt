@@ -30,8 +30,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.jsonObject
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
@@ -153,9 +151,10 @@ class DefaultTutorRepository
         private val earlyReplies: EarlyReplies,
     ) : TutorRepository {
         private val errorJson = Json { ignoreUnknownKeys = true }
+        private val httpErrors = HttpErrors(errorJson)
         private val readerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         private val turnStream =
-            TurnStream(errorJson, readerScope) { code -> codedError(code) ?: TutorError.Server(0, null) }
+            TurnStream(errorJson, readerScope) { code -> httpErrors.coded(code) ?: TutorError.Server(0, null) }
 
         override suspend fun startSession(
             topic: String?,
@@ -323,7 +322,7 @@ class DefaultTutorRepository
                 if (e.code() == HTTP_UNAUTHORIZED && settings.serverSettings()?.token == current.token) {
                     authState.onTokenRefused()
                 }
-                val error = httpError(e)
+                val error = httpErrors.of(e)
                 if (error == TutorError.ConsentRequired) authState.onConsentRequired()
                 Outcome.Failure(error)
             } catch (_: SocketTimeoutException) {
@@ -334,54 +333,6 @@ class DefaultTutorRepository
                 Outcome.Failure(TutorError.Server(code = 0, detail = null))
             }
         }
-
-        private fun httpError(e: HttpException): TutorError {
-            val body = e.response()?.errorBody()?.string()
-            val detail = body?.let { parseField(it, "detail") }
-            val code = body?.let { parseField(it, "code") }
-            codedError(code)?.let { return it }
-            return when (e.code()) {
-                HTTP_UNAUTHORIZED -> TutorError.Unauthorized
-                HTTP_NOT_FOUND, HTTP_CONFLICT -> TutorError.SessionGone
-                HTTP_TOO_LARGE -> TutorError.RecordingTooLong
-                HTTP_UNSUPPORTED_MEDIA -> TutorError.InvalidAudio
-                HTTP_UNPROCESSABLE -> TutorError.NoSpeech(detail)
-                HTTP_UNAVAILABLE -> TutorError.Unavailable(detail)
-                else -> TutorError.Server(e.code(), detail)
-            }
-        }
-
-        /** The server's stable `code` for a failed stage (see server/README.md, "Error codes"). */
-        private fun codedError(code: String?): TutorError? =
-            when (code) {
-                "audio_unreadable" -> TutorError.AudioUnreadable
-                "stt_failed" -> TutorError.SpeechRecognitionFailed
-                "tutor_timeout" -> TutorError.TutorTimeout
-                "tutor_unreachable" -> TutorError.TutorUnreachable
-                "tutor_refused" -> TutorError.TutorDeclined
-                "tutor_busy" -> TutorError.TutorBusy
-                "server_misconfigured" -> TutorError.ServerMisconfigured
-                "consent_required" -> TutorError.ConsentRequired
-                "owner_cannot_be_erased" -> TutorError.OwnerAccount
-                "session_too_long" -> TutorError.SessionTooLong
-                "not_time_yet", "already_extended", "no_time_limit" -> TutorError.ExtendRefused
-                else -> null
-            }
-
-        /** FastAPI errors look like {"detail": "...", "code": "..."}; validation errors have a list in detail. */
-        private fun parseField(
-            body: String,
-            field: String,
-        ): String? =
-            try {
-                (errorJson.parseToJsonElement(body).jsonObject[field] as? JsonPrimitive)
-                    ?.takeIf { it.isString }
-                    ?.content
-            } catch (_: SerializationException) {
-                null
-            } catch (_: IllegalArgumentException) {
-                null
-            }
 
         private suspend fun decodeAudio(
             base64: String?,
@@ -399,13 +350,6 @@ class DefaultTutorRepository
 
         private companion object {
             val WAV_MEDIA_TYPE = "audio/wav".toMediaType()
-            const val HTTP_UNAUTHORIZED = 401
-            const val HTTP_NOT_FOUND = 404
-            const val HTTP_CONFLICT = 409
-            const val HTTP_TOO_LARGE = 413
-            const val HTTP_UNSUPPORTED_MEDIA = 415
-            const val HTTP_UNPROCESSABLE = 422
-            const val HTTP_UNAVAILABLE = 503
         }
     }
 
