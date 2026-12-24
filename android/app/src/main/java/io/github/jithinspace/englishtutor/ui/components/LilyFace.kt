@@ -90,7 +90,7 @@ fun LilyFace(
     Canvas(
         modifier
             .size(size)
-            .border(ring, MaterialTheme.colorScheme.primary, CircleShape)
+            .border(ring, MaterialTheme.colorScheme.outline, CircleShape)
             .padding(ring + gap)
             .clip(CircleShape)
             .graphicsLayer {

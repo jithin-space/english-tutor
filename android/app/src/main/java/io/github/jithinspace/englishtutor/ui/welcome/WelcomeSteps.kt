@@ -37,6 +37,7 @@ import io.github.jithinspace.englishtutor.ui.components.Chooser
 import io.github.jithinspace.englishtutor.ui.components.ChooserHelper
 import io.github.jithinspace.englishtutor.ui.components.LevelBars
 import io.github.jithinspace.englishtutor.ui.components.ONBOARDING_STEPS
+import io.github.jithinspace.englishtutor.ui.components.neutralFieldColors
 import io.github.jithinspace.englishtutor.ui.profile.NameSoundField
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 import io.github.jithinspace.englishtutor.ui.theme.tutorName
@@ -91,6 +92,7 @@ private fun NameStep(
         singleLine = true,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
         shape = MaterialTheme.shapes.medium,
+        colors = neutralFieldColors(),
         modifier = Modifier.fillMaxWidth(),
     )
     Spacer(Modifier.height(Spacing.m))
@@ -192,6 +194,7 @@ internal fun OtherField(
                 imeAction = ImeAction.Done,
             ),
         shape = MaterialTheme.shapes.medium,
+        colors = neutralFieldColors(),
         modifier = Modifier.fillMaxWidth().focusRequester(focus),
     )
 }

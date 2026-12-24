@@ -4,9 +4,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -23,6 +24,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.profile.isEnglishSound
+import io.github.jithinspace.englishtutor.ui.components.neutralFieldColors
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 
@@ -52,7 +54,7 @@ fun NameSoundField(
     val invalid = !soundIsAcceptable(sound)
     val canHear = hearing != HearState.Working && spoken.isNotEmpty() && isEnglishSound(spoken)
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalAlignment = Alignment.Top) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.m), verticalAlignment = Alignment.Top) {
             OutlinedTextField(
                 value = sound,
                 onValueChange = onSoundChange,
@@ -60,12 +62,14 @@ fun NameSoundField(
                 isError = invalid,
                 singleLine = true,
                 shape = MaterialTheme.shapes.medium,
+                colors = neutralFieldColors(),
                 modifier = Modifier.weight(1f),
             )
             OutlinedButton(
                 onClick = { onHear(spoken) },
                 enabled = canHear,
-                modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+                modifier = Modifier.height(FIELD_HEIGHT),
             ) {
                 Icon(painterResource(R.drawable.ic_speaker_high), contentDescription = null, Modifier.size(20.dp))
                 Text(
@@ -85,10 +89,13 @@ fun NameSoundField(
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            modifier = Modifier.padding(horizontal = Spacing.l).semantics { liveRegion = LiveRegionMode.Polite },
         )
     }
 }
+
+/** The height of an outlined text field, so "Hear it" and the field share one height and one centre line. */
+private val FIELD_HEIGHT = 56.dp
 
 private fun HearState.isProblem(): Boolean = this != HearState.Idle && this != HearState.Working
 
