@@ -396,6 +396,16 @@ def test_a_full_session_leaves_no_text_or_token_in_the_logs(world, caplog):
     assert all(t not in caplog.text for t in tokens)
 
 
+@case("GET", "/words/today")
+def _(w):
+    store_a = w.app.state.store.for_user(1)
+    assert store_a.todays_words()  # A has a finished talk, so A has three words
+    assert w.b.get("/words/today").json()["words"] == []  # B is new: nothing, and no words of A
+    assert [x["word"] for x in w.a.get("/words/today").json()["words"]] == [
+        x.word for x, _ in store_a.todays_words()
+    ]
+
+
 @case("POST", "/speak")
 def _(w):
     from app.main import SPEAK_LINES_PER_DAY

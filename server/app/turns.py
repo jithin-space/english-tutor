@@ -4,7 +4,7 @@ import logging
 import re
 import uuid
 import wave
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -51,6 +51,7 @@ class TurnResult:
     end_session: bool = False
     action: str = "none"
     topic: str | None = None
+    words_said: list[str] = field(default_factory=list)  # today's words ticked by this turn
 
 
 # MP4 brands for audio (and 3GPP). Video, HEIC and QuickTime files are not sent to the decoder.
@@ -238,8 +239,13 @@ def save_turn(
             return stored
         raise
     action, topic = resolve_action(store, request, turn)
+    try:
+        said = store.tick_words(transcript, request.session_id)
+    except Exception:  # a words failure must never fail the turn
+        log.exception("Could not tick today's words")
+        said = []
     return TurnResult(
-        tutor_turn_id, transcript, turn.reply, corrections, end_session, action, topic
+        tutor_turn_id, transcript, turn.reply, corrections, end_session, action, topic, said
     )
 
 

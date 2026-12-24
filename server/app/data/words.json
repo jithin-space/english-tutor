@@ -1,0 +1,583 @@
+{
+ "words": [
+  {
+   "word": "reliable",
+   "meaning": "someone you can trust to do what they say",
+   "example": "I am reliable, so I finish my work on time.",
+   "level": 1,
+   "tags": [
+    "work",
+    "career"
+   ]
+  },
+  {
+   "word": "schedule",
+   "meaning": "a plan of what happens and when",
+   "example": "Let me check my schedule for Friday.",
+   "level": 1,
+   "tags": [
+    "work",
+    "daily"
+   ]
+  },
+  {
+   "word": "deadline",
+   "meaning": "the day or time by which work must be done",
+   "example": "The deadline for this project is next Monday.",
+   "level": 1,
+   "tags": [
+    "work"
+   ]
+  },
+  {
+   "word": "meeting",
+   "meaning": "a time when people come together to talk about work",
+   "example": "We have a team meeting every morning.",
+   "level": 1,
+   "tags": [
+    "work"
+   ]
+  },
+  {
+   "word": "update",
+   "meaning": "new information about something",
+   "example": "I will send you an update tomorrow.",
+   "level": 1,
+   "tags": [
+    "work"
+   ]
+  },
+  {
+   "word": "manager",
+   "meaning": "the person who leads a team",
+   "example": "My manager asked me to join the call.",
+   "level": 1,
+   "tags": [
+    "work",
+    "career"
+   ]
+  },
+  {
+   "word": "customer",
+   "meaning": "a person who buys from a company",
+   "example": "The customer called about a late order.",
+   "level": 1,
+   "tags": [
+    "client",
+    "work"
+   ]
+  },
+  {
+   "word": "request",
+   "meaning": "something you ask for politely",
+   "example": "I have a small request for you.",
+   "level": 1,
+   "tags": [
+    "work",
+    "client",
+    "daily"
+   ]
+  },
+  {
+   "word": "invoice",
+   "meaning": "a bill that shows what a customer must pay",
+   "example": "I sent the invoice on Tuesday.",
+   "level": 2,
+   "tags": [
+    "money",
+    "client",
+    "work"
+   ]
+  },
+  {
+   "word": "budget",
+   "meaning": "the money you plan to spend",
+   "example": "We need to stay inside the budget.",
+   "level": 2,
+   "tags": [
+    "money",
+    "work"
+   ]
+  },
+  {
+   "word": "salary",
+   "meaning": "money you get every month for your job",
+   "example": "My salary is paid on the first day of the month.",
+   "level": 1,
+   "tags": [
+    "money",
+    "career"
+   ]
+  },
+  {
+   "word": "interview",
+   "meaning": "a meeting where a company asks you questions for a job",
+   "example": "I have a job interview on Thursday.",
+   "level": 1,
+   "tags": [
+    "career"
+   ]
+  },
+  {
+   "word": "experience",
+   "meaning": "what you learned from doing something",
+   "example": "I have five years of experience in sales.",
+   "level": 1,
+   "tags": [
+    "career",
+    "work"
+   ]
+  },
+  {
+   "word": "strength",
+   "meaning": "something you are good at",
+   "example": "Good communication is my biggest strength.",
+   "level": 2,
+   "tags": [
+    "career"
+   ]
+  },
+  {
+   "word": "responsible",
+   "meaning": "in charge of something",
+   "example": "I am responsible for the weekly report.",
+   "level": 2,
+   "tags": [
+    "work",
+    "career"
+   ]
+  },
+  {
+   "word": "improve",
+   "meaning": "to make something better",
+   "example": "I want to improve my speaking.",
+   "level": 1,
+   "tags": [
+    "daily",
+    "career"
+   ]
+  },
+  {
+   "word": "explain",
+   "meaning": "to make something clear to someone",
+   "example": "Can you explain how this works?",
+   "level": 1,
+   "tags": [
+    "work",
+    "daily"
+   ]
+  },
+  {
+   "word": "suggest",
+   "meaning": "to give an idea for someone to think about",
+   "example": "I suggest we start earlier.",
+   "level": 2,
+   "tags": [
+    "work",
+    "daily"
+   ]
+  },
+  {
+   "word": "agree",
+   "meaning": "to have the same opinion",
+   "example": "I agree with your plan.",
+   "level": 1,
+   "tags": [
+    "work",
+    "daily"
+   ]
+  },
+  {
+   "word": "disagree",
+   "meaning": "to have a different opinion",
+   "example": "I disagree, but I see your point.",
+   "level": 2,
+   "tags": [
+    "work"
+   ]
+  },
+  {
+   "word": "priority",
+   "meaning": "the thing that is most important to do first",
+   "example": "Fixing this bug is our top priority.",
+   "level": 2,
+   "tags": [
+    "work"
+   ]
+  },
+  {
+   "word": "progress",
+   "meaning": "how far you have moved towards a goal",
+   "example": "We made good progress this week.",
+   "level": 1,
+   "tags": [
+    "work",
+    "daily"
+   ]
+  },
+  {
+   "word": "delay",
+   "meaning": "a time when something happens later than planned",
+   "example": "There is a delay in the delivery.",
+   "level": 2,
+   "tags": [
+    "client",
+    "work",
+    "travel"
+   ]
+  },
+  {
+   "word": "apologise",
+   "meaning": "to say sorry",
+   "example": "I apologise for the delay.",
+   "level": 2,
+   "tags": [
+    "client",
+    "work"
+   ]
+  },
+  {
+   "word": "refund",
+   "meaning": "money given back to a customer",
+   "example": "I would like a refund for this order.",
+   "level": 2,
+   "tags": [
+    "client",
+    "money",
+    "travel"
+   ]
+  },
+  {
+   "word": "appointment",
+   "meaning": "a time you agree to meet someone",
+   "example": "I have a doctor appointment at four.",
+   "level": 1,
+   "tags": [
+    "daily"
+   ]
+  },
+  {
+   "word": "reservation",
+   "meaning": "a table or room kept for you",
+   "example": "I made a reservation for two people.",
+   "level": 2,
+   "tags": [
+    "travel",
+    "daily"
+   ]
+  },
+  {
+   "word": "luggage",
+   "meaning": "the bags you take on a trip",
+   "example": "My luggage did not arrive at the airport.",
+   "level": 1,
+   "tags": [
+    "travel"
+   ]
+  },
+  {
+   "word": "passport",
+   "meaning": "an official book you need to travel to other countries",
+   "example": "Please show your passport at the gate.",
+   "level": 1,
+   "tags": [
+    "travel"
+   ]
+  },
+  {
+   "word": "platform",
+   "meaning": "the place where you wait for a train",
+   "example": "The train leaves from platform three.",
+   "level": 2,
+   "tags": [
+    "travel"
+   ]
+  },
+  {
+   "word": "ticket",
+   "meaning": "a paper or phone message that lets you travel or enter",
+   "example": "I bought two tickets online.",
+   "level": 1,
+   "tags": [
+    "travel",
+    "daily"
+   ]
+  },
+  {
+   "word": "direction",
+   "meaning": "the way to go to reach a place",
+   "example": "Can you give me directions to the station?",
+   "level": 1,
+   "tags": [
+    "travel",
+    "daily"
+   ]
+  },
+  {
+   "word": "recommend",
+   "meaning": "to say that something is good",
+   "example": "Can you recommend a good restaurant?",
+   "level": 2,
+   "tags": [
+    "travel",
+    "daily"
+   ]
+  },
+  {
+   "word": "available",
+   "meaning": "free to do something or ready to use",
+   "example": "Are you available on Friday afternoon?",
+   "level": 1,
+   "tags": [
+    "work",
+    "daily"
+   ]
+  },
+  {
+   "word": "confirm",
+   "meaning": "to say that something is true or sure",
+   "example": "Please confirm your email address.",
+   "level": 2,
+   "tags": [
+    "work",
+    "client",
+    "money"
+   ]
+  },
+  {
+   "word": "account",
+   "meaning": "a place where a bank keeps your money",
+   "example": "I opened a new bank account last week.",
+   "level": 1,
+   "tags": [
+    "money"
+   ]
+  },
+  {
+   "word": "payment",
+   "meaning": "money you give for something",
+   "example": "The payment will arrive in two days.",
+   "level": 1,
+   "tags": [
+    "money",
+    "client"
+   ]
+  },
+  {
+   "word": "deposit",
+   "meaning": "money you put into a bank account",
+   "example": "I made a deposit this morning.",
+   "level": 2,
+   "tags": [
+    "money"
+   ]
+  },
+  {
+   "word": "loan",
+   "meaning": "money you borrow and pay back later",
+   "example": "He took a loan to buy a house.",
+   "level": 2,
+   "tags": [
+    "money"
+   ]
+  },
+  {
+   "word": "balance",
+   "meaning": "the money you have in your account",
+   "example": "What is my account balance?",
+   "level": 2,
+   "tags": [
+    "money"
+   ]
+  },
+  {
+   "word": "colleague",
+   "meaning": "a person you work with",
+   "example": "My colleague helped me with the slides.",
+   "level": 1,
+   "tags": [
+    "work"
+   ]
+  },
+  {
+   "word": "project",
+   "meaning": "a piece of work with a plan and a goal",
+   "example": "Our project starts next month.",
+   "level": 1,
+   "tags": [
+    "work",
+    "career"
+   ]
+  },
+  {
+   "word": "feedback",
+   "meaning": "words that tell you what is good and what to improve",
+   "example": "Thank you for your feedback on my report.",
+   "level": 1,
+   "tags": [
+    "work",
+    "career"
+   ]
+  },
+  {
+   "word": "achieve",
+   "meaning": "to reach a goal after working for it",
+   "example": "I want to achieve my goals this year.",
+   "level": 2,
+   "tags": [
+    "career",
+    "daily"
+   ]
+  },
+  {
+   "word": "challenge",
+   "meaning": "something difficult that tests you",
+   "example": "Learning a new language is a big challenge.",
+   "level": 1,
+   "tags": [
+    "career",
+    "daily"
+   ]
+  },
+  {
+   "word": "opportunity",
+   "meaning": "a good chance to do something",
+   "example": "This job is a great opportunity for me.",
+   "level": 2,
+   "tags": [
+    "career"
+   ]
+  },
+  {
+   "word": "organise",
+   "meaning": "to put things in good order",
+   "example": "I organise my day with a to-do list.",
+   "level": 1,
+   "tags": [
+    "work",
+    "daily"
+   ]
+  },
+  {
+   "word": "prepare",
+   "meaning": "to get ready for something",
+   "example": "I need to prepare for the presentation.",
+   "level": 1,
+   "tags": [
+    "work",
+    "daily"
+   ]
+  },
+  {
+   "word": "decision",
+   "meaning": "a choice you make after thinking",
+   "example": "We will make a decision tomorrow.",
+   "level": 1,
+   "tags": [
+    "work",
+    "daily"
+   ]
+  },
+  {
+   "word": "compare",
+   "meaning": "to look at two things to see how they are different",
+   "example": "Let us compare the two offers.",
+   "level": 2,
+   "tags": [
+    "work",
+    "money"
+   ]
+  },
+  {
+   "word": "order",
+   "meaning": "a request for food or goods",
+   "example": "I would like to change my order.",
+   "level": 1,
+   "tags": [
+    "client",
+    "daily"
+   ]
+  },
+  {
+   "word": "receipt",
+   "meaning": "a paper that shows you paid",
+   "example": "Please keep the receipt.",
+   "level": 1,
+   "tags": [
+    "money",
+    "client",
+    "daily"
+   ]
+  },
+  {
+   "word": "discount",
+   "meaning": "a lower price",
+   "example": "They gave me a ten percent discount.",
+   "level": 2,
+   "tags": [
+    "money",
+    "client",
+    "daily"
+   ]
+  },
+  {
+   "word": "neighbour",
+   "meaning": "a person who lives near you",
+   "example": "My neighbour has a small garden.",
+   "level": 1,
+   "tags": [
+    "daily"
+   ]
+  },
+  {
+   "word": "weekend",
+   "meaning": "Saturday and Sunday",
+   "example": "What are you doing this weekend?",
+   "level": 1,
+   "tags": [
+    "daily"
+   ]
+  },
+  {
+   "word": "exhausted",
+   "meaning": "very, very tired",
+   "example": "I was exhausted after the long trip.",
+   "level": 3,
+   "tags": [
+    "daily",
+    "travel"
+   ]
+  },
+  {
+   "word": "convenient",
+   "meaning": "easy to use or good for your plans",
+   "example": "Is Monday convenient for you?",
+   "level": 3,
+   "tags": [
+    "work",
+    "daily"
+   ]
+  },
+  {
+   "word": "approximately",
+   "meaning": "about, not exactly",
+   "example": "The trip takes approximately two hours.",
+   "level": 3,
+   "tags": [
+    "work",
+    "travel"
+   ]
+  },
+  {
+   "word": "negotiate",
+   "meaning": "to talk to agree on a price or a plan",
+   "example": "We will negotiate the price tomorrow.",
+   "level": 3,
+   "tags": [
+    "work",
+    "money",
+    "career"
+   ]
+  }
+ ]
+}

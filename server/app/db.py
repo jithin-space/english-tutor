@@ -217,6 +217,19 @@ class ToneTipRow(Base):
     dismissed_at: Mapped[datetime | None]
 
 
+class DailyWordRow(Base):
+    """One of a learner's three words for a day, and whether they said it (issue 198).
+    Only the word and the day are kept, never what the learner said."""
+
+    __tablename__ = "daily_words"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    day: Mapped[str] = mapped_column(String(10), primary_key=True)  # 2026-12-24
+    word: Mapped[str] = mapped_column(String(30), primary_key=True)
+    said_at: Mapped[datetime | None]
+    session_id: Mapped[str | None] = mapped_column(String(32))  # the talk the word was said in
+
+
 class AdminAuditRow(Base):
     """What was done on the admin page, and when. Only the kind of action and the user id it
     touched, never a name, token or any text. `user_id` is a plain column, so the log outlives
