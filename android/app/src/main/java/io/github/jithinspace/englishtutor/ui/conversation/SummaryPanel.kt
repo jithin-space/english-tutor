@@ -71,6 +71,7 @@ internal fun SummaryPanel(
                 TalkingCard(summary, minutes)
                 if (week.isNotEmpty()) WeekCard(week, summary.currentStreakDays, summary.practisedToday)
                 SpokenPart(SummaryPart.WentWell, spoken) { WentWellSection(summary.strengths) }
+                summary.words?.let { SummaryWords(it, summary.wordsSaid) }
                 SpokenPart(SummaryPart.WorthFixing, spoken) {
                     if (summary.errors.isEmpty()) NothingToFixCard() else FixSection(summary.errors)
                 }
