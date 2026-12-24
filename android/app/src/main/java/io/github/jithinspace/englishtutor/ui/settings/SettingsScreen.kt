@@ -161,6 +161,7 @@ fun SettingsScreen(
             GroupTitle(R.string.settings_group_look)
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             ThemeRow()
+            LilySpeaksRow()
             GroupTitle(R.string.settings_group_help)
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             LinkRow(R.drawable.ic_chat_text, stringResource(R.string.settings_send_feedback), onOpenFeedback)
