@@ -16,7 +16,8 @@ import org.robolectric.annotation.Config
 /**
  * One practice talk in the whole app (S7): Home, start, Lily's first words, the learner talks (a canned recording),
  * the learner's words and Lily's answer appear. And the learner who agreed to notice 2 on a server that now needs
- * notice 3: the first practice call answers 403 `consent_required`, the consent page opens, and the page with the words of notice 3 opens and nothing is saved on its own.
+ * notice 3: the first practice call answers 403 `consent_required`, the page with the words of notice 3 opens, and
+ * nothing is saved on its own.
  */
 @HiltAndroidTest
 @RunWith(RobolectricTestRunner::class)
