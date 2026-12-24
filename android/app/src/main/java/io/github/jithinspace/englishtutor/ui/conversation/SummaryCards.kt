@@ -137,7 +137,7 @@ internal fun TalkingCard(
                 Text(
                     stringResource(R.string.summary_you_pct, percent),
                     style = RowTitleStyle,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 WordsLine(summary.learnerWords)
             }
@@ -177,7 +177,7 @@ private fun ShareBar(share: Float) {
                     .weight(
                         share.coerceAtLeast(MIN_WEIGHT),
                     ).height(BAR_HEIGHT)
-                    .background(MaterialTheme.colorScheme.primary),
+                    .background(MaterialTheme.colorScheme.onSurface),
             )
         }
         if (share < 1f) Box(Modifier.weight((1f - share).coerceAtLeast(MIN_WEIGHT)).height(BAR_HEIGHT))
@@ -229,13 +229,13 @@ internal fun WeekCard(
 
 @Composable
 private fun DayDot(done: Boolean) {
-    val rose = MaterialTheme.colorScheme.primary
+    val green = TutorTheme.colors.success
     val base = Modifier.size(DAY_DOT).clip(CircleShape)
     Box(
         contentAlignment = Alignment.Center,
         modifier =
             if (done) {
-                base.background(rose)
+                base.background(green)
             } else {
                 base.border(2.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
             },
