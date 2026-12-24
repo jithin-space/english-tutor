@@ -155,6 +155,6 @@ private fun Footer(
         }
         val continueText =
             stringResource(if (state.step == WelcomeStep.Guide) R.string.welcome_start else R.string.welcome_continue)
-        PrimaryButton(text = continueText, onClick = viewModel::onContinue, enabled = state.canContinue)
+        PrimaryButton(text = continueText, onClick = viewModel::onContinue, enabled = state.canPress)
     }
 }

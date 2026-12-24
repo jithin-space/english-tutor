@@ -101,7 +101,19 @@ private fun WhyStep(
     StepHeader(eyebrow, stringResource(R.string.welcome_why_title), null)
     val atLimit = state.goals.size >= MAX_GOALS_SHOWN
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        ChooserHelper(stringResource(R.string.welcome_why_help), modifier = Modifier.weight(1f))
+        val ownMissing = Goal.Other in state.goals && state.goals.size > 0
+        ChooserHelper(
+            text =
+                stringResource(
+                    when {
+                        !state.showError -> R.string.welcome_why_help
+                        state.goals.isEmpty() -> R.string.welcome_why_error
+                        else -> R.string.welcome_own_error
+                    },
+                ),
+            error = state.showError && (state.goals.isEmpty() || ownMissing),
+            modifier = Modifier.weight(1f),
+        )
         Text(
             stringResource(R.string.welcome_why_count, state.goals.size, MAX_GOALS_SHOWN),
             style = Chooser.label(chosen = state.goals.isNotEmpty()),
@@ -120,6 +132,7 @@ private fun WhyStep(
             icon = goal.icon,
             multiple = true,
             dimmed = atLimit,
+            error = state.showError && state.goals.isEmpty(),
         )
     }
     if (otherOpen) {
@@ -198,7 +211,17 @@ private fun WorkStep(
     viewModel: WelcomeViewModel,
 ) {
     StepHeader(eyebrow, stringResource(R.string.welcome_work_title), null)
-    ChooserHelper(stringResource(R.string.welcome_work_help))
+    ChooserHelper(
+        text =
+            stringResource(
+                when {
+                    !state.showError -> R.string.welcome_work_help
+                    state.workElse -> R.string.welcome_own_error
+                    else -> R.string.welcome_choose_error
+                },
+            ),
+        error = state.showError,
+    )
     Spacer(Modifier.size(Spacing.s))
     // A null item is the "Something else" tile; once ticked it leaves the grid and opens full width below it.
     TileGrid(WorkField.entries + if (state.workElse) emptyList() else listOf(null)) { field, cell ->
@@ -211,6 +234,7 @@ private fun WorkStep(
                 label = stringResource(field.label),
                 modifier = cell,
                 icon = field.icon,
+                error = state.showError && !state.workElse,
             )
         }
     }
@@ -261,6 +285,7 @@ private fun LevelStep(
         stringResource(R.string.welcome_level_title),
         stringResource(R.string.welcome_level_help, tutorName()),
     )
+    if (state.showError) ChooserHelper(stringResource(R.string.welcome_choose_error), error = true)
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
         LevelChoice.entries.forEachIndexed { index, choice ->
             ChoiceTile(
@@ -270,6 +295,7 @@ private fun LevelStep(
                 onClick = { viewModel.pickLevel(choice.level) },
                 modifier = Modifier.defaultMinSize(minHeight = 84.dp),
                 leading = { LevelBars(lit = index + 1) },
+                error = state.showError,
             )
         }
     }
@@ -286,12 +312,14 @@ private fun AgeStep(
         stringResource(R.string.welcome_age_title),
         stringResource(R.string.welcome_age_help, tutorName()),
     )
+    if (state.showError) ChooserHelper(stringResource(R.string.welcome_choose_error), error = true)
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
         AgeChoice.entries.forEach { choice ->
             ChoiceTile(
                 selected = state.age == choice.group,
                 label = stringResource(choice.label),
                 onClick = { viewModel.pickAge(choice.group) },
+                error = state.showError,
             )
         }
     }

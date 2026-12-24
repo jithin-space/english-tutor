@@ -410,6 +410,9 @@
     <string name="end_session_goodbye">%1$s is saying goodbye. The session ends in a moment.</string>
     <!-- Welcome flow (#181) -->
     <string name="welcome_back">Back</string>
+    <string name="welcome_choose_error">Choose one to continue.</string>
+    <string name="welcome_why_error">Choose at least one to continue.</string>
+    <string name="welcome_own_error">Write your own to continue.</string>
     <string name="welcome_continue">Continue</string>
     <string name="welcome_skip">Skip</string>
     <string name="welcome_start">Let\'s start talking</string>
