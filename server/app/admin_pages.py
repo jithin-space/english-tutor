@@ -135,6 +135,12 @@ border-radius:999px;font:inherit;font-weight:600;cursor:pointer;text-decoration:
 button.ghost{min-height:48px;padding:0 22px;background:none;color:var(--accent);
 border:2px solid var(--accent);border-radius:999px;font:inherit;font-weight:600;cursor:pointer}
 .kv small{display:block;color:var(--muted);font-size:13px;font-weight:400}
+.wk{display:flex;gap:10px;align-items:flex-end;margin:8px 0 16px}
+.wk div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;min-width:0}
+.wk i{display:block;width:100%;background:var(--accent);border-radius:4px 4px 0 0;min-height:2px;max-height:100px}
+.wk span{font-size:13px;color:var(--muted)}
+a.ghostlink{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;color:var(--accent);
+border:2px solid var(--accent);border-radius:999px;font-weight:600;text-decoration:none}
 .act label{display:block;font-weight:600;margin:18px 0 6px}
 .act input[type=text]{width:100%;max-width:320px;min-height:48px;padding:8px 12px;font:inherit;
 color:var(--text);background:var(--bg);border:1px solid var(--outline);border-radius:12px}
@@ -171,7 +177,7 @@ LOGIN = """{% extends "base" %}{% block title %}Admin sign in{% endblock %}{% bl
 <button class="primary" type="submit">Sign in</button></form></main>{% endblock %}"""
 
 DASHBOARD = """{% extends "base" %}{% block body %}<main>
-<header><h1>Lilibo admin</h1><div class="right"><a href="/admin/people">People</a>
+<header><h1>Lilibo admin</h1><div class="right"><a href="/admin/people">People</a> <a href="/admin/weeks">Weeks</a>
 <span>Updated {{ updated }}</span>
 <form class="inline" method="post" action="/admin/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link" type="submit">
 Sign out</button></form></div></header>
@@ -411,6 +417,28 @@ CONFIRMACTION = """{% extends "base" %}{% block title %}Confirm · Lilibo admin{
 <div class="actions"><button class="{{ 'danger solid' if red else 'primary' }}" type="submit">{{ button }}</button>
 <a href="/admin/people/{{ uid }}">Cancel</a></div></form></main>{% endblock %}"""
 
+WEEKS = """{% extends "base" %}{% block title %}Weeks · Lilibo admin{% endblock %}
+{% block body %}<main><header><a class="back" href="/admin">&#8249; Dashboard</a><div class="right">
+<a href="/admin/people">People</a>
+<form class="inline" method="post" action="/admin/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link" type="submit">
+Sign out</button></form></div></header>
+<h1 class="title">Weekly totals</h1>
+{% if data is none %}<p class="empty">Could not load this page.</p>{% else %}
+<p class="sub">Weeks of seven days that end today. The team's own accounts are left out.</p>
+<h2 class="sec">New people per week</h2>
+<div class="wk">{% for r in data.rows %}<div><b>{{ r.new }}</b><i style="height:{{ r.new_h }}px"></i><span>{{ r.start }}</span></div>{% endfor %}</div>
+<h2 class="sec">Active people per week</h2>
+<div class="wk">{% for r in data.rows %}<div><b>{{ r.active }}</b><i style="height:{{ r.active_h }}px"></i><span>{{ r.start }}</span></div>{% endfor %}</div>
+<h2 class="sec">Back after 7 days: {{ data.back }}</h2>
+<p class="hint">Of {{ data.eligible }} people whose first week after joining is over, the share that practised in it.</p>
+<div class="scroll"><table><caption>People by the week they joined</caption>
+<tr><th scope="col">Joined</th><th scope="col">People</th><th scope="col">Week 1</th>
+<th scope="col">Week 2</th><th scope="col">Week 3</th></tr>
+{% for r in data.rows %}<tr><th scope="row">{{ r.start }}</th><td>{{ r.people }}</td>
+<td>{{ r.back[0] }}</td><td>{{ r.back[1] }}</td><td>{{ r.back[2] }}</td></tr>{% endfor %}</table></div>
+<div class="actions"><a class="ghostlink" href="/admin/weeks.csv">Download CSV (numbers only)</a></div>
+{% endif %}</main>{% endblock %}"""
+
 NOTFOUND = """{% extends "base" %}{% block title %}Not found{% endblock %}{% block body %}
 <main><header><a class="back" href="/admin/people">&#8249; People</a></header>
 <h1 class="title">Not found</h1><p class="empty">There is no such person.</p></main>{% endblock %}"""
@@ -493,6 +521,7 @@ env = Environment(
             "notfound": NOTFOUND,
             "forbidden": FORBIDDEN,
             "newperson": NEWPERSON,
+            "weeks": WEEKS,
             "confirmperson": CONFIRMPERSON,
             "confirmaction": CONFIRMACTION,
             "invite": INVITE,
