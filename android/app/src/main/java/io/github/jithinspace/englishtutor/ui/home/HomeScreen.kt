@@ -230,7 +230,7 @@ private fun HomeTopRow(
 /** The one sentence Lily says on Home: the greeting and today's suggestion. Null until there is something to say. */
 @Composable
 private fun homeLine(state: HomeUiState): String? {
-    if (!state.isConfigured) return null
+    if (!state.isConfigured || !state.settled) return null
     val who = state.name.trim()
     val title = state.continueCard?.let { shownTitle(it) } ?: state.main?.title
     return when {
