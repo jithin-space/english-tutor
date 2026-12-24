@@ -104,6 +104,7 @@ log = logging.getLogger("english_tutor")
 # "Another topic" makes a Claude call, so a session may change its topic this often.
 MAX_TOPIC_CHANGES = 10
 TOPIC_SWITCH = "Sure, let's talk about {topic}. What would you like to say about it?"
+NAME_CHECKS_PER_DAY = 20  # "How do you say it?" tries a person gets each day
 TOPIC_GREETING = "Hi, I'm {name}! Let's talk about {topic}. What would you like to say about it?"
 GREETING = "Hi, I'm {name}! It's good to hear from you. What's been happening in your day so far?"
 
@@ -336,6 +337,8 @@ def create_app(
         tz = tz or settings.timezone
         today = now().astimezone(tz).date()
         return datetime(today.year, today.month, today.day, tzinfo=tz).astimezone(UTC)
+
+    name_checks = names.DailyCap(NAME_CHECKS_PER_DAY)
 
     def daily_limit_error() -> TurnError:
         return TurnError(
@@ -719,6 +722,8 @@ def create_app(
     async def speak_name(request: Request, body: NameSpeakIn | None = None) -> NameSpeakOut:
         """Says the name aloud so the person can check it ("How do you say it?"). Only English
         letters reach the voice; the audio is not stored. Nothing goes to Claude."""
+        if not name_checks.allow(request.state.user.id, start_of_today().date().isoformat()):
+            raise daily_limit_error()
         p = request.state.store.get_profile()
         text = names.spoken_name(p.display_name, (body and body.name_sound) or p.name_sound)
         if text is None:
@@ -994,10 +999,12 @@ def create_app(
         )
         store.add_turn(session_id, "tutor", greeting)  # without the name: Claude sees this again
         profile_now = store.get_profile()
-        greeting = names.greet_by_name(
-            greeting, names.spoken_name(profile_now.display_name, profile_now.name_sound)
-        )
-        audio_format, audio_b64 = await speak(request, greeting)
+        said = names.spoken_name(profile_now.display_name, profile_now.name_sound)
+        shown = (
+            names.written_name(profile_now.display_name) or said
+        )  # the screen shows their spelling
+        audio_format, audio_b64 = await speak(request, names.greet_by_name(greeting, said))
+        greeting = names.greet_by_name(greeting, shown)
         return SessionOut(
             session_id=session_id,
             minutes=minutes,

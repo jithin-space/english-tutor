@@ -84,3 +84,18 @@ def test_speaking_the_name_checks_a_spelling_without_saving_it(client, fakes):
     nothing = client.post("/me/name/speak")
     assert nothing.status_code == 422 and nothing.json()["code"] == "name_not_speakable"
     assert client.post("/me/name/speak", json={"name_sound": "आ"}).status_code == 422
+
+
+def test_the_screen_shows_their_spelling_and_the_voice_the_sound(client, fakes):
+    _, _, speaker = fakes
+    put(client, display_name="Anya", name_sound="Ah-nya")
+    shown = start(client)["greeting"]
+    assert shown.startswith("Hi Anya, ") and speaker.spoken[-1].startswith("Hi Ah-nya, ")
+    put(client, display_name="आन्या", name_sound="Aanya")  # another script: show the sound
+    assert start(client)["greeting"].startswith("Hi Aanya, ")
+
+
+def test_a_person_can_try_a_name_only_so_many_times_a_day(client):
+    put(client, display_name="Asha")
+    codes = [client.post("/me/name/speak").status_code for _ in range(21)]
+    assert codes[:20] == [200] * 20 and codes[20] == 429
