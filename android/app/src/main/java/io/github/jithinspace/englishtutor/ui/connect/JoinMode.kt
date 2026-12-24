@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
+import io.github.jithinspace.englishtutor.ui.theme.TutorTheme
 
 /** The two ways to join. Only one is on the screen at a time. */
 enum class JoinMode(
@@ -62,7 +63,7 @@ internal fun JoinModeSwitch(
                 border =
                     BorderStroke(
                         if (chosen) 3.dp else 1.5.dp,
-                        if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                        if (chosen) TutorTheme.colors.chosenEdge else MaterialTheme.colorScheme.outline,
                     ),
                 modifier =
                     Modifier

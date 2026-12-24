@@ -56,7 +56,7 @@ internal fun GuideStep(eyebrow: String) {
                 Icon(
                     painterResource(R.drawable.ic_microphone),
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.size(44.dp),
                 )
             }

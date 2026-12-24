@@ -194,7 +194,7 @@ private fun JoinHeader(switching: Boolean) {
     Text(
         stringResource(R.string.join_eyebrow),
         style = EyebrowStyle,
-        color = MaterialTheme.colorScheme.primary,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Spacer(Modifier.height(Spacing.s))
     Text(
