@@ -33,6 +33,7 @@ from .db import (
     InviteRow,
     LearnerFactRow,
     LearningPlanRow,
+    LilyEventRow,
     SessionRow,
     ToneNoteRow,
     ToneTipRow,
@@ -1256,6 +1257,8 @@ class Store:
                 plan.change_note = decision.reason
         elif previous is not None:
             plan.priority = previous.priority
+        if plan.change_note:
+            db.add(LilyEventRow(user_id=uid, kind="plan_change"))
         self._write_plan(db, uid, plan, now)
 
     def _priority_signals(self, db: Session, now: datetime) -> priority.Signals:
@@ -1358,6 +1361,8 @@ class Store:
             if found:
                 plan.change_note = row.change_note
                 self._write_plan(db, self._uid, plan, row.updated_at)
+                if note:
+                    db.add(LilyEventRow(user_id=self._uid, kind="step_dropped"))
             return found, note
 
     @staticmethod
@@ -1912,6 +1917,37 @@ class Store:
             db.add(InviteRow(user_id=user_id, code_hash=code_hash, expires_at=expires_at))
             return True
 
+    def add_lily_event(self, kind: str) -> None:
+        """Counts one thing Lily's rules did (a kind and a time, no text). Never raises."""
+        try:
+            with self._db() as db, db.begin():
+                db.add(LilyEventRow(user_id=self._uid, kind=kind[:20]))
+        except Exception:  # a counter must never fail a request
+            log.exception("Could not count a Lily event")
+
+    def lily_event_counts(self, since: datetime, user_id: int | None = None) -> dict[str, int]:
+        """How many of each kind since a time, for one person or (None) everyone."""
+        query = select(LilyEventRow.kind, func.count(LilyEventRow.id)).where(
+            LilyEventRow.created_at >= _naive(since)
+        )
+        if user_id is not None:
+            query = query.where(LilyEventRow.user_id == user_id)
+        with self._db() as db:
+            return {kind: count for kind, count in db.execute(query.group_by(LilyEventRow.kind))}
+
+    def offer_counts(self, since: datetime, user_id: int | None = None) -> dict[str, int]:
+        """Opening suggestions answered since a time: accepted and declined sessions."""
+        query = select(SessionRow.offer_state, func.count(SessionRow.id)).where(
+            SessionRow.started_at >= _naive(since),
+            SessionRow.offer_state.in_(("accepted", "declined")),
+        )
+        if user_id is not None:
+            query = query.where(SessionRow.user_id == user_id)
+        with self._db() as db:
+            return {
+                state or "": n for state, n in db.execute(query.group_by(SessionRow.offer_state))
+            }
+
     def close_open_invites(self, user_id: int, now: datetime) -> int:
         """Ends every unused code of this person at once. Returns how many there were."""
         with self._db() as db, db.begin():
@@ -2397,6 +2433,7 @@ class Store:
                 ErrorLogRow,
                 TurnMetricRow,
                 ClaudeCallRow,
+                LilyEventRow,
                 FeedbackRow,
                 ActivityRow,
                 LearningPlanRow,
@@ -2628,7 +2665,7 @@ class Store:
         cutoff = utcnow() - timedelta(days=older_than_days)
         removed = 0
         with self._db() as db, db.begin():
-            for table in (TurnMetricRow, ClaudeCallRow):
+            for table in (TurnMetricRow, ClaudeCallRow, LilyEventRow):
                 result = cast(
                     CursorResult[Any],
                     db.execute(delete(table).where(table.created_at < cutoff)),

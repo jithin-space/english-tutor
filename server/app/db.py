@@ -298,6 +298,20 @@ class TurnMetricRow(Base):
     network: Mapped[str | None] = mapped_column(String(16))
 
 
+class LilyEventRow(Base):
+    """One thing Lily's rules did, counted for the admin page (issue 263): `step_dropped` (a plan
+    step taken out after 3 skips), `plan_change` (the plan changed by a rule and the learner is
+    told), `plain_fallback` (a failed Claude call replaced by the plain rule). A kind and a time,
+    never any text. Kept METRICS_RETENTION_DAYS days, like turn_metrics."""
+
+    __tablename__ = "lily_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow, index=True)
+    user_id: Mapped[int] = user_fk()
+    kind: Mapped[str] = mapped_column(String(20))
+
+
 class ClaudeCallRow(Base):
     """Tokens of one Claude call (a turn, the greeting or the summary). Never learner text.
     Kept METRICS_RETENTION_DAYS days, like turn_metrics. `session_id` is a plain column."""

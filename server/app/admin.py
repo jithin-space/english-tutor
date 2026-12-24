@@ -14,7 +14,7 @@ import logging
 import secrets
 import sys
 import time
-from collections import defaultdict, deque
+from collections import Counter, defaultdict, deque
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -213,6 +213,10 @@ def metric_sections(
         "count": len(failed),
         "turns": len(samples),
         "percent": round(len(failed) * 100 / len(samples), 1) if samples else 0,
+        "by_stage": ", ".join(
+            f"{STAGES.get(stage, stage)} {n}"
+            for stage, n in sorted(Counter(s.error_stage or "unknown" for s in failed).items())
+        ),
         "more": len(failed) > limit,
         "rows": [
             {
@@ -224,6 +228,48 @@ def metric_sections(
         ],
     }
     return speed, failures
+
+
+def lily_section(store: Store, settings: Settings, today: date, days: int) -> dict[str, Any]:
+    """How Lily's rules worked: counts only, overall and per person (issue 263)."""
+    since = _window_start(today, days, settings.timezone)
+    prices = cost.Prices(
+        settings.claude_price_input,
+        settings.claude_price_cache_read,
+        settings.claude_price_cache_write,
+        settings.claude_price_output,
+    )
+    calls = store.admin_claude_calls(since)
+    total_offers = store.offer_counts(since)
+    total_events = store.lily_event_counts(since)
+    accepted = total_offers.get("accepted", 0)
+    skipped = total_offers.get("declined", 0)
+    people = []
+    for user in store.list_users():
+        offers = store.offer_counts(since, user.id)
+        events = store.lily_event_counts(since, user.id)
+        mine = [c for c in calls if c.user_id == user.id]
+        row = {
+            "name": user.display_name,
+            "accepted": offers.get("accepted", 0),
+            "skipped": offers.get("declined", 0),
+            "dropped": events.get("step_dropped", 0),
+            "changes": events.get("plan_change", 0),
+            "fallbacks": events.get("plain_fallback", 0),
+            "cost": _money(cost.usd(mine, prices)) if mine else "–",
+        }
+        if any(row[k] for k in ("accepted", "skipped", "dropped", "changes", "fallbacks")) or mine:
+            people.append(row)
+    answered = accepted + skipped
+    return {
+        "accepted": accepted,
+        "skipped": skipped,
+        "accepted_percent": round(accepted * 100 / answered) if answered else None,
+        "dropped": total_events.get("step_dropped", 0),
+        "changes": total_events.get("plan_change", 0),
+        "fallbacks": total_events.get("plain_fallback", 0),
+        "people": people,
+    }
 
 
 def cost_section(store: Store, settings: Settings, today: date, days: int) -> dict[str, Any]:
@@ -426,6 +472,7 @@ def build_router(settings: Settings, clock: Callable[[], datetime]) -> APIRouter
             speed=both[0] if both else None,
             failures=both[1] if both else None,
             costs=safe("cost", lambda: cost_section(store, settings, today, days)),
+            lily=safe("lily", lambda: lily_section(store, settings, today, days)),
             feedback=safe("feedback", lambda: feedback_section(store, settings, more == "1")),
         )
 

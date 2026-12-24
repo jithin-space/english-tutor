@@ -54,6 +54,16 @@ free talk, wording tip), the rule's own sentence for why, when the plan last cha
 since the last talk. A step or focus the learner added by talking shows only "chosen by the
 learner": titles, topics and focus text can hold what they said, so they are never printed.
 
+## How Lily works (on the dashboard, 7 or 30 days)
+
+The dashboard has a "How Lily works" section with counts only, overall and per person:
+opening suggestions accepted and skipped (from the answered offers of each talk), steps dropped
+after 3 skips, plans changed by a rule (a plan change Lily tells the learner), and how often the
+plain default greeting replaced a failed Claude call. Speed (first sound, p50 and p90), failed
+turns (now with the count by stage) and cost per session already had their sections; per-person
+cost is in the table. The counters live in the `lily_events` table (a kind and a time, no text,
+kept `METRICS_RETENTION_DAYS` days, migration 0032).
+
 ## How sign-in works
 
 - The token goes in the login form, never in a URL, and is compared in constant time.

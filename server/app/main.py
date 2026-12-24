@@ -446,6 +446,7 @@ def create_app(
                     store.add_claude_calls(session_id, used)
         except (TutorRefused, TutorUnavailable) as exc:
             log.warning("Personal greeting failed, using the default: %s", exc)
+            store.add_lily_event("plain_fallback")
             return default
         return greeting.strip() or default
 
