@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.feedback.FeedbackKind
+import io.github.jithinspace.englishtutor.data.feedback.FeedbackTopic
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 
@@ -192,3 +193,54 @@ private fun StatusRow(
         }
     }
 }
+
+/** Voice, Conversation, Design, Speed, Problem, Idea: up to three, each with a check as well as the border. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun TopicChips(
+    topics: Set<FeedbackTopic>,
+    enabled: Boolean,
+    onToggle: (FeedbackTopic) -> Unit,
+) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+        verticalArrangement = Arrangement.spacedBy(Spacing.s),
+    ) {
+        FeedbackTopic.entries.forEach { option ->
+            val selected = option in topics
+            val border =
+                if (selected) {
+                    BorderStroke(2.dp, MaterialTheme.colorScheme.onSurface)
+                } else {
+                    BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+                modifier =
+                    Modifier
+                        .heightIn(min = Target)
+                        .background(MaterialTheme.colorScheme.surface, ChipShape)
+                        .border(border, ChipShape)
+                        .clickable(enabled = enabled, role = Role.Checkbox) { onToggle(option) }
+                        .semantics { this.selected = selected }
+                        .padding(horizontal = Spacing.l, vertical = Spacing.s),
+            ) {
+                if (selected) {
+                    Icon(painterResource(R.drawable.ic_check), null, modifier = Modifier.size(16.dp))
+                }
+                Text(stringResource(topicLabel(option)), style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+    }
+}
+
+private fun topicLabel(topic: FeedbackTopic): Int =
+    when (topic) {
+        FeedbackTopic.Voice -> R.string.feedback_topic_voice
+        FeedbackTopic.Conversation -> R.string.feedback_topic_conversation
+        FeedbackTopic.Design -> R.string.feedback_topic_design
+        FeedbackTopic.Speed -> R.string.feedback_topic_speed
+        FeedbackTopic.Problem -> R.string.feedback_topic_problem
+        FeedbackTopic.Idea -> R.string.feedback_topic_idea
+    }

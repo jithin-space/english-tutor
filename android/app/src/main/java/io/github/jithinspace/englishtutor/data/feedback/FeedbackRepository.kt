@@ -31,6 +31,18 @@ enum class FeedbackKind(
     Other("other"),
 }
 
+/** What a piece of feedback is about: up to three can be chosen. [wire] is the value the server expects. */
+enum class FeedbackTopic(
+    val wire: String,
+) {
+    Voice("voice"),
+    Conversation("conversation"),
+    Design("design"),
+    Speed("speed"),
+    Problem("problem"),
+    Idea("idea"),
+}
+
 /** What happened to a piece of feedback. */
 enum class FeedbackResult {
     /** The server has it (or can never take it, so there is nothing left to do). */
@@ -53,6 +65,7 @@ interface FeedbackRepository {
         rating: Int?,
         text: String,
         kind: FeedbackKind,
+        topics: List<FeedbackTopic> = emptyList(),
     ): FeedbackResult
 
     /** Tries to send what is waiting, oldest first, and stops at the first one that still cannot go. */
@@ -68,6 +81,7 @@ internal data class FeedbackItem(
     val appVersion: String = "",
     val deviceModel: String = "",
     val network: String = "",
+    val topics: List<String> = emptyList(),
 )
 
 private enum class Attempt { Sent, Retry, Drop }
@@ -91,6 +105,7 @@ class DataStoreFeedbackRepository
             rating: Int?,
             text: String,
             kind: FeedbackKind,
+            topics: List<FeedbackTopic>,
         ): FeedbackResult {
             val item =
                 FeedbackItem(
@@ -101,6 +116,7 @@ class DataStoreFeedbackRepository
                     appVersion = info.appVersion(),
                     deviceModel = info.deviceModel(),
                     network = info.networkType(),
+                    topics = topics.map { it.wire },
                 )
             return lock.withLock {
                 if (attempt(item) == Attempt.Retry) {
@@ -125,7 +141,15 @@ class DataStoreFeedbackRepository
             val server = settings.serverSettings() ?: return Attempt.Retry
             val api = apiFactory.create(server)
             val body =
-                FeedbackDto(item.rating, item.text, item.kind, item.appVersion, item.deviceModel, item.network)
+                FeedbackDto(
+                    item.rating,
+                    item.text,
+                    item.kind,
+                    item.appVersion,
+                    item.deviceModel,
+                    item.network,
+                    item.topics,
+                )
             return try {
                 if (item.sessionId != null && item.rating != null) {
                     api.sessionFeedback(item.sessionId, body)

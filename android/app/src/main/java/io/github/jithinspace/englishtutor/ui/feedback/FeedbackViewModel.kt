@@ -6,6 +6,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.jithinspace.englishtutor.data.feedback.FeedbackKind
 import io.github.jithinspace.englishtutor.data.feedback.FeedbackRepository
 import io.github.jithinspace.englishtutor.data.feedback.FeedbackResult
+import io.github.jithinspace.englishtutor.data.feedback.FeedbackTopic
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,20 +31,22 @@ data class FeedbackUiState(
     val rating: Int? = null,
     val text: String = "",
     val kind: FeedbackKind = FeedbackKind.Other,
+    /** What it is about; at most [MAX_FEEDBACK_TOPICS]. */
+    val topics: Set<FeedbackTopic> = emptySet(),
     val status: FeedbackStatus = FeedbackStatus.Editing,
 )
 
 internal const val MAX_FEEDBACK_CHARS = 1000
 internal const val MIN_FEEDBACK_WORDS = 3
+internal const val MAX_FEEDBACK_TOPICS = 3
 
-/** True when there is enough to send: a rating in a session, or a few words of text anywhere. */
+/** True when there is enough to send: a rating, or a few words of text. */
 internal fun isSendable(
     rating: Int?,
     text: String,
-    inSession: Boolean,
 ): Boolean {
     val words = text.trim().split(Regex("\\s+")).count { it.isNotEmpty() }
-    return (inSession && rating != null) || words >= MIN_FEEDBACK_WORDS
+    return rating != null || words >= MIN_FEEDBACK_WORDS
 }
 
 /**
@@ -76,10 +79,20 @@ class FeedbackViewModel
 
         fun setKind(kind: FeedbackKind) = edit { it.copy(kind = kind) }
 
+        /** Chooses or un-chooses a topic; a fourth one is not taken (the page says "up to 3"). */
+        fun toggleTopic(topic: FeedbackTopic) =
+            edit {
+                when {
+                    topic in it.topics -> it.copy(topics = it.topics - topic)
+                    it.topics.size >= MAX_FEEDBACK_TOPICS -> it
+                    else -> it.copy(topics = it.topics + topic)
+                }
+            }
+
         /** Text from the speech recogniser is added after what is there, and the learner can still edit it all. */
         fun appendDictation(spoken: String) = edit { it.copy(text = (it.text.trim() + " " + spoken.trim()).trim()) }
 
-        fun canSend(): Boolean = _state.value.let { isSendable(it.rating, it.text, sessionId != null) }
+        fun canSend(): Boolean = _state.value.let { isSendable(it.rating, it.text) }
 
         fun send() {
             val current = _state.value
@@ -88,10 +101,15 @@ class FeedbackViewModel
             _state.update { it.copy(status = FeedbackStatus.Sending) }
             viewModelScope.launch {
                 // Finishes even if the learner leaves the screen: the form is not worth losing.
-                val rating = current.rating.takeIf { sessionId != null }
                 val result =
                     withContext(NonCancellable) {
-                        repository.submit(sessionId, rating, current.text, current.kind)
+                        repository.submit(
+                            sessionId,
+                            current.rating,
+                            current.text,
+                            current.kind,
+                            current.topics.toList(),
+                        )
                     }
                 val status = if (result == FeedbackResult.Sent) FeedbackStatus.Sent else FeedbackStatus.Saved
                 _state.update { it.copy(status = status) }

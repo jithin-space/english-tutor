@@ -78,17 +78,25 @@ fun FeedbackScreen(
                     .padding(horizontal = Spacing.page),
         ) {
             Spacer(Modifier.height(Spacing.s))
+            Text(stringResource(R.string.feedback_stars_title), style = MaterialTheme.typography.titleMedium)
+            StarRow(state.rating, enabled = editable, onRate = viewModel::setRating)
+            Text(stringResource(R.string.feedback_topics_title), style = MaterialTheme.typography.titleMedium)
+            TopicChips(state.topics, enabled = editable, onToggle = viewModel::toggleTopic)
+            Text(
+                stringResource(R.string.feedback_topics_hint, state.topics.size, MAX_FEEDBACK_TOPICS),
+                style = SecondaryStyle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             FeedbackTextField(
                 text = state.text,
-                label = stringResource(R.string.feedback_screen_label),
+                label = stringResource(R.string.feedback_improve_label),
                 enabled = editable,
                 onText = viewModel::setText,
                 onDictated = viewModel::appendDictation,
             )
-            KindChips(state.kind, enabled = editable, onKind = viewModel::setKind)
             FeedbackStatusLine(state.status, onSendNow = viewModel::sendNow)
             Text(
-                stringResource(R.string.feedback_caption),
+                stringResource(R.string.feedback_who_reads),
                 style = SecondaryStyle,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
