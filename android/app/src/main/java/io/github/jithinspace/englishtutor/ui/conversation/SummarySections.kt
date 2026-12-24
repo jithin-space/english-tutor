@@ -102,10 +102,35 @@ internal fun NextTimeSection(
         SectionEyebrow(stringResource(R.string.summary_focus))
         summary.focusNext.take(max).forEachIndexed { index, tip ->
             val title = summary.focusTitles.getOrNull(index)?.takeIf { it.isNotBlank() } ?: shortTitle(tip)
-            FocusCard(title = title, tip = if (withTip) tip else title)
+            FocusCard(
+                title = title,
+                tip = if (withTip) tip else title,
+                why = focusWhy(summary, index),
+                example = focusExample(summary, index),
+            )
         }
     }
 }
+
+/** Why the focus area at [index] matters; "" when the server sent none (a blank one is not drawn). */
+internal fun focusWhy(
+    summary: SessionSummary,
+    index: Int,
+): String =
+    summary.focusWhy
+        .getOrNull(index)
+        ?.trim()
+        .orEmpty()
+
+/** A better way to say it for the focus area at [index]; "" when there is none. */
+internal fun focusExample(
+    summary: SessionSummary,
+    index: Int,
+): String =
+    summary.focusExample
+        .getOrNull(index)
+        ?.trim()
+        .orEmpty()
 
 /** The title of the first thing to work on (the next-step button starts a talk on it), or null when there is none. */
 internal fun firstFocusTitle(summary: SessionSummary): String? =
