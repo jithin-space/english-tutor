@@ -135,7 +135,7 @@ internal fun KindChips(
                         .border(border, ChipShape)
                         .clickable(enabled = enabled, role = Role.RadioButton) { onKind(option) }
                         .semantics { this.selected = selected }
-                        .padding(horizontal = Spacing.l, vertical = Spacing.s),
+                        .padding(horizontal = Spacing.l, vertical = Spacing.m),
             ) {
                 if (selected) {
                     Icon(painterResource(R.drawable.ic_check), null, modifier = Modifier.size(16.dp))
@@ -224,7 +224,7 @@ internal fun TopicChips(
                         .border(border, ChipShape)
                         .clickable(enabled = enabled, role = Role.Checkbox) { onToggle(option) }
                         .semantics { this.selected = selected }
-                        .padding(horizontal = Spacing.l, vertical = Spacing.s),
+                        .padding(horizontal = Spacing.l, vertical = Spacing.m),
             ) {
                 if (selected) {
                     Icon(painterResource(R.drawable.ic_check), null, modifier = Modifier.size(16.dp))

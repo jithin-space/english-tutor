@@ -111,7 +111,7 @@ private fun FocusChip(
                 .border(border, ChipShape)
                 .clickable(onClickLabel = stringResource(R.string.home_focus_open_tip), role = Role.Button) {
                     onClick()
-                }.padding(horizontal = Spacing.l, vertical = Spacing.s),
+                }.padding(horizontal = Spacing.l, vertical = Spacing.m),
     ) {
         Text(
             text = area.title,

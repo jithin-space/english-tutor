@@ -42,7 +42,7 @@ internal object Chooser {
     val Badge = 24.dp
     val SquareBadgeRadius = 7.dp
     val TileIcon = 26.dp
-    val TileGap = 10.dp
+    val TileGap = 12.dp
     val TouchTarget = 48.dp
 
     /** Text in choosers: 14 sp, 600 weight, 800 when chosen. */
@@ -139,4 +139,4 @@ internal fun ChooserBadge(
 }
 
 /** A small gap helper so callers do not repeat the tile spacing. */
-internal fun Modifier.chooserPadding(): Modifier = padding(horizontal = 12.dp, vertical = 10.dp)
+internal fun Modifier.chooserPadding(): Modifier = padding(horizontal = 12.dp, vertical = 12.dp)
