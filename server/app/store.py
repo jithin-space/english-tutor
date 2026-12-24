@@ -6,7 +6,7 @@ import logging
 import re
 import shutil
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal, cast
@@ -18,7 +18,7 @@ from sqlalchemy.engine import CursorResult, Engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
-from . import tone, words
+from . import priority, tone, words
 from .coaching import Clarity, TurnSignals
 from .cost import CallRecord
 from .db import (
@@ -217,6 +217,14 @@ class Conversation:
     last_tutor_line: str | None
     situation_id: str | None
     messages: list[tuple[str, str, datetime]] | None = None  # role, text, time; detail only
+
+
+def priority_of(text: str | None) -> dict[str, Any] | None:
+    try:
+        found = json.loads(text) if text else None
+    except ValueError:
+        return None
+    return found if isinstance(found, dict) else None
 
 
 def _utc(moment: datetime) -> datetime:
@@ -1176,6 +1184,7 @@ class Store:
             focus_pinned=row.focus_pinned,
             steps=load_steps(row.steps_json),
             change_note=row.change_note,
+            priority=priority_of(row.priority_json),
             dropped=dropped,
         )
 
@@ -1190,6 +1199,7 @@ class Store:
         row.steps_json = dump_steps(plan.steps)
         row.dropped_json = json.dumps(plan.dropped)
         row.change_note = plan.change_note
+        row.priority_json = json.dumps(plan.priority) if plan.priority else None
         row.updated_at = now
 
     def _refresh_plan(
@@ -1234,7 +1244,88 @@ class Store:
             days_since_last_session=gap,
             done_titles=tuple(done),
         )
-        self._write_plan(db, uid, build_plan(previous, data), now)
+        decision = priority.decide(
+            self._priority_signals(db, now), self._priority_state(previous), now
+        )
+        if decision is not None:
+            data = replace(data, priority_area=decision.state.area)
+        plan = build_plan(previous, data)
+        if decision is not None:
+            plan.priority = self._priority_record(decision, previous)
+            if decision.reason:  # told once at the next opening, like any plan change
+                plan.change_note = decision.reason
+        elif previous is not None:
+            plan.priority = previous.priority
+        self._write_plan(db, uid, plan, now)
+
+    def _priority_signals(self, db: Session, now: datetime) -> priority.Signals:
+        """What the learner did lately, as counts (nothing of what they said)."""
+        uid = self._uid
+        ended = db.execute(
+            select(
+                SessionRow.id, SessionRow.summary_json, SessionRow.situation_id, SessionRow.ended_at
+            )
+            .where(SessionRow.user_id == uid, SessionRow.ended_at.is_not(None))
+            .order_by(SessionRow.ended_at.desc())
+        ).all()
+        active = set(
+            db.scalars(
+                select(ErrorLogRow.pattern).where(
+                    ErrorLogRow.user_id == uid, ErrorLogRow.status == "active"
+                )
+            )
+        )
+        seen: set[str] = set()
+        for _sid, summary_json, _card, _at in ended[:3]:
+            try:
+                errors = json.loads(summary_json or "{}").get("errors", [])
+            except ValueError:
+                errors = []
+            seen |= {e.get("pattern", "") for e in errors if isinstance(e, dict)} & active
+        day = words.today(now)
+        given = db.scalars(
+            select(DailyWordRow).where(
+                DailyWordRow.user_id == uid,
+                DailyWordRow.day >= words.days_back(day, 6),
+                DailyWordRow.day <= day,
+            )
+        ).all()
+        cutoff = _naive(now - timedelta(days=priority.SITUATION_DAYS))
+        cards = len([1 for _s, _j, card, at in ended if card and at and _naive(at) >= cutoff])
+        return priority.Signals(
+            sessions=len(ended),
+            recent_patterns=len(seen),
+            words_given=len(given) if words.enabled() else 0,
+            words_said=sum(r.said_at is not None for r in given),
+            situations_done=cards,
+        )
+
+    @staticmethod
+    def _priority_state(previous: Plan | None) -> priority.State:
+        saved = (previous.priority if previous else None) or {}
+        try:
+            since = datetime.fromisoformat(saved["since"]) if saved.get("since") else None
+        except ValueError:
+            since = None
+        return priority.State(
+            area=saved.get("area") if saved.get("area") in priority.AREAS else None,
+            challenger=saved.get("challenger"),
+            challenger_count=int(saved.get("challenger_count", 0) or 0),
+            since=since,
+        )
+
+    @staticmethod
+    def _priority_record(decision: priority.Decision, previous: Plan | None) -> dict[str, Any]:
+        """What is kept: area names, numbers, a date and the server's own sentence."""
+        old = (previous.priority if previous else None) or {}
+        return {
+            "area": decision.state.area,
+            "challenger": decision.state.challenger,
+            "challenger_count": decision.state.challenger_count,
+            "since": decision.state.since.isoformat() if decision.state.since else None,
+            "scores": decision.scores,
+            "reason": decision.reason or old.get("reason"),
+        }
 
     def change_plan(self, op: str, value: str) -> bool:
         """A plan change the learner asked for by talking. The caller has checked the op is
@@ -2244,6 +2335,7 @@ class Store:
                 "focus_skill": plan.focus_skill,
                 "steps": [{"kind": x.kind, "title": x.title, "why": x.why} for x in plan.steps],
                 "change_note": plan.change_note,
+                "priority": plan.priority,
                 "updated_at": iso(plan_at),
             },
         }
