@@ -380,6 +380,11 @@ def test_ack_is_off_by_default(client):
     assert not any(line.get("ack") for line in got)
 
 
+def test_ack_setting_is_off_by_default_and_has_two_neutral_clips(tmp_path):
+    assert Settings(api_token=TOKEN, data_dir=tmp_path).early_ack is False
+    assert PHRASES == ("Mm-hm.", "Okay.")  # no "Let me think." (#312)
+
+
 def test_ack_skips_very_short_turns(ack_client):
     session_id = new_session(ack_client)
     got = lines(early(ack_client, session_id, text="Yes please"))
