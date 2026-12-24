@@ -59,6 +59,7 @@ import io.github.jithinspace.englishtutor.ui.theme.EnglishTutorTheme
 import io.github.jithinspace.englishtutor.ui.theme.LocalTutorName
 import io.github.jithinspace.englishtutor.ui.welcome.WelcomeScreen
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -297,7 +298,7 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
                     onDone = {
                         if (first) {
                             // First time: on to the welcome flow, or Home when it is done already.
-                            scope.launch { navController.openFirstPage(root.onboarding()) }
+                            scope.launch(Dispatchers.Main.immediate) { navController.openFirstPage(root.onboarding()) }
                         } else {
                             navController.popBackStack()
                         }
@@ -405,7 +406,8 @@ private fun NavController.openAfterJoin(
     scope: CoroutineScope,
     root: RootViewModel,
 ) {
-    scope.launch {
+    // Navigating must happen on the main thread, whichever thread the network answer arrived on.
+    scope.launch(Dispatchers.Main.immediate) {
         val status = root.onboarding()
         if (status.needsConsent) navigate(ROUTE_CONSENT) else openFirstPage(status)
     }
