@@ -502,4 +502,5 @@ private fun PlanDto.toModel() =
         focusSkill = focusSkill,
         steps = steps.map { PlanStep(it.id, it.title, it.why) },
         changeNote = changeNote?.takeIf { it.isNotBlank() },
+        reason = reason?.takeIf { it.isNotBlank() },
     )
