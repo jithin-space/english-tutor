@@ -73,6 +73,7 @@ class Profile:
     age_group: str | None = None
     welcomed_at: str | None = None
     name_sound: str | None = None
+    wording_tips: bool = True
 
 
 def max_corrections(strictness: str | None) -> int:
