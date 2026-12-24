@@ -4,6 +4,7 @@ import io.github.jithinspace.englishtutor.data.Outcome
 import io.github.jithinspace.englishtutor.data.SessionStart
 import io.github.jithinspace.englishtutor.data.SessionSummary
 import io.github.jithinspace.englishtutor.data.SummaryStatus
+import io.github.jithinspace.englishtutor.data.TutorError
 import io.github.jithinspace.englishtutor.testing.FakePlayer
 import io.github.jithinspace.englishtutor.testing.FakeRecorder
 import io.github.jithinspace.englishtutor.testing.FakeSessionLength
@@ -13,6 +14,7 @@ import io.github.jithinspace.englishtutor.testing.FakeTutorRepository
 import io.github.jithinspace.englishtutor.testing.MainDispatcherRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -62,6 +64,36 @@ class EndInBackgroundTest {
         advance(2_000)
         assertEquals(Phase.Ended, viewModel.state.value.phase)
         assertEquals(summary, viewModel.state.value.summary)
+    }
+
+    @Test
+    fun `Try again after a few missed answers asks for the summary again when the server says it is not failed`() {
+        val viewModel = startedViewModel()
+        repository.endResults += Outcome.Success(summary)
+        repeat(5) { source.statuses += Outcome.Failure(TutorError.Network) }
+
+        viewModel.endSession()
+        advance(10_000)
+
+        assertTrue(viewModel.state.value.summaryFailed)
+        source.retryAnswer = Outcome.Failure(TutorError.SessionGone)
+        viewModel.retrySummary()
+
+        assertEquals(Phase.Ended, viewModel.state.value.phase)
+        assertEquals(summary, viewModel.state.value.summary)
+    }
+
+    @Test
+    fun `an end whose answer was lost and then refused as already ended goes on to wait for the summary`() {
+        val viewModel = startedViewModel()
+        source.ready = summary
+        source.endAnswer = Outcome.Failure(TutorError.SessionGone)
+
+        viewModel.endSession()
+
+        assertEquals(Phase.Ended, viewModel.state.value.phase)
+        assertEquals(summary, viewModel.state.value.summary)
+        assertNull(viewModel.state.value.error)
     }
 
     @Test

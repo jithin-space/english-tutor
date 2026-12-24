@@ -264,7 +264,13 @@ class ConversationViewModel
                 viewModelScope.launch {
                     when (val ended = summarySource.endInBackground(id)) {
                         is Outcome.Success -> waitForSummary(id)
-                        is Outcome.Failure -> fail(ended.error, RetryAction.EndSession, Phase.Active)
+                        // The talk was closed already (the 202 was lost on its way back): the summary is being made.
+                        is Outcome.Failure ->
+                            if (ended.error == TutorError.SessionGone) {
+                                waitForSummary(id)
+                            } else {
+                                fail(ended.error, RetryAction.EndSession, Phase.Active)
+                            }
                     }
                 }
         }
@@ -314,10 +320,9 @@ class ConversationViewModel
             summaryJob?.cancel()
             summaryJob =
                 viewModelScope.launch {
-                    when (summarySource.retry(id)) {
-                        is Outcome.Success -> waitForSummary(id)
-                        is Outcome.Failure -> _state.update { it.copy(summaryFailed = true) }
-                    }
+                    // A refused retry (409: it is not failed) means the summary is pending or ready: ask for it again.
+                    summarySource.retry(id)
+                    waitForSummary(id)
                 }
         }
 
