@@ -651,4 +651,12 @@
     <string name="time_up_done_body">That is 5 extra minutes. Time to rest and see how it went.</string>
     <string name="time_up_summary">See my summary</string>
     <string name="notice_too_long">That was a long one. This talk ran well past the time, so I wrapped it up.</string>
+    <!-- Home Continue card (#304) -->
+    <string name="home_continue_eyebrow">Continue</string>
+    <string name="home_continue_details">Details ›</string>
+    <string name="home_continue_untitled">Your last talk</string>
+    <string name="home_continue_topic">Continue: %1$s</string>
+    <string name="home_past_link">Past conversations ›</string>
+    <string name="home_said_last">%1$s said last</string>
+    <string name="home_see_all_past">See all past conversations</string>
 </resources>

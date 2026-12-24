@@ -44,6 +44,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
+import io.github.jithinspace.englishtutor.data.Conversation
 import io.github.jithinspace.englishtutor.data.Idea
 import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.components.LilyFace
@@ -65,10 +66,13 @@ import java.time.LocalTime
 fun HomeScreen(
     onStartSession: (topic: String?, suggestionId: String?) -> Unit,
     onOpenSettings: () -> Unit,
+    onContinue: (Conversation) -> Unit,
+    onOpenPast: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var choosingTopic by remember { mutableStateOf(false) }
+    var showingDetails by remember { mutableStateOf(false) }
     // Home stays on the back stack during a session, so reload the streak when we come back to it.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
     // The body scrolls (large text); the tab bar below it stays fixed.
@@ -76,18 +80,10 @@ fun HomeScreen(
     val largeText = configuration.fontScale > LARGE_TEXT
     // On a short screen or at large text the Start button is pinned under the scrolling part, so it never scrolls away.
     val pinStart = configuration.screenHeightDp < PIN_START_BELOW_DP || largeText
-    val main = state.main
     val showStart = state.isConfigured
-    val chosen = state.situation
-    val start = {
-        when {
-            chosen != null -> onStartSession(null, chosen.suggestionId)
-            main != null -> startIdea(viewModel, main, onStartSession)
-            else -> onStartSession(state.topic, null)
-        }
-    }
-    val startText =
-        stringResource(if (main?.kind == "resume") R.string.home_continue_talking else R.string.home_start_talking)
+    val resume = state.continueCard
+    val start = homeStart(state, viewModel, onStartSession, onContinue)
+    val startText = startLabel(state)
     Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
         Column(
             modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.page),
@@ -113,12 +109,14 @@ fun HomeScreen(
                 onStart = start,
                 onPickIdea = { viewModel.swapIdea(it.id) },
                 onOpenSettings = onOpenSettings,
+                past = PastLinks(onDetails = { showingDetails = true }, onOpenPast = onOpenPast),
                 modifier = Modifier.entrance(2),
             )
             Spacer(Modifier.height(Spacing.xl))
         }
         if (showStart && pinStart) PinnedStart(startText, onStart = start)
     }
+    ContinueDetailsIfShown(showingDetails && resume != null, resume, onContinue, onOpenPast) { showingDetails = false }
     if (choosingTopic) {
         TopicSheet(
             title = stringResource(R.string.topic_sheet_title),
@@ -136,6 +134,35 @@ fun HomeScreen(
             },
             onDismiss = { choosingTopic = false },
         )
+    }
+}
+
+/** What the big Start button does: continue a cut-off talk, start the chosen card, the main idea, or the topic. */
+private fun homeStart(
+    state: HomeUiState,
+    viewModel: HomeViewModel,
+    onStartSession: (topic: String?, suggestionId: String?) -> Unit,
+    onContinue: (Conversation) -> Unit,
+): () -> Unit =
+    {
+        val resume = state.continueCard
+        val chosen = state.situation
+        val main = state.main
+        when {
+            resume != null -> onContinue(resume)
+            chosen != null -> onStartSession(null, chosen.suggestionId)
+            main != null -> startIdea(viewModel, main, onStartSession)
+            else -> onStartSession(state.topic, null)
+        }
+    }
+
+@Composable
+private fun startLabel(state: HomeUiState): String {
+    val resume = state.continueCard
+    return when {
+        resume != null -> stringResource(R.string.home_continue_topic, shownTitle(resume))
+        state.main?.kind == "resume" -> stringResource(R.string.home_continue_talking)
+        else -> stringResource(R.string.home_start_talking)
     }
 }
 
@@ -204,6 +231,7 @@ private fun NextStep(
     onStart: () -> Unit,
     onPickIdea: (Idea) -> Unit,
     onOpenSettings: () -> Unit,
+    past: PastLinks,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
@@ -217,7 +245,10 @@ private fun NextStep(
             return
         }
         val main = state.main
-        if (state.situation != null) {
+        val resume = state.continueCard
+        if (resume != null) {
+            ContinueCard(resume, past.onDetails)
+        } else if (state.situation != null) {
             TopicLine(stringResource(R.string.home_situation, state.situation.title), onChange)
         } else if (main != null) {
             state.openingNote?.let {
@@ -228,6 +259,7 @@ private fun NextStep(
         } else {
             TopicLine(state.topic, onChange)
         }
+        if (state.lastTalk != null) PastLink(past.onOpenPast)
         LengthPicker(state.lengths, state.selectedMinutes, onSelectMinutes)
         if (showStart) PrimaryButton(text = startText, onClick = onStart)
     }

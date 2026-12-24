@@ -211,6 +211,8 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
                         navController.navigate(practiceRoute(topic, suggestionId))
                     },
                     onOpenSettings = { navController.openSettings() },
+                    onContinue = { navController.navigate(practiceRoute(null, continueId = it.id)) },
+                    onOpenPast = { navController.navigate(ROUTE_PAST) },
                 )
             }
             composable(Tab.Progress.route) {
