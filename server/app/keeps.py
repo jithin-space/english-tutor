@@ -62,7 +62,8 @@ KEEPS: tuple[Keep, ...] = (
         "wording",
         "bulb",
         "Wording tips",
-        "Gentle tips about how you phrase requests. Only you see them.",
+        "Gentle tips about how you phrase requests, with a short sentence of yours as the example. "
+        "Only you see them.",
         "you",
     ),
     Keep(
