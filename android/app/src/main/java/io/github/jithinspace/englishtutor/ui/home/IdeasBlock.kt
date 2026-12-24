@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -122,25 +123,35 @@ internal fun MoreIdeas(
             style = EyebrowStyle,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(Chooser.TileGap),
-            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-        ) {
+        // At large text two narrow columns would cut the words: stack the cards, one per row, with no line limit.
+        val stacked = LocalConfiguration.current.fontScale > STACK_ABOVE_SCALE
+        if (stacked) {
             ideas.take(MORE_IDEAS_MAX).forEach { idea ->
-                SmallIdeaCard(idea, { onPick(idea) }, Modifier.weight(1f).fillMaxHeight())
+                SmallIdeaCard(idea, { onPick(idea) }, Modifier.fillMaxWidth(), maxLines = Int.MAX_VALUE)
             }
-            if (ideas.size == 1) Spacer(Modifier.weight(1f))
+        } else {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(Chooser.TileGap),
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+            ) {
+                ideas.take(MORE_IDEAS_MAX).forEach { idea ->
+                    SmallIdeaCard(idea, { onPick(idea) }, Modifier.weight(1f).fillMaxHeight())
+                }
+                if (ideas.size == 1) Spacer(Modifier.weight(1f))
+            }
         }
     }
 }
 
 private const val MORE_IDEAS_MAX = 2
+private const val STACK_ABOVE_SCALE = 1.3f
 
 @Composable
 private fun SmallIdeaCard(
     idea: Idea,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    maxLines: Int = 2,
 ) {
     val outline = MaterialTheme.colorScheme.outline
     Column(
@@ -157,7 +168,7 @@ private fun SmallIdeaCard(
             idea.title,
             style = RowTitleStyle.copy(fontSize = 14.sp, lineHeight = 18.sp),
             color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 2,
+            maxLines = maxLines,
             overflow = TextOverflow.Ellipsis,
         )
         if (idea.why.isNotBlank()) {
@@ -165,7 +176,7 @@ private fun SmallIdeaCard(
                 idea.why,
                 style = SecondaryStyle.copy(fontSize = 12.sp, lineHeight = 16.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
+                maxLines = maxLines,
                 overflow = TextOverflow.Ellipsis,
             )
         }
