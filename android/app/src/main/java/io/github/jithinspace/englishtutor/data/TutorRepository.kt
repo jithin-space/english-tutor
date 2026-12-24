@@ -395,13 +395,23 @@ private fun sessionRequest(
 }
 
 /** A suggestion with no title says nothing to the learner, so it is dropped and Home keeps its Start button. */
-private fun OpeningDto.toModel(): Opening {
+internal fun OpeningDto.toModel(): Opening {
     val shown = suggestion?.takeIf { it.id.isNotBlank() && it.title.isNotBlank() }
+    val given =
+        suggestions
+            .filter { it.id.isNotBlank() && it.title.isNotBlank() }
+            .map { Idea(it.id, it.title, it.why, it.icon, it.kind) }
+            .take(MAX_IDEAS)
+    // An older server sends only the one suggestion: it becomes the one idea.
+    val old = shown?.let { Idea(it.id, it.title, it.why, icon = "", kind = if (it.recap != null) "resume" else "step") }
     return Opening(
         suggestion = shown?.let { Suggestion(it.id, it.type, it.title, it.why, it.recap) },
         note = note?.takeIf { it.isNotBlank() },
+        ideas = given.ifEmpty { listOfNotNull(old) },
     )
 }
+
+private const val MAX_IDEAS = 3
 
 private fun PlanDto.toModel() =
     LearnerPlan(

@@ -98,11 +98,25 @@ data class Suggestion(
     val isResume: Boolean get() = recap != null
 }
 
+/**
+ * One idea on Home: the main card or one of "More ideas". [icon] and [kind] are closed lists on the server, but
+ * an unknown value is still shown (a neutral icon). [id] goes back unchanged when the idea is started.
+ */
+data class Idea(
+    val id: String,
+    val title: String,
+    val why: String,
+    val icon: String,
+    val kind: String,
+)
+
 /** GET /opening. With no [suggestion], Home keeps its normal Start button. */
 data class Opening(
     val suggestion: Suggestion?,
     /** A plan change in one sentence, to tell once. */
     val note: String?,
+    /** Up to three ideas, the first is the main card. From an older server: the one [suggestion], if any. */
+    val ideas: List<Idea> = emptyList(),
 )
 
 data class PlanStep(

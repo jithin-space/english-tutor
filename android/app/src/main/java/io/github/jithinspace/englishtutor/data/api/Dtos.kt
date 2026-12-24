@@ -221,6 +221,17 @@ data class SuggestionDto(
     val recap: String? = null,
 )
 
+/** One idea for Home from GET /opening (up to three). Every field but the id may be missing or new. */
+@Serializable
+data class IdeaDto(
+    val id: String = "",
+    val title: String = "",
+    val why: String = "",
+    val icon: String = "",
+    val kind: String = "",
+    @SerialName("situation_id") val situationId: String? = null,
+)
+
 /** GET /opening: what Lily would suggest now. Opening the app costs no session and no turn. */
 @Serializable
 data class OpeningDto(
@@ -229,6 +240,8 @@ data class OpeningDto(
     /** A plan change, in one sentence, to tell the learner once. */
     val note: String? = null,
     val actions: List<String> = emptyList(),
+    /** Up to three ideas for Home; the first is the main card. Missing from an older server. */
+    val suggestions: List<IdeaDto> = emptyList(),
 )
 
 @Serializable
