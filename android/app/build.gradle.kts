@@ -43,6 +43,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Test builds install next to the signed app: another package name (and name under the icon).
+            applicationIdSuffix = ".debug"
+        }
         release {
             isMinifyEnabled = false
             signingConfig =

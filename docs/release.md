@@ -106,3 +106,9 @@ higher code (`scripts/version-from-tag.sh`).
 Builds before the permanent key were signed with throwaway debug keys. Uninstall
 that app once before installing the first signed release, then enter the
 server URL and token again. From then on, updates install over each other.
+
+## Test builds next to the signed app
+
+The debug build (the `lilibo-debug-apk` artifact of the Android workflow) has its own package name,
+`io.github.jithinspace.lilibo.debug`, and is called "Lilibo test". It installs next to the signed
+app and does not replace it. It keeps its own sign-in, so it needs its own invite code once.
