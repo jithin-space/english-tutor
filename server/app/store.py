@@ -603,6 +603,7 @@ class Store:
         signals: TurnSignals | None = None,
         idempotency_key: str | None = None,
         end_session: bool = False,
+        answer_ms: int | None = None,
     ) -> int:
         """Saves a learner turn, its corrections and the tutor's reply in one
         transaction. Returns the tutor turn's id."""
@@ -617,6 +618,7 @@ class Store:
                 filler_count=signals.filler_count if signals else None,
                 restart_count=signals.restart_count if signals else None,
                 clarity=signals.clarity if signals else None,
+                answer_ms=answer_ms,
                 idempotency_key=idempotency_key,
             )
             learner.corrections = [CorrectionRow(**c.model_dump()) for c in corrections]
@@ -1775,6 +1777,7 @@ class Store:
                             "at": iso(turn.created_at),
                             "role": turn.role,
                             "text": turn.text,
+                            "answer_ms": turn.answer_ms,
                             "corrections": [
                                 {
                                     "original": c.original,
