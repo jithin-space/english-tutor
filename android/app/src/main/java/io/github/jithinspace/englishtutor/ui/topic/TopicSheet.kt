@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -41,6 +42,8 @@ import io.github.jithinspace.englishtutor.ui.feedback.DictationButton
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 import io.github.jithinspace.englishtutor.ui.theme.tutorName
+
+private val BACK_ARROW_INSET = 12.dp
 
 private const val FIELD_LINES = 2
 
@@ -122,7 +125,8 @@ private fun OwnTopic(
     var text by remember { mutableStateOf("") }
     val topic = cleanTopic(text)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+        // The arrow itself sits on the page margin: the 48 dp touch box reaches 12 dp past it.
+        IconButton(onClick = onBack, modifier = Modifier.size(48.dp).offset(x = (-BACK_ARROW_INSET))) {
             Icon(painterResource(R.drawable.ic_arrow_left), stringResource(R.string.topic_back))
         }
         Text(
