@@ -786,6 +786,32 @@ class NameSpeakIn(BaseModel):
         return validate_name_sound(value) if value and value.strip() else None
 
 
+class SpeakIn(BaseModel):
+    text: str = Field(min_length=1, max_length=700, description="One line of Lily's to read aloud")
+
+    @field_validator("text")
+    @classmethod
+    def _clean(cls, value: str) -> str:
+        cleaned = " ".join(value.split())
+        if not cleaned:
+            raise ValueError("Nothing to say")
+        return cleaned
+
+
+class SpeakWord(BaseModel):
+    word: str
+    start_ms: int
+    end_ms: int
+
+
+class SpeakOut(BaseModel):
+    audio_format: str
+    audio_base64: str
+    words: list[SpeakWord] | None = Field(
+        default=None, description="Word times in ms from the start; null: highlight the sentence"
+    )
+
+
 class NameSpeakOut(BaseModel):
     spoken: str = Field(description="The letters that were sent to the voice")
     audio_format: str | None
