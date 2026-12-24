@@ -46,6 +46,8 @@ interface TutorApi {
         @Header("Idempotency-Key") idempotencyKey: String,
         @Part audio: MultipartBody.Part,
         @Query("early") early: Boolean? = null,
+        /** `1` asks the server to send a `heard` line with the learner's words first (#298). */
+        @Header("X-Stream-Heard") heard: String? = null,
     ): Response<ResponseBody>
 
     /** Answers 204 with no body; 404 `turn_not_found` can mean the turn's metric is not saved yet. */

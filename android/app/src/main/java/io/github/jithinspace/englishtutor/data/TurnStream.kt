@@ -52,7 +52,8 @@ internal class TurnStream(
         return when (line?.type) {
             TURN -> turnOf(line).copy(chunks = audio(body), release = { body.close() })
             AUDIO -> early(body, line)
-            else -> throw IOException("The stream did not start with a turn or an audio line")
+            HEARD -> early(body, null, heard = line.transcript)
+            else -> throw IOException("The stream did not start with a turn, heard or audio line")
         }
     }
 
@@ -63,7 +64,8 @@ internal class TurnStream(
      */
     private fun early(
         body: ResponseBody,
-        firstLine: StreamLineDto,
+        firstLine: StreamLineDto?,
+        heard: String? = null,
     ): TurnResult {
         val sentences = Channel<ReplyAudio>(Channel.UNLIMITED)
         val later = CompletableDeferred<Outcome<TurnResult>>()
@@ -82,17 +84,19 @@ internal class TurnStream(
             audio = null,
             chunks = sentences.receiveAsFlow(),
             textLater = later,
+            heard = heard,
         )
     }
 
     private fun readEarly(
         body: ResponseBody,
-        firstLine: StreamLineDto,
+        firstLine: StreamLineDto?,
         sentences: Channel<ReplyAudio>,
         later: CompletableDeferred<Outcome<TurnResult>>,
     ) {
         val spoken = Spoken()
-        var line: StreamLineDto? = firstLine
+        // After a `heard` line there is no first line yet: the sound may be a while away.
+        var line: StreamLineDto? = firstLine ?: nextLine(body)
         while (line != null && line.type != DONE) {
             when (line.type) {
                 AUDIO -> offer(line, spoken, sentences)
@@ -189,6 +193,7 @@ internal class TurnStream(
 
     private companion object {
         const val TURN = "turn"
+        const val HEARD = "heard"
         const val AUDIO = "audio"
         const val ERROR = "error"
         const val DONE = "done"

@@ -330,6 +330,16 @@ class ConversationViewModel
             sentAtMillis: Long,
         ) {
             val tutorId = nextMessageId++
+            // The learner's words arrive before any sound: show them at once, not under the old question later.
+            val heard =
+                turn.heard?.takeIf { it.isNotBlank() }?.let {
+                    ChatMessage.Learner(
+                        nextMessageId++,
+                        it,
+                        emptyList(),
+                    )
+                }
+            if (heard != null) _state.update { it.copy(messages = it.messages + heard) }
             val timing = EarlyFirstSound(viewModelScope, repository, sessionId, sentAtMillis)
             play(ChatMessage.Tutor(tutorId, "", null), turn.chunks, timing::soundStarted, turn.release)
             textJob =
@@ -338,13 +348,14 @@ class ConversationViewModel
                         is Outcome.Success -> {
                             discardPending()
                             val shown = text.value
-                            val learner = ChatMessage.Learner(nextMessageId++, shown.transcript, shown.corrections)
+                            val learner =
+                                ChatMessage.Learner(heard?.id ?: nextMessageId++, shown.transcript, shown.corrections)
                             val tutor = ChatMessage.Tutor(tutorId, shown.reply, null)
                             _state.update {
                                 it
                                     .copy(
                                         sendingSinceMillis = null,
-                                        messages = it.messages + learner + tutor,
+                                        messages = it.messages.filterNot { m -> m.id == heard?.id } + learner + tutor,
                                         liveText = if (it.playingMessageId != null) it.liveText else null,
                                         endsAfterReply = shown.endSession,
                                     ).withAction(shown)
@@ -353,6 +364,19 @@ class ConversationViewModel
                         }
                         is Outcome.Failure -> {
                             stopPlayback()
+                            // Nothing was saved: take the provisional words back, the retry sends the recording again.
+                            if (heard !=
+                                null
+                            ) {
+                                _state.update {
+                                    it.copy(
+                                        messages =
+                                            it.messages.filterNot { m ->
+                                                m.id == heard.id
+                                            },
+                                    )
+                                }
+                            }
                             fail(text.error, RetryAction.SendTurn, turnFailurePhase(text.error))
                         }
                     }

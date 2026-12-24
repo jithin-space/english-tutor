@@ -170,12 +170,14 @@ class DefaultTutorRepository
             audio: MultipartBody.Part,
         ): Outcome<TurnResult> =
             call { api ->
+                val early = earlyReplies.isEnabled()
                 val response =
                     api.streamTurn(
                         sessionId,
                         idempotencyKey,
                         audio,
-                        early = true.takeIf { earlyReplies.isEnabled() },
+                        early = true.takeIf { early },
+                        heard = "1".takeIf { early },
                     )
                 val body = response.body()
                 when {
