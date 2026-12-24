@@ -213,10 +213,7 @@
     <string name="talk_slide_hint">Slide away to cancel</string>
     <string name="talk_cancel">Cancel</string>
     <string name="end_session_now">End now</string>
-    <string name="end_session_slow">Taking longer than usual. You can wait here.</string>
-    <string name="end_session_failed">Couldn\'t prepare your summary.</string>
     <string name="end_session_try_again">Try again</string>
-    <string name="end_session_preparing">%1$s is preparing your summary. This can take a little while.</string>
     <string name="talk_cancel_semantics">Cancel recording. Double-tap to discard. Nothing is sent.</string>
     <string name="talk_semantics_idle">Talk. Double-tap to start, double-tap again to send.</string>
     <string name="talk_semantics_listening">Listening. Double-tap to send.</string>
@@ -715,4 +712,11 @@
     <string name="settings_listen_first">Listen first</string>
     <string name="settings_listen_first_hint">Lily\'s words stay hidden while she speaks until you tap Show words.</string>
     <string name="show_words">Show words</string>
+    <string name="preparing_title">Preparing your summary</string>
+    <string name="preparing_body">This can take a little while.</string>
+    <string name="preparing_slow_title">Taking longer than usual</string>
+    <string name="preparing_slow_body">Your session is saved. You can wait here or go to Home.</string>
+    <string name="preparing_failed_title">We couldn\'t make your summary</string>
+    <string name="preparing_failed_body">Your session is saved. You can try again or go to Home.</string>
+    <string name="preparing_home">Go to Home</string>
 </resources>
