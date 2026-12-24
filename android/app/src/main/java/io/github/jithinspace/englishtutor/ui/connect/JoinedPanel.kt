@@ -21,8 +21,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.jithinspace.englishtutor.R
+import io.github.jithinspace.englishtutor.data.guide.GuideClip
 import io.github.jithinspace.englishtutor.ui.components.LilyFace
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
+import io.github.jithinspace.englishtutor.ui.guide.GuidePillRow
 import io.github.jithinspace.englishtutor.ui.theme.DisplayStyle
 import io.github.jithinspace.englishtutor.ui.theme.LearnerWordsStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
@@ -48,6 +50,7 @@ internal fun JoinedPanel(
                 .navigationBarsPadding()
                 .padding(horizontal = Spacing.page),
     ) {
+        GuidePillRow(GuideClip("youre_in"))
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,

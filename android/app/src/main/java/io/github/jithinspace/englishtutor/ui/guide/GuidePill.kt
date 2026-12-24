@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -130,5 +131,16 @@ private fun rememberTouchExploring(): Boolean {
     return remember {
         val manager = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
         manager?.isTouchExplorationEnabled == true
+    }
+}
+
+/** The pill's place on pages without Back and Skip: the same spot as in the welcome top row (right edge 68 dp). */
+val GuidePillEnd = 68.dp
+
+/** A 48 dp row with just the pill, for pages that have no Back or Skip of their own. */
+@Composable
+fun GuidePillRow(clip: GuideClip) {
+    Box(modifier = Modifier.fillMaxWidth().height(TouchHeight)) {
+        GuidePill(clip, modifier = Modifier.align(Alignment.CenterEnd).padding(end = GuidePillEnd))
     }
 }
