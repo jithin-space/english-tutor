@@ -216,3 +216,23 @@ def test_welcome_logs_counts_of_steps_and_no_answers(client, caplog):
     ]
     assert "private" not in lines[0]
     assert client.post("/me/welcome", json={"skipped": ["birth_date"]}).status_code == 422
+
+
+@pytest.mark.parametrize("bad", ["Asha 2", "Asha😀", "R2D2", "***", "x" * 41])
+def test_a_new_name_with_numbers_or_symbols_is_refused(client, bad):
+    r = put(client, display_name=bad)
+    assert r.status_code == 422 and "letters only" in r.json()["detail"]
+    assert client.get("/me").json()["display_name"] != bad
+
+
+def test_a_good_name_is_tidied_and_an_old_name_is_never_refused(client, tmp_path):
+    assert put(client, display_name="  Anne-Marie   O'Neil ").json()["display_name"] == (
+        "Anne-Marie O'Neil"
+    )
+    assert put(client, display_name="மொழி").status_code == 200  # any script
+    # a name saved before the rule stays, even with a digit, while it is not changed
+    store = client.app.state.store.for_user(1)
+    current = store.get_profile()
+    store.save_profile(profile.Profile(**{**current.__dict__, "display_name": "Old 2"}))
+    assert put(client, display_name="Old 2", goals="one").status_code == 200
+    assert put(client, goals="two").json()["display_name"] == "Old 2"
