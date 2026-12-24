@@ -18,7 +18,7 @@ from sqlalchemy.engine import CursorResult, Engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
-from . import priority, tone, words
+from . import practice, priority, tone, words
 from .coaching import Clarity, TurnSignals
 from .cost import CallRecord
 from .db import (
@@ -34,6 +34,7 @@ from .db import (
     LearnerFactRow,
     LearningPlanRow,
     LilyEventRow,
+    PracticeResultRow,
     SessionRow,
     ToneNoteRow,
     ToneTipRow,
@@ -1218,6 +1219,13 @@ class Store:
             .order_by(ErrorLogRow.count.desc(), ErrorLogRow.last_seen.desc())
             .limit(2)
         ).all()
+        lead = db.execute(
+            select(ErrorLogRow.pattern, ErrorLogRow.count)
+            .where(ErrorLogRow.user_id == uid, ErrorLogRow.status == "active")
+            .order_by(ErrorLogRow.count.desc(), ErrorLogRow.last_seen.desc())
+            .limit(1)
+        ).first()
+        practice_pattern = lead[0] if lead and lead[1] >= practice.TRIGGER_COUNT else None
         unfinished = db.scalar(
             select(ActivityRow)
             .where(ActivityRow.user_id == uid, ActivityRow.state == "unfinished")
@@ -1241,6 +1249,7 @@ class Store:
         data = PlanInputs(
             goal=goal or None,
             top_mistakes=list(patterns),
+            practice_pattern=practice_pattern,
             last_focus_titles=list(summary.focus_titles),
             unfinished=(unfinished.kind, unfinished.name) if unfinished else None,
             days_since_last_session=gap,
@@ -1572,6 +1581,8 @@ class Store:
                 "fits, never as a quiz and never forced; do not mention that they are counted: "
                 + ", ".join(todays)
             )
+        for line in self.practice_evidence():
+            lines.append(line)
         fixed = self.fixed_errors()
         if fixed:
             lines.append(
@@ -1583,6 +1594,87 @@ class Store:
             if last.focus_next:
                 lines.append("Focus for this session: " + "; ".join(last.focus_next))
         return "\n".join(lines)
+
+    # --- practice of a repeated mistake (issue 202) ---
+
+    def practice_state(self, session_id: str) -> practice.State | None:
+        with self._db() as db:
+            row = self._owned_or_none(db, session_id)
+            return practice.load(row.practice_json) if row else None
+
+    def begin_practice(self, session_id: str) -> bool:
+        """Starts the practice of the plan step the learner accepted, once per session. False if
+        the offer is not a mistake-practice step or a practice already ran in this session."""
+        strictness = self.get_profile().strictness
+        plan, _ = self.get_plan()
+        with self._db() as db, db.begin():
+            row = self._owned(db, session_id)
+            if row.practice_json or not row.offer_ref or row.offer_type != "mistake_practice":
+                return False
+            step = next((s for s in plan.steps if f"s{s.id}" == row.offer_ref), None)
+            if step is None or not step.pattern:
+                return False
+            row.practice_json = practice.dump(
+                practice.State(step.pattern, total=practice.sentence_count(strictness))
+            )
+            return True
+
+    def set_practice_sentences(self, session_id: str, sentences: list[str]) -> None:
+        with self._db() as db, db.begin():
+            row = self._owned(db, session_id)
+            state = practice.load(row.practice_json)
+            if state is not None:
+                state.sentences = sentences[: state.total]
+                row.practice_json = practice.dump(state)
+
+    def drop_practice(self, session_id: str) -> None:
+        """Ends a practice that could not start (the sentences were not made): the talk goes
+        on as usual and no practice is offered again in this session."""
+        with self._db() as db, db.begin():
+            row = self._owned(db, session_id)
+            state = practice.load(row.practice_json)
+            if state is not None:
+                state.done = True
+                row.practice_json = practice.dump(state)
+
+    def advance_practice(self, session_id: str, result: practice.Result) -> practice.State | None:
+        """Moves the practice on after the tutor judged an answer; when it is over, adds its
+        counts to the person's results for that pattern."""
+        with self._db() as db, db.begin():
+            row = self._owned(db, session_id)
+            state = practice.load(row.practice_json)
+            if state is None or state.done or not state.ready:
+                return state
+            practice.apply(state, result)
+            row.practice_json = practice.dump(state)
+            if state.done:
+                saved = db.get(PracticeResultRow, (self._uid, state.pattern))
+                if saved is None:
+                    saved = PracticeResultRow(
+                        user_id=self._uid,
+                        pattern=state.pattern,
+                        right_first=0,
+                        right_second=0,
+                        missed=0,
+                    )
+                    db.add(saved)
+                saved.right_first += state.first
+                saved.right_second += state.second
+                saved.missed += state.missed
+                saved.updated_at = utcnow()
+            return state
+
+    def practice_evidence(self) -> list[str]:
+        with self._db() as db:
+            rows = db.scalars(
+                select(PracticeResultRow)
+                .where(PracticeResultRow.user_id == self._uid)
+                .order_by(PracticeResultRow.updated_at.desc())
+                .limit(3)
+            ).all()
+            return [
+                practice.evidence(r.pattern, r.right_first, r.right_second, r.missed) for r in rows
+            ]
 
     def known_facts_text(self) -> str:
         """The current profile in key form, so Claude can update facts by key."""
@@ -2353,6 +2445,17 @@ class Store:
                 {"day": d.day, "word": d.word, "said_at": iso(d.said_at)}
                 for d in db.scalars(select(DailyWordRow).where(DailyWordRow.user_id == self._uid))
             ]
+            practice_results = [
+                {
+                    "pattern": r.pattern,
+                    "right_first": r.right_first,
+                    "right_second": r.right_second,
+                    "missed": r.missed,
+                }
+                for r in db.scalars(
+                    select(PracticeResultRow).where(PracticeResultRow.user_id == self._uid)
+                )
+            ]
             wording_notes = [
                 {"kind": n.kind, "example": n.example, "better": n.better, "at": iso(n.created_at)}
                 for n in db.scalars(select(ToneNoteRow).where(ToneNoteRow.user_id == self._uid))
@@ -2409,6 +2512,7 @@ class Store:
             "learned_facts": facts,
             "error_log": errors,
             "wording_notes": wording_notes,
+            "practice_results": practice_results,
             "daily_words": daily_words,
             "feedback": feedback,
             "activities": activities,
@@ -2434,6 +2538,7 @@ class Store:
                 DailyWordRow,
                 ToneNoteRow,
                 ToneTipRow,
+                PracticeResultRow,
                 LearnerFactRow,
                 ErrorLogRow,
                 TurnMetricRow,

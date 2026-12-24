@@ -46,6 +46,15 @@ class PlanChange(BaseModel):
     )
 
 
+class PracticeSet(BaseModel):
+    """Short sentences for the practice of one repeated mistake (issue 202)."""
+
+    sentences: list[str] = Field(
+        description="Short sentences, each with exactly the named mistake in it, as the "
+        "learner might say them, not copied from anything they said"
+    )
+
+
 class TutorTurn(BaseModel):
     """What the tutor returns for one learner turn."""
 
@@ -74,6 +83,12 @@ class TutorTurn(BaseModel):
     offer_declined: bool = Field(
         default=False,
         description="True only when the learner clearly said no to the pending offer",
+    )
+    practice_result: Literal["none", "correct", "still_wrong", "unclear", "stop"] = Field(
+        default="none",
+        description="Only while the coaching note says a practice of a repeated mistake is "
+        "running: your judgement of the learner's last answer to the practice sentence "
+        "(correct, still_wrong, unclear or stop). Otherwise none.",
     )
 
 

@@ -44,6 +44,8 @@ class Step:
     topic: str | None = None
     # Added by the learner by talking: kept across sessions until it is done or dropped.
     pinned: bool = False
+    # For a "mistake_practice" step: the pattern key to practise (no learner text).
+    pattern: str | None = None
 
 
 @dataclass
@@ -70,6 +72,7 @@ class PlanInputs:
     days_since_last_session: int | None
     done_titles: tuple[str, ...] = ()  # activities finished in the session that just ended
     priority_area: str | None = None  # the skill area that leads (priority.py), if decided
+    practice_pattern: str | None = None  # top active pattern seen in enough talks (practice.py)
 
 
 def pattern_title(pattern: str) -> str:
@@ -90,6 +93,7 @@ def dump_steps(steps: list[Step]) -> str:
                 "activity_kind": s.activity_kind,
                 "topic": s.topic,
                 "pinned": s.pinned,
+                "pattern": s.pattern,
             }
             for s in steps
         ]
@@ -116,6 +120,7 @@ def load_steps(text: str | None) -> list[Step]:
                 activity_kind=item.get("activity_kind"),
                 topic=item.get("topic"),
                 pinned=bool(item.get("pinned", False)),
+                pattern=item.get("pattern") if isinstance(item.get("pattern"), str) else None,
             )
         )
     return steps[:MAX_STEPS]
@@ -137,6 +142,19 @@ def _candidates(data: PlanInputs) -> list[Step]:
     if leader is not None:  # grammar leads by the order below; words and situations go first
         found.append(leader)
     for pattern in data.top_mistakes[:2]:
+        if pattern == data.practice_pattern:
+            title = f"Practise {pattern_title(pattern).lower()}"[:TITLE_MAX]
+            found.append(
+                Step(
+                    "",
+                    "mistake_practice",
+                    title,
+                    "A mistake that keeps coming back",
+                    topic=title,
+                    pattern=pattern,
+                )
+            )
+            continue
         found.append(Step("", "topic", pattern_title(pattern), "A mistake that keeps coming back"))
     for title in data.last_focus_titles[:1]:
         found.append(
