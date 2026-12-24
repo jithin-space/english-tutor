@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.jithinspace.englishtutor.data.auth.AuthState
+import io.github.jithinspace.englishtutor.data.auth.IncomingInvite
 import io.github.jithinspace.englishtutor.data.auth.InviteLink
 import io.github.jithinspace.englishtutor.data.auth.InviteRedeemer
 import io.github.jithinspace.englishtutor.data.auth.JoinProblem
@@ -49,6 +50,12 @@ data class ConnectUiState(
     val cooldownSeconds: Int = 0,
     /** True when the success screen is done and the app should go to Home. */
     val done: Boolean = false,
+    /** The invite that opened the app (#268), waiting on the "You're invited" page's Join tap. */
+    val invite: PendingJoin? = null,
+    /** True when the invite is for another server than the one this phone uses now. */
+    val inviteSwitch: Boolean = false,
+    /** True when the link that opened the app was not a valid invite. */
+    val inviteBad: Boolean = false,
 ) {
     val checking: Boolean get() = status is JoinStatus.Checking
     val canJoin: Boolean get() = !checking && cooldownSeconds == 0 && address.isNotBlank() && code.isNotBlank()
@@ -127,6 +134,36 @@ class ConnectViewModel
                 )
             }
             requestJoin(fromScan = true)
+        }
+
+        /** An invite link opened the app. Nothing is sent: the page shows the server and waits for "Join". */
+        fun openInvite(incoming: IncomingInvite) {
+            val link = incoming.link
+            val url = link?.let { ServerUrl.normalizeForJoin(it.server) }
+            val host = url?.let(ServerUrl::displayHost)
+            if (link == null || url == null || host == null) {
+                _state.update { it.copy(inviteBad = true, invite = null) }
+                return
+            }
+            viewModelScope.launch {
+                val saved = settings.serverUrl()?.let(ServerUrl::displayHost)
+                _state.update {
+                    it.copy(
+                        invite = PendingJoin(host, url, link.code, fromScan = false),
+                        inviteSwitch = saved != null && saved != host,
+                        inviteBad = false,
+                        status = JoinStatus.Idle,
+                    )
+                }
+            }
+        }
+
+        /** "Join" on the "You're invited" page: that page is the confirmation, so no second sheet. */
+        fun joinInvite() {
+            val state = _state.value
+            val invite = state.invite ?: return
+            if (state.checking || state.cooldownSeconds > 0) return
+            start(invite.serverUrl, invite.code)
         }
 
         fun onCameraDenied() {
