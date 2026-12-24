@@ -559,6 +559,7 @@
     <string name="past_start">Start talking</string>
     <string name="past_load_failed">Could not load your conversations.</string>
     <string name="past_delete_failed">Could not delete that conversation. It is back in the list.</string>
+    <string name="past_more_failed">Could not load more conversations.</string>
     <string name="past_retry">Try again</string>
     <string name="past_deleted">Conversation deleted</string>
     <string name="past_undo">Undo</string>

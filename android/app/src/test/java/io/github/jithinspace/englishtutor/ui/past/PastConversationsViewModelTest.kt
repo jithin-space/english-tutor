@@ -81,6 +81,26 @@ class PastConversationsViewModelTest {
     }
 
     @Test
+    fun `a failed next page keeps the rows and offers try again, which asks again`() {
+        repository.conversationsResult = Outcome.Success(ConversationPage(listOf(talk("a", 20)), "cursor-1"))
+        val model = PastConversationsViewModel(repository)
+        repository.conversationsResult = Outcome.Failure(TutorError.Network)
+
+        model.loadMore()
+
+        assertTrue(model.state.value.moreFailed)
+        assertEquals(1, model.state.value.items.size)
+        repository.conversationsResult = Outcome.Success(ConversationPage(listOf(talk("b", 10)), null))
+        model.loadMore()
+        assertEquals(
+            listOf("a", "b"),
+            model.state.value.items
+                .map { it.id },
+        )
+        assertTrue(!model.state.value.moreFailed)
+    }
+
+    @Test
     fun `a delete takes the row away at once and reaches the server after eight seconds`() =
         runTest(mainDispatcher.dispatcher) {
             val model = build(talk("a", 20), talk("b", 10))

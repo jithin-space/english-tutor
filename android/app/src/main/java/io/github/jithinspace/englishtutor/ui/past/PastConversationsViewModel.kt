@@ -30,6 +30,8 @@ data class PastUiState(
     val nextBefore: String? = null,
     val loading: Boolean = true,
     val loadingMore: Boolean = false,
+    /** The next page could not be loaded: the list ends with "Try again" until the learner taps it. */
+    val moreFailed: Boolean = false,
     val problem: PastProblem? = null,
     /** The conversation just removed from the list, still undoable. */
     val undoable: Conversation? = null,
@@ -84,7 +86,7 @@ class PastConversationsViewModel
         fun loadMore() {
             val before = _state.value.nextBefore ?: return
             if (_state.value.loading || _state.value.loadingMore) return
-            _state.update { it.copy(loadingMore = true) }
+            _state.update { it.copy(loadingMore = true, moreFailed = false) }
             viewModelScope.launch {
                 when (val result = repository.conversations(before)) {
                     is Outcome.Success ->
@@ -96,8 +98,8 @@ class PastConversationsViewModel
                                 loadingMore = false,
                             )
                         }
-                    // The rows already shown stay; the next scroll to the end tries again.
-                    is Outcome.Failure -> _state.update { it.copy(loadingMore = false) }
+                    // The rows already shown stay; "Try again" at the end asks for the page again.
+                    is Outcome.Failure -> _state.update { it.copy(loadingMore = false, moreFailed = true) }
                 }
             }
         }

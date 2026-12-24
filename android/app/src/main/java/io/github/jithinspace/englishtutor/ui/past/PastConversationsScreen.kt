@@ -122,10 +122,26 @@ private fun PastList(
         }
         item(key = "end") {
             if (state.problem != null) PastProblemLine(state.problem, onRetry)
-            // The end of the list is in view: the next 20 come.
-            LaunchedEffect(state.nextBefore, state.items.size) { onEnd() }
+            if (state.moreFailed) {
+                MoreFailedLine(onTryAgain = onEnd)
+            } else {
+                // The end of the list is in view: the next 20 come.
+                LaunchedEffect(state.nextBefore, state.items.size) { onEnd() }
+            }
             Box(Modifier.height(96.dp))
         }
+    }
+}
+
+@Composable
+private fun MoreFailedLine(onTryAgain: () -> Unit) {
+    Column(modifier = Modifier.padding(vertical = Spacing.m)) {
+        Text(
+            stringResource(R.string.past_more_failed),
+            style = SecondaryStyle,
+            color = MaterialTheme.colorScheme.error,
+        )
+        EdgeTextButton(onClick = onTryAgain) { Text(stringResource(R.string.past_retry)) }
     }
 }
 

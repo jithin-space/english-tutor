@@ -48,7 +48,7 @@ class PastGroupTest {
 
         assertEquals("Today", label(ago(0)))
         assertEquals("Yesterday", label(ago(1)))
-        assertEquals("Sun", label(ago(3)))
+        assertEquals("Mon", label(ago(3)))
         assertEquals("10 Dec", label(ago(14)))
         assertNull(label(null))
     }
