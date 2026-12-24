@@ -85,7 +85,7 @@ private fun WordSheet(
             verticalArrangement = Arrangement.spacedBy(Spacing.s),
             modifier = Modifier.navigationBarsPadding().padding(horizontal = Spacing.page).padding(bottom = Spacing.m),
         ) {
-            Text(word.word, style = MaterialTheme.typography.headlineSmall)
+            Text(word.word, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
             if (word.meaning.isNotBlank()) Text(word.meaning, style = MaterialTheme.typography.bodyLarge)
             if (word.example.isNotBlank()) {
                 Text(
