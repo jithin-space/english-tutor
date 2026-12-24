@@ -390,6 +390,9 @@ class ConversationViewModel
             }
         }
 
+        /** Lily stops at once, for example when the learner taps End session (#293). */
+        fun stopSpeaking() = stopPlayback()
+
         /** "Keep practising" on Lily's goodbye: the session goes on. */
         fun keepPractising() {
             _state.update { it.copy(endsAfterReply = false, timeUp = false) }
