@@ -78,7 +78,14 @@ fun HomeScreen(
     val pinStart = configuration.screenHeightDp < PIN_START_BELOW_DP || largeText
     val main = state.main
     val showStart = state.isConfigured
-    val start = { if (main != null) startIdea(viewModel, main, onStartSession) else onStartSession(state.topic, null) }
+    val chosen = state.situation
+    val start = {
+        when {
+            chosen != null -> onStartSession(null, chosen.suggestionId)
+            main != null -> startIdea(viewModel, main, onStartSession)
+            else -> onStartSession(state.topic, null)
+        }
+    }
     val startText =
         stringResource(if (main?.kind == "resume") R.string.home_continue_talking else R.string.home_start_talking)
     Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
@@ -115,6 +122,12 @@ fun HomeScreen(
     if (choosingTopic) {
         TopicSheet(
             title = stringResource(R.string.topic_sheet_title),
+            // Cards are for a learner who has had a session; the first one is the tutor's pick.
+            situations = if (state.isNewLearner) emptyList() else state.situations,
+            onSituation = { card ->
+                choosingTopic = false
+                viewModel.setSituation(card)
+            },
             onChosen = { topic ->
                 choosingTopic = false
                 viewModel.setTopic(topic)
@@ -202,7 +215,9 @@ private fun NextStep(
             return
         }
         val main = state.main
-        if (main != null) {
+        if (state.situation != null) {
+            TopicLine(stringResource(R.string.home_situation, state.situation.title), onChange)
+        } else if (main != null) {
             state.openingNote?.let {
                 Text(it, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
