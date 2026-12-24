@@ -45,7 +45,7 @@
 
     <string name="not_configured">Add your tutor server in settings to start practising.</string>
     <string name="start_hint">Ready for some speaking practice?</string>
-    <string name="start_session">Start a session</string>
+    <string name="start_session">Start talking</string>
     <string name="end_session">End session</string>
     <string name="session_time">%1$d:%2$02d</string>
     <string name="session_time_spoken">Session time %1$d minutes %2$d seconds</string>
@@ -65,7 +65,7 @@
 
     <string name="summary_title">Session summary</string>
     <string name="summary_default_focus">Good session.</string>
-    <string name="practise_again">Practise again</string>
+    <string name="practise_again">Talk again</string>
     <string name="back_to_home">Back to Home</string>
     <string name="summary_strengths">What went well</string>
     <string name="summary_focus">Next time</string>
@@ -389,7 +389,7 @@
     <string name="welcome_back">Back</string>
     <string name="welcome_continue">Continue</string>
     <string name="welcome_skip">Skip</string>
-    <string name="welcome_start">Start my first session</string>
+    <string name="welcome_start">Let\'s start talking</string>
     <string name="welcome_failed">Could not save your answers. Check your connection and try again.</string>
     <string name="welcome_eyebrow_ready">You are ready</string>
     <string name="welcome_eyebrow_step">About you · %1$d of %2$d</string>
@@ -456,9 +456,9 @@
     <string name="home_topic_pick">%1$s picks the topic</string>
     <string name="home_topic_change">Change</string>
     <string name="home_minutes_short">%1$d min</string>
-    <string name="home_start_minutes">Start a %1$d-minute session</string>
-    <string name="home_start_first">Start your first session</string>
-    <string name="home_suggestion_start">Start: %1$s</string>
+    <string name="home_start_minutes">Talk for %1$d minutes</string>
+    <string name="home_start_first">Let\'s start talking</string>
+    <string name="home_suggestion_start">Let\'s try: %1$s</string>
     <string name="home_suggestion_continue">Continue: %1$s</string>
     <string name="home_suggestion_recap">%1$s said last: “%2$s”</string>
     <string name="home_suggestion_not_now">Not now</string>
