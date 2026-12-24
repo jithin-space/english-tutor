@@ -12,6 +12,7 @@ from app.config import Settings
 from app.main import create_app
 from app.schemas import Correction
 from app.streaming import split_sentences, stream_turn
+from app.tts import Spoken
 from app.turns import TurnResult
 from app.tutor import TutorUnavailable
 
@@ -135,6 +136,9 @@ def test_generator_stops_speaking_when_the_client_goes_away():
         async def speak(self, text: str) -> bytes:
             spoken.append(text)
             return b"x"
+
+        async def speak_timed(self, text: str) -> Spoken:
+            return Spoken(await self.speak(text))
 
     result = TurnResult(
         turn_id=1,
