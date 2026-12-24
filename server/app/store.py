@@ -1973,17 +1973,25 @@ class Store:
                 return None
             return self._conversation(db, row, cutoff_minutes, with_messages=True)
 
-    def delete_conversation(self, session_id: str, data_dir: Path) -> bool:
+    def delete_conversation(self, session_id: str, data_dir: Path, cutoff_minutes: int) -> bool:
         """Deletes the words of one conversation: turns' text, corrections, summary, topic,
         recordings and the activity that quotes it. The row and the numbers of its turns stay, so
-        the streak, counts, mistake counts and plan do not change. False if it is not theirs or
-        already deleted."""
+        the streak, counts, mistake counts and plan do not change. Notes about the learner and
+        feedback they wrote stay too. False if it is not theirs, already deleted, or still
+        running (an ended or cut-off one can be deleted)."""
+        cutoff = _naive(utcnow()) - timedelta(minutes=cutoff_minutes)
+        last = (
+            select(func.max(TurnRow.created_at))
+            .where(TurnRow.session_id == SessionRow.id)
+            .scalar_subquery()
+        )
         with self._db() as db, db.begin():
             row = db.scalar(
                 select(SessionRow).where(
                     SessionRow.id == session_id,
                     SessionRow.user_id == self._uid,
                     SessionRow.deleted_at.is_(None),
+                    or_(SessionRow.ended_at.is_not(None), last.is_(None), last < cutoff),
                 )
             )
             if row is None:

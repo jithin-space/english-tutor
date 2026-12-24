@@ -174,6 +174,9 @@ class SessionIn(BaseModel):
     suggestion_id: str | None = Field(default=None, max_length=20)
     # A situation card from GET /situations. It wins over a topic.
     situation_id: str | None = Field(default=None, max_length=40)
+    # A past conversation from GET /conversations: the new session takes up its topic or card
+    # and Lily recaps where it stopped. It wins over everything above.
+    continue_session_id: str | None = Field(default=None, max_length=32)
 
     @field_validator("topic")
     @classmethod
