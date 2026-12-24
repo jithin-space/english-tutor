@@ -26,7 +26,6 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -338,10 +337,16 @@ private fun NavHostController.openSettings() {
     navigate(ROUTE_SETTINGS) { launchSingleTop = true }
 }
 
-/** Switching tabs keeps one copy of each screen and no history of tab hops. */
+/**
+ * Switching tabs keeps one copy of each screen and no history of tab hops. Home is the base of the stack once the
+ * first questions are done (Connect, consent and Welcome leave for good), so the hops pop up to Home itself. The
+ * graph's start destination is not used: for a new learner it is Welcome, which is gone from the stack, and popping
+ * up to it did nothing, so "Back to Home" in the Summary stayed where it was.
+ */
 private fun NavHostController.openTab(tab: Tab) {
+    if (tab == Tab.Home && popBackStack(Tab.Home.route, inclusive = false)) return
     navigate(tab.route) {
-        popUpTo(graph.findStartDestination().id) { saveState = true }
+        popUpTo(Tab.Home.route) { saveState = true }
         launchSingleTop = true
         restoreState = true
     }
