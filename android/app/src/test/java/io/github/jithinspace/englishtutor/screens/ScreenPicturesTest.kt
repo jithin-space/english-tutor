@@ -48,4 +48,10 @@ class ScreenPicturesTest {
 
     @Test
     fun choosersLarge() = shoot("choosers", dark = false, fontScale = 2f) { ChooserScreen(it) }
+
+    @Test
+    fun progressPiecesDark() = shoot("progress-pieces", dark = true, fontScale = 1f) { ProgressPieces(it) }
+
+    @Test
+    fun progressPiecesLarge() = shoot("progress-pieces", dark = false, fontScale = 2f) { ProgressPieces(it) }
 }

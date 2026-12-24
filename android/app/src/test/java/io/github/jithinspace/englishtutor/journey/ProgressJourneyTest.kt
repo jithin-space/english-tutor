@@ -1,5 +1,6 @@
 package io.github.jithinspace.englishtutor.journey
 
+import androidx.compose.ui.test.hasContentDescription
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
 import okhttp3.mockwebserver.MockResponse
@@ -73,6 +74,30 @@ class ProgressJourneyTest : JourneyTest() {
 
         see("Lily changed your plan: articles moved up.")
         see("This week")
+    }
+
+    @Test
+    fun `a day with a session is a done circle with its spoken description`() {
+        val oneDay = {
+            val body =
+                FakeServer
+                    .fixture("stats.json")
+                    .replace("\"total_sessions\": 0", "\"total_sessions\": 3")
+                    .replaceFirst("\"sessions\": 0", "\"sessions\": 1")
+            check("\"sessions\": 1" in body) { "stats.json no longer has a day with sessions: 0" }
+            MockResponse().setHeader("Content-Type", "application/json").setBody(body)
+        }
+        serverWith(stats = oneDay)
+        openProgress()
+
+        see("This week")
+        step("a day described as 1 session") {
+            compose
+                .onAllNodes(
+                    hasContentDescription(": 1 session", substring = true),
+                ).fetchSemanticsNodes()
+                .isNotEmpty()
+        }
     }
 
     @Test
