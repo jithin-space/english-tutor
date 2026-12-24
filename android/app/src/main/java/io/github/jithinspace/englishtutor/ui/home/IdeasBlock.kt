@@ -1,0 +1,193 @@
+package io.github.jithinspace.englishtutor.ui.home
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.jithinspace.englishtutor.R
+import io.github.jithinspace.englishtutor.data.Idea
+import io.github.jithinspace.englishtutor.ui.components.Chooser
+import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
+import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
+import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
+import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
+import io.github.jithinspace.englishtutor.ui.theme.Spacing
+import io.github.jithinspace.englishtutor.ui.theme.TutorTheme
+import io.github.jithinspace.englishtutor.ui.theme.tutorName
+
+private val CardRadius = 14.dp
+private val IconCircle = 36.dp
+
+/** The line icon for the server's icon key (a closed list); an unknown key gets the neutral spark. */
+@DrawableRes
+internal fun ideaIcon(key: String): Int =
+    when (key) {
+        "brief" -> R.drawable.ic_briefcase
+        "people" -> R.drawable.ic_users_three
+        "clock" -> R.drawable.ic_clock
+        "bank" -> R.drawable.ic_bank
+        "sun" -> R.drawable.ic_sun
+        "book" -> R.drawable.ic_book_open
+        "plane" -> R.drawable.ic_airplane
+        "coffee" -> R.drawable.ic_coffee
+        "chat" -> R.drawable.ic_chat_text
+        else -> R.drawable.ic_sparkle
+    }
+
+/**
+ * The tutor's first choice with its reason, and "Change" (the full list). Start talking below starts this one.
+ * Neutral lifted fill and a 2 dp neutral edge (tokens v5): the one rose element on Home is the Start button.
+ */
+@Composable
+internal fun MainIdeaCard(
+    idea: Idea,
+    onChange: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = RoundedCornerShape(CardRadius),
+        color = TutorTheme.colors.chosenFill,
+        border = BorderStroke(Chooser.BORDER_DP.dp, TutorTheme.colors.chosenEdge),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+            modifier = Modifier.padding(start = Spacing.m, top = Spacing.s, bottom = Spacing.m, end = Spacing.s),
+        ) {
+            IdeaIconCircle(idea.icon, Modifier.padding(top = Spacing.s))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.home_ideas_label, tutorName()).uppercase(),
+                        style = EyebrowStyle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    EdgeTextButton(onClick = onChange, atRight = true) {
+                        Text(
+                            stringResource(R.string.home_topic_change),
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                    }
+                }
+                Text(idea.title, style = RowTitleStyle, color = MaterialTheme.colorScheme.onBackground)
+                if (idea.why.isNotBlank()) {
+                    Text(idea.why, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+/** "MORE IDEAS" and up to two small cards in two equal columns. A tap swaps the card with the main one. */
+@Composable
+internal fun MoreIdeas(
+    ideas: List<Idea>,
+    onPick: (Idea) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (ideas.isEmpty()) return
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        Text(
+            stringResource(R.string.home_more_ideas).uppercase(),
+            style = EyebrowStyle,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(Chooser.TileGap),
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+        ) {
+            ideas.take(MORE_IDEAS_MAX).forEach { idea ->
+                SmallIdeaCard(idea, { onPick(idea) }, Modifier.weight(1f).fillMaxHeight())
+            }
+            if (ideas.size == 1) Spacer(Modifier.weight(1f))
+        }
+    }
+}
+
+private const val MORE_IDEAS_MAX = 2
+
+@Composable
+private fun SmallIdeaCard(
+    idea: Idea,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val outline = MaterialTheme.colorScheme.outline
+    Column(
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        modifier =
+            modifier
+                .heightIn(min = 48.dp)
+                .border(Chooser.BORDER_DP.dp, outline, RoundedCornerShape(CardRadius))
+                .semantics(mergeDescendants = true) { role = Role.Button }
+                .clickable(onClick = onClick)
+                .padding(Spacing.s),
+    ) {
+        IdeaIconCircle(idea.icon, Modifier.padding(bottom = 4.dp))
+        Text(
+            idea.title,
+            style = RowTitleStyle.copy(fontSize = 14.sp, lineHeight = 18.sp),
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (idea.why.isNotBlank()) {
+            Text(
+                idea.why,
+                style = SecondaryStyle.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun IdeaIconCircle(
+    key: String,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier.size(IconCircle).border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape),
+    ) {
+        Icon(
+            painterResource(ideaIcon(key)),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
