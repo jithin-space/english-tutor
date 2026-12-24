@@ -1,0 +1,5 @@
+{
+  "code": "session_too_long",
+  "detail": "This talk ran well past the time. Please end it to see your summary.",
+  "status": 409
+}

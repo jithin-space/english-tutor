@@ -1,0 +1,5 @@
+{
+  "code": "consent_required",
+  "detail": "Please accept the notice first",
+  "status": 403
+}

@@ -1,0 +1,163 @@
+{
+  "current_streak_days": 0,
+  "last_7_days": [
+    {
+      "date": "<date>",
+      "fillers_per_100_words": null,
+      "learner_words": 0,
+      "minutes": 0.0,
+      "restarts_per_100_words": null,
+      "sessions": 0
+    },
+    {
+      "date": "<date>",
+      "fillers_per_100_words": null,
+      "learner_words": 0,
+      "minutes": 0.0,
+      "restarts_per_100_words": null,
+      "sessions": 0
+    },
+    {
+      "date": "<date>",
+      "fillers_per_100_words": null,
+      "learner_words": 0,
+      "minutes": 0.0,
+      "restarts_per_100_words": null,
+      "sessions": 0
+    },
+    {
+      "date": "<date>",
+      "fillers_per_100_words": null,
+      "learner_words": 0,
+      "minutes": 0.0,
+      "restarts_per_100_words": null,
+      "sessions": 0
+    },
+    {
+      "date": "<date>",
+      "fillers_per_100_words": null,
+      "learner_words": 0,
+      "minutes": 0.0,
+      "restarts_per_100_words": null,
+      "sessions": 0
+    },
+    {
+      "date": "<date>",
+      "fillers_per_100_words": null,
+      "learner_words": 0,
+      "minutes": 0.0,
+      "restarts_per_100_words": null,
+      "sessions": 0
+    },
+    {
+      "date": "<date>",
+      "fillers_per_100_words": null,
+      "learner_words": 0,
+      "minutes": 0.0,
+      "restarts_per_100_words": null,
+      "sessions": 0
+    }
+  ],
+  "longest_streak_days": 0,
+  "minutes_last_7": 0.0,
+  "practice_days_last_30": 0,
+  "practice_days_last_7": 0,
+  "practised_today": false,
+  "progress": {
+    "different_words": {
+      "delta": null,
+      "need": "100 words this week",
+      "previous": null,
+      "series": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "value": null
+    },
+    "fillers": {
+      "direction": null,
+      "need": "200 words in each of two weeks"
+    },
+    "mistakes": [],
+    "practice_minutes": {
+      "delta": null,
+      "need": null,
+      "previous": null,
+      "series": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "value": 0.0
+    },
+    "starting_point": null,
+    "talking_share": {
+      "delta": null,
+      "need": "5 answers this week",
+      "previous": null,
+      "series": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "value": null
+    },
+    "unlocks": [
+      {
+        "id": "trends",
+        "need": "100 words in each of two weeks",
+        "unlocked": false
+      },
+      {
+        "id": "fillers",
+        "need": "200 words in each of two weeks",
+        "unlocked": false
+      },
+      {
+        "id": "mistakes",
+        "need": "3 more talks",
+        "unlocked": false
+      }
+    ],
+    "words_per_answer": {
+      "delta": null,
+      "need": "5 answers this week",
+      "previous": null,
+      "series": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "value": null
+    }
+  },
+  "rates_last_7_days": {
+    "fillers_per_100_words": null,
+    "learner_words": 0,
+    "restarts_per_100_words": null
+  },
+  "rates_previous_7_days": {
+    "fillers_per_100_words": null,
+    "learner_words": 0,
+    "restarts_per_100_words": null
+  },
+  "total_learner_words": 0,
+  "total_sessions": 0
+}
