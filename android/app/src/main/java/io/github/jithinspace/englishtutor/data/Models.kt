@@ -174,6 +174,8 @@ data class LearnerPlan(
     val focusSkill: String?,
     val steps: List<PlanStep>,
     val changeNote: String?,
+    /** Why Lily put this skill area first, one sentence; null: say nothing. */
+    val reason: String? = null,
 )
 
 /** One practice day from GET /stats; [sessions] counts practice sessions started that day. */

@@ -362,6 +362,8 @@ data class PlanDto(
     @SerialName("focus_skill") val focusSkill: String? = null,
     val steps: List<PlanStepDto> = emptyList(),
     @SerialName("change_note") val changeNote: String? = null,
+    /** One plain sentence on why this skill area is first this week; null when the server has none. */
+    val reason: String? = null,
 )
 
 /** One situation card from GET /situations. Every field but the id may be missing or new. */

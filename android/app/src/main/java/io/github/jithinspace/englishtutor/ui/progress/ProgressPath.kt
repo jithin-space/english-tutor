@@ -31,6 +31,9 @@ internal fun PathSection(plan: PlanUiState) {
         plan.plan?.changeNote?.takeIf { it.isNotBlank() }?.let {
             Text(it, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        plan.plan?.reason?.let {
+            Text(it, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         StepBlock(next, stringResource(R.string.path_next))
         steps.drop(1).forEach { StepBlock(it, stringResource(R.string.path_then)) }
     }
