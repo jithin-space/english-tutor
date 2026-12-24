@@ -125,7 +125,12 @@ class PracticeJourneyTest : JourneyTest() {
         compose.waitForIdle()
         tapExact("I agree")
 
-        step("version 3 saved (requests so far: ${server.requestCount})") { agreed.get() }
+        try {
+            step("version 3 saved") { agreed.get() }
+        } catch (error: AssertionError) {
+            val seen = requests().joinToString { "${it.method} ${it.path}" }
+            throw AssertionError("${error.message}\nRequests: $seen", error)
+        }
         val consent = requests().single { it.method == "POST" && it.path == "/me/consent" }
         assertEquals("""{"version":3,"adult_confirmed":true}""", consent.body.readUtf8())
     }
