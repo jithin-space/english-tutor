@@ -41,6 +41,7 @@ def test_the_page_needs_no_sign_in_and_loads_nothing_from_elsewhere(client):
     assert 'src="/join.js"' in page.text
     for word in ("googleapis", "gstatic", "cdn", "analytics", "<img", "<iframe"):
         assert word not in page.text
+    assert "open this same link again" in page.text
     assert f'href="{join.DOWNLOAD_URL}"' in page.text
 
 

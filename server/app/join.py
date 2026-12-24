@@ -54,6 +54,7 @@ a.alt{color:#EDEBE8}}
 <noscript><p>Turn on JavaScript to open this invite, or type the code in the app.</p></noscript>
 <a id="open" class="btn main" hidden>Open Lilibo</a>
 <a class="btn alt" href="__DOWNLOAD__" rel="noreferrer">Get the app</a>
+<p>Do not have the app yet? Install it, then open this same link again.</p>
 <script src="/join.js"></script>
 </main></body></html>
 """.replace("__DOWNLOAD__", DOWNLOAD_URL)
