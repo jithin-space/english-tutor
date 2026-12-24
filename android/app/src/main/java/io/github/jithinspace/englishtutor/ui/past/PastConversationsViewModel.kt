@@ -114,6 +114,13 @@ class PastConversationsViewModel
                 }
         }
 
+        /** The delete asked for on a conversation's own page: the same row-away-with-Undo as any delete here. */
+        fun deleteById(id: String) {
+            _state.value.items
+                .firstOrNull { it.id == id }
+                ?.let(::delete)
+        }
+
         fun undo() {
             val back = _state.value.undoable ?: return
             undoJob?.cancel()
