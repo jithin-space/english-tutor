@@ -259,6 +259,8 @@ data class FeedbackDto(
     @SerialName("app_version") val appVersion: String,
     @SerialName("device_model") val deviceModel: String,
     val network: String,
+    /** What the feedback is about (voice, conversation, design, speed, problem, idea); up to 3, left out when empty. */
+    val topics: List<String> = emptyList(),
 )
 
 /** One line of the NDJSON stream from `POST /sessions/{id}/turns/stream` (ADR 0005); unknown types are ignored. */

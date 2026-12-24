@@ -32,6 +32,7 @@ import io.github.jithinspace.englishtutor.data.consent.OnboardingStatus
 import io.github.jithinspace.englishtutor.data.feedback.FeedbackKind
 import io.github.jithinspace.englishtutor.data.feedback.FeedbackRepository
 import io.github.jithinspace.englishtutor.data.feedback.FeedbackResult
+import io.github.jithinspace.englishtutor.data.feedback.FeedbackTopic
 import io.github.jithinspace.englishtutor.data.focus.FocusRepository
 import io.github.jithinspace.englishtutor.data.focus.focusAreasOf
 import io.github.jithinspace.englishtutor.data.profile.Profile
@@ -202,6 +203,9 @@ class FakeTutorRepository : TutorRepository {
 class FakeFeedbackRepository : FeedbackRepository {
     /** One entry per call of [submit], in order: session id, rating, text, kind. */
     val submitted = mutableListOf<List<Any?>>()
+
+    /** The topics of each [submit] call, in order. */
+    val submittedTopics = mutableListOf<List<FeedbackTopic>>()
     var result = FeedbackResult.Sent
     var flushes = 0
     private val waiting = MutableStateFlow(0)
@@ -212,8 +216,10 @@ class FakeFeedbackRepository : FeedbackRepository {
         rating: Int?,
         text: String,
         kind: FeedbackKind,
+        topics: List<FeedbackTopic>,
     ): FeedbackResult {
         submitted += listOf(sessionId, rating, text, kind)
+        submittedTopics += topics
         if (result == FeedbackResult.Saved) waiting.value += 1
         return result
     }
