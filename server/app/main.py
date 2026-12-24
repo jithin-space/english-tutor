@@ -1772,6 +1772,8 @@ def create_app(
         async def run() -> None:
             try:
                 review = await make_review(app_, store, session_id)
+                if not store.claim_summary(session_id):
+                    return  # another run already saved it (a retry overtook this one)
                 done = finish_session(store, session_id, review)
                 store.save_end_result(session_id, done.model_dump_json())
             except Exception:  # the talk stays saved; the app can offer Try again

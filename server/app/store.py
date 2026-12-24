@@ -650,6 +650,17 @@ class Store:
             row.ended_at = utcnow()  # the clock for "taking too long" starts again
             return True
 
+    def claim_summary(self, session_id: str) -> bool:
+        """The one task that saves a summary claims it first. A second task (a retry started
+        while a slow first one was still running) finds it taken and stands down, so a talk is
+        never counted twice."""
+        with self._db() as db, db.begin():
+            row = self._owned(db, session_id)
+            if row.summary_status != "pending":
+                return False
+            row.summary_status = "saving"
+            return True
+
     def save_end_result(self, session_id: str, result_json: str) -> None:
         with self._db() as db, db.begin():
             row = self._owned(db, session_id)
@@ -659,7 +670,7 @@ class Store:
     def fail_summary(self, session_id: str) -> None:
         with self._db() as db, db.begin():
             row = self._owned(db, session_id)
-            if row.summary_status == "pending":
+            if row.summary_status in ("pending", "saving"):
                 row.summary_status = "failed"
 
     def end_state(self, session_id: str, stuck_after: timedelta) -> tuple[str, str | None] | None:
@@ -675,8 +686,8 @@ class Store:
                 return "open", None
             if row.summary_status == "pending" and utcnow() - _utc(row.ended_at) > stuck_after:
                 row.summary_status = "failed"
-            if row.summary_status:
-                return row.summary_status, None
+            if row.summary_status:  # "saving" is the last moment of "pending"
+                return "pending" if row.summary_status == "saving" else row.summary_status, None
             return "ready", row.end_result_json
 
     def add_turn(self, session_id: str, role: str, text: str, audio_path: str | None = None) -> int:
