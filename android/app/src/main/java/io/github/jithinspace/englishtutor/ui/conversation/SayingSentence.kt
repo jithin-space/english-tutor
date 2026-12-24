@@ -22,3 +22,13 @@ data class SayingSentence(
         val Spaces = Regex("\\s+")
     }
 }
+
+/**
+ * "Listen first" (#256): Lily's newest words stay hidden while she speaks until the learner taps "Show words" (for
+ * that reply only). Never hidden once she has finished, so the learner can read before answering.
+ */
+internal fun hidesReply(
+    listenFirst: Boolean,
+    speaking: Boolean,
+    revealed: Boolean,
+): Boolean = listenFirst && speaking && !revealed
