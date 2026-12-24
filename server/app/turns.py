@@ -10,6 +10,7 @@ from typing import Any
 from sqlalchemy.exc import IntegrityError
 
 from . import profile as learner_profile
+from . import situations
 from .coaching import coaching_note, rate_turn
 from .opening import Offer, pending_note
 from .schemas import Correction, Message, TutorTurn
@@ -135,6 +136,7 @@ class TutorRequest:
     style: str
     max_corrections: int
     topic: str | None
+    situation: str | None = None  # the role-play card's prompt block, if any
     time_up: bool = False  # the length the learner chose is over: this reply is the goodbye
     offer: Offer | None = None  # Lily's offer, still waiting for the learner's answer
 
@@ -145,7 +147,15 @@ class TutorRequest:
             "style": self.style,
             "max_corrections": self.max_corrections,
             "topic": self.topic,
+            "situation": self.situation,
         }
+
+
+def situation_prompt(store: Store, session_id: str) -> str | None:
+    """The role-play card's block for the tutor's prompt, when the session started from one."""
+    situation_id = store.session_situation(session_id)
+    found = situations.find(situations.current(), situation_id) if situation_id else None
+    return situations.prompt_block(found) if found else None
 
 
 def tutor_request(store: Store, session_id: str, transcript: str, tutor_name: str) -> TutorRequest:
@@ -169,6 +179,7 @@ def tutor_request(store: Store, session_id: str, transcript: str, tutor_name: st
         style=learner_profile.style_rules(profile.level, profile.strictness),
         max_corrections=learner_profile.max_corrections(profile.strictness),
         topic=store.session_topic(session_id),
+        situation=situation_prompt(store, session_id),
         time_up=left is not None and left <= 0,
         offer=offer,
     )

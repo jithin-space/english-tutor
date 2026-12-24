@@ -188,6 +188,7 @@ class Tutor(Protocol):
         style: str = "",
         max_corrections: int = 2,
         topic: str | None = None,
+        situation: str | None = None,
     ) -> TutorTurn: ...
 
     def respond_stream(
@@ -201,6 +202,7 @@ class Tutor(Protocol):
         style: str = "",
         max_corrections: int = 2,
         topic: str | None = None,
+        situation: str | None = None,
     ) -> AsyncIterator[str | ReplyEnd | TutorTurn]:
         """Like `respond`, but yields the reply's text as it is written, then the whole turn."""
         ...
@@ -341,6 +343,7 @@ class ClaudeTutor:
         style: str,
         max_corrections: int,
         topic: str | None,
+        situation: str | None = None,
     ) -> tuple[list[BetaTextBlockParam], list[BetaMessageParam]]:
         """Lays the request out so that each turn reads the cache the previous one wrote.
 
@@ -359,6 +362,8 @@ class ClaudeTutor:
             system.append(_text(f"What you know about this learner:\n{learner_notes}"))
         if topic:
             system.append(_text(topic_block(topic)))
+        if situation:
+            system.append(_text(situation))
         system[-1]["cache_control"] = _cache_point()
 
         if not history or history[-1].role != "learner":
@@ -385,6 +390,7 @@ class ClaudeTutor:
         style: str = "",
         max_corrections: int = 2,
         topic: str | None = None,
+        situation: str | None = None,
     ) -> TutorTurn:
         system, messages = self._turn_request(
             history,
@@ -394,6 +400,7 @@ class ClaudeTutor:
             style=style,
             max_corrections=max_corrections,
             topic=topic,
+            situation=situation,
         )
         return await self._parse(
             system=system,
@@ -415,6 +422,7 @@ class ClaudeTutor:
         style: str = "",
         max_corrections: int = 2,
         topic: str | None = None,
+        situation: str | None = None,
     ) -> AsyncIterator[str | ReplyEnd | TutorTurn]:
         """Streams Claude's answer: the reply's text as it is written (str), a ReplyEnd
         when the reply is complete, then the whole validated turn (TutorTurn) last.
@@ -428,6 +436,7 @@ class ClaudeTutor:
             style=style,
             max_corrections=max_corrections,
             topic=topic,
+            situation=situation,
         )
         reader = ReplyFieldReader()
         started = time.monotonic()

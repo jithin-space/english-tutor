@@ -275,6 +275,12 @@ def _(w):
     assert w.anon.get("/health").json() == {"status": "ok"}
 
 
+@case("GET", "/situations")
+def _(w):  # the pack is the same for everyone and holds nothing of a person
+    assert w.a.get("/situations").json() == w.b.get("/situations").json()
+    assert w.anon.get("/situations").status_code == 401
+
+
 @case("GET", "/admin")
 def _(w):  # the admin page is not opened by a person's token
     page = w.b.get("/admin", follow_redirects=False)

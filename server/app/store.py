@@ -295,6 +295,11 @@ class Store:
         row = db.get(SessionRow, session_id)
         return row if row is not None and row.user_id == self._uid else None
 
+    def session_situation(self, session_id: str) -> str | None:
+        with self._db() as db:
+            row = self._owned_or_none(db, session_id)
+        return row.situation_id if row else None
+
     def session_topic(self, session_id: str) -> str | None:
         with self._db() as db:
             row = self._owned_or_none(db, session_id)
@@ -428,6 +433,7 @@ class Store:
         kind: ActivityKind = "topic",
         offer: Offer | None = None,
         offer_accepted: bool = False,
+        situation_id: str | None = None,
     ) -> str:
         session_id = uuid.uuid4().hex
         with self._db() as db, db.begin():
@@ -440,6 +446,7 @@ class Store:
                 topic=topic,
                 topic_mode="free" if topic else "tutor_pick",
                 target_minutes=target_minutes,
+                situation_id=situation_id,
             )
             if offer is not None:
                 row.offer_ref = offer.ref
@@ -1758,6 +1765,7 @@ class Store:
                         "started_at": iso(row.started_at),
                         "ended_at": iso(row.ended_at),
                         "tutor_name": row.tutor_name,
+                        "situation_id": row.situation_id,
                         "topic": row.topic,
                         "summary": json.loads(row.summary_json) if row.summary_json else None,
                         "turns": turns,

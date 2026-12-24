@@ -78,6 +78,8 @@ class Settings(BaseSettings):
     # also be given --server).
     invite_days: int = Field(default=7, ge=1, le=60)
     public_url: str | None = None
+    # Optional: another situations file (JSON) to use in place of the built-in pack of cards.
+    situations_file: Path | None = None
     # Privacy (ADR 0007). REQUIRE_CONSENT (on by default) makes every route that records or
     # processes a person's voice or text answer 403 consent_required until they have accepted the
     # notice (POST /me/consent). The owner is recorded as consented (version 0) and is not asked.
