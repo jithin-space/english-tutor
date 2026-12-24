@@ -40,22 +40,34 @@ fun <T> ChoiceSheetRow(
     )
     if (open) {
         AppSheet(onDismiss = { open = false }) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(Spacing.s),
-                modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Spacing.page),
-            ) {
-                Text(label, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-                options.forEach { (value, text) ->
-                    ChoiceTile(
-                        selected = value == selected,
-                        onClick = {
-                            onSelect(if (clearable && value == selected) null else value)
-                            open = false
-                        },
-                        label = text,
-                    )
-                }
+            ChoiceTiles(label, options, selected, clearable) { value ->
+                onSelect(value)
+                open = false
             }
+        }
+    }
+}
+
+/** The window's content: a heading and one tile per option. Choosing reports the value, or null to clear it. */
+@Composable
+internal fun <T> ChoiceTiles(
+    label: String,
+    options: List<Pair<T, String>>,
+    selected: T?,
+    clearable: Boolean,
+    onChosen: (T?) -> Unit,
+) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(Spacing.s),
+        modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Spacing.page),
+    ) {
+        Text(label, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+        options.forEach { (value, text) ->
+            ChoiceTile(
+                selected = value == selected,
+                onClick = { onChosen(if (clearable && value == selected) null else value) },
+                label = text,
+            )
         }
     }
 }

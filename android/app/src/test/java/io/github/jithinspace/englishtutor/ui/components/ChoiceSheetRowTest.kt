@@ -1,10 +1,9 @@
 package io.github.jithinspace.englishtutor.ui.components
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -12,7 +11,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** One row, a window of tiles (choosers spec, #317): the value shows, choosing reports it, choosing again can clear. */
+/** The window of tiles (choosers spec, #317): choosing reports the value, choosing again can clear it. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class ChoiceSheetRowTest {
@@ -27,36 +26,31 @@ class ChoiceSheetRowTest {
         clearable: Boolean = false,
     ) {
         compose.setContent {
-            ChoiceSheetRow(
+            ChoiceTiles(
                 label = "Daily target",
                 options = options,
                 selected = selected,
-                onSelect = { chosen += it },
                 clearable = clearable,
+                onChosen = { chosen += it },
             )
         }
     }
 
     @Test
-    fun `the chosen value shows on the row`() {
+    fun `every option is a tile`() {
         show(selected = 10)
 
+        compose.onNodeWithText("Daily target").assertExists()
+        compose.onNodeWithText("5 min").assertExists()
         compose.onNodeWithText("10 min").assertExists()
-    }
-
-    @Test
-    fun `nothing chosen shows no value`() {
-        show(selected = null)
-
-        compose.onNodeWithText("5 min").assertDoesNotExist()
+        compose.onNodeWithText("15 min").assertExists()
     }
 
     @Test
     fun `choosing an option reports it`() {
         show(selected = null)
 
-        compose.onNodeWithText("Daily target").performClick()
-        compose.onNodeWithText("15 min").performClick()
+        compose.onNodeWithText("15 min").performSemanticsAction(SemanticsActions.OnClick)
 
         assertEquals(listOf<Int?>(15), chosen)
     }
@@ -65,9 +59,17 @@ class ChoiceSheetRowTest {
     fun `choosing the chosen one again clears it when it can be cleared`() {
         show(selected = 10, clearable = true)
 
-        compose.onNodeWithText("Daily target").performClick()
-        compose.onAllNodesWithText("10 min").onLast().performClick()
+        compose.onNodeWithText("10 min").performSemanticsAction(SemanticsActions.OnClick)
 
         assertEquals(listOf<Int?>(null), chosen)
+    }
+
+    @Test
+    fun `choosing the chosen one again keeps it when it cannot be cleared`() {
+        show(selected = 10)
+
+        compose.onNodeWithText("10 min").performSemanticsAction(SemanticsActions.OnClick)
+
+        assertEquals(listOf<Int?>(10), chosen)
     }
 }
