@@ -217,6 +217,7 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
                 ProgressScreen(
                     onOpenSettings = { navController.openSettings() },
                     onOpenPast = { navController.navigate(ROUTE_PAST) },
+                    onPractise = { navController.navigate(practiceRoute(null)) },
                 )
             }
             composable(ROUTE_PAST) { entry ->
