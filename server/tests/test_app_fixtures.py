@@ -37,3 +37,22 @@ def test_the_three_summary_answers_say_pending_ready_and_failed():
 def test_the_plan_after_a_talk_has_a_step_and_a_reason():
     plan = json.loads(build()["opening_with_step.json"])
     assert plan["steps"] and all(step["why"] for step in plan["steps"])
+
+
+def test_the_answers_do_not_depend_on_the_day():
+    """The words of the day come from the date: a build on another day must give the same text."""
+    from datetime import timedelta
+    from unittest.mock import patch
+
+    from app import main as main_module
+    from app import store as store_module
+
+    from .app_fixtures import FIXED_NOW
+
+    tomorrow = FIXED_NOW + timedelta(days=1)
+    with (
+        patch.object(store_module, "utcnow", lambda: tomorrow),
+        patch.object(main_module, "utcnow", lambda: tomorrow),
+    ):
+        on_another_day = build()
+    assert on_another_day == build()

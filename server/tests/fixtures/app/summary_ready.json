@@ -49,22 +49,22 @@
       "week_total": 3,
       "words": [
         {
-          "example": "I have a job interview on Thursday.",
-          "meaning": "a meeting where a company asks you questions for a job",
-          "said": false,
-          "word": "interview"
-        },
-        {
           "example": "Can you explain how this works?",
           "meaning": "to make something clear to someone",
           "said": false,
           "word": "explain"
         },
         {
-          "example": "I need to prepare for the presentation.",
-          "meaning": "to get ready for something",
+          "example": "I made a reservation for two people.",
+          "meaning": "a table or room kept for you",
           "said": false,
-          "word": "prepare"
+          "word": "reservation"
+        },
+        {
+          "example": "I would like to change my order.",
+          "meaning": "a request for food or goods",
+          "said": false,
+          "word": "order"
         }
       ]
     },

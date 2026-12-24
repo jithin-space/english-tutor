@@ -18,6 +18,7 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
+from app import main as main_module
 from app import store as store_module
 from app.config import Settings
 from app.main import create_app
@@ -76,6 +77,16 @@ def _wait(client: TestClient, sid: str, want: str) -> dict:
 
 
 def build() -> dict[str, str]:
+    """All answers, with the clock frozen at FIXED_NOW. The words of the day, the streak and the
+    time limits read the clock, so a real clock would change the files every day."""
+    with (
+        patch.object(store_module, "utcnow", lambda: FIXED_NOW),
+        patch.object(main_module, "utcnow", lambda: FIXED_NOW),
+    ):
+        return _build()
+
+
+def _build() -> dict[str, str]:
     out: dict[str, str] = {}
     fakes = (FakeTranscriber(), HeldTutor(), FakeSpeaker())
     with tempfile.TemporaryDirectory() as tmp:
@@ -84,16 +95,20 @@ def build() -> dict[str, str]:
             data_dir=Path(tmp),
             require_consent=True,
         )
-        app = create_app(settings, transcriber=fakes[0], tutor=fakes[1], speaker=fakes[2])
+        app = create_app(
+            settings,
+            transcriber=fakes[0],
+            tutor=fakes[1],
+            speaker=fakes[2],
+            clock=lambda: FIXED_NOW,
+        )
         with TestClient(app) as client:
             from app import auth
 
             store = app.state.store
             code = auth.new_invite_code()
             uid = store.create_user("Asha")
-            store.create_invite(
-                uid, auth.hash_invite_code(code), datetime.now(UTC) + timedelta(days=1)
-            )
+            store.create_invite(uid, auth.hash_invite_code(code), FIXED_NOW + timedelta(days=1))
 
             joined = client.post("/auth/redeem", json={"code": code, "device_name": "phone"})
             out["join.json"] = pretty(joined.json())
@@ -138,7 +153,7 @@ def build() -> dict[str, str]:
 
             long_id = client.post("/sessions", json={"minutes": 5}).json()["session_id"]
             client.post(f"/sessions/{long_id}/turns", data={"text": "hello"})
-            later = datetime.now(UTC) + timedelta(minutes=16)
+            later = FIXED_NOW + timedelta(minutes=16)
             with patch.object(store_module, "utcnow", lambda: later):
                 too_long = client.post(f"/sessions/{long_id}/turns", data={"text": "forgot"})
             out["error_409_session_too_long.json"] = pretty(
