@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import dagger.hilt.android.testing.HiltAndroidRule
 import io.github.jithinspace.englishtutor.MainActivity
+import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
@@ -68,6 +69,17 @@ abstract class JourneyTest {
     fun stopServer() {
         server.shutdown()
         Thread.setDefaultUncaughtExceptionHandler(savedHandler)
+    }
+
+    /** The server's own answer for a learner who is all set up, at [consent] (the version of the notice agreed to). */
+    protected fun welcomedLearner(consent: Int): MockResponse {
+        val body =
+            FakeServer
+                .fixture("profile.json")
+                .replace("\"consent_version\": 3", "\"consent_version\": $consent")
+                .replace("\"welcomed_at\": null", "\"welcomed_at\": \"<time>\"")
+        check("\"welcomed_at\": \"<time>\"" in body) { "profile.json no longer has the field this test changes" }
+        return MockResponse().setHeader("Content-Type", "application/json").setBody(body)
     }
 
     /** Every request the app made so far, in order (takes them off the server's list). */
