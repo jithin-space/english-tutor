@@ -2,9 +2,12 @@ package io.github.jithinspace.englishtutor.ui.profile
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ButtonDefaults
@@ -54,7 +57,11 @@ fun NameSoundField(
     val invalid = !soundIsAcceptable(sound)
     val canHear = hearing != HearState.Working && spoken.isNotEmpty() && isEnglishSound(spoken)
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.m), verticalAlignment = Alignment.Top) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+            verticalAlignment = Alignment.Top,
+            modifier = Modifier.height(IntrinsicSize.Min),
+        ) {
             OutlinedTextField(
                 value = sound,
                 onValueChange = onSoundChange,
@@ -69,7 +76,7 @@ fun NameSoundField(
                 onClick = { onHear(spoken) },
                 enabled = canHear,
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-                modifier = Modifier.height(FIELD_HEIGHT),
+                modifier = Modifier.fillMaxHeight().heightIn(min = FIELD_HEIGHT),
             ) {
                 Icon(painterResource(R.drawable.ic_speaker_high), contentDescription = null, Modifier.size(20.dp))
                 Text(
