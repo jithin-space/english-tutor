@@ -18,6 +18,9 @@ DEFAULT_FILE = Path(__file__).parent / "data" / "situations.json"
 ID_PATTERN = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 
 
+TAGS: tuple[str, ...] = ("work", "career", "client", "money", "travel", "daily")
+
+
 class Situation(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -28,6 +31,17 @@ class Situation(BaseModel):
     lily_plays: str = Field(min_length=1, max_length=60)  # who Lily is
     icon: str = Field(min_length=1, max_length=30)  # key for the drawing
     setting: str = Field(min_length=1, max_length=600)  # how Lily plays it (not sent to the app)
+    # What the card is about, from TAGS: used to match a card to the learner's work and goals.
+    tags: list[str] = Field(default_factory=list, max_length=6)
+    easy: bool = False  # a good first card for a new learner
+
+    @field_validator("tags")
+    @classmethod
+    def _tags(cls, value: list[str]) -> list[str]:
+        unknown = [t for t in value if t not in TAGS]
+        if unknown:
+            raise ValueError(f"unknown tags {unknown}; use {list(TAGS)}")
+        return value
 
     @field_validator("id")
     @classmethod
