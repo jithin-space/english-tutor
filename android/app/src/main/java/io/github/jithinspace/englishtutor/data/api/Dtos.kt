@@ -388,3 +388,24 @@ data class ConversationDetailDto(
     @SerialName("situation_id") val situationId: String? = null,
     val messages: List<ConversationMessageDto> = emptyList(),
 )
+
+/** The body of POST /speak: one sentence or a short paragraph, 1 to 700 characters. Nothing is stored. */
+@Serializable
+data class SpeakDto(
+    val text: String,
+)
+
+@Serializable
+data class SpokenWordDto(
+    val word: String = "",
+    @SerialName("start_ms") val startMs: Int = 0,
+    @SerialName("end_ms") val endMs: Int = 0,
+)
+
+/** The answer of POST /speak; [words] is null when the voice gave no times (then the whole line is highlighted). */
+@Serializable
+data class SpeakOutDto(
+    @SerialName("audio_format") val audioFormat: String = "mp3",
+    @SerialName("audio_base64") val audioBase64: String = "",
+    val words: List<SpokenWordDto>? = null,
+)

@@ -12,10 +12,12 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import io.github.jithinspace.englishtutor.audio.AacCompressor
+import io.github.jithinspace.englishtutor.audio.AndroidPoliteness
 import io.github.jithinspace.englishtutor.audio.AudioCompressor
 import io.github.jithinspace.englishtutor.audio.AudioRecordRecorder
 import io.github.jithinspace.englishtutor.audio.MediaPlayerPlayer
 import io.github.jithinspace.englishtutor.audio.Player
+import io.github.jithinspace.englishtutor.audio.Politeness
 import io.github.jithinspace.englishtutor.audio.Recorder
 import io.github.jithinspace.englishtutor.data.AndroidNetworkState
 import io.github.jithinspace.englishtutor.data.AndroidRequestInfo
@@ -38,7 +40,9 @@ import io.github.jithinspace.englishtutor.data.feedback.FeedbackRepository
 import io.github.jithinspace.englishtutor.data.focus.DataStoreFocusRepository
 import io.github.jithinspace.englishtutor.data.focus.FocusRepository
 import io.github.jithinspace.englishtutor.data.guide.GuideAudio
+import io.github.jithinspace.englishtutor.data.guide.PageAudio
 import io.github.jithinspace.englishtutor.data.guide.ServerGuideAudio
+import io.github.jithinspace.englishtutor.data.guide.ServerPageAudio
 import io.github.jithinspace.englishtutor.data.profile.DefaultProfileRepository
 import io.github.jithinspace.englishtutor.data.profile.ProfileRepository
 import io.github.jithinspace.englishtutor.data.settings.DataStoreEarlyReplies
@@ -154,6 +158,12 @@ abstract class BindingsModule {
 
     @Binds
     abstract fun guideAudio(impl: ServerGuideAudio): GuideAudio
+
+    @Binds
+    abstract fun pageAudio(impl: ServerPageAudio): PageAudio
+
+    @Binds
+    abstract fun politeness(impl: AndroidPoliteness): Politeness
 
     @Binds
     abstract fun player(impl: MediaPlayerPlayer): Player

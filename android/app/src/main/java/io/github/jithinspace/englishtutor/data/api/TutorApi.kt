@@ -69,6 +69,12 @@ interface TutorApi {
         @Path("sessionId") sessionId: String,
     ): ExtendDto
 
+    /** One line of Lily's voice outside a session (#300): 503 voice_unavailable, 429 daily_limit, 422 bad text. */
+    @POST("speak")
+    suspend fun speak(
+        @Body body: SpeakDto,
+    ): SpeakOutDto
+
     @POST("sessions")
     suspend fun startSession(
         @Body body: SessionRequestDto,
