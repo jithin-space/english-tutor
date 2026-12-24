@@ -35,6 +35,30 @@ def spoken_name(display_name: str, name_sound: str | None) -> str | None:
     return None
 
 
+def written_name(display_name: str) -> str | None:
+    """The name as the person wrote it, for the screen, when it is in English letters."""
+    name = " ".join(display_name.split())
+    return name if name and len(name) <= SOUND_MAX and _ENGLISH.match(name) else None
+
+
+class DailyCap:
+    """At most `limit` uses a day for each person: a guard against looping a voice route.
+    In memory, so a restart resets it; that is enough for a guard."""
+
+    def __init__(self, limit: int) -> None:
+        self.limit = limit
+        self._seen: dict[int, tuple[str, int]] = {}
+
+    def allow(self, user_id: int, today: str) -> bool:
+        day, count = self._seen.get(user_id, (today, 0))
+        if day != today:
+            day, count = today, 0
+        if count >= self.limit:
+            return False
+        self._seen[user_id] = (day, count + 1)
+        return True
+
+
 def greet_by_name(greeting: str, name: str | None) -> str:
     """Puts the name in front of an opening line. Without a name the line is unchanged."""
     if not name:
