@@ -172,6 +172,8 @@ class SessionIn(BaseModel):
     minutes: int | None = Field(default=None, ge=1, le=120)
     # The suggestion the learner tapped, from GET /opening. Stale or unknown ids are not errors.
     suggestion_id: str | None = Field(default=None, max_length=20)
+    # A situation card from GET /situations. It wins over a topic.
+    situation_id: str | None = Field(default=None, max_length=40)
 
     @field_validator("topic")
     @classmethod
@@ -242,6 +244,7 @@ class SessionOut(BaseModel):
     minutes: int | None = None  # the length the session was started with
     tutor_name: str  # the name this session uses: the app's, else the profile's, else TUTOR_NAME
     topic: str | None = None
+    situation_id: str | None = None  # the card the session started from
     greeting: str
     audio_format: str | None = None
     audio_base64: str | None = None
@@ -641,3 +644,16 @@ class PlanOut(BaseModel):
         default=None, description="One light sentence on what Lily changed after the last session"
     )
     updated_at: datetime | None = None
+
+
+class SituationOut(BaseModel):
+    id: str
+    title: str
+    line: str
+    goal: str
+    lily_plays: str
+    icon: str
+
+
+class SituationListOut(BaseModel):
+    situations: list[SituationOut]

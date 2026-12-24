@@ -19,7 +19,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from . import admin, auth, backup, cost, join, metrics, streaming, turns
+from . import admin, auth, backup, cost, join, metrics, situations, streaming, turns
 from .ack import Acknowledger
 from .config import Settings, get_settings
 from .db import OWNER_ID
@@ -58,6 +58,8 @@ from .schemas import (
     SessionFeedbackIn,
     SessionIn,
     SessionOut,
+    SituationListOut,
+    SituationOut,
     StatsOut,
     SuggestionOut,
     TopicIn,
@@ -165,6 +167,7 @@ def create_app(
 ) -> FastAPI:
     """`clock` returns the current time (aware); tests pass a fixed one."""
     settings = settings or get_settings()
+    situations.configure(settings.situations_file)  # a bad file stops the start
     now = clock or (lambda: datetime.now(UTC))
 
     @asynccontextmanager
@@ -357,6 +360,7 @@ def create_app(
         topic: str | None = None,
         context: str | None = None,
         question: str = "",
+        fallback: str | None = None,
     ) -> str:
         """A personal greeting once the tutor knows the learner, else a friendly default.
         With a chosen topic the greeting is about it. `context` says what to offer or recap,
@@ -367,7 +371,7 @@ def create_app(
             default = TOPIC_GREETING.format(name=name, topic=topic)
         elif not notes and not context:
             return default + question
-        default += question
+        default = (fallback or default) + question
         try:
             with metrics.usage_scope() as used:
                 try:
@@ -734,6 +738,15 @@ def create_app(
         if not request.state.store.delete_fact(key):
             raise TurnError(status.HTTP_404_NOT_FOUND, "fact_not_found", "No such note")
 
+    @app.get("/situations", dependencies=[Depends(require_user)], response_model=SituationListOut)
+    async def list_situations() -> SituationListOut:
+        """The situation cards for role-play practice: the same list for everyone."""
+        return SituationListOut(
+            situations=[
+                SituationOut(**s.model_dump(exclude={"setting"})) for s in situations.current()
+            ]
+        )
+
     @app.post(
         "/sessions",
         dependencies=[Depends(require_user), Depends(allow_claude_call)],
@@ -750,6 +763,16 @@ def create_app(
         )
         topic = body.topic if body and body.topic_mode == "free" else None
         minutes = body.minutes if body else None
+        card: situations.Situation | None = None
+        if body and body.situation_id:
+            card = situations.find(situations.current(), body.situation_id)
+            if card is None:
+                raise TurnError(
+                    status.HTTP_404_NOT_FOUND,
+                    "situation_not_found",
+                    "That situation is not in the list.",
+                )
+            topic = card.title  # the card wins over a topic the person typed
         opening = safe_opening(request, store)
         offer: Offer | None = None
         accepted: bool | None = None
@@ -773,11 +796,16 @@ def create_app(
             tutor_name=name,
             topic=topic,
             target_minutes=minutes,
-            kind="roleplay" if offer and offer.type == "roleplay" else "topic",
+            kind="roleplay" if card or (offer and offer.type == "roleplay") else "topic",
             offer=offer,
             offer_accepted=bool(accepted),
+            situation_id=card.id if card else None,
         )
-        if accepted and offer is not None:
+        context: str | None
+        if card is not None:
+            context = situations.greeting_context(card)
+            question = ""
+        elif accepted and offer is not None:
             context = accepted_context(offer, opening.note)
             question = ""
         else:
@@ -786,7 +814,14 @@ def create_app(
         if opening.note:
             store.clear_plan_note()  # told once
         greeting = await opening_line(
-            request, store, session_id, name, topic, context=context, question=question
+            request,
+            store,
+            session_id,
+            name,
+            topic,
+            context=context,
+            question=question,
+            fallback=situations.default_greeting(card) if card else None,
         )
         store.add_turn(session_id, "tutor", greeting)
         audio_format, audio_b64 = await speak(request, greeting)
@@ -795,6 +830,7 @@ def create_app(
             minutes=minutes,
             tutor_name=name,
             topic=topic,
+            situation_id=card.id if card else None,
             greeting=greeting,
             suggestion_accepted=accepted,
             suggestion=None if accepted or offer is None else suggestion_out(offer),

@@ -57,6 +57,7 @@ class FakeTutor:
         self.error: Exception | None = None
         self.styles: list[tuple[str, int]] = []
         self.topics: list[str | None] = []
+        self.situations: list[str | None] = []
         self.greets: list[tuple[str | None, bool]] = []
         self.greet_contexts: list[str | None] = []
         self.action = "none"  # what the fake tutor puts in its replies
@@ -78,8 +79,10 @@ class FakeTutor:
         style: str = "",
         max_corrections: int = 2,
         topic: str | None = None,
+        situation: str | None = None,
     ) -> TutorTurn:
         self.topics.append(topic)
+        self.situations.append(situation)
         self.styles.append((style, max_corrections))
         self.names.append(tutor_name)
         self.calls.append((history, learner_notes))

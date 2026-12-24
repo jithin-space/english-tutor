@@ -114,6 +114,8 @@ class SessionRow(Base):
     offer_title: Mapped[str | None] = mapped_column(String(100))
     offer_topic: Mapped[str | None] = mapped_column(String(100))
     offer_state: Mapped[str | None] = mapped_column(String(10))
+    # The situation card the learner started this session from (issue 200), or NULL.
+    situation_id: Mapped[str | None] = mapped_column(String(40))
 
     turns: Mapped[list["TurnRow"]] = relationship(back_populates="session", order_by="TurnRow.id")
 

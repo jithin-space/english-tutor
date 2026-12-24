@@ -1,0 +1,58 @@
+{
+  "situations": [
+    {
+      "id": "team-standup",
+      "title": "Team stand-up",
+      "line": "Give your update to the team.",
+      "goal": "Say what you did, what is next and what blocks you.",
+      "lily_plays": "Your team lead",
+      "icon": "standup",
+      "setting": "A short morning stand-up call. You are the team lead running it: ask for the update, ask one follow-up about a blocker or a deadline, and keep it moving like a real meeting."
+    },
+    {
+      "id": "job-interview",
+      "title": "Job interview",
+      "line": "Answer questions about your work.",
+      "goal": "Talk about your experience and strengths clearly and calmly.",
+      "lily_plays": "The interviewer",
+      "icon": "interview",
+      "setting": "A first-round interview for a role in the learner's field. You are a friendly but professional interviewer: ask one question at a time (background, a strength, a hard moment at work), and follow up on what they say."
+    },
+    {
+      "id": "client-delay",
+      "title": "Talking to a client",
+      "line": "Explain a delay and keep their trust.",
+      "goal": "Explain what went wrong, say the new date and apologise politely.",
+      "lily_plays": "A client waiting for the work",
+      "icon": "client",
+      "setting": "A client call. The delivery is late and the learner has to explain. You are the client: slightly worried, polite but direct. Ask why, ask for a new date, and relax when you hear a clear plan."
+    },
+    {
+      "id": "bank-call",
+      "title": "Calling the bank",
+      "line": "Sort out a problem with your card.",
+      "goal": "Explain the problem, answer questions and ask what happens next.",
+      "lily_plays": "A bank customer care agent",
+      "icon": "bank",
+      "setting": "A phone call to a bank because a card payment failed. You are the customer care agent: greet, ask for the problem, ask simple security-style questions that need no real details (say the learner may invent them), and explain the next step."
+    },
+    {
+      "id": "coffee-order",
+      "title": "Ordering coffee",
+      "line": "Order a drink and something to eat.",
+      "goal": "Order politely, ask a question about the menu and pay.",
+      "lily_plays": "The person at the counter",
+      "icon": "coffee",
+      "setting": "A busy coffee shop. You are the person at the counter: greet, take the order, ask about size or milk, offer something to eat, and give the total."
+    },
+    {
+      "id": "airport-lost-luggage",
+      "title": "At the airport",
+      "line": "Report your lost luggage.",
+      "goal": "Describe the bag, say where you were and ask what happens next.",
+      "lily_plays": "The airline desk agent",
+      "icon": "airport",
+      "setting": "The baggage service desk after landing. The learner's bag did not arrive. You are the airline desk agent: ask for the flight, describe-the-bag questions (colour, size, what is inside), and explain how it will be delivered."
+    }
+  ]
+}
