@@ -40,10 +40,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
+import io.github.jithinspace.englishtutor.data.Direction
 import io.github.jithinspace.englishtutor.data.PracticeDay
 import io.github.jithinspace.englishtutor.data.PracticeStats
 import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
+import io.github.jithinspace.englishtutor.ui.plan.PlanUiState
+import io.github.jithinspace.englishtutor.ui.plan.PlanViewModel
 import io.github.jithinspace.englishtutor.ui.tabs.AvatarButton
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
@@ -57,10 +60,16 @@ import java.util.Locale
 fun ProgressScreen(
     onOpenSettings: () -> Unit,
     onOpenPast: () -> Unit = {},
+    onPractise: () -> Unit = {},
     viewModel: ProgressViewModel = hiltViewModel(),
+    planViewModel: PlanViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+    val plan by planViewModel.state.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.refresh()
+        planViewModel.load()
+    }
     Column(
         modifier =
             Modifier
@@ -91,7 +100,7 @@ fun ProgressScreen(
             stats == null -> LoadFailed(onRetry = viewModel::refresh)
             state.isFirstDay -> Message(R.string.progress_first_day)
             else -> {
-                ProgressBody(stats)
+                ProgressBody(stats, plan, onPractise)
                 Spacer(Modifier.height(Spacing.l))
                 PastConversationsRow(onOpenPast)
             }
@@ -137,8 +146,24 @@ private fun Message(text: Int) {
 }
 
 @Composable
-private fun ProgressBody(stats: PracticeStats) {
+private fun ProgressBody(
+    stats: PracticeStats,
+    plan: PlanUiState,
+    onPractise: () -> Unit,
+) {
+    val progress = stats.progress
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xl)) {
+        // An older server has no progress block: the page then keeps its simple look.
+        if (progress != null) {
+            progress.startingPoint?.takeIf { stats.totalSessions <= NEW_LEARNER_TALKS }?.let {
+                StartingPointCard(it)
+            }
+            NowSection(progress)
+            FillersLine(progress.fillers.direction)
+            NoticedSection(progress)
+            UnlocksSection(progress)
+            PathSection(plan, onPractise)
+        }
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.m), modifier = Modifier.entrance(1)) {
             Eyebrow(stringResource(R.string.progress_this_week))
             Text(
@@ -164,11 +189,12 @@ private fun ProgressBody(stats: PracticeStats) {
                     ),
             )
             StatRow(R.string.progress_sessions, stats.totalSessions)
+            if (progress != null) StatRow(R.string.progress_best_streak_label, stats.longestStreakDays)
         }
         val fillers = trendOf(stats.lastWeek.fillersPer100, stats.thisWeek.fillersPer100)
         val restarts = trendOf(stats.lastWeek.restartsPer100, stats.thisWeek.restartsPer100)
-        // Nothing to show until at least one of the two has a result.
-        if (fillers != Trend.Unknown || restarts != Trend.Unknown) {
+        // Nothing to show until at least one of the two has a result; the new page says it as one line instead.
+        if (progress == null && (fillers != Trend.Unknown || restarts != Trend.Unknown)) {
             Column(modifier = Modifier.entrance(3)) {
                 Eyebrow(stringResource(R.string.progress_speaking))
                 Spacer(Modifier.height(Spacing.s))
@@ -180,8 +206,24 @@ private fun ProgressBody(stats: PracticeStats) {
     }
 }
 
+/** Fillers and restarts only as a direction in words, never as a number: speech recognition may drop them. */
 @Composable
-private fun Eyebrow(text: String) {
+private fun FillersLine(direction: Direction?) {
+    val text =
+        when (direction) {
+            Direction.Down -> R.string.progress_fillers_down
+            Direction.Steady -> R.string.progress_fillers_steady
+            Direction.Up -> R.string.progress_fillers_up
+            null -> return
+        }
+    Text(stringResource(text), style = RowTitleStyle, color = MaterialTheme.colorScheme.onSurface)
+}
+
+/** After this many talks the starting-point card goes away. */
+private const val NEW_LEARNER_TALKS = 3
+
+@Composable
+internal fun Eyebrow(text: String) {
     Text(
         text.uppercase(),
         style = EyebrowStyle,
