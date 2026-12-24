@@ -548,11 +548,27 @@ def create_app(
     @app.get("/plan", dependencies=[Depends(require_user)], response_model=PlanOut)
     async def get_plan(request: Request) -> PlanOut:
         """Lily's plan: this week's focus and up to 3 next steps. Read only, no Claude call."""
-        plan, updated_at = request.state.store.get_plan()
+        store: Store = request.state.store
+        plan, updated_at = store.get_plan()
+        finished = [
+            a.name.lower()
+            for a in store.activities_since(start_of_today())
+            if a.state == "finished"
+        ]
         return PlanOut(
             focus_skill=plan.focus_skill,
-            steps=[PlanStepOut(id=s.id, kind=s.kind, title=s.title, why=s.why) for s in plan.steps],
+            steps=[
+                PlanStepOut(
+                    id=s.id,
+                    kind=s.kind,
+                    title=s.title,
+                    why=s.why[:120],
+                    done_today=s.title.lower() in finished,
+                )
+                for s in plan.steps
+            ],
             change_note=plan.change_note,
+            done_today=len(finished),
             updated_at=updated_at,
         )
 
