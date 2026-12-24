@@ -196,6 +196,23 @@ style="{% if d.height %}height:{{ d.height }}px{% endif %}"></div>{% endfor %}</
 {% for d in practice.days %}<tr><th scope="row">{{ d.date }}</th><td>{{ d.sessions }}</td>
 <td>{{ d.minutes }}</td></tr>{% endfor %}</table></div></details>{% endif %}</section>
 
+<section><h2>How Lily works</h2>
+{% if lily is none %}<p class="empty">Could not load this section.</p>{% else %}
+<p class="muted">Counts only. Nothing a learner said.</p>
+<div class="nums"><div class="num"><b>{{ lily.accepted }}</b><span>Suggestions accepted</span></div>
+<div class="num"><b>{{ lily.skipped }}</b><span>Suggestions skipped</span></div>
+<div class="num"><b>{{ '–' if lily.accepted_percent is none else lily.accepted_percent ~ '%' }}</b><span>Accepted</span></div></div>
+<div class="scroll"><table><tr><th scope="row">Steps dropped after 3 skips</th><td>{{ lily.dropped }}</td></tr>
+<tr><th scope="row">Plans changed by a rule</th><td>{{ lily.changes }}</td></tr>
+<tr><th scope="row">Plain rule used instead of Claude (a failed Claude call)</th><td>{{ lily.fallbacks }}</td></tr></table></div>
+{% if lily.people %}<div class="scroll"><table><caption>Per person</caption>
+<tr><th scope="col">Person</th><th scope="col">Accepted</th><th scope="col">Skipped</th>
+<th scope="col">Dropped</th><th scope="col">Plan changes</th><th scope="col">Plain rule</th>
+<th scope="col">Cost</th></tr>
+{% for p in lily.people %}<tr><th scope="row">{{ p.name }}</th><td>{{ p.accepted }}</td><td>{{ p.skipped }}</td>
+<td>{{ p.dropped }}</td><td>{{ p.changes }}</td><td>{{ p.fallbacks }}</td><td>{{ p.cost }}</td></tr>{% endfor %}
+</table></div>{% endif %}{% endif %}</section>
+
 <section><h2>Speed</h2>
 {% if speed is none %}<p class="empty">Could not load this section.</p>
 {% elif not speed.turns %}<p class="empty">No turns in this period.</p>{% else %}
@@ -210,6 +227,7 @@ style="{% if d.height %}height:{{ d.height }}px{% endif %}"></div>{% endfor %}</
 {% if failures is none %}<p class="empty">Could not load this section.</p>
 {% elif not failures.count %}<p class="good">&#10003; No failed turns.</p>{% else %}
 <p>{{ failures.count }} of {{ failures.turns }} turns failed ({{ failures.percent }}%)</p>
+<p class="muted">By stage: {{ failures.by_stage }}</p>
 <div class="scroll"><table><tr><th scope="col">When</th><th scope="col">Stage</th>
 <th scope="col">Reason</th></tr>
 {% for f in failures.rows %}<tr><th scope="row">{{ f.when }}</th><td>{{ f.stage }}</td>
