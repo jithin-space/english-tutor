@@ -195,6 +195,64 @@ data class PracticeStats(
     val lastWeek: SpeakingRates = SpeakingRates(),
     /** Practice minutes in the last 7 days; 0 for an old server. */
     val minutesLast7: Double = 0.0,
+    /** The Progress page's numbers; null from an older server (the page then keeps its simple look). */
+    val progress: Progress? = null,
+)
+
+/** One Progress measure: [value] is null while [need] says what is still missing ("5 answers"). */
+data class Metric(
+    val value: Double? = null,
+    /** Last week's value, only when both weeks have enough words. */
+    val previous: Double? = null,
+    /** [value] minus [previous]; null when the weeks cannot be compared. */
+    val delta: Double? = null,
+    /** The last 7 days, oldest first; null = no data that day. */
+    val series: List<Double?> = emptyList(),
+    val need: String? = null,
+)
+
+/** Fillers and restarts are only a direction, never a number: speech recognition may drop them. */
+enum class Direction { Down, Steady, Up }
+
+data class FillersTrend(
+    val direction: Direction? = null,
+    val need: String? = null,
+)
+
+data class StartingPoint(
+    val since: java.time.LocalDate?,
+    val talks: Int,
+    val words: Int,
+)
+
+/** What unlocks next on Progress ("trends", "fillers", "mistakes") and what is still needed. */
+data class Unlock(
+    val id: String,
+    val unlocked: Boolean,
+    val need: String?,
+)
+
+enum class MistakeState { Working, CameBack, Fixed }
+
+data class Mistake(
+    val pattern: String,
+    val label: String,
+    val example: String,
+    val fix: String,
+    val state: MistakeState,
+    /** In how many talks it showed up. */
+    val talks: Int,
+)
+
+data class Progress(
+    val startingPoint: StartingPoint?,
+    val talkingShare: Metric,
+    val wordsPerAnswer: Metric,
+    val differentWords: Metric,
+    val practiceMinutes: Metric,
+    val fillers: FillersTrend,
+    val unlocks: List<Unlock>,
+    val mistakes: List<Mistake>,
 )
 
 /** Fillers and restarts per 100 spoken words; null when nothing was said in that week. */
