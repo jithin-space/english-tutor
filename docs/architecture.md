@@ -43,6 +43,19 @@ length; the app treats that as "go to the summary", not as an error, and `/end` 
 limit counts wall-clock time since the start, including time the phone spent in the background:
 that is intended, so a forgotten session ends.
 
+## Which skill Lily puts first (issue 253)
+
+There is no fixed order for a learner. `app/priority.py` gives each area (grammar, words, real
+conversations) a need score from 0 (strong or improving) to 3 (weak, not improving) from the
+last talks: mistake patterns seen in the last 3 talks, how many of the 3 daily words were said in
+7 days, and situation talks in 14 days. The highest need leads the plan and sets the focus; a tie
+keeps the current lead. The lead changes only when another area leads by at least 1 in two talks
+in a row, or still leads after 7 days. With fewer than 3 finished talks the old order stays.
+An unfinished activity, a long gap and what the learner pinned by talking stay above the scores.
+The reason is one plain sentence made by the server (never Claude, never learner text): it is
+`reason` in `GET /plan`, and is said once as the plan's change note. The scores are kept as
+numbers in `learning_plans.priority_json`, in the export and the erase.
+
 ## Roadmap
 
 1. Repository scaffold.

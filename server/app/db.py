@@ -382,4 +382,7 @@ class LearningPlanRow(Base):
     # The focus was set by the learner by talking; it stays until they change it.
     focus_pinned: Mapped[bool] = mapped_column(default=False, server_default=false())
     change_note: Mapped[str | None] = mapped_column(String(200))
+    # Which skill area leads and why (issue 253): area, challenger, scores, since, reason. Only
+    # area names, numbers and the server's own sentence, never learner text.
+    priority_json: Mapped[str | None] = mapped_column(Text)
     updated_at: Mapped[datetime] = mapped_column(default=utcnow)
