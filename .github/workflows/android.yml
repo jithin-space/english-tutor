@@ -24,9 +24,22 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
+      # Robolectric downloads its Android jar from Maven Central at the first test. Keep it, so a Maven outage does
+      # not fail every pull request (it did on 24 Dec).
+      - uses: actions/cache/restore@v4
+        id: robolectric-cache
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-android-all-${{ hashFiles('android/gradle/libs.versions.toml') }}
+          restore-keys: robolectric-android-all-
       - run: shellcheck scripts/*.sh
       - run: scripts/test-version-from-tag.sh
       - run: ./gradlew ktlintCheck detekt testDebugUnitTest assembleDebug
+      - if: always() && steps.robolectric-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-android-all-${{ hashFiles('android/gradle/libs.versions.toml') }}
       - uses: actions/upload-artifact@v4
         with:
           name: lilibo-debug-apk
