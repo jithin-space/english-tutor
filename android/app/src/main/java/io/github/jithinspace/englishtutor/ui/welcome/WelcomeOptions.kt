@@ -1,5 +1,6 @@
 package io.github.jithinspace.englishtutor.ui.welcome
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.profile.AgeGroup
@@ -21,29 +22,31 @@ enum class WelcomeStep(
 enum class Goal(
     @StringRes val label: Int,
     val topic: String,
+    @DrawableRes val icon: Int,
 ) {
-    Interviews(R.string.welcome_goal_interviews, "Job interviews"),
-    Meetings(R.string.welcome_goal_meetings, "Meetings and calls"),
-    Clients(R.string.welcome_goal_clients, "Talking to clients"),
-    Abroad(R.string.welcome_goal_abroad, "Studying abroad"),
-    Daily(R.string.welcome_goal_daily, "Daily life"),
-    Confidence(R.string.welcome_goal_confidence, "Confidence"),
-    Other(R.string.welcome_goal_other, "Other"),
+    Interviews(R.string.welcome_goal_interviews, "Job interviews", R.drawable.ic_briefcase),
+    Meetings(R.string.welcome_goal_meetings, "Meetings and calls", R.drawable.ic_video_camera),
+    Clients(R.string.welcome_goal_clients, "Talking to clients", R.drawable.ic_users_three),
+    Abroad(R.string.welcome_goal_abroad, "Studying abroad", R.drawable.ic_globe),
+    Daily(R.string.welcome_goal_daily, "Daily life", R.drawable.ic_house),
+    Confidence(R.string.welcome_goal_confidence, "Confidence", R.drawable.ic_sparkle),
+    Other(R.string.welcome_goal_other, "Other", R.drawable.ic_pencil_simple),
 }
 
 /** Suggestions for the work step; the learner may also type their own. */
 enum class WorkField(
     @StringRes val label: Int,
     val value: String,
+    @DrawableRes val icon: Int,
 ) {
-    Software(R.string.welcome_work_software, "Software"),
-    Healthcare(R.string.welcome_work_healthcare, "Healthcare"),
-    Education(R.string.welcome_work_education, "Education"),
-    Finance(R.string.welcome_work_finance, "Finance"),
-    Sales(R.string.welcome_work_sales, "Sales and marketing"),
-    Engineering(R.string.welcome_work_engineering, "Engineering"),
-    Student(R.string.welcome_work_student, "Student"),
-    Business(R.string.welcome_work_business, "Business owner"),
+    Software(R.string.welcome_work_software, "Software", R.drawable.ic_code),
+    Healthcare(R.string.welcome_work_healthcare, "Healthcare", R.drawable.ic_heart),
+    Education(R.string.welcome_work_education, "Education", R.drawable.ic_book_open),
+    Finance(R.string.welcome_work_finance, "Finance", R.drawable.ic_chart_bar),
+    Sales(R.string.welcome_work_sales, "Sales and marketing", R.drawable.ic_megaphone),
+    Engineering(R.string.welcome_work_engineering, "Engineering", R.drawable.ic_gear_six),
+    Student(R.string.welcome_work_student, "Student", R.drawable.ic_graduation_cap),
+    Business(R.string.welcome_work_business, "Business owner", R.drawable.ic_storefront),
 }
 
 /** How the learner describes their English; each maps to a profile [Level]. */

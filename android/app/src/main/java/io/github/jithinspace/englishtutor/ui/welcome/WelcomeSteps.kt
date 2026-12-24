@@ -2,28 +2,26 @@ package io.github.jithinspace.englishtutor.ui.welcome
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -33,10 +31,11 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.ui.components.ChoiceTile
+import io.github.jithinspace.englishtutor.ui.components.Chooser
+import io.github.jithinspace.englishtutor.ui.components.ChooserHelper
 import io.github.jithinspace.englishtutor.ui.components.LevelBars
 import io.github.jithinspace.englishtutor.ui.components.ONBOARDING_STEPS
 import io.github.jithinspace.englishtutor.ui.theme.LearnerWordsStyle
-import io.github.jithinspace.englishtutor.ui.theme.PillShape
 import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
@@ -94,113 +93,75 @@ private fun NameStep(
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WhyStep(
     eyebrow: String,
     state: WelcomeUiState,
     viewModel: WelcomeViewModel,
 ) {
-    StepHeader(eyebrow, stringResource(R.string.welcome_why_title), stringResource(R.string.welcome_why_help))
+    StepHeader(eyebrow, stringResource(R.string.welcome_why_title), null)
     val atLimit = state.goals.size >= MAX_GOALS_SHOWN
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
-        verticalArrangement = Arrangement.spacedBy(Spacing.s),
-    ) {
-        Goal.entries.forEach { goal ->
-            val selected = goal in state.goals
-            ChoiceChip(
-                selected = selected,
-                enabled = selected || !atLimit,
-                label = stringResource(goal.label),
-                onClick = { viewModel.toggleGoal(goal) },
-            )
-        }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        ChooserHelper(stringResource(R.string.welcome_why_help), modifier = Modifier.weight(1f))
+        Text(
+            stringResource(R.string.welcome_why_count, state.goals.size, MAX_GOALS_SHOWN),
+            style = Chooser.label(chosen = state.goals.isNotEmpty()),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
     }
     Spacer(Modifier.size(Spacing.s))
-    Text(
-        if (atLimit) {
-            stringResource(R.string.welcome_why_limit)
-        } else {
-            stringResource(R.string.welcome_why_count, state.goals.size, MAX_GOALS_SHOWN)
-        },
-        style = SecondaryStyle,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-    )
-    if (Goal.Other in state.goals) {
-        Spacer(Modifier.size(Spacing.m))
-        OutlinedTextField(
-            value = state.otherGoal,
-            onValueChange = viewModel::onOtherGoalChange,
-            label = { Text(stringResource(R.string.welcome_other_label)) },
-            singleLine = true,
-            keyboardOptions =
-                KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-            shape = MaterialTheme.shapes.medium,
+    val otherOpen = Goal.Other in state.goals
+    TileGrid(Goal.entries.filter { it != Goal.Other || !otherOpen }) { goal, cell ->
+        ChoiceTile(
+            selected = goal in state.goals,
+            onClick = { viewModel.toggleGoal(goal) },
+            label = stringResource(goal.label),
+            modifier = cell,
+            icon = goal.icon,
+            multiple = true,
+            dimmed = atLimit,
+        )
+    }
+    if (otherOpen) {
+        Spacer(Modifier.size(Chooser.TileGap))
+        ChoiceTile(
+            selected = true,
+            onClick = { viewModel.toggleGoal(Goal.Other) },
+            label = stringResource(Goal.Other.label),
             modifier = Modifier.fillMaxWidth(),
+            icon = Goal.Other.icon,
+            multiple = true,
+            extra = {
+                OtherField(
+                    value = state.otherGoal,
+                    onChange = viewModel::onOtherGoalChange,
+                    label = stringResource(R.string.welcome_other_label),
+                    max = MAX_OTHER_SHOWN,
+                )
+            },
         )
     }
 }
 
 private const val MAX_GOALS_SHOWN = 3
+private const val MAX_OTHER_SHOWN = 40
 
-/** A chip whose selected state is plain to see: filled with the accent, a check mark and a border, not colour alone. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** The field that opens inside a ticked "Other" tile: it takes focus, shows a count, and Done closes the keyboard. */
 @Composable
-private fun ChoiceChip(
-    selected: Boolean,
-    enabled: Boolean,
+private fun OtherField(
+    value: String,
+    onChange: (String) -> Unit,
     label: String,
-    onClick: () -> Unit,
+    max: Int,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        enabled = enabled,
-        label = { Text(label, style = LearnerWordsStyle) },
-        // The tick's room is always there (clear when not chosen), so a chip keeps its width and nothing moves.
-        leadingIcon = {
-            Icon(
-                painterResource(R.drawable.ic_check),
-                contentDescription = null,
-                tint = if (selected) scheme.background else Color.Transparent,
-                modifier = Modifier.size(18.dp),
-            )
-        },
-        colors =
-            FilterChipDefaults.filterChipColors(
-                selectedContainerColor = scheme.onSurface,
-                selectedLabelColor = scheme.background,
-                selectedLeadingIconColor = scheme.background,
-            ),
-        border =
-            FilterChipDefaults.filterChipBorder(
-                enabled = enabled,
-                selected = selected,
-                borderColor = scheme.outline,
-                selectedBorderColor = scheme.onSurface,
-                borderWidth = 1.dp,
-                selectedBorderWidth = 2.dp,
-            ),
-        shape = PillShape,
-        modifier = Modifier.heightIn(min = 48.dp),
-    )
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun WorkStep(
-    eyebrow: String,
-    state: WelcomeUiState,
-    viewModel: WelcomeViewModel,
-) {
-    StepHeader(eyebrow, stringResource(R.string.welcome_work_title), stringResource(R.string.welcome_work_help))
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
     OutlinedTextField(
-        value = state.work,
-        onValueChange = viewModel::onWorkChange,
-        label = { Text(stringResource(R.string.welcome_work_label)) },
+        value = value,
+        onValueChange = onChange,
+        label = { Text(label) },
+        supportingText = { Text(stringResource(R.string.welcome_other_count, value.length, max)) },
         singleLine = true,
         keyboardOptions =
             KeyboardOptions(
@@ -208,22 +169,86 @@ private fun WorkStep(
                 imeAction = ImeAction.Done,
             ),
         shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().focusRequester(focus),
     )
-    Spacer(Modifier.size(Spacing.m))
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
-        verticalArrangement = Arrangement.spacedBy(Spacing.s),
-    ) {
-        WorkField.entries.forEach { field ->
-            ChoiceChip(
-                selected = state.work.equals(field.value, ignoreCase = true),
-                enabled = true,
+}
+
+/** Tiles in two equal columns inside the page margins; a lone last tile takes one column, never the whole row. */
+@Composable
+private fun <T> TileGrid(
+    items: List<T>,
+    cell: @Composable (T, Modifier) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(Chooser.TileGap)) {
+        items.chunked(2).forEach { row ->
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(Chooser.TileGap),
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+            ) {
+                row.forEach { item -> cell(item, Modifier.weight(1f).fillMaxHeight()) }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun WorkStep(
+    eyebrow: String,
+    state: WelcomeUiState,
+    viewModel: WelcomeViewModel,
+) {
+    StepHeader(eyebrow, stringResource(R.string.welcome_work_title), null)
+    ChooserHelper(stringResource(R.string.welcome_work_help))
+    Spacer(Modifier.size(Spacing.s))
+    // A null item is the "Something else" tile; once ticked it leaves the grid and opens full width below it.
+    TileGrid(WorkField.entries + if (state.workElse) emptyList() else listOf(null)) { field, cell ->
+        if (field == null) {
+            ElseTile(selected = false, state, viewModel, cell)
+        } else {
+            ChoiceTile(
+                selected = !state.workElse && state.work.equals(field.value, ignoreCase = true),
+                onClick = { viewModel.pickWork(field) },
                 label = stringResource(field.label),
-                onClick = { viewModel.onWorkChange(field.value) },
+                modifier = cell,
+                icon = field.icon,
             )
         }
     }
+    if (state.workElse) {
+        Spacer(Modifier.size(Chooser.TileGap))
+        ElseTile(selected = true, state, viewModel, Modifier.fillMaxWidth())
+    }
+}
+
+/** "Something else": ticked, it holds the field for the learner's own work or field. */
+@Composable
+private fun ElseTile(
+    selected: Boolean,
+    state: WelcomeUiState,
+    viewModel: WelcomeViewModel,
+    modifier: Modifier,
+) {
+    ChoiceTile(
+        selected = selected,
+        onClick = viewModel::toggleWorkElse,
+        label = stringResource(R.string.welcome_work_else),
+        modifier = modifier,
+        icon = R.drawable.ic_pencil_simple,
+        extra =
+            if (selected) {
+                {
+                    OtherField(
+                        value = state.work,
+                        onChange = viewModel::onWorkChange,
+                        label = stringResource(R.string.welcome_work_label),
+                        max = MAX_OTHER_SHOWN,
+                    )
+                }
+            } else {
+                null
+            },
+    )
 }
 
 @Composable
