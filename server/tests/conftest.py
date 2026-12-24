@@ -48,6 +48,7 @@ class FakeTutor:
         self.coaching: list[str] = []
         self.known_facts = ""
         self.greet_notes = ""
+        self.focus: tuple[list[str], list[str]] = ([], [])
         self.tone_notes: list[ToneNote] = []
         self.profile_updates: list[FactUpdate] = [
             FactUpdate(
@@ -142,6 +143,8 @@ class FakeTutor:
             ],
             focus_next=["Past tense in stories"],
             profile_updates=self.profile_updates,
+            focus_why=self.focus[0],
+            focus_example=self.focus[1],
             tone_notes=self.tone_notes,
         )
 
