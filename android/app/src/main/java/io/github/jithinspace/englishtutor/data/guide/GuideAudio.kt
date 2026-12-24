@@ -42,8 +42,9 @@ class ServerGuideAudio
         private suspend fun fetch(clip: GuideClip): ReplyAudio? {
             val baseUrl = settings.serverUrl() ?: return null
             val api = apiFactory.createGuide(baseUrl)
+            val text = clip.text
             return try {
-                val body = if (clip.text != null) api.consent(GuideConsentDto(clip.text, clip.closing)) else api.clip(clip.key)
+                val body = if (text != null) api.consent(GuideConsentDto(text, clip.closing)) else api.clip(clip.key)
                 ReplyAudio(body.use { it.bytes() }, FORMAT)
             } catch (_: HttpException) {
                 null

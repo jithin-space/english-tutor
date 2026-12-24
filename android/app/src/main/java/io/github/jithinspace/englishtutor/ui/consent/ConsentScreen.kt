@@ -78,7 +78,9 @@ fun ConsentScreen(
     val guide: GuideViewModel = hiltViewModel()
     val openLine = state.open?.let { stringResource(it.full) }
     // Opening a line reads its full sentence when the spoken guide is On (spec 11); closing it reads nothing.
-    LaunchedEffect(openLine) { if (openLine != null) guide.pageOpened(GuideClip("consent_line", openLine, closing = false), true) }
+    LaunchedEffect(openLine) {
+        openLine?.let { guide.pageOpened(GuideClip("consent_line", it, closing = false), autoRead = true) }
+    }
     // At large text the ticks scroll with the points, so Continue never takes more than the lower part of the screen.
     val largeText = LocalConfiguration.current.fontScale > LARGE_TEXT
     Column(
