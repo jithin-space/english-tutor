@@ -84,6 +84,7 @@ val TutorError.isRetryable: Boolean
             TutorError.ConsentRequired -> true // after the learner agrees on the consent page
             TutorError.NotConfigured,
             TutorError.SessionGone,
+            TutorError.OwnerAccount,
             TutorError.RecordingTooLong,
             TutorError.InvalidAudio,
             TutorError.AudioUnreadable,
