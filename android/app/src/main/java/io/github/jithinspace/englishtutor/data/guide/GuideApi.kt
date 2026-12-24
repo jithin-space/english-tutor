@@ -25,4 +25,6 @@ interface GuideApi {
 @Serializable
 data class GuideConsentDto(
     val text: String,
+    /** True: the server adds "If you agree, tick both boxes…" after [text]; false for a single opened line. */
+    val closing: Boolean,
 )
