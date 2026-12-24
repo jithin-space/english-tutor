@@ -83,7 +83,7 @@ internal fun ContinueCard(
                     Text(stringResource(R.string.home_continue_details), fontWeight = FontWeight.ExtraBold)
                 }
             }
-            Text(conversation.title, style = RowTitleStyle)
+            Text(shownTitle(conversation), style = RowTitleStyle)
             Text(whenText(conversation), style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -136,7 +136,7 @@ internal fun ContinueDetails(
             modifier = Modifier.navigationBarsPadding().padding(horizontal = Spacing.page).padding(bottom = Spacing.m),
         ) {
             Text(
-                conversation.title,
+                shownTitle(conversation),
                 style = MaterialTheme.typography.headlineSmall,
                 modifier = Modifier.semantics { heading() },
             )
@@ -199,3 +199,8 @@ private fun ShareLine(conversation: Conversation) {
         )
     }
 }
+
+/** A talk cut off before it had a title still gets a line on the card. */
+@Composable
+internal fun shownTitle(conversation: Conversation): String =
+    conversation.title.ifBlank { stringResource(R.string.home_continue_untitled) }

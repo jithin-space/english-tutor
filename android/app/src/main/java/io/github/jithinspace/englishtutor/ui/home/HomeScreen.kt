@@ -160,7 +160,7 @@ private fun homeStart(
 private fun startLabel(state: HomeUiState): String {
     val resume = state.continueCard
     return when {
-        resume != null -> stringResource(R.string.home_continue_topic, resume.title)
+        resume != null -> stringResource(R.string.home_continue_topic, shownTitle(resume))
         state.main?.kind == "resume" -> stringResource(R.string.home_continue_talking)
         else -> stringResource(R.string.home_start_talking)
     }
