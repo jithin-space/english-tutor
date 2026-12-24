@@ -135,6 +135,50 @@ def _feedback_view(item: FeedbackRecord, tz: ZoneInfo) -> dict[str, Any]:
     }
 
 
+STEP_WORDS = {
+    "topic": "Topic",
+    "roleplay": "Role-play",
+    "mistake_practice": "Fix a mistake",
+    "words": "Three words",
+    "free_chat": "Free talk",
+    "tone": "Wording tip",
+}
+AREA_WORDS = {"grammar": "Grammar", "words": "Words", "situations": "Situations"}
+
+
+def plan_view(
+    store: Store, user_id: int, tz: ZoneInfo, today: date, last_practice: date | None
+) -> dict[str, Any]:
+    """What Lily plans for one person: the kind of each step, never its title or topic (those
+    can hold the learner's own words), and the rule's own sentence for why."""
+    plan, updated = store.for_user(user_id).get_plan()
+    priority = plan.priority or {}
+    area = priority.get("area")
+    when_changed = "No plan yet"
+    if updated is not None:
+        moment = updated if updated.tzinfo else updated.replace(tzinfo=UTC)
+        local = moment.astimezone(tz)
+        stamp = local.strftime("%H:%M")
+        when_changed = (
+            f"Today {stamp}" if local.date() == today else f"{short_date(local.date())} {stamp}"
+        )
+    reason = priority.get("reason")
+    return {
+        "area": AREA_WORDS.get(area if isinstance(area, str) else "", "Not decided yet"),
+        "area_chosen": plan.focus_pinned,
+        "steps": [
+            {
+                "kind": STEP_WORDS.get(step.kind, "Other"),
+                "chosen": step.pinned,
+            }
+            for step in plan.steps
+        ],
+        "reason": reason if isinstance(reason, str) else None,
+        "changed": when_changed,
+        "days_since": None if last_practice is None else max(0, (today - last_practice).days),
+    }
+
+
 def _trend_view(trend: Trend | None) -> dict[str, str] | None:
     if trend is None:
         return None
@@ -234,4 +278,5 @@ def person_context(
         "phones": f"{row.phones}, {seen_text}",
         "consent": consent,
         "joined": short_date(row.joined),
+        "plan": plan_view(store, user_id, tz, today, row.last_practice),
     }
