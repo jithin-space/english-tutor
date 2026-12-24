@@ -22,6 +22,19 @@ CSRF token tied to the signed-in session; a form without it is refused with 403.
 sign-outs and every action are written to the `admin_audit` table: when, the kind of action
 and the user id it touched, never a name or a code.
 
+## Add a person (needs `ADMIN_TOKEN`)
+
+On the People page, **+ Add person**: a name (letters of any script, spaces, hyphen, apostrophe
+and full stop, up to 40 characters) and an optional daily limit. A confirm window names the
+person. The next screen is shown once and holds a QR code, the one-tap invite link (the
+`/join` page, issue #268), **Copy link**, **Copy email text** (Divya's text, with your name,
+the install link, the code and the expiry date) and **Copy code**. Nothing is sent from the
+server and no email address is stored: paste the text into your own mail app. The code works
+once and stops after `INVITE_DAYS` (7). It is not shown again: a reload or a second send of the
+form makes nothing. Set `PUBLIC_URL` for the link and QR code; without it only the code shows.
+The one small script on that page (`/admin/copy.js`, same origin, for the copy buttons) is the
+only script the admin pages use. The action is written to the audit log with the user id.
+
 ## How sign-in works
 
 - The token goes in the login form, never in a URL, and is compared in constant time.

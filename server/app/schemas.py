@@ -143,6 +143,22 @@ class Message(BaseModel):
     text: str
 
 
+PERSON_NAME_MAX = 40
+
+
+def validate_person_name(value: str) -> str:
+    """A learner's name: letters of any script (with accents and marks), spaces, hyphens,
+    apostrophes and full stops; 1 to 40 characters with at least one letter. Numbers, emoji and
+    symbols cannot be spoken, so they are refused (issue 277)."""
+    name = " ".join(value.strip().replace("\u2019", "'").split())
+    allowed = all(unicodedata.category(c)[0] in "LM" or c in " '-." for c in name)
+    if not 1 <= len(name) <= PERSON_NAME_MAX or not allowed or not any(c.isalpha() for c in name):
+        raise ValueError(
+            "Please use letters only. Numbers and symbols cannot be spoken. 1 to 40 characters."
+        )
+    return name
+
+
 def validate_tutor_name(value: str) -> str:
     """A tutor name is 1 to 20 letters, with at most one space, apostrophes or hyphens inside.
 
