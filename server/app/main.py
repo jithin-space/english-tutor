@@ -1068,6 +1068,7 @@ def create_app(
         key: str | None
         stored: turns.TurnResult | None
         heard_at: float
+        answer_ms: int | None = None
 
     async def listen(
         request: Request,
@@ -1089,6 +1090,7 @@ def create_app(
             recorder.saved = True
             return Heard("", None, key, stored, 0.0)
 
+        answer_ms: int | None = None
         if audio is not None:
             recorder.input_kind = "audio"
             data = await audio.read(MAX_AUDIO_BYTES + 1)
@@ -1101,6 +1103,7 @@ def create_app(
             keeps_audio = bool(settings.keep_audio_days or settings.keep_audio_until_end)
             try:
                 audio_path = turns.save_audio(state.settings.data_dir, session_id, data)
+                answer_ms = turns.audio_ms(audio_path)
                 try:
                     transcript = await turns.transcribe(state.transcriber, audio_path)
                 finally:
@@ -1132,7 +1135,7 @@ def create_app(
         heard = time.monotonic()
         recorder.stt_ms = metrics.ms_since(started, heard)
         recorder.stage = "tutor"
-        return Heard(transcript, audio_path, key, None, heard)
+        return Heard(transcript, audio_path, key, None, heard, answer_ms)
 
     def tutor_error(exc: TutorRefused | TutorUnavailable) -> TurnError:
         log.warning("%s", exc)
@@ -1171,6 +1174,7 @@ def create_app(
                         audio_path=heard_in.audio_path,
                         tutor_name=settings.tutor_name,
                         idempotency_key=heard_in.key,
+                        answer_ms=heard_in.answer_ms,
                     )
                     recorder.turn_id = result.turn_id
                 finally:
@@ -1324,6 +1328,7 @@ def create_app(
                                 transcript=heard.transcript,
                                 audio_path=heard.audio_path,
                                 idempotency_key=heard.key,
+                                answer_ms=heard.answer_ms,
                             )
                             recorder.turn_id = result.turn_id
                             queue.put_nowait(result)
