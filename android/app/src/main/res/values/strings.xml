@@ -424,8 +424,7 @@
     <string name="welcome_name_label">Your name</string>
     <string name="welcome_why_title">Why do you want better English?</string>
     <string name="welcome_why_help">Choose up to three.</string>
-    <string name="welcome_why_count">%1$d of %2$d chosen</string>
-    <string name="welcome_why_limit">That is three. Tap one to remove it if you want another.</string>
+    <string name="welcome_why_count">%1$d of %2$d</string>
     <string name="welcome_other_label">Tell us in a few words</string>
     <string name="welcome_goal_interviews">Job interviews</string>
     <string name="welcome_goal_meetings">Meetings and calls</string>
@@ -435,8 +434,10 @@
     <string name="welcome_goal_confidence">Confidence</string>
     <string name="welcome_goal_other">Other</string>
     <string name="welcome_work_title">What kind of work do you do?</string>
-    <string name="welcome_work_help">Type it, or tap one. Then Continue.</string>
+    <string name="welcome_work_help">Tap one, or choose Something else.</string>
     <string name="welcome_work_label">Your work or field</string>
+    <string name="welcome_work_else">Something else</string>
+    <string name="welcome_other_count">%1$d of %2$d</string>
     <string name="welcome_work_software">Software</string>
     <string name="welcome_work_healthcare">Healthcare</string>
     <string name="welcome_work_education">Education</string>
