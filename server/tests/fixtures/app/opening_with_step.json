@@ -1,0 +1,30 @@
+{
+  "change_note": null,
+  "done_today": 0,
+  "focus_skill": "Past tense",
+  "reason": null,
+  "steps": [
+    {
+      "done_today": false,
+      "id": "<id>",
+      "kind": "topic",
+      "title": "Past tense",
+      "why": "A mistake that keeps coming back"
+    },
+    {
+      "done_today": false,
+      "id": "<id>",
+      "kind": "topic",
+      "title": "Past tense in",
+      "why": "Your focus from last time"
+    },
+    {
+      "done_today": false,
+      "id": "<id>",
+      "kind": "free_chat",
+      "title": "Free chat",
+      "why": "Talk about anything"
+    }
+  ],
+  "updated_at": "<time>"
+}

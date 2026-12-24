@@ -6,9 +6,11 @@ text. Ids, times and tokens are replaced by placeholders so a run is the same ev
 fails when the server's answers drift away from the files, so the app never tests against a
 shape the server no longer sends. Nothing here is learner data: the fakes make every word."""
 
+import asyncio
 import json
 import re
 import tempfile
+import threading
 import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -25,16 +27,32 @@ from .conftest import FakeSpeaker, FakeTranscriber, FakeTutor
 
 _ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 _HEX = re.compile(r"\b[0-9a-f]{32}\b")
+_STEP = re.compile(r'(?<="id": ")[0-9a-f]{8}(?=")')
 _TIME = re.compile(r"\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)?")
 _DATE = re.compile(r"\d{4}-\d\d-\d\d")
 _TOKEN = re.compile(r"[A-Za-z0-9_-]{43}")
 FIXED_NOW = datetime(2026, 1, 15, 10, 0, tzinfo=UTC)
 
 
+class HeldTutor(FakeTutor):
+    """The summary waits until `release` is set, so the pending answer is real. The hold closes
+    the race with the background task: never replace it with a sleep."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.release = threading.Event()
+        self.release.set()
+
+    async def summarize(self, *args, **kwargs):  # type: ignore[no-untyped-def]
+        await asyncio.to_thread(self.release.wait, 20)
+        return await super().summarize(*args, **kwargs)
+
+
 def scrub(text: str) -> str:
     for pattern, word in (
         (_ID, "<id>"),
         (_HEX, "<id>"),
+        (_STEP, "<id>"),
         (_TIME, "<time>"),
         (_DATE, "<date>"),
         (_TOKEN, "<token>"),
@@ -59,7 +77,7 @@ def _wait(client: TestClient, sid: str, want: str) -> dict:
 
 def build() -> dict[str, str]:
     out: dict[str, str] = {}
-    fakes = (FakeTranscriber(), FakeTutor(), FakeSpeaker())
+    fakes = (FakeTranscriber(), HeldTutor(), FakeSpeaker())
     with tempfile.TemporaryDirectory() as tmp:
         settings = Settings(
             api_token="fixture-owner-token-0123456789-abcdefghij",
@@ -99,9 +117,12 @@ def build() -> dict[str, str]:
             out["turn_stream.ndjson"] = scrub(streamed.text)
             out["stats.json"] = pretty(client.get("/stats").json())
 
+            fakes[1].release.clear()
             client.post(f"/sessions/{sid}/end?background=true")
             out["summary_pending.json"] = pretty(client.get(f"/sessions/{sid}/summary").json())
+            fakes[1].release.set()
             out["summary_ready.json"] = pretty(_wait(client, sid, "ready"))
+            out["opening_with_step.json"] = pretty(client.get("/plan").json())
 
             failed_id = client.post("/sessions").json()["session_id"]
             client.post(f"/sessions/{failed_id}/turns", data={"text": "I go to office"})

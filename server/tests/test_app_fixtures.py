@@ -1,5 +1,6 @@
 """The answers saved for the app's tests still match what the server sends."""
 
+import json
 from pathlib import Path
 
 from .app_fixtures import build
@@ -25,3 +26,14 @@ def test_a_second_run_gives_the_same_answers():
 def test_no_ids_tokens_or_times_are_left_in_the_files():
     for text in build().values():
         assert "Bearer" not in text and "fixture-owner-token" not in text
+
+
+def test_the_three_summary_answers_say_pending_ready_and_failed():
+    built = build()
+    for name, status in (("pending", "pending"), ("ready", "ready"), ("failed", "failed")):
+        assert json.loads(built[f"summary_{name}.json"])["status"] == status
+
+
+def test_the_plan_after_a_talk_has_a_step_and_a_reason():
+    plan = json.loads(build()["opening_with_step.json"])
+    assert plan["steps"] and all(step["why"] for step in plan["steps"])
