@@ -32,6 +32,14 @@ jobs:
           name: lilibo-debug-apk
           path: android/app/build/outputs/apk/debug/*.apk
           retention-days: 14
+      # Pictures of the components and screens in dark and light, at 100% and 200% text (invented names only).
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lilibo-screens
+          path: android/app/build/screens/*.png
+          if-no-files-found: ignore
+          retention-days: 14
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
