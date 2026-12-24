@@ -59,6 +59,23 @@ class ProgressJourneyTest : JourneyTest() {
     }
 
     @Test
+    fun `the plan's change note and the week circles are shown`() {
+        val withNote = {
+            val body =
+                FakeServer
+                    .fixture("opening_with_step.json")
+                    .replace("\"change_note\": null", "\"change_note\": \"Lily changed your plan: articles moved up.\"")
+            check("articles moved up" in body) { "opening_with_step.json no longer has change_note: null" }
+            MockResponse().setHeader("Content-Type", "application/json").setBody(body)
+        }
+        serverWith(stats = ::statsAfterThreeTalks, plan = withNote)
+        openProgress()
+
+        see("Lily changed your plan: articles moved up.")
+        see("This week")
+    }
+
+    @Test
     fun `Progress says so and offers Retry when the server answers 503`() {
         serverWith(stats = { FakeServer.answer("error_503.json", 503) })
         openProgress()

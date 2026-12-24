@@ -1,9 +1,11 @@
 package io.github.jithinspace.englishtutor.ui.progress
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,14 +30,15 @@ internal fun PathSection(plan: PlanUiState) {
     val next = steps.firstOrNull() ?: return
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
         Eyebrow(stringResource(R.string.progress_path))
-        plan.plan?.changeNote?.takeIf { it.isNotBlank() }?.let {
-            Text(it, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
         plan.plan?.reason?.let {
             Text(it, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         StepBlock(next, stringResource(R.string.path_next))
         steps.drop(1).forEach { StepBlock(it, stringResource(R.string.path_then)) }
+        plan.plan
+            ?.changeNote
+            ?.takeIf { it.isNotBlank() }
+            ?.let { ChangeNote(it) }
     }
 }
 
@@ -54,4 +57,19 @@ private fun StepBlock(
             Text(step.why, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+/** "Maya changed your plan: ..." in a quiet box under the steps, as drawn in progress v4. */
+@Composable
+private fun ChangeNote(text: String) {
+    Text(
+        text,
+        style = SecondaryStyle,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
+                .padding(Spacing.m),
+    )
 }
