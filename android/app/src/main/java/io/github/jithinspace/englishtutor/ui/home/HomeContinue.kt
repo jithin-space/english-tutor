@@ -45,7 +45,7 @@ import java.time.Instant
 import java.time.ZoneId
 
 private val BarWidth = 96.dp
-private val BarHeight = 6.dp
+private val BarHeight = 8.dp
 private const val MARK_DP = 24
 
 /** "Yesterday · stopped halfway": the day, as on the list. */

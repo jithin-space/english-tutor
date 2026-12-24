@@ -61,7 +61,7 @@ internal fun AboutSection(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 56.dp)
+                    .heightIn(min = 64.dp)
                     .clickable(enabled = advancedAvailable) {
                         if (taps.tap(SystemClock.elapsedRealtime())) onOpenAdvanced()
                     },
@@ -74,7 +74,7 @@ internal fun AboutSection(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 56.dp)
+                    .heightIn(min = 64.dp)
                     .clickable(
                         onClickLabel = stringResource(R.string.settings_scan_new),
                         role = Role.Button,

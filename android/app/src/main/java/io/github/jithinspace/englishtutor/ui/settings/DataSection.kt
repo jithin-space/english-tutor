@@ -123,7 +123,7 @@ private fun DataRow(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .heightIn(min = 56.dp)
+                .heightIn(min = 64.dp)
                 .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
                 .padding(vertical = Spacing.s),
     ) {

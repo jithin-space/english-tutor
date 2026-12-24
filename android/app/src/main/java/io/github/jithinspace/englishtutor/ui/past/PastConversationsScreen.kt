@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -56,7 +57,7 @@ import java.time.ZoneId
 
 private val FaceSize = 88.dp
 private val BarWidth = 96.dp
-private val BarHeight = 6.dp
+private val BarHeight = 4.dp
 
 /**
  * Past conversations (#304): by date, each row with its topic, day, length, a small talking bar and Continue. Delete
@@ -187,7 +188,7 @@ private fun PastRow(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.m),
-        modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.s),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(vertical = Spacing.s),
     ) {
         Column(
             modifier = Modifier.weight(1f).clickable(onClickLabel = stringResource(R.string.past_read)) { onOpen(row) },
