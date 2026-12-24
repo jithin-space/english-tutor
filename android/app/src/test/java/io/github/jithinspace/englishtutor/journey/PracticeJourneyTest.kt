@@ -7,18 +7,16 @@ import androidx.compose.ui.test.performSemanticsAction
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
 import okhttp3.mockwebserver.MockResponse
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * One practice talk in the whole app (S7): Home, start, Lily's first words, the learner talks (a canned recording),
  * the learner's words and Lily's answer appear. And the learner who agreed to notice 2 on a server that now needs
- * notice 3: the first practice call answers 403 `consent_required`, the consent page opens, and agreeing saves 3.
+ * notice 3: the first practice call answers 403 `consent_required`, the consent page opens, and the page with the words of notice 3 opens and nothing is saved on its own.
  */
 @HiltAndroidTest
 @RunWith(RobolectricTestRunner::class)
@@ -42,7 +40,6 @@ class PracticeJourneyTest : JourneyTest() {
 
     private fun serverWith(
         consent: Int,
-        onConsent: () -> Unit = {},
         startSession: () -> MockResponse,
     ) {
         server.dispatcher =
@@ -50,10 +47,7 @@ class PracticeJourneyTest : JourneyTest() {
                 "POST /auth/redeem" to { FakeServer.answer("join.json") },
                 "GET /me" to { learner(consent) },
                 "GET /me/keeps" to { FakeServer.answer("keeps.json") },
-                "POST /me/consent" to {
-                    onConsent()
-                    MockResponse().setResponseCode(NO_CONTENT)
-                },
+                "POST /me/consent" to { MockResponse().setResponseCode(NO_CONTENT) },
                 "GET /stats" to { FakeServer.answer("stats.json") },
                 "GET /plan" to { FakeServer.answer("opening.json") },
                 "POST /sessions" to startSession,
@@ -105,34 +99,18 @@ class PracticeJourneyTest : JourneyTest() {
     }
 
     @Test
-    fun `a learner at notice 2 on the new server is asked to agree to notice 3 and then practises`() {
-        val agreed = AtomicBoolean(false)
-        serverWith(consent = 2, onConsent = { agreed.set(true) }) {
-            if (agreed.get()) {
-                FakeServer.answer(
-                    "session_started.json",
-                )
-            } else {
-                FakeServer.answer("consent_required.json", 403)
-            }
-        }
+    fun `a learner at notice 2 on the new server is taken to the page for notice 3`() {
+        serverWith(consent = 2) { FakeServer.answer("consent_required.json", 403) }
         joinAndContinue()
 
         tap("Start talking")
         see("What Lilibo keeps")
-        tap("Keep reading")
-        tapExact("I am 18 or older")
-        compose.waitForIdle()
-        tapExact("I agree")
-
-        try {
-            step("version 3 saved") { agreed.get() }
-        } catch (error: AssertionError) {
-            val seen = requests().joinToString { "${it.method} ${it.path}" }
-            throw AssertionError("${error.message}\nRequests: $seen", error)
-        }
-        val consent = requests().single { it.method == "POST" && it.path == "/me/consent" }
-        assertEquals("""{"version":3,"adult_confirmed":true}""", consent.body.readUtf8())
+        // Saving version 3 from this page is the consent journey's job (ConsentJourneyTest); here the point is that
+        // the 403 reaches the page with the new words, and that nothing was agreed on the learner's behalf.
+        see("Keep reading")
+        val seen = requests()
+        assertTrue("asked for the new words", seen.any { it.method == "GET" && it.path == "/me/keeps" })
+        assertTrue("nothing was saved", seen.none { it.method == "POST" && it.path == "/me/consent" })
     }
 }
 
