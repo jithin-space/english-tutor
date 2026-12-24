@@ -24,6 +24,8 @@ data class WelcomeUiState(
     /** What the learner typed for "Other" in the why step. */
     val otherGoal: String = "",
     val work: String = "",
+    /** "Something else" is ticked: [work] is what the learner typed. */
+    val workElse: Boolean = false,
     val level: Level? = null,
     val age: AgeGroup? = null,
     val skipped: Set<WelcomeStep> = emptySet(),
@@ -99,6 +101,12 @@ class WelcomeViewModel
 
         fun onWorkChange(value: String) = change { it.copy(work = value.take(MAX_WORK)) }
 
+        /** A tap on a suggested field: it replaces anything typed and closes "Something else". */
+        fun pickWork(field: WorkField) = change { it.copy(work = field.value, workElse = false) }
+
+        /** "Something else" opens its own field (empty) or, ticked again, closes it and forgets what was typed. */
+        fun toggleWorkElse() = change { it.copy(work = "", workElse = !it.workElse) }
+
         /** A tap only selects: the learner moves on with Continue (or Skip). */
         fun pickLevel(level: Level) = change { it.copy(level = level) }
 
@@ -118,7 +126,7 @@ class WelcomeViewModel
                 val cleared =
                     when (step) {
                         WelcomeStep.Why -> it.copy(goals = emptyList(), otherGoal = "")
-                        WelcomeStep.Work -> it.copy(work = "")
+                        WelcomeStep.Work -> it.copy(work = "", workElse = false)
                         WelcomeStep.Level -> it.copy(level = null)
                         else -> it.copy(age = null)
                     }
@@ -178,6 +186,7 @@ class WelcomeViewModel
             handle[KEY_GOALS] = ArrayList(state.goals.map { it.name })
             handle[KEY_OTHER] = state.otherGoal
             handle[KEY_WORK] = state.work
+            handle[KEY_WORK_ELSE] = state.workElse
             handle[KEY_LEVEL] = state.level?.wire
             handle[KEY_AGE] = state.age?.wire
             handle[KEY_SKIPPED] = ArrayList(state.skipped.map { it.name })
@@ -196,6 +205,7 @@ class WelcomeViewModel
                     },
                 otherGoal = handle[KEY_OTHER] ?: "",
                 work = handle[KEY_WORK] ?: "",
+                workElse = handle[KEY_WORK_ELSE] ?: false,
                 level = Level.entries.find { it.wire == handle.get<String>(KEY_LEVEL) },
                 age = AgeGroup.entries.find { it.wire == handle.get<String>(KEY_AGE) },
                 skipped =
@@ -208,12 +218,13 @@ class WelcomeViewModel
 
         private companion object {
             const val MAX_GOALS = 3
-            const val MAX_WORK = 60
-            const val MAX_OTHER = 60
+            const val MAX_WORK = 40
+            const val MAX_OTHER = 40
             const val KEY_STEP = "step"
             const val KEY_NAME = "name"
             const val KEY_GOALS = "goals"
             const val KEY_WORK = "work"
+            const val KEY_WORK_ELSE = "work_else"
             const val KEY_OTHER = "other_goal"
             const val KEY_LEVEL = "level"
             const val KEY_AGE = "age"

@@ -1,11 +1,13 @@
 """Lily's opening (issue #209): resume first, a fixed list of actions, nothing starts alone."""
 
 import json
+from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app import main as app_main
+from app.db import ActivityRow, utcnow
 from app.plan import Plan
 from app.schemas import PlanChange
 
@@ -30,10 +32,18 @@ def talk(client, sid, turns=3):
         )
 
 
+def cut_off(client):
+    """The app was closed without End session: the activity looks untouched for an hour."""
+    store = client.app.state.store
+    with store._db() as db, db.begin():
+        for row in db.query(ActivityRow).filter(ActivityRow.state == "open"):
+            row.updated_at = utcnow() - timedelta(hours=1)
+
+
 def leave_unfinished(client, topic="Client call"):
     sid = client.post("/sessions", json={"topic": topic, "topic_mode": "free"}).json()["session_id"]
     talk(client, sid)
-    assert client.post(f"/sessions/{sid}/end").status_code == 200
+    cut_off(client)
     return sid
 
 

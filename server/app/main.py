@@ -38,6 +38,10 @@ from .profile import Profile
 from .schemas import (
     AppFeedbackIn,
     ConsentIn,
+    ConversationDetailOut,
+    ConversationListOut,
+    ConversationMessageOut,
+    ConversationOut,
     CostOut,
     FactOut,
     FeedbackAck,
@@ -70,7 +74,7 @@ from .schemas import (
     WelcomeIn,
 )
 from .stats import compute_stats
-from .store import FeedbackRecord, Store
+from .store import ACTIVITY_MIN_LEARNER_TURNS, Conversation, FeedbackRecord, Store
 from .stt import FasterWhisperTranscriber, Transcriber
 from .tts import KokoroSpeaker, Speaker
 from .tutor import ClaudeTutor, Tutor, TutorRefused, TutorUnavailable
@@ -748,6 +752,70 @@ def create_app(
     async def forget_fact(request: Request, key: str) -> None:
         if not request.state.store.delete_fact(key):
             raise TurnError(status.HTTP_404_NOT_FOUND, "fact_not_found", "No such note")
+
+    def conversation_out(c: Conversation) -> dict[str, Any]:
+        return {
+            "id": c.id,
+            "title": c.title,
+            "started_at": c.started_at,
+            "minutes": c.minutes,
+            "learner_share": c.learner_share,
+            "stopped_halfway": c.stopped_halfway,
+            "last_tutor_line": c.last_tutor_line,
+            "situation_id": c.situation_id,
+        }
+
+    @app.get(
+        "/conversations", dependencies=[Depends(require_user)], response_model=ConversationListOut
+    )
+    async def list_conversations(
+        request: Request,
+        limit: int = Query(default=20, ge=1, le=50),
+        before: datetime | None = None,
+    ) -> ConversationListOut:
+        """Past conversations, newest first, with at least two answers from the learner. No
+        text except the tutor's last line. `before` is the `next_before` of the last page."""
+        items, next_before = request.state.store.list_conversations(
+            settings.activity_cutoff_minutes, ACTIVITY_MIN_LEARNER_TURNS, limit, before
+        )
+        return ConversationListOut(
+            conversations=[ConversationOut(**conversation_out(c)) for c in items],
+            next_before=next_before,
+        )
+
+    @app.get(
+        "/conversations/{session_id}",
+        dependencies=[Depends(require_user)],
+        response_model=ConversationDetailOut,
+    )
+    async def read_conversation(request: Request, session_id: str) -> ConversationDetailOut:
+        """One past conversation with its messages. 404 if it is not the caller's, never
+        finished starting, still running or deleted."""
+        c = request.state.store.get_conversation(
+            session_id, settings.activity_cutoff_minutes, ACTIVITY_MIN_LEARNER_TURNS
+        )
+        if c is None:
+            raise TurnError(
+                status.HTTP_404_NOT_FOUND, "conversation_not_found", "No such conversation"
+            )
+        return ConversationDetailOut(
+            **conversation_out(c),
+            messages=[
+                ConversationMessageOut(role=role, text=text, at=at)
+                for role, text, at in c.messages or []
+            ],
+        )
+
+    @app.delete(
+        "/conversations/{session_id}", dependencies=[Depends(require_user)], status_code=204
+    )
+    async def delete_conversation(request: Request, session_id: str) -> None:
+        """Deletes the words of one conversation. Progress, streak, mistake counts and the plan
+        stay as they are; DELETE /me erases everything."""
+        if not request.state.store.delete_conversation(session_id, settings.data_dir):
+            raise TurnError(
+                status.HTTP_404_NOT_FOUND, "conversation_not_found", "No such conversation"
+            )
 
     @app.get("/situations", dependencies=[Depends(require_user)], response_model=SituationListOut)
     async def list_situations() -> SituationListOut:

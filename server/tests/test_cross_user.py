@@ -424,3 +424,34 @@ def _(w):
     b_body = w.b.get("/opening").json()
     assert b_body["kind"] == "free" and b_body["suggestion"] is None
     assert SECRET not in str(b_body)
+
+
+def _end_a(w):
+    from app.schemas import SessionReview
+
+    w.app.state.store.for_user(2).end_session(
+        w.session,
+        SessionReview(summary="ok", strengths=[], errors=[], focus_next=[], profile_updates=[]),
+    )
+
+
+@case("GET", "/conversations")
+def _(w):
+    _end_a(w)
+    assert [c["id"] for c in w.a.get("/conversations").json()["conversations"]] == [w.session]
+    body = w.b.get("/conversations").json()
+    assert body == {"conversations": [], "next_before": None}
+
+
+@case("GET", "/conversations/{session_id}")
+def _(w):
+    _end_a(w)
+    assert w.a.get(f"/conversations/{w.session}").status_code == 200
+    same_answer(w, lambda sid: w.b.get(f"/conversations/{sid}"))
+
+
+@case("DELETE", "/conversations/{session_id}")
+def _(w):
+    _end_a(w)
+    same_answer(w, lambda sid: w.b.delete(f"/conversations/{sid}"))
+    assert SECRET in w.a.get(f"/conversations/{w.session}").text  # B changed nothing of A's

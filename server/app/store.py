@@ -179,6 +179,25 @@ class UserSummary:
     devices: int  # tokens that are not revoked
 
 
+@dataclass(frozen=True)
+class Conversation:
+    """One past conversation, for the list and the reading page (issue 304)."""
+
+    id: str
+    title: str
+    started_at: datetime
+    minutes: float
+    learner_share: int | None
+    stopped_halfway: bool
+    last_tutor_line: str | None
+    situation_id: str | None
+    messages: list[tuple[str, str, datetime]] | None = None  # role, text, time; detail only
+
+
+def _utc(moment: datetime) -> datetime:
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+
+
 def _naive(moment: datetime) -> datetime:
     """SQLite gives back naive UTC; compare like with like."""
     return moment.replace(tzinfo=None) if moment.tzinfo else moment
@@ -315,21 +334,27 @@ class Store:
             row.topic = topic
             row.topic_mode = "free"
             row.topic_changes += 1
-            self._start_activity(db, session_id, "topic", topic)
+            self._start_activity(db, session_id, "topic", topic, left_on_purpose=True)
             return True
 
     # --- where the learner stopped (issue #207) ---
 
-    def _start_activity(self, db: Session, session_id: str, kind: str, name: str) -> None:
+    def _start_activity(
+        self, db: Session, session_id: str, kind: str, name: str, *, left_on_purpose: bool = False
+    ) -> None:
         """Opens the activity of a session. Whatever was still open is settled first (it is
         unfinished, or dropped if the learner barely started), and the same activity left
-        unfinished earlier is replaced, because it is being resumed."""
+        unfinished earlier is replaced, because it is being resumed. `left_on_purpose` is a
+        topic the learner moved away from by choice ("Another topic"): that is not "stopped
+        halfway", so it is not offered again as unfinished."""
         now = utcnow()
         uid = self._uid
         for row in db.scalars(
             select(ActivityRow).where(ActivityRow.user_id == uid, ActivityRow.state == "open")
         ).all():
-            self._settle_activity(db, row, finished=False)
+            self._settle_activity(
+                db, row, finished=left_on_purpose and row.turn_count >= ACTIVITY_MIN_LEARNER_TURNS
+            )
         db.flush()
         self._keep_newest_unfinished(db)
         db.execute(
@@ -378,7 +403,7 @@ class Store:
         else:
             db.delete(row)
             return
-        row.updated_at = utcnow()
+        row.updated_at = _naive(utcnow())
 
     def unfinished_activity(self, cutoff_minutes: int) -> Activity | None:
         """The activity the learner left unfinished, newest first. A running activity nobody
@@ -764,15 +789,12 @@ class Store:
                 )
             )
             if activity is not None:
-                # The last tutor turn decides: a goodbye the learner took back ("Keep
-                # practising") and then went on is not a finished activity.
-                said_goodbye = db.scalar(
-                    select(TurnRow.end_session)
-                    .where(TurnRow.session_id == session_id, TurnRow.role == "tutor")
-                    .order_by(TurnRow.id.desc())
-                    .limit(1)
+                # Ending the session is the learner's choice, so with enough turns it is
+                # finished, with or without Lily's goodbye. Only a session that was never
+                # ended (cut off) stays "stopped halfway"; one with too few turns is dropped.
+                self._settle_activity(
+                    db, activity, finished=activity.turn_count >= ACTIVITY_MIN_LEARNER_TURNS
                 )
-                self._settle_activity(db, activity, finished=bool(said_goodbye))
                 self._keep_newest_unfinished(db)
             self._update_error_log(db, self._uid, summary, now, self._is_evidence(db, session_id))
             self._refresh_plan(db, session_id, summary, now)
@@ -1767,6 +1789,7 @@ class Store:
                         "tutor_name": row.tutor_name,
                         "situation_id": row.situation_id,
                         "topic": row.topic,
+                        "deleted_at": iso(row.deleted_at),
                         "summary": json.loads(row.summary_json) if row.summary_json else None,
                         "turns": turns,
                     }
@@ -1867,6 +1890,123 @@ class Store:
             db.execute(delete(SessionRow).where(SessionRow.user_id == uid))
             db.execute(delete(UserRow).where(UserRow.id == uid))
         return session_ids
+
+    # --- past conversations (issue 304) ---
+
+    def _conversation(
+        self, db: Session, row: SessionRow, cutoff_minutes: int, *, with_messages: bool
+    ) -> Conversation:
+        turns = db.execute(
+            select(TurnRow.role, TurnRow.text, TurnRow.created_at, TurnRow.word_count)
+            .where(TurnRow.session_id == row.id)
+            .order_by(TurnRow.id)
+        ).all()
+        learner_turns = [t for t in turns if t.role == "learner"]
+        words = {"learner": 0, "tutor": 0}
+        for t in turns:
+            words[t.role] = words.get(t.role, 0) + (t.word_count or 0)
+        total = words["learner"] + words["tutor"]
+        last_learner = learner_turns[-1].created_at if learner_turns else row.started_at
+        tutor_lines = [t.text for t in turns if t.role == "tutor"]
+        cutoff = _naive(utcnow()) - timedelta(minutes=cutoff_minutes)
+        return Conversation(
+            id=row.id,
+            title=row.topic or "Free talk",
+            started_at=_utc(row.started_at),
+            minutes=active_minutes(_naive(row.started_at), _naive(last_learner)),
+            learner_share=round(words["learner"] * 100 / total) if total else None,
+            stopped_halfway=row.ended_at is None and _naive(last_learner) < cutoff,
+            last_tutor_line=tutor_lines[-1][:200] if tutor_lines else None,
+            situation_id=row.situation_id,
+            messages=[(t.role, t.text, _utc(t.created_at)) for t in turns]
+            if with_messages
+            else None,
+        )
+
+    def _listed_sessions(self, cutoff_minutes: int, min_turns: int) -> Any:
+        """Own, not deleted conversations that have started for real and are not running now."""
+        cutoff = _naive(utcnow()) - timedelta(minutes=cutoff_minutes)
+        count = (
+            select(func.count(TurnRow.id))
+            .where(TurnRow.session_id == SessionRow.id, TurnRow.role == "learner")
+            .scalar_subquery()
+        )
+        last = (
+            select(func.max(TurnRow.created_at))
+            .where(TurnRow.session_id == SessionRow.id)
+            .scalar_subquery()
+        )
+        return (
+            select(SessionRow)
+            .where(
+                SessionRow.user_id == self._uid,
+                SessionRow.deleted_at.is_(None),
+                count >= min_turns,
+                or_(SessionRow.ended_at.is_not(None), last < cutoff),
+            )
+            .order_by(SessionRow.started_at.desc())
+        )
+
+    def list_conversations(
+        self, cutoff_minutes: int, min_turns: int, limit: int, before: datetime | None
+    ) -> tuple[list[Conversation], datetime | None]:
+        """Newest first, `limit` at a time. The second value is the `before` for the next page,
+        or None at the end."""
+        query = self._listed_sessions(cutoff_minutes, min_turns)
+        if before is not None:
+            query = query.where(SessionRow.started_at < _naive(before))
+        with self._db() as db:
+            rows = db.scalars(query.limit(limit + 1)).all()
+            page = rows[:limit]
+            items = [self._conversation(db, r, cutoff_minutes, with_messages=False) for r in page]
+        more = len(rows) > limit
+        return items, (items[-1].started_at if more and items else None)
+
+    def get_conversation(
+        self, session_id: str, cutoff_minutes: int, min_turns: int
+    ) -> Conversation | None:
+        with self._db() as db:
+            row = db.scalar(
+                self._listed_sessions(cutoff_minutes, min_turns).where(SessionRow.id == session_id)
+            )
+            if row is None:
+                return None
+            return self._conversation(db, row, cutoff_minutes, with_messages=True)
+
+    def delete_conversation(self, session_id: str, data_dir: Path) -> bool:
+        """Deletes the words of one conversation: turns' text, corrections, summary, topic,
+        recordings and the activity that quotes it. The row and the numbers of its turns stay, so
+        the streak, counts, mistake counts and plan do not change. False if it is not theirs or
+        already deleted."""
+        with self._db() as db, db.begin():
+            row = db.scalar(
+                select(SessionRow).where(
+                    SessionRow.id == session_id,
+                    SessionRow.user_id == self._uid,
+                    SessionRow.deleted_at.is_(None),
+                )
+            )
+            if row is None:
+                return False
+            turn_ids = select(TurnRow.id).where(TurnRow.session_id == session_id)
+            db.execute(delete(CorrectionRow).where(CorrectionRow.turn_id.in_(turn_ids)))
+            db.execute(
+                update(TurnRow)
+                .where(TurnRow.session_id == session_id)
+                .values(text="", audio_path=None)
+            )
+            db.execute(
+                delete(ActivityRow).where(
+                    ActivityRow.user_id == self._uid, ActivityRow.session_id == session_id
+                )
+            )
+            row.summary_json = None
+            row.topic = None
+            row.offer_ref = row.offer_type = row.offer_title = row.offer_topic = None
+            row.situation_id = None
+            row.deleted_at = utcnow()
+        shutil.rmtree(data_dir / "audio" / session_id, ignore_errors=True)
+        return True
 
     def delete_session_audio(self, session_id: str, data_dir: Path) -> int:
         """Deletes every recording of one session (when it ends) and forgets their paths."""

@@ -38,7 +38,8 @@ private const val DIMMED = 0.5f
 /**
  * A picture tile: pick one (round badge) or pick several ([multiple], square badge). Picture at the top left, badge
  * at the top right, label under them, an optional second line. Always a 2 dp border, so a tap moves nothing.
- * [icon] or [leading] is the 26 dp picture; with neither, the tile is the label and the badge only.
+ * [icon] or [leading] is the 26 dp picture; with neither, the tile is the label and the badge only. [extra] is a
+ * field that opens inside the same tile ("Other").
  */
 @Composable
 fun ChoiceTile(
@@ -53,6 +54,7 @@ fun ChoiceTile(
     enabled: Boolean = true,
     error: Boolean = false,
     dimmed: Boolean = false,
+    extra: (@Composable () -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
@@ -126,6 +128,7 @@ fun ChoiceTile(
                     color = scheme.onSurfaceVariant,
                 )
             }
+            extra?.invoke()
         }
     }
 }
