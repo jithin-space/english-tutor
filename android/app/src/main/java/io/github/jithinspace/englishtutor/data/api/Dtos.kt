@@ -234,6 +234,8 @@ data class ProfileDto(
     @SerialName("age_group") val ageGroup: String? = null,
     /** When the welcome flow was finished; null before. Read only: the server ignores it on PUT. */
     @SerialName("welcomed_at") val welcomedAt: String? = null,
+    /** Whether gentle wording tips are on (#265); null from an older server, and then left out of a PUT. */
+    @SerialName("wording_tips") val wordingTips: Boolean? = null,
 )
 
 /** The body of POST /me/welcome: which steps were answered and which skipped, never the answers. */

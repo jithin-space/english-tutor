@@ -158,6 +158,7 @@ fun SettingsScreen(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             TalkModeRow()
             EarlyRepliesRow()
+            WordingTipsRow()
             GroupTitle(R.string.settings_group_look)
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             ThemeRow()
