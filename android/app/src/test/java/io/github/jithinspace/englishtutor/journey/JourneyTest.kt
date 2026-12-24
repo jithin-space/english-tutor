@@ -10,9 +10,11 @@ import androidx.compose.ui.test.performTextInput
 import dagger.hilt.android.testing.HiltAndroidRule
 import io.github.jithinspace.englishtutor.MainActivity
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
+import java.util.concurrent.TimeUnit
 
 /**
  * What every journey test shares (design: docs/e2e.md): the real app under Hilt, a fake HTTPS server, steps that say
@@ -47,6 +49,10 @@ abstract class JourneyTest {
         server.shutdown()
         Thread.setDefaultUncaughtExceptionHandler(savedHandler)
     }
+
+    /** Every request the app made so far, in order (takes them off the server's list). */
+    protected fun requests(): List<RecordedRequest> =
+        generateSequence { server.takeRequest(QUIET_MILLIS, TimeUnit.MILLISECONDS) }.toList()
 
     /** Waits for [what] to be on screen. A failed step names itself and prints what the learner saw instead. */
     protected fun step(
@@ -109,3 +115,4 @@ abstract class JourneyTest {
 }
 
 private const val WAIT_MILLIS = 10_000L
+private const val QUIET_MILLIS = 200L
