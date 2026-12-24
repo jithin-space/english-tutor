@@ -44,8 +44,8 @@ import io.github.jithinspace.englishtutor.ui.theme.Spacing
 import io.github.jithinspace.englishtutor.ui.theme.TutorTheme
 import io.github.jithinspace.englishtutor.ui.theme.tutorName
 
-private val CardRadius = 14.dp
-private val IconCircle = 36.dp
+private val CardRadius = 16.dp
+private val IconCircle = 40.dp
 
 /** The line icon for the server's icon key (a closed list); an unknown key gets the neutral spark. */
 @DrawableRes
@@ -79,11 +79,13 @@ internal fun MainIdeaCard(
         border = BorderStroke(Chooser.BORDER_DP.dp, TutorTheme.colors.chosenEdge),
         modifier = modifier.fillMaxWidth(),
     ) {
+        // 16 dp inside on every side, the icon centred against the label, title and reason (alignment items 8, 9).
         Row(
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.m),
-            modifier = Modifier.padding(start = Spacing.m, top = Spacing.s, bottom = Spacing.m, end = Spacing.s),
+            modifier = Modifier.padding(Spacing.l),
         ) {
-            IdeaIconCircle(idea.icon, Modifier.padding(top = Spacing.s))
+            IdeaIconCircle(idea.icon)
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -155,15 +157,15 @@ private fun SmallIdeaCard(
 ) {
     val outline = MaterialTheme.colorScheme.outline
     Column(
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier =
             modifier
                 .heightIn(min = 48.dp)
                 .border(Chooser.BORDER_DP.dp, outline, RoundedCornerShape(CardRadius))
                 .clickable(role = Role.Button, onClick = onClick)
-                .padding(Spacing.s),
+                .padding(Spacing.l),
     ) {
-        IdeaIconCircle(idea.icon, Modifier.padding(bottom = 4.dp))
+        IdeaIconCircle(idea.icon)
         Text(
             idea.title,
             style = RowTitleStyle.copy(fontSize = 14.sp, lineHeight = 18.sp),

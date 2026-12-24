@@ -194,7 +194,7 @@ private fun HomeLily(hasIdeas: Boolean) {
             configuration.screenWidthDp <= NARROW_DP -> LILY_SIZE_NARROW
             else -> LILY_SIZE
         }
-    Box(Modifier.fillMaxWidth().padding(bottom = Spacing.l), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxWidth().padding(bottom = Spacing.xl), contentAlignment = Alignment.Center) {
         LilyFace(size, animate = false)
     }
 }
@@ -270,7 +270,7 @@ private fun NextStep(
     past: PastLinks,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.l)) {
         if (!state.isConfigured) {
             Text(
                 text = stringResource(R.string.not_configured),
@@ -291,7 +291,8 @@ private fun NextStep(
                 Text(it, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             MainIdeaCard(main, onChange)
-            MoreIdeas(state.moreIdeas, onPickIdea)
+            // 24 dp from the main card to the label: the column's 16 dp plus 8 (alignment item 10).
+            MoreIdeas(state.moreIdeas, onPickIdea, Modifier.padding(top = Spacing.s))
         } else {
             TopicLine(state.topic, onChange)
         }
@@ -314,7 +315,7 @@ private fun PinnedStart(
         PrimaryButton(
             text = text,
             onClick = onStart,
-            modifier = Modifier.padding(horizontal = Spacing.page, vertical = Spacing.s),
+            modifier = Modifier.padding(horizontal = Spacing.page, vertical = Spacing.l),
         )
     }
 }

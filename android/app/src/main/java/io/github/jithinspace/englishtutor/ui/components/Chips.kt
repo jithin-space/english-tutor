@@ -52,7 +52,7 @@ fun ActionChip(
         modifier = modifier.heightIn(min = Chooser.TouchTarget).clickable(role = Role.Button, onClick = onClick),
     ) {
         Surface(
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.background,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             modifier = Modifier.defaultMinSize(minHeight = 36.dp),

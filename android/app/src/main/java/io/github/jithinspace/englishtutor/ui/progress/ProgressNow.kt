@@ -112,7 +112,7 @@ private fun MetricCard(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.m),
-            modifier = Modifier.padding(Spacing.m),
+            modifier = Modifier.padding(Spacing.l),
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(label, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -142,13 +142,13 @@ private fun MiniBars(series: List<Double?>) {
         series.forEachIndexed { index, value ->
             // A day with no data is a gap, never a bar of zero.
             if (value == null) {
-                Spacer(Modifier.width(5.dp))
+                Spacer(Modifier.width(4.dp))
             } else {
                 val color =
                     if (index == series.lastIndex) MaterialTheme.colorScheme.onSurface else TutorTheme.colors.barMuted
                 Box(
                     Modifier
-                        .width(5.dp)
+                        .width(4.dp)
                         .height((3 + (MINI_HEIGHT_DP - 3) * (value / most).toFloat()).dp)
                         .background(color, RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp)),
                 )

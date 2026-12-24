@@ -37,7 +37,7 @@ internal fun WordingTipsRow(viewModel: WordingTipsViewModel = hiltViewModel()) {
         modifier =
             Modifier
                 .fillMaxWidth()
-                .heightIn(min = 56.dp)
+                .heightIn(min = 64.dp)
                 .toggleable(value = enabled, role = Role.Switch, onValueChange = viewModel::set)
                 .padding(vertical = Spacing.m),
     ) {

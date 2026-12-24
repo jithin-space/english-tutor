@@ -58,7 +58,7 @@ def test_the_learners_goal_is_a_suggestion_that_starts_a_topic(world):
     client = person(app, "Gita", goals="Speak at a conference")
     got = ideas(client)
     goal = next(i for i in got if i["kind"] == "goal")
-    assert goal["title"] == "Your goal: Speak at a conference" and goal["icon"] == "spark"
+    assert goal["title"] == "Speak at a conference" and goal["icon"] == "spark"
     started = client.post("/sessions", json={"suggestion_id": goal["id"]}).json()
     assert started["topic"] == "Speak at a conference" and started["suggestion_accepted"] is True
     assert tutor.greets[-1][0] == "Speak at a conference"
@@ -180,3 +180,34 @@ def test_another_learners_step_id_starts_a_plain_session(world):
     ben = person(app, "Ben")
     started = ben.post("/sessions", json={"suggestion_id": asha_step["id"]}).json()
     assert started["suggestion_accepted"] is False and started["topic"] is None
+
+
+def test_several_goals_show_the_first_with_a_count_and_lily_still_gets_all_of_them(world):
+    app, tutor = world
+    goals = "Make friends, Learn songs, Garden talk"
+    client = person(app, "Gita", goals=goals)
+    goal = next(i for i in ideas(client) if i["kind"] == "goal")
+    assert goal["title"] == "Make friends +2 more" and goal["why"] == "Your own goal"
+    started = client.post("/sessions", json={"suggestion_id": goal["id"]}).json()
+    assert started["suggestion_accepted"] is True
+    assert tutor.greets[-1][0] == goals  # the talk starts from all the goals
+    assert goals in client.get("/me").json()["goals"]  # and the profile Lily reads keeps them
+
+
+def test_a_long_first_goal_is_cut_at_a_word():
+    from app import suggest
+
+    title = suggest.goal_title("Be able to speak with my clients about the quarterly plan, Travel")
+    assert title.endswith("… +1 more") and "quarterly" not in title.split("…")[0].split()[-1:]
+    first = title.split(" +")[0]
+    assert len(first) <= suggest.GOAL_TITLE_MAX and first.rstrip("…").split()[-1] in (
+        "Be able to speak with my clients about the quarterly plan".split()
+    )
+
+
+def test_goal_lists_split_on_commas_semicolons_and_lines():
+    from app import suggest
+
+    assert suggest.goal_list("A, B;C\n D ,, ") == ["A", "B", "C", "D"]
+    assert suggest.goal_title("") == "" and suggest.goal_title(None) == ""
+    assert suggest.goal_title("Only one") == "Only one"

@@ -1,6 +1,5 @@
 package io.github.jithinspace.englishtutor.ui.progress
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,9 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -29,13 +26,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -46,7 +41,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.Direction
-import io.github.jithinspace.englishtutor.data.PracticeDay
 import io.github.jithinspace.englishtutor.data.PracticeStats
 import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
@@ -61,8 +55,6 @@ import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 import io.github.jithinspace.englishtutor.ui.theme.TutorTheme
-import java.time.format.TextStyle
-import java.util.Locale
 
 @Composable
 fun ProgressScreen(
@@ -208,32 +200,8 @@ private fun ProgressBody(
             PathSection(plan)
         }
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.m), modifier = Modifier.entrance(1)) {
-            Eyebrow(stringResource(R.string.progress_this_week))
-            Text(
-                pluralStringResource(R.plurals.progress_days_of_7, stats.practiceDaysLast7, stats.practiceDaysLast7),
-                style = SecondaryStyle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            WeekBars(stats.last7Days)
+            WeekCircles(stats.last7Days, stats.practiceDaysLast7, stats.longestStreakDays)
             WordsWeekLine()
-        }
-        Column(modifier = Modifier.entrance(2)) {
-            Eyebrow(stringResource(R.string.progress_numbers))
-            Spacer(Modifier.height(Spacing.s))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            StatRow(
-                R.string.progress_streak,
-                stats.currentStreakDays,
-                TutorTheme.colors.success,
-                spoken =
-                    pluralStringResource(
-                        R.plurals.progress_streak_spoken,
-                        stats.currentStreakDays,
-                        stats.currentStreakDays,
-                    ),
-            )
-            StatRow(R.string.progress_sessions, stats.totalSessions)
-            if (progress != null) StatRow(R.string.progress_best_streak_label, stats.longestStreakDays)
         }
         val fillers = trendOf(stats.lastWeek.fillersPer100, stats.thisWeek.fillersPer100)
         val restarts = trendOf(stats.lastWeek.restartsPer100, stats.thisWeek.restartsPer100)
@@ -291,82 +259,6 @@ internal fun Eyebrow(text: String) {
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.semantics { heading() },
     )
-}
-
-private const val BAR_AREA_DP = 96
-
-/** Sessions per day for the last seven days: muted bars, today in accent, day letters under them. */
-@Composable
-private fun WeekBars(days: List<PracticeDay>) {
-    val most = (days.maxOfOrNull { it.sessions } ?: 0).coerceAtLeast(1)
-    val colors = TutorTheme.colors
-    Row(
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.Bottom,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        days.forEachIndexed { index, day ->
-            val letter = day.date.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault())
-            val sessions = day.sessions
-            val description = pluralStringResource(R.plurals.progress_bar_description, sessions, letter, sessions)
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(Spacing.s),
-                modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = description },
-            ) {
-                Box(modifier = Modifier.height(BAR_AREA_DP.dp), contentAlignment = Alignment.BottomCenter) {
-                    val share = day.sessions.toFloat() / most
-                    Box(
-                        modifier =
-                            Modifier
-                                .width(24.dp)
-                                .height((4 + (BAR_AREA_DP - 4) * share).dp)
-                                .background(
-                                    if (index ==
-                                        days.lastIndex
-                                    ) {
-                                        MaterialTheme.colorScheme.onBackground
-                                    } else {
-                                        colors.barMuted
-                                    },
-                                    RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp),
-                                ),
-                    )
-                }
-                Text(
-                    letter,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clearAndSetSemantics {},
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun StatRow(
-    label: Int,
-    value: Int,
-    valueColor: Color = MaterialTheme.colorScheme.onBackground,
-    spoken: String? = null,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier =
-            Modifier.fillMaxWidth().padding(vertical = Spacing.m).semantics(mergeDescendants = true) {
-                spoken?.let { contentDescription = it }
-            },
-    ) {
-        Text(
-            stringResource(label),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.weight(1f),
-        )
-        Text(value.toString(), style = RowTitleStyle, color = valueColor)
-    }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 /** The trend is always in words, never only a colour or an arrow. */

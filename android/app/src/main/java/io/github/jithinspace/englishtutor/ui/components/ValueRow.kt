@@ -66,7 +66,7 @@ fun ValueRow(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.defaultMinSize(minHeight = Chooser.ValueRowHeight).padding(14.dp),
+            modifier = Modifier.defaultMinSize(minHeight = Chooser.ValueRowHeight).padding(16.dp),
         ) {
             if (icon != null) {
                 Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp))

@@ -216,7 +216,7 @@ private fun LearnerLine(text: String) {
                     .widthIn(max = LEARNER_WIDTH_DP.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .padding(horizontal = Spacing.m, vertical = Spacing.s)
+                    .padding(horizontal = Spacing.l, vertical = Spacing.m)
                     .clearAndSetSemantics { contentDescription = said },
         )
     }
