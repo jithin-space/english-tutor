@@ -14,7 +14,7 @@ import org.robolectric.annotation.Config
 
 /**
  * The first journey test (design: docs/e2e.md): the real app, real navigation, fake sound. A fresh install with
- * nothing saved must open on the page that connects to a tutor, not on Home.
+ * nothing saved must open on the join page, not on Home.
  */
 @HiltAndroidTest
 @RunWith(RobolectricTestRunner::class)
@@ -27,15 +27,15 @@ class FirstLaunchJourneyTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun `a fresh install opens on the page that connects to a tutor`() {
+    fun `a fresh install opens on the join page`() {
         hilt.inject()
 
         // The first page is chosen after the saved settings are read, so wait for it.
         try {
-            compose.waitUntil(WAIT_MILLIS) { compose.shows("Connect to your tutor") }
+            compose.waitUntil(WAIT_MILLIS) { compose.shows("Join with your invite") }
         } catch (error: ComposeTimeoutException) {
             // A failed journey says what the learner saw instead (the last screen's text).
-            throw AssertionError("No connect page. The screen showed:\n" + compose.screenText(), error)
+            throw AssertionError("No join page. The screen showed:\n" + compose.screenText(), error)
         }
     }
 }
