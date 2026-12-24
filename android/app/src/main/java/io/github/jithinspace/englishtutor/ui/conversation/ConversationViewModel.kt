@@ -400,14 +400,15 @@ class ConversationViewModel
                     var spoken = 0
                     try {
                         sentences.buffer(Channel.UNLIMITED).collect { sentence ->
-                            heard += sentence
-                            // The "Mm-hm" clip has no sentence, so it does not move the position in the reply.
+                            // The "Mm-hm" clip is no part of the reply: not in "replay", not a sentence.
+                            if (!sentence.ack) heard += sentence
                             val index = if (sentence.ack) spoken else spoken++
                             // Streamed replies show their words sentence by sentence, as each one starts to be heard.
                             val words = if (chunks != null) sentence.text ?: sentenceAt(message.text, index) else null
                             player.play(sentence) {
-                                if (!started) onStarted()
-                                started = true
+                                // The first sound that counts is the first real sentence, not the clip.
+                                if (!started && !sentence.ack) onStarted()
+                                if (!sentence.ack) started = true
                                 if (words != null) {
                                     _state.update {
                                         it.copy(
