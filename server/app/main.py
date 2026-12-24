@@ -27,6 +27,7 @@ from . import (
     join,
     keeps,
     metrics,
+    names,
     situations,
     streaming,
     suggest,
@@ -67,6 +68,8 @@ from .schemas import (
     KeepsOut,
     MarkReadIn,
     MarkReadOut,
+    NameSpeakIn,
+    NameSpeakOut,
     OpeningOut,
     PerformanceOut,
     PlanOut,
@@ -712,6 +715,21 @@ def create_app(
         store.save_profile(Profile(**{**body.model_dump(), "display_name": name}))
         return profile_out(request.state.user, store)
 
+    @app.post("/me/name/speak", dependencies=[Depends(require_user)], response_model=NameSpeakOut)
+    async def speak_name(request: Request, body: NameSpeakIn | None = None) -> NameSpeakOut:
+        """Says the name aloud so the person can check it ("How do you say it?"). Only English
+        letters reach the voice; the audio is not stored. Nothing goes to Claude."""
+        p = request.state.store.get_profile()
+        text = names.spoken_name(p.display_name, (body and body.name_sound) or p.name_sound)
+        if text is None:
+            raise TurnError(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "name_not_speakable",
+                names.SOUND_MESSAGE,
+            )
+        audio_format, audio_b64 = await speak(request, text)
+        return NameSpeakOut(spoken=text, audio_format=audio_format, audio_base64=audio_b64)
+
     @app.post("/me/welcome", dependencies=[Depends(require_user)], response_model=ProfileOut)
     async def finish_welcome(request: Request, body: WelcomeIn | None = None) -> ProfileOut:
         """The welcome flow is done (or skipped to the end). The first time is kept, so the
@@ -974,7 +992,11 @@ def create_app(
             question=question,
             fallback=situations.default_greeting(card) if card else None,
         )
-        store.add_turn(session_id, "tutor", greeting)
+        store.add_turn(session_id, "tutor", greeting)  # without the name: Claude sees this again
+        profile_now = store.get_profile()
+        greeting = names.greet_by_name(
+            greeting, names.spoken_name(profile_now.display_name, profile_now.name_sound)
+        )
         audio_format, audio_b64 = await speak(request, greeting)
         return SessionOut(
             session_id=session_id,

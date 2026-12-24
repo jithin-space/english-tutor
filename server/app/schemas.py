@@ -8,6 +8,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from .names import validate_name_sound
+
 # A fixed list keeps the error log's counts meaningful across sessions.
 ErrorPatternName = Literal[
     "articles",
@@ -592,6 +594,12 @@ class ProfileIn(BaseModel):
     interests: list[str] = Field(default_factory=list)
     daily_target_minutes: int | None = Field(default=None, ge=5, le=60)
     age_group: Literal["18_24", "25_34", "35_44", "45_plus", "prefer_not_to_say"] | None = None
+    name_sound: str | None = None
+
+    @field_validator("name_sound")
+    @classmethod
+    def _sound(cls, value: str | None) -> str | None:
+        return validate_name_sound(value) if value and value.strip() else None
 
     @field_validator("display_name")
     @classmethod
@@ -643,7 +651,25 @@ class ProfileOut(BaseModel):
     consent_at: str | None
     adult_confirmed_at: str | None
     age_group: str | None
+    name_sound: str | None  # English letters for how to say the name; null when not given
     welcomed_at: str | None  # null until the welcome flow is done: a new phone skips it if set
+
+
+class NameSpeakIn(BaseModel):
+    """What to say: the spelling to try, or nothing to say the saved name as it is."""
+
+    name_sound: str | None = None
+
+    @field_validator("name_sound")
+    @classmethod
+    def _sound(cls, value: str | None) -> str | None:
+        return validate_name_sound(value) if value and value.strip() else None
+
+
+class NameSpeakOut(BaseModel):
+    spoken: str = Field(description="The letters that were sent to the voice")
+    audio_format: str | None
+    audio_base64: str | None
 
 
 class WelcomeIn(BaseModel):

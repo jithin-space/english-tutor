@@ -61,6 +61,7 @@ PROFILE_EXPORT_FIELDS = (
     "adult_confirmed_at",
     "age_group",
     "welcomed_at",
+    "name_sound",
 )
 SERVER_DIR = Path(__file__).resolve().parent.parent
 # An error pattern absent for this many sessions in a row counts as fixed.
@@ -1059,6 +1060,7 @@ class Store:
                 ),
                 age_group=row.age_group if row else None,
                 welcomed_at=row.welcomed_at.isoformat() if row and row.welcomed_at else None,
+                name_sound=row.name_sound if row else None,
             )
 
     def save_profile(self, profile: Profile) -> None:
@@ -1082,6 +1084,7 @@ class Store:
             row.interests = json.dumps(profile.interests, ensure_ascii=False)
             row.daily_target_minutes = profile.daily_target_minutes
             row.age_group = profile.age_group
+            row.name_sound = profile.name_sound
 
     def mark_welcomed(self, now: datetime) -> None:
         """Remembers that the welcome flow is done. The first time is kept: a second phone or

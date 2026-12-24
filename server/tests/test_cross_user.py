@@ -470,3 +470,10 @@ def test_nobody_can_continue_a_conversation_of_someone_else(world):
 def _(w):  # the same words for everyone, nothing of a person
     assert w.a.get("/me/keeps").json() == w.b.get("/me/keeps").json()
     assert w.anon.get("/me/keeps").status_code == 401
+
+
+@case("POST", "/me/name/speak")
+def _(w):  # says only the caller's own saved name
+    w.b.put("/me", json={"display_name": "Bela", "name_sound": "Bay-la"})
+    assert w.a.post("/me/name/speak").json()["spoken"] != "Bay-la"
+    assert w.b.post("/me/name/speak").json()["spoken"] == "Bay-la"
