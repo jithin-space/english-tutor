@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.ui.components.ChoiceTile
 import io.github.jithinspace.englishtutor.ui.components.Chooser
+import io.github.jithinspace.englishtutor.ui.components.ChooserHelper
 import io.github.jithinspace.englishtutor.ui.components.LilyFace
 import io.github.jithinspace.englishtutor.ui.components.ONBOARDING_STEPS
 import io.github.jithinspace.englishtutor.ui.theme.DisplayStyle
@@ -67,6 +68,10 @@ internal fun TutorStep(
     }
     Spacer(Modifier.size(Chooser.TileGap))
     TutorElseTile(selected = state.tutorElse, state, viewModel, Modifier.fillMaxWidth())
+    if (state.showError) {
+        Spacer(Modifier.size(Spacing.s))
+        ChooserHelper(stringResource(R.string.welcome_tutor_error), error = true)
+    }
 }
 
 @Composable

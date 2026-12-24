@@ -72,4 +72,18 @@ class ContinueErrorTest {
         assertFalse(state.showError)
         assertEquals(WelcomeStep.Name, state.step)
     }
+
+    @Test
+    fun `a Something else name with a digit on the tutor step explains itself after Continue`() {
+        viewModel.onNameChange("Asha")
+        viewModel.onContinue()
+        assertEquals(WelcomeStep.Tutor, state.step)
+        viewModel.toggleTutorElse()
+        viewModel.onTutorChange("R2D2")
+
+        viewModel.onContinue()
+
+        assertEquals(WelcomeStep.Tutor, state.step)
+        assertTrue(state.showError)
+    }
 }

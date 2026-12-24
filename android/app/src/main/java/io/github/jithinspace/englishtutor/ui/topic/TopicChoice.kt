@@ -135,7 +135,7 @@ internal fun ChooseWhat(
         }
     }
     PrimaryButton(
-        text = stringResource(R.string.topic_done),
+        text = stringResource(if (picked == ANYTHING) R.string.topic_use else R.string.topic_done),
         onClick = {
             onDone(
                 when {
