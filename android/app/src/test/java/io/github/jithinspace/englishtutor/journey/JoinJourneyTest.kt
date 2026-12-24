@@ -25,6 +25,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(application = HiltTestApplication::class, sdk = [34])
 class JoinJourneyTest {
+    @get:Rule(order = -1)
+    val wholeFailure = ShowWholeFailure()
+
     @get:Rule(order = 0)
     val hilt = HiltAndroidRule(this)
 
