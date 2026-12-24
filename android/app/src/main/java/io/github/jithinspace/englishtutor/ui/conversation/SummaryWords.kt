@@ -35,7 +35,7 @@ internal fun SummaryWords(
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
             words.words.forEach { word ->
-                WordPill(word, said = word.said || word.word.lowercase() in just, onClick = {})
+                WordPill(word, said = word.said || word.word.lowercase() in just)
             }
         }
         Text(
