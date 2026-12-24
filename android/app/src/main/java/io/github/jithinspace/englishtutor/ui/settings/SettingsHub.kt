@@ -27,7 +27,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -154,7 +153,7 @@ private fun Tile(
     SettingsCard(onClick, modifier) {
         Column(
             verticalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier.padding(Spacing.l).semantics(mergeDescendants = true) {},
+            modifier = Modifier.padding(Spacing.l),
         ) {
             Box(
                 contentAlignment = Alignment.Center,
