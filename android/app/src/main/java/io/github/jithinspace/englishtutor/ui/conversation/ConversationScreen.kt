@@ -151,6 +151,13 @@ private fun PhaseBody(
                     week = state.week,
                     sessionId = state.summarySessionId,
                     feedback = feedback,
+                    tip =
+                        TipActions(
+                            answer = state.tipAnswer,
+                            problem = state.tipProblem,
+                            onNotForMe = viewModel::dismissTip,
+                            onPractise = viewModel::practiseTip,
+                        ),
                 )
             }
     }

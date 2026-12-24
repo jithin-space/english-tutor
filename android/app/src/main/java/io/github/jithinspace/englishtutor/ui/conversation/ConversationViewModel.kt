@@ -297,6 +297,28 @@ class ConversationViewModel
             _state.update { it.copy(notice = null) }
         }
 
+        /** "Not for me" on the wording tip: it goes at once; the server keeps it away (#265). */
+        fun dismissTip(kind: String) {
+            _state.update { it.copy(tipAnswer = TipAnswer.Dismissed, tipProblem = false) }
+            viewModelScope.launch { repository.dismissTip(kind) }
+        }
+
+        /** "Practise this": the plan gets a step of kind tone; the card says so when the server took it. */
+        fun practiseTip(kind: String) {
+            viewModelScope.launch {
+                when (repository.practiseTip(kind)) {
+                    is Outcome.Success ->
+                        _state.update {
+                            it.copy(
+                                tipAnswer = TipAnswer.Practising,
+                                tipProblem = false,
+                            )
+                        }
+                    is Outcome.Failure -> _state.update { it.copy(tipProblem = true) }
+                }
+            }
+        }
+
         /** "Keep practising" on Lily's goodbye: the session goes on. */
         fun keepPractising() {
             _state.update { it.copy(endsAfterReply = false) }

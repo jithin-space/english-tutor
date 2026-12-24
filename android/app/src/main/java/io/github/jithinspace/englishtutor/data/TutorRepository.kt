@@ -13,6 +13,7 @@ import io.github.jithinspace.englishtutor.data.api.SessionEndDto
 import io.github.jithinspace.englishtutor.data.api.SessionRequestDto
 import io.github.jithinspace.englishtutor.data.api.SituationListDto
 import io.github.jithinspace.englishtutor.data.api.StatsDto
+import io.github.jithinspace.englishtutor.data.api.ToneTipDto
 import io.github.jithinspace.englishtutor.data.api.TopicRequestDto
 import io.github.jithinspace.englishtutor.data.api.TurnDto
 import io.github.jithinspace.englishtutor.data.api.TutorApi
@@ -65,9 +66,17 @@ interface ConversationSource {
     suspend fun deleteConversation(id: String): Outcome<Unit>
 }
 
+/** The answers to the wording tip (#265): "Not for me" and "Practise this". */
+interface ToneTipSource {
+    suspend fun dismissTip(kind: String): Outcome<Unit>
+
+    suspend fun practiseTip(kind: String): Outcome<Unit>
+}
+
 interface TutorRepository :
     SituationSource,
-    ConversationSource {
+    ConversationSource,
+    ToneTipSource {
     /** Starts a session on [topic] (the learner's own), or on one the tutor picks when it is null. */
     suspend fun startSession(
         topic: String? = null,
@@ -155,6 +164,10 @@ class DefaultTutorRepository
                     dto.suggestionAccepted,
                 )
             }
+
+        override suspend fun dismissTip(kind: String): Outcome<Unit> = call { api -> api.dismissTip(kind) }
+
+        override suspend fun practiseTip(kind: String): Outcome<Unit> = call { api -> api.practiseTip(kind) }
 
         override suspend fun opening(): Outcome<Opening> = call { api -> api.opening().toModel() }
 
@@ -391,7 +404,16 @@ private fun SessionEndDto.toModel() =
         learnerWordShare = learnerWordShare,
         currentStreakDays = currentStreakDays,
         practisedToday = practisedToday,
+        toneTip = toneTip?.toModel(),
     )
+
+/** A tip with no kind or no example cannot be answered or shown, so it is dropped. */
+internal fun ToneTipDto.toModel(): ToneTip? =
+    if (kind.isBlank() || title.isBlank() || example.isBlank()) {
+        null
+    } else {
+        ToneTip(kind, title, why, insteadOf, example, note)
+    }
 
 private fun StatsDto.toModel() =
     PracticeStats(
