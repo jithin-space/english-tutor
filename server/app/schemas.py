@@ -299,6 +299,11 @@ class TurnOut(BaseModel):
     audio_base64: str | None = None
 
 
+class ExtendOut(BaseModel):
+    minutes_left: float = Field(description="Time left now, counted from the chosen length plus 5")
+    extension_minutes: int = Field(description="What was added (5); a second one is not offered")
+
+
 class SessionEndOut(SessionSummary):
     session_id: str
     learner_words: int

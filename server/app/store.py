@@ -563,9 +563,36 @@ class Store:
             row = self._owned_or_none(db, session_id)
             if row is None or row.target_minutes is None:
                 return None
-            started, target = row.started_at, row.target_minutes
+            started, target = row.started_at, row.target_minutes + row.extended_minutes
         started = started if started.tzinfo else started.replace(tzinfo=UTC)
         return target - (utcnow() - started).total_seconds() / 60
+
+    def extend_session(self, session_id: str, minutes: int) -> str:
+        """Adds the one extension once the time is up. Returns "ok", "no_time_limit",
+        "already_extended" or "not_time_yet"."""
+        with self._db() as db, db.begin():
+            row = self._owned(db, session_id)
+            if row.target_minutes is None:
+                return "no_time_limit"
+            if row.extended_minutes:
+                return "already_extended"
+            started = (
+                row.started_at if row.started_at.tzinfo else row.started_at.replace(tzinfo=UTC)
+            )
+            if (utcnow() - started).total_seconds() / 60 < row.target_minutes:
+                return "not_time_yet"
+            row.extended_minutes = minutes
+        return "ok"
+
+    def too_long(self, session_id: str, factor: int) -> bool:
+        """The session has run `factor` times the length that was chosen (a forgotten session)."""
+        with self._db() as db:
+            row = self._owned_or_none(db, session_id)
+            if row is None or row.target_minutes is None:
+                return False
+            started, target = row.started_at, row.target_minutes
+        started = started if started.tzinfo else started.replace(tzinfo=UTC)
+        return (utcnow() - started).total_seconds() / 60 >= target * factor
 
     def tutor_name(self, session_id: str, default: str) -> str:
         """This session's tutor name; sessions from before names existed get the default."""
