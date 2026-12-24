@@ -2067,11 +2067,15 @@ class Store:
                 .where(TurnRow.session_id == session_id)
                 .values(text="", audio_path=None)
             )
+            # A finished talk stays as a count (the day's "done" number does not change), with
+            # its name and last line gone; every other activity goes with the talk.
+            mine = (ActivityRow.user_id == self._uid, ActivityRow.session_id == session_id)
             db.execute(
-                delete(ActivityRow).where(
-                    ActivityRow.user_id == self._uid, ActivityRow.session_id == session_id
-                )
+                update(ActivityRow)
+                .where(*mine, ActivityRow.state == "finished")
+                .values(name="", last_tutor_line=None)
             )
+            db.execute(delete(ActivityRow).where(*mine, ActivityRow.state != "finished"))
             row.summary_json = None
             row.topic = None
             row.offer_ref = row.offer_type = row.offer_title = row.offer_topic = None

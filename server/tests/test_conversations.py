@@ -3,9 +3,10 @@
 from datetime import UTC, datetime, timedelta
 
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from app.config import Settings
-from app.db import SessionRow, TurnRow
+from app.db import ActivityRow, SessionRow, TurnRow
 from app.main import create_app
 from app.schemas import ErrorPattern, SessionReview
 
@@ -135,9 +136,15 @@ def test_delete_removes_the_words_and_keeps_the_numbers(tmp_path, fakes):
         assert "Private topic" not in export
         assert client.get("/stats").json() == stats  # streak and counts stay
         after = client.get("/plan").json()
-        # the finished talk is gone with its topic, so its Done today tick goes too
-        assert after["done_today"] <= plan["done_today"]
-        assert {**after, "done_today": 0} == {**plan, "done_today": 0}
+        assert after["done_today"] == plan["done_today"]  # the day's count stays
+        with store._db() as db:  # what is left of the talk's activities holds no words
+            left = db.execute(
+                select(ActivityRow.name, ActivityRow.last_tutor_line).where(
+                    ActivityRow.session_id == sid
+                )
+            ).all()
+        assert all(name == "" and line is None for name, line in left)
+        assert [s["id"] for s in after["steps"]] == [s["id"] for s in plan["steps"]]
         assert len(store.top_errors(5)) == errors
 
 
