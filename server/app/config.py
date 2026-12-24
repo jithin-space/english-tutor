@@ -54,6 +54,10 @@ class Settings(BaseSettings):
     # Daily practice streak: a day counts when a session that day has at least this
     # many learner turns. Days are calendar days in the learner's time zone.
     practice_min_turns: int = Field(default=3, ge=1)
+    # When the admin People page marks someone (issue #234).
+    attention_quiet_days: int = Field(default=5, ge=1)
+    attention_failed_percent: float = Field(default=10.0, ge=0, le=100)
+    attention_limit_percent: int = Field(default=80, ge=1, le=100)
     learner_timezone: str = "Asia/Kolkata"
     # Claude prices in USD per million tokens, for CLAUDE_MODEL (see anthropic.com/pricing).
     # All four must be set for cost estimates; without them the cost report shows tokens only.

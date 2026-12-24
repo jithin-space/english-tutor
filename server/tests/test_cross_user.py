@@ -281,6 +281,18 @@ def _(w):  # the admin page is not opened by a person's token
     assert page.status_code == 303 and SECRET not in page.text
 
 
+@case("GET", "/admin/people")
+def _(w):  # a person's token does not open the People page
+    page = w.b.get("/admin/people", follow_redirects=False)
+    assert page.status_code == 303 and SECRET not in page.text
+
+
+@case("GET", "/admin/people/{user_id}")
+def _(w):
+    page = w.b.get("/admin/people/1", follow_redirects=False)
+    assert page.status_code == 303 and SECRET not in page.text
+
+
 @case("GET", "/admin/login")
 def _(w):
     assert SECRET not in w.b.get("/admin/login").text
@@ -309,6 +321,8 @@ PUBLIC = {
     ("POST", "/auth/redeem"),
     ("GET", "/health"),
     ("GET", "/admin"),
+    ("GET", "/admin/people"),
+    ("GET", "/admin/people/{user_id}"),
     ("GET", "/admin/login"),
     ("POST", "/admin/login"),
     ("POST", "/admin/logout"),

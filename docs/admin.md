@@ -48,8 +48,29 @@ Differences from the spec: no "Show" checkbox on the login field (the Content Se
 allows no script); the per-session table has no minutes column; the "Show more" links raise
 the lists to 100 rows.
 
+## The People page (`/admin/people`)
+
+A view-only list of everyone with an account, and one page per person
+(`/admin/people/<id>`). `?range=14` (default) or `30`; the list has two tabs, "Needs a look"
+and "Everyone" (default, needs-a-look first), and `?sort=look|last|cost` on Everyone.
+
+**Privacy rule.** The pages show only numbers, dates, chip words and mistake type names. They
+never show what a person said or what Lily said: no transcript, example sentence, fix,
+goal, job or interest. The one exception is the feedback text the person sent on purpose.
+The store queries behind it select no such columns, and `tests/test_admin_people.py` and
+`tests/test_people.py` search the output for seeded secret strings.
+
+**Attention chips** (all settings are in `.env.example`):
+
+- Quiet N days: no practice for `ATTENTION_QUIET_DAYS` (default 5); a new person counts from
+  the day they joined.
+- Failing N%: failed turns above `ATTENTION_FAILED_PERCENT` (default 10) with at least 5 turns.
+- Near limit a/b: today's turns at `ATTENTION_LIMIT_PERCENT` (default 80) of the daily limit.
+- No consent yet / Old consent: only while `REQUIRE_CONSENT` is on.
+- A disabled person gets no chips.
+
 ## Not included
 
-Per-user views (they come with accounts, ADR 0007), editing, alerts, charts libraries.
+Editing people from the page (a later issue), alerts, charts libraries.
 Hosting note: this is a single shared token for one maintainer. On a public server it is as
 strong as `API_TOKEN` (use 32 random bytes).
