@@ -40,10 +40,19 @@ class ServerPageAudio
         // The same words come back on the next visit; the server has 150 lines a day per person, so keep a few.
         private val cache = LinkedHashMap<String, SpokenLine>()
 
+        @Volatile private var failedAt = 0L
+
         override suspend fun load(text: String): SpokenLine? {
             val kept = synchronized(cache) { cache[text] }
             if (kept != null) return kept
-            val line = fetch(text) ?: return null
+            // A failed call (voice down, daily limit, no connection) is not repeated at every page open.
+            val now = System.currentTimeMillis()
+            val resting = now - failedAt < RETRY_AFTER_MILLIS
+            val line = if (resting) null else fetch(text)
+            if (line == null) {
+                if (!resting) failedAt = now
+                return null
+            }
             synchronized(cache) {
                 cache[text] = line
                 if (cache.size > CACHE_LINES) cache.remove(cache.keys.first())
@@ -68,6 +77,7 @@ class ServerPageAudio
 
         private companion object {
             const val CACHE_LINES = 20
+            const val RETRY_AFTER_MILLIS = 60_000L
         }
     }
 
