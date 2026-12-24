@@ -1,7 +1,5 @@
 package io.github.jithinspace.englishtutor.ui.welcome
 
-import android.content.Context
-import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -27,7 +25,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -60,8 +57,6 @@ fun WelcomeScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.done) { if (state.done) onDone(state.firstTopic) }
     BackHandler { if (!viewModel.back()) onLeave() }
-    // TalkBack and switch access cannot rely on a screen that moves on by itself: Continue stays there instead.
-    val autoAdvance = !rememberAssistiveTechOn()
     Column(
         modifier =
             Modifier
@@ -76,17 +71,10 @@ fun WelcomeScreen(
         StepProgress(filled = if (state.step == WelcomeStep.Guide) ONBOARDING_STEPS else state.step.ordinal + 2)
         BackRow(show = state.step != WelcomeStep.Name, onBack = { if (!viewModel.back()) onLeave() })
         Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            StepContent(state, viewModel, autoAdvance)
+            StepContent(state, viewModel)
         }
         Footer(state, viewModel)
     }
-}
-
-@Composable
-private fun rememberAssistiveTechOn(): Boolean {
-    val context = LocalContext.current
-    val manager = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
-    return manager?.isTouchExplorationEnabled == true
 }
 
 @Composable
@@ -127,19 +115,6 @@ internal fun StepHeader(
         Text(help, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Spacer(Modifier.height(Spacing.l))
-}
-
-/** A short line that confirms a tap ("Getting there, got it."); read out politely, never taking focus. */
-@Composable
-internal fun Reaction(text: String?) {
-    if (text != null) {
-        Text(
-            text,
-            style = SecondaryStyle,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = Spacing.m).semantics { liveRegion = LiveRegionMode.Polite },
-        )
-    }
 }
 
 private const val COMPACT_BELOW_DP = 600
