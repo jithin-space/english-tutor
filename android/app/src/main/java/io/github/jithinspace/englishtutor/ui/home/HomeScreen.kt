@@ -46,6 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.Conversation
 import io.github.jithinspace.englishtutor.data.Idea
+import io.github.jithinspace.englishtutor.data.TodayWords
 import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.components.LilyFace
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
@@ -71,12 +72,17 @@ fun HomeScreen(
     onContinue: (Conversation) -> Unit,
     onOpenPast: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
+    wordsModel: TodayWordsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val words by wordsModel.words.collectAsStateWithLifecycle()
     var choosingTopic by remember { mutableStateOf(false) }
     var showingDetails by remember { mutableStateOf(false) }
     // Home stays on the back stack during a session, so reload the streak when we come back to it.
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.refresh()
+        wordsModel.refresh()
+    }
     // The body scrolls (large text); the tab bar below it stays fixed.
     val configuration = LocalConfiguration.current
     val largeText = configuration.fontScale > LARGE_TEXT
@@ -106,6 +112,7 @@ fun HomeScreen(
             if (!pinStart) HomeLily(hasIdeas = state.main != null)
             NextStep(
                 state = state,
+                words = words,
                 onChange = { choosingTopic = true },
                 onSelectMinutes = viewModel::selectMinutes,
                 showStart = showStart && !pinStart,
@@ -244,6 +251,7 @@ private fun homeLine(state: HomeUiState): String? {
 @Composable
 private fun NextStep(
     state: HomeUiState,
+    words: TodayWords?,
     onChange: () -> Unit,
     onSelectMinutes: (Int) -> Unit,
     showStart: Boolean,
@@ -279,6 +287,7 @@ private fun NextStep(
         } else {
             TopicLine(state.topic, onChange)
         }
+        if (words != null && state.situation == null) WordsCard(words)
         if (state.lastTalk != null) PastLink(past.onOpenPast)
         LengthPicker(state.lengths, state.selectedMinutes, onSelectMinutes)
         if (showStart) PrimaryButton(text = startText, onClick = onStart)
