@@ -89,6 +89,10 @@ data class ConversationUiState(
     val endsAfterReply: Boolean = false,
     /** A shortcut Lily's last reply offered ("Show my progress", "See my plan"); the learner decides to tap it. */
     val actionChip: ActionChip? = null,
+    /** The summary is taking longer than 20 seconds (#291): the page says so and keeps waiting. */
+    val summarySlow: Boolean = false,
+    /** The server could not prepare the summary, or its answers did not come: the page offers "Try again". */
+    val summaryFailed: Boolean = false,
     /** The words of today that answers in this talk have ticked so far, lower case (#199). */
     val wordsSaid: Set<String> = emptySet(),
     /** The answer to the wording tip, once given; the card then goes (Not for me) or says it is in the plan. */

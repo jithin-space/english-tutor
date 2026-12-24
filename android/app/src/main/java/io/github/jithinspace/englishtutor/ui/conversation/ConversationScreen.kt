@@ -128,6 +128,7 @@ private fun SessionTop(
     onCancelStart: () -> Unit,
     onKeepPractising: () -> Unit,
     onEndNow: () -> Unit,
+    onRetrySummary: () -> Unit,
 ) {
     PracticeTopBar(
         state = state,
@@ -141,7 +142,7 @@ private fun SessionTop(
         },
     )
     Column(modifier = Modifier.padding(horizontal = Spacing.page)) {
-        EndBar(state, endStuck, pendingEnd, onKeepPractising, onEndNow)
+        EndBar(state, endStuck, pendingEnd, onKeepPractising, onEndNow, onRetrySummary)
     }
 }
 
@@ -244,6 +245,7 @@ private fun ConversationBody(
                 onCancelStart = { if (viewModel.cancelStart()) onHome() },
                 onKeepPractising = viewModel::keepPractising,
                 onEndNow = endNow,
+                onRetrySummary = viewModel::retrySummary,
             )
         }
         // Pinned under the top bar, so an error or notice stays visible at large text.
