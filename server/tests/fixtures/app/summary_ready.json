@@ -49,22 +49,22 @@
       "week_total": 3,
       "words": [
         {
-          "example": "I have five years of experience in sales.",
-          "meaning": "what you learned from doing something",
+          "example": "Can you explain how this works?",
+          "meaning": "to make something clear to someone",
           "said": false,
-          "word": "experience"
+          "word": "explain"
         },
         {
-          "example": "I disagree, but I see your point.",
-          "meaning": "to have a different opinion",
+          "example": "I made a reservation for two people.",
+          "meaning": "a table or room kept for you",
           "said": false,
-          "word": "disagree"
+          "word": "reservation"
         },
         {
-          "example": "The train leaves from platform three.",
-          "meaning": "the place where you wait for a train",
+          "example": "I would like to change my order.",
+          "meaning": "a request for food or goods",
           "said": false,
-          "word": "platform"
+          "word": "order"
         }
       ]
     },

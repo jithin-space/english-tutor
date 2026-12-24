@@ -1,5 +1,26 @@
 {
-  "code": "session_too_long",
-  "detail": "This talk ran well past the time. Please end it to see your summary.",
-  "status": 409
+  "action": "none",
+  "audio_base64": "SUQzZmFrZS1tcDM=",
+  "audio_format": "mp3",
+  "corrections": [
+    {
+      "corrected": "I went to the office",
+      "explanation": "Use the past tense for yesterday, and 'the office'.",
+      "original": "I go to office",
+      "pattern": "past_tense"
+    },
+    {
+      "corrected": "b",
+      "explanation": "c",
+      "original": "a",
+      "pattern": "articles"
+    }
+  ],
+  "end_session": false,
+  "reply": "Nice! What did you talk about with your manager?",
+  "status": 200,
+  "topic": null,
+  "transcript": "forgot",
+  "turn_id": 12,
+  "words_said": []
 }
