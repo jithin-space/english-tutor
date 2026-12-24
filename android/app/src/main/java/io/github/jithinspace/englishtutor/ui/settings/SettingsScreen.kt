@@ -50,7 +50,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.ConnectionResult
 import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
-import io.github.jithinspace.englishtutor.ui.components.LilyFace
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
 import io.github.jithinspace.englishtutor.ui.guide.PageVoicePill
@@ -60,7 +59,6 @@ import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 import io.github.jithinspace.englishtutor.ui.theme.TutorTheme
-import io.github.jithinspace.englishtutor.ui.theme.tutorName
 
 /**
  * The Settings tab, or with [firstRun] the full-screen "Connect" page shown until a server is saved.
@@ -70,20 +68,15 @@ import io.github.jithinspace.englishtutor.ui.theme.tutorName
 fun SettingsScreen(
     onSaved: () -> Unit,
     onBack: (() -> Unit)? = null,
-    onOpenFeedback: () -> Unit = {},
-    onOpenKeeps: () -> Unit = {},
+    onOpenPage: (SettingsPage) -> Unit = {},
     onOpenProfile: () -> Unit = {},
     onSignedOut: () -> Unit = {},
-    onOpenAdvanced: () -> Unit = {},
-    onScanNewCode: () -> Unit = {},
     firstRun: Boolean = false,
     advanced: Boolean = false,
     viewModel: SettingsViewModel = hiltViewModel(),
-    accountViewModel: AccountViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val testing = state.status == ConnectionStatus.Testing
-    val account by accountViewModel.state.collectAsStateWithLifecycle()
     // The address and the token: only on the first-run Connect page and in Advanced, never in Settings itself.
     val showFields = firstRun || advanced
     // Leaving the screen (tab switch or after saving) stops a pending success delay and clears the banner.
@@ -139,34 +132,7 @@ fun SettingsScreen(
         } else {
             Spacer(Modifier.height(Spacing.l))
         }
-        if (!showFields) {
-            TutorRow(onOpenProfile)
-            AccountSection(AccountPart.Who, onSignedOut)
-            // One line at the top of the list; every row draws only the line under it.
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            LinkRow(R.drawable.ic_user, stringResource(R.string.settings_your_profile), onOpenProfile)
-            GroupTitle(R.string.settings_group_practice)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            TalkModeRow()
-            EarlyRepliesRow()
-            ListenFirstRow()
-            WordingTipsRow()
-            GroupTitle(R.string.settings_group_look)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            ThemeRow()
-            LilySpeaksRow()
-            GroupTitle(R.string.settings_group_help)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            LinkRow(R.drawable.ic_chat_text, stringResource(R.string.settings_send_feedback), onOpenFeedback)
-            LinkRow(R.drawable.ic_eye, stringResource(R.string.keeps_title), onOpenKeeps)
-            DataSection(onErased = onSignedOut)
-            AboutSection(
-                advancedAvailable = account.loaded && account.displayName.isNullOrBlank(),
-                onOpenAdvanced = onOpenAdvanced,
-                onScanNewCode = onScanNewCode,
-            )
-            AccountSection(AccountPart.SignOut, onSignedOut)
-        }
+        if (!showFields) SettingsHub(onOpenProfile, onOpenPage, onSignedOut)
         Spacer(Modifier.height(Spacing.xl))
     }
 }
@@ -231,46 +197,9 @@ private fun SettingsTitleRow(
     }
 }
 
-/** A quiet group heading. Neutral, not rose: rose is for the one main action of a screen. */
-@Composable
-private fun GroupTitle(text: Int) {
-    Text(
-        stringResource(text).uppercase(),
-        style = EyebrowStyle,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = Spacing.l, bottom = Spacing.s).semantics { heading() },
-    )
-}
-
-/** Lily's face, her name and a hint that the row renames her (it opens the profile, where her name is set). */
-@Composable
-private fun TutorRow(onClick: () -> Unit) {
-    val name = tutorName()
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.m),
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 88.dp)
-                .clickable(role = Role.Button, onClick = onClick)
-                .padding(vertical = Spacing.s),
-    ) {
-        LilyFace(72.dp, animate = false)
-        Column(modifier = Modifier.weight(1f)) {
-            Text(name, style = RowTitleStyle)
-            Text(
-                stringResource(R.string.settings_tutor_hint),
-                style = SecondaryStyle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
 /** A row under the connection fields that opens another screen. */
 @Composable
-private fun LinkRow(
+internal fun LinkRow(
     icon: Int,
     label: String,
     onClick: () -> Unit,
