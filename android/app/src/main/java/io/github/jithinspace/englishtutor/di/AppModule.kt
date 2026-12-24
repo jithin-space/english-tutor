@@ -59,6 +59,8 @@ import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
 import io.github.jithinspace.englishtutor.data.settings.TalkModePreference
 import io.github.jithinspace.englishtutor.data.settings.ThemePreference
 import io.github.jithinspace.englishtutor.data.settings.TokenCipher
+import io.github.jithinspace.englishtutor.data.summary.ServerSummarySource
+import io.github.jithinspace.englishtutor.data.summary.SummarySource
 import io.github.jithinspace.englishtutor.data.topic.DataStoreRecentTopics
 import io.github.jithinspace.englishtutor.data.topic.RecentTopics
 import io.github.jithinspace.englishtutor.data.words.KeepWorkingSource
@@ -181,6 +183,9 @@ abstract class VoiceBindingsModule {
 
     @Binds
     abstract fun wordsSource(impl: ServerWordsSource): WordsSource
+
+    @Binds
+    abstract fun summarySource(impl: ServerSummarySource): SummarySource
 
     @Binds
     abstract fun keepWorkingSource(impl: ServerKeepWorkingSource): KeepWorkingSource
