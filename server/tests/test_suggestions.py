@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from app import situations, suggest
 
+from .test_opening import cut_off
 from .test_privacy import make_app, signed_in
 
 CARD_IDS = {s.id for s in situations.load()}
@@ -70,7 +71,7 @@ def test_an_unfinished_session_comes_first_with_a_clock(world):
         "session_id"
     ]
     talk(client, sid)
-    client.post(f"/sessions/{sid}/end")
+    cut_off(client)
     got = ideas(client)
     assert got[0]["kind"] == "resume" and got[0]["icon"] == "clock"
     assert got[0]["title"] == "Client call" and got[0]["why"] == "You stopped halfway"
@@ -131,7 +132,7 @@ def test_suggestions_never_cross_between_learners(world):
         "session_id"
     ]
     talk(asha, sid)
-    asha.post(f"/sessions/{sid}/end")
+    cut_off(asha)
     asha_ideas, ben_ideas = ideas(asha), ideas(ben)
     assert any("ASHA-TOPIC-PRIVATE" in i["title"] for i in asha_ideas)
     for i in ben_ideas:

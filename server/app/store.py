@@ -315,21 +315,27 @@ class Store:
             row.topic = topic
             row.topic_mode = "free"
             row.topic_changes += 1
-            self._start_activity(db, session_id, "topic", topic)
+            self._start_activity(db, session_id, "topic", topic, left_on_purpose=True)
             return True
 
     # --- where the learner stopped (issue #207) ---
 
-    def _start_activity(self, db: Session, session_id: str, kind: str, name: str) -> None:
+    def _start_activity(
+        self, db: Session, session_id: str, kind: str, name: str, *, left_on_purpose: bool = False
+    ) -> None:
         """Opens the activity of a session. Whatever was still open is settled first (it is
         unfinished, or dropped if the learner barely started), and the same activity left
-        unfinished earlier is replaced, because it is being resumed."""
+        unfinished earlier is replaced, because it is being resumed. `left_on_purpose` is a
+        topic the learner moved away from by choice ("Another topic"): that is not "stopped
+        halfway", so it is not offered again as unfinished."""
         now = utcnow()
         uid = self._uid
         for row in db.scalars(
             select(ActivityRow).where(ActivityRow.user_id == uid, ActivityRow.state == "open")
         ).all():
-            self._settle_activity(db, row, finished=False)
+            self._settle_activity(
+                db, row, finished=left_on_purpose and row.turn_count >= ACTIVITY_MIN_LEARNER_TURNS
+            )
         db.flush()
         self._keep_newest_unfinished(db)
         db.execute(
@@ -378,7 +384,7 @@ class Store:
         else:
             db.delete(row)
             return
-        row.updated_at = utcnow()
+        row.updated_at = _naive(utcnow())
 
     def unfinished_activity(self, cutoff_minutes: int) -> Activity | None:
         """The activity the learner left unfinished, newest first. A running activity nobody
@@ -764,15 +770,12 @@ class Store:
                 )
             )
             if activity is not None:
-                # The last tutor turn decides: a goodbye the learner took back ("Keep
-                # practising") and then went on is not a finished activity.
-                said_goodbye = db.scalar(
-                    select(TurnRow.end_session)
-                    .where(TurnRow.session_id == session_id, TurnRow.role == "tutor")
-                    .order_by(TurnRow.id.desc())
-                    .limit(1)
+                # Ending the session is the learner's choice, so with enough turns it is
+                # finished, with or without Lily's goodbye. Only a session that was never
+                # ended (cut off) stays "stopped halfway"; one with too few turns is dropped.
+                self._settle_activity(
+                    db, activity, finished=activity.turn_count >= ACTIVITY_MIN_LEARNER_TURNS
                 )
-                self._settle_activity(db, activity, finished=bool(said_goodbye))
                 self._keep_newest_unfinished(db)
             self._update_error_log(db, self._uid, summary, now, self._is_evidence(db, session_id))
             self._refresh_plan(db, session_id, summary, now)
