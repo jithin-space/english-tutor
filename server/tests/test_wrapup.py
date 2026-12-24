@@ -219,3 +219,29 @@ def test_a_session_without_a_limit_never_hits_the_hard_stop(client, monkeypatch)
     sid = start(client).json()["session_id"]
     clock_at(monkeypatch, started + timedelta(hours=30))
     assert client.post(f"/sessions/{sid}/turns", data={"text": "hello"}).status_code == 200
+
+
+def test_a_focus_area_has_a_why_and_an_example_or_empty_text(client, fakes):
+    from app.schemas import SessionSummary
+
+    full = SessionSummary(
+        summary="s",
+        strengths=[],
+        errors=[],
+        focus_next=["Past tense in stories", "Articles"],
+        focus_why=["Stories need the past.", "x" * 300],
+        focus_example=["Yesterday I went to the office."],
+    )
+    assert full.focus_why[0] == "Stories need the past." and len(full.focus_why[1]) == 100
+    assert full.focus_example == ["Yesterday I went to the office.", ""]
+    old = SessionSummary(summary="s", strengths=[], errors=[], focus_next=["Articles"])
+    assert old.focus_why == [""] and old.focus_example == [""]  # a summary saved before
+
+
+def test_the_end_response_carries_the_why_and_example(client, fakes):
+    fakes[1].focus = (["Because stories need it."], ["Yesterday I went."])
+    sid = client.post("/sessions").json()["session_id"]
+    client.post(f"/sessions/{sid}/turns", data={"text": "hello"})
+    body = client.post(f"/sessions/{sid}/end").json()
+    assert body["focus_why"] == ["Because stories need it."]
+    assert body["focus_example"] == ["Yesterday I went."]

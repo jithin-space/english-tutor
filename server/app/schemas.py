@@ -93,6 +93,16 @@ class SessionSummary(BaseModel):
         description="A title of at most 3 words for each focus area, in the same order, "
         "for example 'Past tense in stories'",
     )
+    focus_why: list[str] = Field(
+        default_factory=list,
+        description="One short sentence (at most 100 characters) on why each focus area "
+        "matters to this learner, in the same order",
+    )
+    focus_example: list[str] = Field(
+        default_factory=list,
+        description="One short example (at most 80 characters) of the better way to say it "
+        "for each focus area, in the same order; empty text when there is none",
+    )
 
     @model_validator(mode="after")
     def _titles_match_focus_areas(self) -> "SessionSummary":
@@ -102,6 +112,11 @@ class SessionSummary(BaseModel):
         for text in self.focus_next[len(titles) :]:
             titles.append(" ".join(text.split()[:3]))
         self.focus_titles = titles[: len(self.focus_next)]
+        # Why and example are optional: a missing one is "" and the app leaves it out.
+        for name, limit in (("focus_why", 100), ("focus_example", 80)):
+            texts = [" ".join(t.split())[:limit] for t in getattr(self, name)]
+            texts += [""] * (len(self.focus_next) - len(texts))
+            setattr(self, name, texts[: len(self.focus_next)])
         return self
 
 
