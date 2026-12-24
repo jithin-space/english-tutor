@@ -32,6 +32,16 @@ jobs:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-android-all-${{ hashFiles('android/gradle/libs.versions.toml') }}
           restore-keys: robolectric-android-all-
+      # The first Robolectric test downloads the Android jar. Try that alone a few times, so one failed download does
+      # not fail the whole job; the real run below then finds the jar on disk.
+      - name: Fetch the Robolectric jar (with retries)
+        run: |
+          for attempt in 1 2 3 4; do
+            ./gradlew testDebugUnitTest --tests '*TabNavigationTest' && exit 0
+            echo "Attempt $attempt failed, trying again in 30 s"
+            sleep 30
+          done
+          echo "The Robolectric jar could not be fetched; the full run below will report it"
       - run: shellcheck scripts/*.sh
       - run: scripts/test-version-from-tag.sh
       - run: ./gradlew ktlintCheck detekt testDebugUnitTest assembleDebug
