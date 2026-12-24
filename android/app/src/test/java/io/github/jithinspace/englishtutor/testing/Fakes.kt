@@ -16,6 +16,7 @@ import io.github.jithinspace.englishtutor.data.ReplyAudio
 import io.github.jithinspace.englishtutor.data.RequestInfo
 import io.github.jithinspace.englishtutor.data.SessionStart
 import io.github.jithinspace.englishtutor.data.SessionSummary
+import io.github.jithinspace.englishtutor.data.Situation
 import io.github.jithinspace.englishtutor.data.TopicChange
 import io.github.jithinspace.englishtutor.data.TurnResult
 import io.github.jithinspace.englishtutor.data.TutorError
@@ -82,6 +83,10 @@ class FakeTutorRepository : TutorRepository {
     }
 
     override suspend fun plan(): Outcome<LearnerPlan> = planResult
+
+    var situationsResult: Outcome<List<Situation>> = Outcome.Success(emptyList())
+
+    override suspend fun situations(): Outcome<List<Situation>> = situationsResult
 
     var exportResult: Outcome<String> = Outcome.Failure(TutorError.Network)
     var eraseResult: Outcome<Unit> = Outcome.Failure(TutorError.Network)

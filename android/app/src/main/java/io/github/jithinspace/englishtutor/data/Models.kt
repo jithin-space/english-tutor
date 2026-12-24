@@ -125,6 +125,17 @@ data class PlanStep(
     val why: String,
 )
 
+/** A situation card (a role-play): [id] starts it as the suggestion `c:<id>`, [icon] is an icon key. */
+data class Situation(
+    val id: String,
+    val title: String,
+    val line: String,
+    val icon: String,
+) {
+    /** The `suggestion_id` that starts a session on this card. */
+    val suggestionId: String get() = "c:$id"
+}
+
 data class LearnerPlan(
     val focusSkill: String?,
     val steps: List<PlanStep>,
