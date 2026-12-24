@@ -417,7 +417,7 @@ INVITEGONE = """{% extends "base" %}{% block title %}Invite · Lilibo admin{% en
 <h1 class="title">That invite was already made</h1>
 <p class="sub">A code is shown only once, so it cannot be shown again. This page also shows
 if the server restarted before you tapped. Look in People: if the person is there, add them
-again with a new name; if not, add them now.</p><div class="actions"><a class="primary" href="/admin/people/new">Add person</a>
+again; if not, add them now.</p><div class="actions"><a class="primary" href="/admin/people/new">Add person</a>
 </div></main>{% endblock %}"""
 
 FORBIDDEN = """{% extends "base" %}{% block title %}Please reload{% endblock %}{% block body %}
