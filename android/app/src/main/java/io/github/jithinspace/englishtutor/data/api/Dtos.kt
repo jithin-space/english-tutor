@@ -156,6 +156,60 @@ data class StatsDto(
     @SerialName("total_sessions") val totalSessions: Int = 0,
     @SerialName("rates_last_7_days") val ratesLast7: RatesDto = RatesDto(),
     @SerialName("rates_previous_7_days") val ratesPrevious7: RatesDto = RatesDto(),
+    /** The Progress page (#194); null from an older server. */
+    val progress: ProgressDto? = null,
+)
+
+@Serializable
+data class MetricDto(
+    val value: Double? = null,
+    val previous: Double? = null,
+    val delta: Double? = null,
+    val series: List<Double?> = emptyList(),
+    val need: String? = null,
+)
+
+@Serializable
+data class FillersDto(
+    val direction: String? = null,
+    val need: String? = null,
+)
+
+@Serializable
+data class StartingPointDto(
+    val since: String = "",
+    val talks: Int = 0,
+    val words: Int = 0,
+)
+
+@Serializable
+data class UnlockDto(
+    val id: String = "",
+    val unlocked: Boolean = false,
+    val need: String? = null,
+)
+
+@Serializable
+data class MistakeDto(
+    val pattern: String = "",
+    val label: String = "",
+    val example: String = "",
+    val fix: String = "",
+    val state: String = "",
+    val talks: Int = 0,
+)
+
+/** `progress` in GET /stats: everything the Progress page shows, worked out by the server. */
+@Serializable
+data class ProgressDto(
+    @SerialName("starting_point") val startingPoint: StartingPointDto? = null,
+    @SerialName("talking_share") val talkingShare: MetricDto = MetricDto(),
+    @SerialName("words_per_answer") val wordsPerAnswer: MetricDto = MetricDto(),
+    @SerialName("different_words") val differentWords: MetricDto = MetricDto(),
+    @SerialName("practice_minutes") val practiceMinutes: MetricDto = MetricDto(),
+    val fillers: FillersDto = FillersDto(),
+    val unlocks: List<UnlockDto> = emptyList(),
+    val mistakes: List<MistakeDto> = emptyList(),
 )
 
 /** The learner's own profile (README, "The learner profile"). PUT replaces all of it, so always send every field. */

@@ -391,6 +391,7 @@ private fun StatsDto.toModel() =
         totalSessions = totalSessions,
         thisWeek = SpeakingRates(ratesLast7.fillersPer100, ratesLast7.restartsPer100),
         lastWeek = SpeakingRates(ratesPrevious7.fillersPer100, ratesPrevious7.restartsPer100),
+        progress = progress?.toModel(),
         last7Days =
             last7Days.mapNotNull { day ->
                 try {
