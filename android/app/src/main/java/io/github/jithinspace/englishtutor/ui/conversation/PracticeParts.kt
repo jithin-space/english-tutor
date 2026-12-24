@@ -26,7 +26,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -60,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.Correction
 import io.github.jithinspace.englishtutor.data.settings.TalkMode
+import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.components.OrbState
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.TalkButton
@@ -118,7 +118,7 @@ internal fun PracticeBody(
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.l), modifier = Modifier.padding(top = Spacing.m)) {
         if (state.phase == Phase.Active) TopicBar(state, topicActions)
         if (state.earlier.isNotEmpty()) {
-            TextButton(onClick = onShowEarlier, modifier = Modifier.heightIn(min = 48.dp)) {
+            EdgeTextButton(onClick = onShowEarlier) {
                 Text(
                     stringResource(R.string.earlier_show),
                     fontWeight = FontWeight.ExtraBold,
@@ -167,10 +167,9 @@ private fun TutorQuestion(
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s), modifier = Modifier.entrance(0)) {
             ReplyText(questionText, final = state.liveText == null && !waiting, waiting = waiting)
             if (question?.audio != null && state.liveText == null) {
-                TextButton(
+                EdgeTextButton(
                     onClick = { onReplay(question.id) },
                     enabled = state.playingMessageId != question.id,
-                    modifier = Modifier.heightIn(min = 48.dp),
                 ) {
                     val playing = state.playingMessageId == question.id
                     Text(stringResource(if (playing) R.string.playing else R.string.replay))
