@@ -58,6 +58,8 @@ data class Profile(
     val welcomed: Boolean = false,
     /** The session lengths the server offers, in minutes. Read only; empty from an older server. */
     val sessionMinutes: List<Int> = emptyList(),
+    /** Wording tips on or off; null from an older server (the Settings switch is then hidden). */
+    val wordingTips: Boolean? = null,
 )
 
 interface ProfileRepository {
@@ -138,6 +140,7 @@ private fun ProfileDto.toModel() =
         ageGroup = AgeGroup.entries.firstOrNull { it.wire == ageGroup },
         welcomed = welcomedAt != null,
         sessionMinutes = sessionMinutes,
+        wordingTips = wordingTips,
     )
 
 private fun Profile.toDto() =
@@ -152,4 +155,5 @@ private fun Profile.toDto() =
         interests = interests,
         dailyTargetMinutes = dailyTargetMinutes,
         ageGroup = ageGroup?.wire,
+        wordingTips = wordingTips,
     )

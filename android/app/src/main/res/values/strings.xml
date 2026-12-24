@@ -330,6 +330,9 @@
     <string name="feedback_write_first">Write a few words first</string>
     <string name="feedback_back">Back to settings</string>
     <string name="settings_send_feedback">Send feedback</string>
+    <string name="settings_wording_tips">Wording tips</string>
+    <string name="settings_wording_tips_hint">%1$s may suggest a gentler way to say something. Only you see them.</string>
+    <string name="settings_wording_tips_failed">Could not save. Try again in a minute.</string>
     <string name="settings_early_replies">Faster replies</string>
     <string name="settings_early_replies_hint">%1$s answers sooner.</string>
     <string name="settings_early_replies_help">%1$s starts speaking while she is still writing her answer, so you wait less. Turn this off to hear her only after she has finished writing it.</string>

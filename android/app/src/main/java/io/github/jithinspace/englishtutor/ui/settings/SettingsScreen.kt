@@ -163,6 +163,7 @@ fun SettingsScreen(
             LinkRow(R.drawable.ic_chat_text, stringResource(R.string.settings_send_feedback), onOpenFeedback)
             TalkModeRow()
             EarlyRepliesRow()
+            WordingTipsRow()
             ThemeRow()
             AboutSection(
                 advancedAvailable = account.loaded && account.displayName.isNullOrBlank(),
