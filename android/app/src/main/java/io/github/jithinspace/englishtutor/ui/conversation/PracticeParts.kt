@@ -31,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -116,6 +117,7 @@ internal fun PracticeBody(
     onShowEarlier: () -> Unit,
     onTryAgainStart: () -> Unit,
     replyPosition: State<Int>,
+    listenFirst: Boolean,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.l), modifier = Modifier.padding(top = Spacing.m)) {
         if (state.phase == Phase.Active) TopicBar(state, topicActions)
@@ -137,7 +139,7 @@ internal fun PracticeBody(
             words != null && question != null && state.messages.indexOf(words) < state.messages.indexOf(question)
         val waiting = state.isSending && state.playingMessageId == null
         if (wordsFirst && words != null) YourWords(words, state)
-        TutorQuestion(state, waiting, onReplay, onTryAgainStart, replyPosition)
+        TutorQuestion(state, waiting, onReplay, onTryAgainStart, replyPosition, listenFirst)
         if (waiting) ThinkingMark()
         if (!wordsFirst && words != null) YourWords(words, state)
         Spacer(Modifier.size(Spacing.m))
@@ -151,6 +153,7 @@ private fun TutorQuestion(
     onReplay: (Long) -> Unit,
     onTryAgainStart: () -> Unit,
     replyPosition: State<Int>,
+    listenFirst: Boolean,
 ) {
     val question = state.question
     // A streamed reply shows its words sentence by sentence as they are spoken; never ahead of the voice.
@@ -159,6 +162,17 @@ private fun TutorQuestion(
         // First turn: the tutor is getting ready.
         StartWaiting(slow = state.startSlow, onTryAgain = onTryAgainStart)
     } else {
+        var revealed by remember(question?.id) { mutableStateOf(false) }
+        if (hidesReply(listenFirst, state.playingMessageId != null, revealed)) {
+            EdgeTextButton(onClick = { revealed = true }) {
+                Text(
+                    stringResource(R.string.show_words),
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            return
+        }
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s), modifier = Modifier.entrance(0)) {
             val saying = state.saying
             if (saying != null && state.liveText != null) {

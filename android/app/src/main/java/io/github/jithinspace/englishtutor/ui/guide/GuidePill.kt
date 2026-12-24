@@ -127,7 +127,7 @@ internal fun PillBody(
 }
 
 @Composable
-private fun rememberTouchExploring(): Boolean {
+internal fun rememberTouchExploring(): Boolean {
     val context = LocalContext.current
     return remember {
         val manager = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager

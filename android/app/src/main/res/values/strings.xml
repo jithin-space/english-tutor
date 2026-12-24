@@ -712,4 +712,7 @@
     <string name="end_question_title">End this session?</string>
     <string name="end_question_end">End and see summary</string>
     <string name="end_question_keep">Keep talking</string>
+    <string name="settings_listen_first">Listen first</string>
+    <string name="settings_listen_first_hint">Lily's words stay hidden while she speaks until you tap Show words.</string>
+    <string name="show_words">Show words</string>
 </resources>

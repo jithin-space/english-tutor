@@ -170,6 +170,7 @@ private fun PhaseBody(
     feedback: FeedbackViewModel,
     actions: PhaseActions,
     spoken: SpokenNow,
+    listenFirst: Boolean,
 ) {
     when (state.phase) {
         Phase.Idle -> StartPanel(state.isConfigured, actions.onChooseTopic, actions.onOpenSettings)
@@ -181,6 +182,7 @@ private fun PhaseBody(
                 onShowEarlier = actions.onShowEarlier,
                 onTryAgainStart = viewModel::retryStart,
                 replyPosition = viewModel.replyPosition.collectAsStateWithLifecycle(),
+                listenFirst = listenFirst,
             )
         Phase.Ended ->
             state.summary?.let {
@@ -216,6 +218,7 @@ private fun ConversationBody(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val level = viewModel.micLevel.collectAsStateWithLifecycle()
     val talkMode by hiltViewModel<DisplayPrefsViewModel>().talkMode.collectAsStateWithLifecycle()
+    val listenFirst = rememberListenFirst()
     // Coming from Home's "Start session" button: no second tap needed once the server is set up.
     StartOnOpen(startOnOpen && state.isConfigured) {
         viewModel.startSession(intent.topic, intent.suggestionId, intent.continueSessionId)
@@ -281,6 +284,7 @@ private fun ConversationBody(
                 viewModel = viewModel,
                 feedback = feedback,
                 spoken = spoken,
+                listenFirst = listenFirst,
                 actions =
                     PhaseActions(
                         onChooseTopic = { choosingTopic = true },
