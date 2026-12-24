@@ -46,11 +46,15 @@ class DailyCap:
     """At most `limit` uses a day for each person: a guard against looping a voice route.
     In memory, so a restart resets it; that is enough for a guard."""
 
+    MAX_KEYS = 10_000
+
     def __init__(self, limit: int) -> None:
         self.limit = limit
         self._seen: dict[Hashable, tuple[str, int]] = {}
 
     def allow(self, user_id: Hashable, today: str) -> bool:
+        if len(self._seen) > self.MAX_KEYS:  # forget yesterday's callers
+            self._seen = {k: v for k, v in self._seen.items() if v[0] == today}
         day, count = self._seen.get(user_id, (today, 0))
         if day != today:
             day, count = today, 0

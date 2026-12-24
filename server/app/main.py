@@ -791,6 +791,7 @@ def create_app(
         tmp = path.with_suffix(".part")
         tmp.write_bytes(audio)
         tmp.replace(path)  # a half-written file is never served
+        await asyncio.to_thread(guide.trim, guide_dir)
         return Response(audio, media_type=media, headers=headers)
 
     @app.get("/guide/{key}")

@@ -164,6 +164,7 @@ private fun PhaseBody(
                 SummaryPanel(
                     summary = it,
                     minutes = sessionMinutes(state.frozenElapsedMillis),
+                    week = state.week,
                     sessionId = state.summarySessionId,
                     feedback = feedback,
                 )
@@ -256,7 +257,12 @@ private fun ConversationBody(
         }
         if (summaryShown) {
             SummaryButtons(
-                onNewSession = {
+                practise = state.summary?.let(::firstFocusTitle),
+                onPractise = {
+                    feedback.onLeave()
+                    viewModel.startSession(it)
+                },
+                onTalkAgain = {
                     feedback.onLeave()
                     choosingTopic = true
                 },

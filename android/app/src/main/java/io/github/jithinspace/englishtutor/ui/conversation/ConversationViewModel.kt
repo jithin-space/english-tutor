@@ -258,12 +258,22 @@ class ConversationViewModel
             }
             viewModelScope.launch {
                 when (val result = repository.endSession(id)) {
-                    is Outcome.Success ->
+                    is Outcome.Success -> {
                         _state.update {
                             it.copy(phase = Phase.Ended, summary = result.value, summarySessionId = id)
                         }
+                        loadWeek()
+                    }
                     is Outcome.Failure -> fail(result.error, RetryAction.EndSession, Phase.Active)
                 }
+            }
+        }
+
+        /** The week card on the Summary: a failure just leaves it out. */
+        private fun loadWeek() {
+            viewModelScope.launch {
+                val stats = (repository.stats() as? Outcome.Success)?.value ?: return@launch
+                _state.update { it.copy(week = stats.last7Days) }
             }
         }
 

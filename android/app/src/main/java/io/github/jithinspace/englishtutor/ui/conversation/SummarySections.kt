@@ -107,6 +107,14 @@ internal fun NextTimeSection(
     }
 }
 
+/** The title of the first thing to work on (the next-step button starts a talk on it), or null when there is none. */
+internal fun firstFocusTitle(summary: SessionSummary): String? =
+    summary.focusTitles.firstOrNull()?.takeIf { it.isNotBlank() }
+        ?: summary.focusNext
+            .firstOrNull()
+            ?.takeIf { it.isNotBlank() }
+            ?.let(::shortTitle)
+
 /** The first few words of a focus line, for a title when the server sent none. */
 internal fun shortTitle(text: String): String {
     val words = text.trim().split(Regex("\\s+"))

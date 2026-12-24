@@ -69,6 +69,27 @@
     <string name="back_to_home">Back to Home</string>
     <string name="summary_strengths">What went well</string>
     <string name="summary_focus">Next time</string>
+    <string name="summary_practise_now">Practise this now</string>
+    <string name="summary_nothing_eyebrow">Nothing to fix</string>
+    <string name="summary_nothing_title">Nothing to fix today</string>
+    <string name="summary_nothing_text">Every sentence was clear. Well done.</string>
+    <string name="summary_talking_title">Who did the talking</string>
+    <string name="summary_you_pct">You %1$d%%</string>
+    <string name="summary_tutor_pct">%1$s %2$d%%</string>
+    <string name="summary_week_title">This week</string>
+    <string name="summary_today_not_yet">Answer 3 times to count today.</string>
+    <plurals name="summary_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <plurals name="summary_words_count">
+        <item quantity="one">%1$d word</item>
+        <item quantity="other">%1$d words</item>
+    </plurals>
+    <plurals name="summary_today_counts">
+        <item quantity="one">Today counts. %1$d day in a row.</item>
+        <item quantity="other">Today counts. %1$d days in a row.</item>
+    </plurals>
     <string name="summary_done_eyebrow">Session done</string>
     <string name="summary_stat_minutes">minutes</string>
     <string name="summary_stat_words">words</string>
