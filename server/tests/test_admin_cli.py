@@ -141,3 +141,8 @@ def test_it_runs_as_python_dash_m(tmp_path):
     )
     assert result.returncode == 0, result.stderr
     assert "Owner" in result.stdout
+
+
+def test_invite_refuses_a_name_with_digits_like_the_admin_page(settings):
+    status, output = run(settings, "invite", "Asha 2")
+    assert status == 2 and "code" not in output.lower()

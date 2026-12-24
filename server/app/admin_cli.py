@@ -19,6 +19,7 @@ from urllib.parse import urlencode
 from . import auth, cost
 from .config import Settings, get_settings
 from .metrics import percentile
+from .schemas import validate_person_name
 from .store import Store
 
 
@@ -44,7 +45,12 @@ def _invite(store: Store, settings: Settings, args: argparse.Namespace, out: Tex
     if args.user is not None:
         user_id = args.user
     else:
-        user_id = store.create_user(args.name)
+        try:
+            name = validate_person_name(args.name)  # the same rule as the admin page (#277)
+        except ValueError as error:
+            print(str(error), file=sys.stderr)
+            return 2
+        user_id = store.create_user(name)
     code = auth.new_invite_code()
     expires = datetime.now(UTC) + timedelta(days=args.days or settings.invite_days)
     if not store.create_invite(user_id, auth.hash_invite_code(code), expires):

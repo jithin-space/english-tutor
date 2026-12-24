@@ -72,6 +72,7 @@ class Profile:
     adult_confirmed_at: str | None = None
     age_group: str | None = None
     welcomed_at: str | None = None
+    name_sound: str | None = None
 
 
 def max_corrections(strictness: str | None) -> int:

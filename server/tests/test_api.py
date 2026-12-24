@@ -264,7 +264,7 @@ def test_summary_reports_speaking_share(client):
 
 def test_first_session_uses_default_greeting(client, fakes):
     body = client.post("/sessions").json()
-    assert body["greeting"].startswith("Hi, I'm Lily!")
+    assert body["greeting"].startswith("Hi Owner, I'm Lily!")
     assert fakes[1].greet_notes == ""
 
 
@@ -275,7 +275,7 @@ def test_next_session_opens_with_personal_greeting(client, fakes):
     assert "profile_updates" not in end
 
     body = client.post("/sessions").json()
-    assert body["greeting"] == "Welcome back! How did the client call go?"
+    assert body["greeting"] == "Hi Owner! Welcome back! How did the client call go?"
     assert "Client call" in fakes[1].greet_notes or "client call" in fakes[1].greet_notes
 
 
@@ -292,7 +292,7 @@ def test_greeting_falls_back_when_tutor_is_down(client, fakes):
     client.post(f"/sessions/{first}/end")
     fakes[1].error = TutorUnavailable("down")
     body = client.post("/sessions").json()
-    assert body["greeting"].startswith("Hi, I'm Lily!")
+    assert body["greeting"].startswith("Hi Owner, I'm Lily!")
 
 
 def test_turn_logs_timing_per_stage_without_learner_text(client, caplog):
@@ -317,7 +317,7 @@ def test_default_name_is_lily_in_greeting_and_turns(client, fakes):
 
 def test_custom_name_is_used_for_the_whole_session(client, fakes):
     body = client.post("/sessions", json={"tutor_name": "Maya"}).json()
-    assert body["greeting"].startswith("Hi, I'm Maya!")
+    assert body["greeting"].startswith("Hi Owner, I'm Maya!")
     sid = body["session_id"]
     client.post(f"/sessions/{sid}/turns", data={"text": "Hello there"})
     client.post(f"/sessions/{sid}/turns/stream", data={"text": "And again"})

@@ -264,6 +264,12 @@ version number goes up when any of them changes.
   `KEEP_AUDIO_UNTIL_END` is off. When v0.2 pronunciation turns either on, the wording of the
   "Your voice" item and `CONSENT_VERSION` change in the same PR (also noted in docs/deploy.md).
   The backup number in the last line comes from `BACKUP_KEEP_DAYS`.
+- **Saying the name (#277, #278):** a new or changed name is letters of any script, 1 to 40
+  characters (names saved earlier stay). The voice reads English letters only, so the person can
+  give "How do you say it?" in English letters (`name_sound`, checked by `POST /me/name/speak`,
+  audio not stored); with none, a plain English name is spoken as it is, any other name is left
+  out. The name never goes to Claude: our code puts "Hi Asha," in front of the opening line
+  after Claude wrote it, and the stored line has no name, so the history Claude sees has none.
 - **Limits:** 18 or older only; at most `USER_DAILY_TURN_LIMIT` (200) turns a day.
 
 ## Consequences

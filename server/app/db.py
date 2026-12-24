@@ -80,6 +80,7 @@ class UserProfileRow(Base):
     consent_at: Mapped[datetime | None]
     adult_confirmed_at: Mapped[datetime | None]
     age_group: Mapped[str | None] = mapped_column(String(20))
+    name_sound: Mapped[str | None] = mapped_column(String(40))  # English letters the voice reads
     welcomed_at: Mapped[datetime | None]  # when the welcome flow was finished or skipped
 
 
