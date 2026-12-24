@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -100,11 +102,15 @@ def test_signed_in_sees_the_dashboard(browser):
     assert "Sign out" in page.text
 
 
+def csrf_of(page_text: str) -> str:
+    return re.search(r'name="csrf" value="([^"]+)"', page_text).group(1)
+
+
 def test_sign_out_really_ends_the_session(browser):
     sign_in(browser)
     copied = browser.cookies.get("admin_session", path="/admin")
-    assert browser.get("/admin").status_code == 200
-    assert browser.post("/admin/logout").status_code == 303
+    token = csrf_of(browser.get("/admin").text)
+    assert browser.post("/admin/logout", data={"csrf": token}).status_code == 303
     thief = TestClient(browser.app, base_url="http://localhost", follow_redirects=False)
     thief.cookies.set("admin_session", copied, path="/admin")
     assert thief.get("/admin").status_code == 303

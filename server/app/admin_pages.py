@@ -148,7 +148,7 @@ LOGIN = """{% extends "base" %}{% block title %}Admin sign in{% endblock %}{% bl
 DASHBOARD = """{% extends "base" %}{% block body %}<main>
 <header><h1>Lilibo admin</h1><div class="right"><a href="/admin/people">People</a>
 <span>Updated {{ updated }}</span>
-<form class="inline" method="post" action="/admin/logout"><button class="link" type="submit">
+<form class="inline" method="post" action="/admin/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link" type="submit">
 Sign out</button></form></div></header>
 <nav class="range" aria-label="Range">
 {% for d in (7, 30) %}<a href="/admin?range={{ d }}"
@@ -247,7 +247,7 @@ class="{{ 'flat' if not b.h else '' }} {{ 'today' if b.today else '' }}"
 PEOPLE = """{% extends "base" %}{% block title %}People · Lilibo admin{% endblock %}
 {% from "parts" import chip, spark %}{% block body %}<main>
 <header><a class="back" href="/admin">Lilibo admin</a><div class="right"><span>Updated {{ updated }}</span>
-<form class="inline" method="post" action="/admin/logout"><button class="link" type="submit">
+<form class="inline" method="post" action="/admin/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link" type="submit">
 Sign out</button></form></div></header>
 <h1 class="title">People</h1>
 <p class="sub">{% for d in (14, 30) %}{% if d == days %}Last {{ d }} days{% else %}<a
@@ -290,7 +290,7 @@ not finish. Only numbers and mistake types are shown, never what a person said.<
 PERSON = """{% extends "base" %}{% block title %}{{ data.name if data else 'Person' }} · Lilibo admin{% endblock %}
 {% from "parts" import chip, face %}{% block body %}<main>
 <header><a class="back" href="/admin/people?range={{ days }}">&#8249; People</a><div class="right">
-<form class="inline" method="post" action="/admin/logout"><button class="link" type="submit">
+<form class="inline" method="post" action="/admin/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link" type="submit">
 Sign out</button></form></div></header>
 {% if data is none %}<p class="empty">Could not load this page.</p>{% else %}
 <h1 class="title">{{ data.name }}</h1><p class="sub">{{ data.status }}{% if data.disabled %} · turned off{% endif %}</p>
@@ -342,6 +342,12 @@ NOTFOUND = """{% extends "base" %}{% block title %}Not found{% endblock %}{% blo
 <main><header><a class="back" href="/admin/people">&#8249; People</a></header>
 <h1 class="title">Not found</h1><p class="empty">There is no such person.</p></main>{% endblock %}"""
 
+FORBIDDEN = """{% extends "base" %}{% block title %}Please reload{% endblock %}{% block body %}
+<main><header><a class="back" href="/admin">&#8249; Dashboard</a></header>
+<h1 class="title">That did not work</h1>
+<p class="empty">The page was open too long or came from another place. Go back to the
+dashboard and try again.</p></main>{% endblock %}"""
+
 env = Environment(
     loader=DictLoader(
         {
@@ -352,6 +358,7 @@ env = Environment(
             "people": PEOPLE,
             "person": PERSON,
             "notfound": NOTFOUND,
+            "forbidden": FORBIDDEN,
         }
     ),
     autoescape=True,

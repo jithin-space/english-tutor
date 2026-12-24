@@ -91,6 +91,19 @@ class AdminSessions:
         payload = f"{session_id}.{int(expires)}"
         return f"{payload}.{self._sign(payload)}"
 
+    def csrf(self, cookie: str | None) -> str:
+        """The form token of a signed-in browser: it depends on its session id and the key, so
+        another site cannot know it (and a form without it is refused)."""
+        if not cookie:
+            return ""
+        return self._sign(f"csrf.{cookie.partition('.')[0]}")
+
+    def csrf_ok(self, cookie: str | None, value: str) -> bool:
+        expected = self.csrf(cookie)
+        return bool(expected) and hmac.compare_digest(
+            value.encode("utf-8", "replace"), expected.encode()
+        )
+
     def valid(self, cookie: str | None) -> bool:
         if not cookie:
             return False
@@ -298,14 +311,20 @@ def safe(name: str, build: Callable[[], Any]) -> Any:
 
 def build_router(settings: Settings, clock: Callable[[], datetime]) -> APIRouter:
     router = APIRouter(prefix="/admin")
-    sessions = AdminSessions(settings.api_token)
+    # ADMIN_TOKEN signs in and allows actions; without it API_TOKEN signs in and the page is
+    # view-only (ADR 0008).
+    login_token = settings.admin_token or settings.api_token
+    sessions = AdminSessions(login_token)
 
     def reply(response: Response) -> Response:
         response.headers.update(SECURITY_HEADERS)
         return response
 
-    def page(name: str, status_code: int = 200, **context: object) -> Response:
-        return reply(HTMLResponse(render(name, **context), status_code=status_code))
+    def page(
+        name: str, status_code: int = 200, request: Request | None = None, **context: object
+    ) -> Response:
+        csrf = sessions.csrf(request.cookies.get(COOKIE)) if request else ""
+        return reply(HTMLResponse(render(name, csrf=csrf, **context), status_code=status_code))
 
     def go(path: str) -> Response:
         return reply(RedirectResponse(path, status_code=303))
@@ -324,8 +343,9 @@ def build_router(settings: Settings, clock: Callable[[], datetime]) -> APIRouter
 
     @router.post("/login")
     async def login(request: Request, token: str = Form(default="")) -> Response:
-        if hmac.compare_digest(token.encode(), settings.api_token.encode()):
+        if hmac.compare_digest(token.encode(), login_token.encode()):
             # The right token always gets in, so wrong tries cannot lock the admin out.
+            request.app.state.store.add_audit("login")
             response = go("/admin")
             response.set_cookie(
                 COOKIE,
@@ -341,12 +361,20 @@ def build_router(settings: Settings, clock: Callable[[], datetime]) -> APIRouter
             log.warning("Admin login refused: too many failed attempts")
             return page("login", 429, error="Too many attempts. Try again in a few minutes.")
         sessions.failed()
+        request.app.state.store.add_audit("login_failed")  # no token, no address
         log.warning("Admin login failed")  # never the attempted token
         await asyncio.sleep(WRONG_TOKEN_DELAY)
         return page("login", 401, error="That token was not accepted.")
 
+    def csrf_failed(request: Request, value: str) -> bool:
+        return not sessions.csrf_ok(request.cookies.get(COOKIE), value)
+
     @router.post("/logout")
-    async def logout(request: Request) -> Response:
+    async def logout(request: Request, csrf: str = Form(default="")) -> Response:
+        if signed_in(request) and csrf_failed(request, csrf):
+            return page("forbidden", 403)
+        if signed_in(request):
+            request.app.state.store.add_audit("logout")
         sessions.end(request.cookies.get(COOKIE))
         response = go("/admin/login")
         response.delete_cookie(COOKIE, path="/admin")
@@ -366,6 +394,7 @@ def build_router(settings: Settings, clock: Callable[[], datetime]) -> APIRouter
         )
         return page(
             "dashboard",
+            request=request,
             days=days,
             updated=now.astimezone(tz).strftime("%H:%M"),
             practice=safe("practice", lambda: practice_section(store, settings, today, days)),
@@ -394,6 +423,7 @@ def build_router(settings: Settings, clock: Callable[[], datetime]) -> APIRouter
         )
         return page(
             "people",
+            request=request,
             days=days,
             show=shown,
             sort=order,
@@ -413,10 +443,10 @@ def build_router(settings: Settings, clock: Callable[[], datetime]) -> APIRouter
             data = person_context(request.app.state.store, settings, now, days, int(user_id))
         except Exception:
             log.exception("Admin person page failed")
-            return page("person", status_code=200, data=None, days=days)
+            return page("person", request=request, data=None, days=days)
         if data is None:
             return page("notfound", 404)
-        return page("person", data=data, days=days)
+        return page("person", request=request, data=data, days=days)
 
     return router
 

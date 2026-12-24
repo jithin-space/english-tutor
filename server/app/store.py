@@ -23,6 +23,7 @@ from .cost import CallRecord
 from .db import (
     OWNER_ID,
     ActivityRow,
+    AdminAuditRow,
     ClaudeCallRow,
     CorrectionRow,
     ErrorLogRow,
@@ -2024,6 +2025,21 @@ class Store:
             row.deleted_at = utcnow()
         shutil.rmtree(data_dir / "audio" / session_id, ignore_errors=True)
         return True
+
+    # --- the admin audit log (ADR 0008) ---
+
+    def add_audit(self, action: str, user_id: int | None = None) -> None:
+        """Writes one line to the audit log: the kind of action and the user id it touched."""
+        with self._db() as db, db.begin():
+            db.add(AdminAuditRow(action=action[:40], user_id=user_id))
+
+    def audit_log(self, limit: int = 100) -> list[tuple[datetime, str, int | None]]:
+        """Newest first: when, what and which user id."""
+        with self._db() as db:
+            rows = db.scalars(
+                select(AdminAuditRow).order_by(AdminAuditRow.id.desc()).limit(limit)
+            ).all()
+            return [(_utc(r.at), r.action, r.user_id) for r in rows]
 
     def delete_session_audio(self, session_id: str, data_dir: Path) -> int:
         """Deletes every recording of one session (when it ends) and forgets their paths."""

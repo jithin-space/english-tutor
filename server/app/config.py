@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from .schemas import validate_tutor_name
@@ -73,6 +73,10 @@ class Settings(BaseSettings):
     # expose it by accident. The cookie is Secure unless the host is localhost; set
     # ADMIN_COOKIE_SECURE=false only for plain http on a LAN.
     admin_enabled: bool = False
+    # The sign-in of the admin page. When set, it (not API_TOKEN) opens /admin, and the page may
+    # change things (add a person, ...). When unset the page stays view-only and API_TOKEN
+    # opens it, as before. ADR 0008.
+    admin_token: str | None = None
     admin_cookie_secure: bool | None = None
     # How long a new invite code works, and the address printed in its QR code (the CLI can
     # also be given --server).
@@ -132,6 +136,23 @@ class Settings(BaseSettings):
         if "change-me" in value.lower() or len(set(value)) < 12:
             raise ValueError("API_TOKEN looks like a placeholder; generate one with openssl")
         return value
+
+    @field_validator("admin_token", mode="before")
+    @classmethod
+    def _valid_admin_token(cls, value: str | None) -> str | None:
+        if value is None or not str(value).strip():
+            return None  # a blank line in .env or compose means "no admin token"
+        if len(value) < 32:
+            raise ValueError("ADMIN_TOKEN must be at least 32 characters; use openssl rand")
+        if "change-me" in value.lower() or len(set(value)) < 12:
+            raise ValueError("ADMIN_TOKEN looks like a placeholder; generate one with openssl")
+        return value
+
+    @model_validator(mode="after")
+    def _admin_token_differs(self) -> "Settings":
+        if self.admin_token and self.admin_token == self.api_token:
+            raise ValueError("ADMIN_TOKEN must differ from API_TOKEN")
+        return self
 
     @field_validator("backup_key")
     @classmethod

@@ -8,9 +8,19 @@ feedback. Design: Arjun's spec (issue #103). It never shows what the learner sai
 Set `ADMIN_ENABLED=true` in `.env` (on Railway, as a variable) and restart. While it is off,
 every `/admin` address answers 404 as if the page did not exist.
 
-Open `https://<your server>/admin` and sign in with the same value as `API_TOKEN`. On the
+Open `https://<your server>/admin` and sign in with `ADMIN_TOKEN` (see below). While
+`ADMIN_TOKEN` is not set, the page is view-only and signs in with the same value as `API_TOKEN`. On the
 laptop use `http://localhost:8000/admin` (the cookie is not `Secure` there); over plain
 http on another address set `ADMIN_COOKIE_SECURE=false`.
+
+## ADMIN_TOKEN, CSRF and the audit log (ADR 0008)
+
+Set `ADMIN_TOKEN` (at least 32 random characters, different from `API_TOKEN`:
+`openssl rand -hex 32`). Then it signs in to `/admin` and `API_TOKEN` no longer does, so a
+phone's token cannot open the page. Pages that change things need it. Every form carries a
+CSRF token tied to the signed-in session; a form without it is refused with 403. Sign-ins,
+sign-outs and every action are written to the `admin_audit` table: when, the kind of action
+and the user id it touched, never a name or a code.
 
 ## How sign-in works
 

@@ -184,6 +184,20 @@ class ErrorLogRow(Base):
     last_fix: Mapped[str] = mapped_column(Text)
 
 
+class AdminAuditRow(Base):
+    """What was done on the admin page, and when. Only the kind of action and the user id it
+    touched, never a name, token or any text. `user_id` is a plain column, so the log outlives
+    an erased person."""
+
+    __tablename__ = "admin_audit"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    at: Mapped[datetime] = mapped_column(default=utcnow, index=True)
+    actor: Mapped[str] = mapped_column(String(20), default="admin", server_default="admin")
+    action: Mapped[str] = mapped_column(String(40))
+    user_id: Mapped[int | None]
+
+
 class LearnerFactRow(Base):
     """A durable fact about the learner, kept up to date across sessions."""
 
