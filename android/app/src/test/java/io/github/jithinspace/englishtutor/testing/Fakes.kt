@@ -67,6 +67,9 @@ class FakeTutorRepository : TutorRepository {
     /** The suggestion id sent in each [startSession] call, in order (null: none). */
     val startSuggestionIds = mutableListOf<String?>()
 
+    /** When set, [startSession] waits for it: a slow start. */
+    var startGate: CompletableDeferred<Unit>? = null
+
     var openingResult: Outcome<Opening> = Outcome.Failure(TutorError.Network)
     var planResult: Outcome<LearnerPlan> = Outcome.Failure(TutorError.Network)
 
@@ -88,6 +91,7 @@ class FakeTutorRepository : TutorRepository {
         startTopics += topic
         startMinutes += minutes
         startSuggestionIds += suggestionId
+        startGate?.await()
         return startResults.removeFirst()
     }
 

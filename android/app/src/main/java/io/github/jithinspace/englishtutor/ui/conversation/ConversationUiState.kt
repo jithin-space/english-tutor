@@ -79,6 +79,8 @@ data class ConversationUiState(
     val endsAfterReply: Boolean = false,
     /** A shortcut Lily's last reply offered ("Show my progress", "See my plan"); the learner decides to tap it. */
     val actionChip: ActionChip? = null,
+    /** True when a start has taken more than 20 seconds: the page offers "Try again". */
+    val startSlow: Boolean = false,
 ) {
     /** The goodbye has been heard: time to show "Keep practising" and end the session. */
     val goodbyeHeard: Boolean get() = endsAfterReply && playingMessageId == null && phase == Phase.Active

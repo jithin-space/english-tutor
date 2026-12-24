@@ -85,6 +85,47 @@ private class PhaseActions(
     val onHome: () -> Unit,
 )
 
+/** The top bar and the "ending" bar under it. */
+@Composable
+private fun SessionTop(
+    state: ConversationUiState,
+    endStuck: Boolean,
+    pendingEnd: PendingEnd,
+    onCancelStart: () -> Unit,
+    onKeepPractising: () -> Unit,
+    onEndNow: () -> Unit,
+) {
+    PracticeTopBar(
+        state = state,
+        endButton = {
+            TopRightButton(
+                state = state,
+                endEnabled = endEnabled(state, endStuck) && pendingEnd.reason == null,
+                onEnd = { pendingEnd.start(EndReason.Asked) },
+                onCancelStart = onCancelStart,
+            )
+        },
+    )
+    Column(modifier = Modifier.padding(horizontal = Spacing.page)) {
+        EndBar(state, endStuck, pendingEnd, onKeepPractising, onEndNow)
+    }
+}
+
+/** Cancel while a session starts (nothing has begun yet), End session afterwards. */
+@Composable
+private fun TopRightButton(
+    state: ConversationUiState,
+    endEnabled: Boolean,
+    onEnd: () -> Unit,
+    onCancelStart: () -> Unit,
+) {
+    if (state.phase == Phase.Starting) {
+        CancelStartButton(onClick = onCancelStart, modifier = Modifier.padding(end = Spacing.s))
+    } else {
+        EndSessionButton(enabled = endEnabled, onClick = onEnd, modifier = Modifier.padding(end = Spacing.s))
+    }
+}
+
 @Composable
 private fun PhaseBody(
     state: ConversationUiState,
@@ -100,6 +141,7 @@ private fun PhaseBody(
                 onReplay = viewModel::replay,
                 topicActions = TopicActions(onAnother = actions.onChangeTopic, onRetry = viewModel::changeTopic),
                 onShowEarlier = actions.onShowEarlier,
+                onTryAgainStart = viewModel::retryStart,
             )
         Phase.Ended ->
             state.summary?.let {
@@ -152,19 +194,14 @@ private fun ConversationBody(
         UndoOnTalk(state, pendingEnd)
         GoodbyeEffect(state, pendingEnd)
         if (inSession) {
-            PracticeTopBar(
+            SessionTop(
                 state = state,
-                endButton = {
-                    EndSessionButton(
-                        enabled = endEnabled(state, endStuck) && pendingEnd.reason == null,
-                        onClick = { pendingEnd.start(EndReason.Asked) },
-                        modifier = Modifier.padding(end = Spacing.s),
-                    )
-                },
+                endStuck = endStuck,
+                pendingEnd = pendingEnd,
+                onCancelStart = { if (viewModel.cancelStart()) onHome() },
+                onKeepPractising = viewModel::keepPractising,
+                onEndNow = endNow,
             )
-            Column(modifier = Modifier.padding(horizontal = Spacing.page)) {
-                EndBar(state, endStuck, pendingEnd, viewModel::keepPractising, endNow)
-            }
         }
         // Pinned under the top bar, so an error or notice stays visible at large text.
         Column(modifier = Modifier.padding(horizontal = Spacing.page)) {
