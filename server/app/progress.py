@@ -191,13 +191,14 @@ def pick_focus(mistakes: list[MistakeRow], talks: int) -> FocusOut | None:
         return None
     top = min(active, key=lambda r: (_state(r) != "came_back", -r.count, -r.last_seen.timestamp()))
     came_back = _state(top) == "came_back"
+    talks_word = "talk" if top.count == 1 else "talks"
     return FocusOut(
         pattern=top.pattern,
         title=label(top.pattern),
         state="came_back" if came_back else "working",
-        why=f"It came back in {top.count} talks."
+        why=f"It came back in {top.count} {talks_word}."
         if came_back
-        else f"You made this in {top.count} talks.",
+        else f"You made this in {top.count} {talks_word}.",
         example=top.example,
         fix=top.fix,
         talks=top.count,

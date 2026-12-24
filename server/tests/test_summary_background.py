@@ -116,3 +116,14 @@ def test_every_line_has_a_tag_and_action_from_the_fixed_list():
         for line in spoken.build(case):
             assert line.tag in spoken.TAGS and line.text and len(line.text) <= 200
             assert line.action is None or line.action in spoken.ACTIONS
+
+
+def test_only_one_run_saves_a_summary(client):
+    sid = started(client)
+    store = client.app.state.store.for_user(1)
+    store.begin_end(sid)
+    assert store.claim_summary(sid) is True
+    assert store.claim_summary(sid) is False  # the second run stands down
+    assert client.get(f"/sessions/{sid}/summary").json()["status"] == "pending"
+    store.fail_summary(sid)  # a run that dies while saving is reported as failed
+    assert client.get(f"/sessions/{sid}/summary").json()["status"] == "failed"

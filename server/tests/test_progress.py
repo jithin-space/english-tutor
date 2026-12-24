@@ -208,3 +208,10 @@ def test_get_focus_is_empty_for_a_new_learner_and_set_after_three_talks(tmp_path
         focus = client.get("/focus").json()["focus"]
         assert focus["pattern"] == "past_tense" and focus["title"] == "Past tense"
         assert focus["example"] == "I go to office" and focus["fix"] == "I went to the office"
+
+
+def test_the_focus_line_says_one_talk_not_one_talks():
+    from app.progress import pick_focus
+
+    one = pick_focus([mistake("articles", 1, returned=True)], talks=5)
+    assert one and one.why == "It came back in 1 talk."
