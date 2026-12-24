@@ -224,6 +224,7 @@ async def stream_turn_early(
     store: Store | None = None,
     ack: bytes | None = None,
     ack_format: str = "mp3",
+    heard: str | None = None,
 ) -> AsyncIterator[bytes]:
     """Speaks each sentence as the tutor finishes writing it.
 
@@ -232,6 +233,11 @@ async def stream_turn_early(
     the tutor, so a tutor failure before its first sentence comes as an `error` line after the
     clip, not as an HTTP error. The real sentences then start at index 1. `first_audio_ms`
     still means the first real sentence; the clip's time is logged as `ack_ms`.
+
+    With `heard` (only when the app asked with the X-Stream-Heard header) the very first line is
+    `{"type": "heard", "transcript": ...}`, sent as soon as speech to text is done, so the app can
+    show the learner's words before any reply. Like the clip, it means the stream has not waited
+    for the tutor: a tutor failure before its first sentence then comes as an `error` line.
 
     Lines: `audio` (index, text, audio_base64) for each sentence as soon as it is spoken,
     `turn` (the saved turn with the corrections) when the tutor has finished and the turn is
@@ -250,6 +256,8 @@ async def stream_turn_early(
     failed_code: str | None = None
     item: Sentence | TurnResult | TurnFailed | None = first
     try:
+        if heard is not None:
+            yield ndjson({"type": "heard", "transcript": heard})
         if ack is not None:
             ack_ms = (time.monotonic() - started) * 1000
             yield ndjson(
@@ -262,6 +270,7 @@ async def stream_turn_early(
                 }
             )
             index += 1
+        if first is None:  # nothing has been waited for yet: the clip or the heard line went out
             item = await queue.get()
             if item is None:  # the tutor ended without saying anything
                 item = TurnFailed(TutorRefused("Claude gave no reply"))
