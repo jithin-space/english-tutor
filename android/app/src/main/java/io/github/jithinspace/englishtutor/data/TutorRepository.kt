@@ -73,9 +73,20 @@ interface ToneTipSource {
     suspend fun practiseTip(kind: String): Outcome<Unit>
 }
 
+/** "5 more minutes" once the time is up (#188). */
+data class Extension(
+    val minutesLeft: Double,
+    val extensionMinutes: Int,
+)
+
+interface SessionExtension {
+    suspend fun extendSession(sessionId: String): Outcome<Extension>
+}
+
 interface TutorRepository :
     SituationSource,
     ConversationSource,
+    SessionExtension,
     ToneTipSource {
     /** Starts a session on [topic] (the learner's own), or on one the tutor picks when it is null. */
     suspend fun startSession(
@@ -168,6 +179,12 @@ class DefaultTutorRepository
         override suspend fun dismissTip(kind: String): Outcome<Unit> = call { api -> api.dismissTip(kind) }
 
         override suspend fun practiseTip(kind: String): Outcome<Unit> = call { api -> api.practiseTip(kind) }
+
+        override suspend fun extendSession(sessionId: String): Outcome<Extension> =
+            call { api ->
+                val dto = api.extendSession(sessionId)
+                Extension(dto.minutesLeft, dto.extensionMinutes)
+            }
 
         override suspend fun opening(): Outcome<Opening> = call { api -> api.opening().toModel() }
 
@@ -346,6 +363,8 @@ class DefaultTutorRepository
                 "server_misconfigured" -> TutorError.ServerMisconfigured
                 "consent_required" -> TutorError.ConsentRequired
                 "owner_cannot_be_erased" -> TutorError.OwnerAccount
+                "session_too_long" -> TutorError.SessionTooLong
+                "not_time_yet", "already_extended", "no_time_limit" -> TutorError.ExtendRefused
                 else -> null
             }
 

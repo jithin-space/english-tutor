@@ -63,6 +63,12 @@ interface TutorApi {
         @Path("kind") kind: String,
     )
 
+    /** Adds 5 minutes once, when the time is up. 409 codes: not_time_yet, already_extended, no_time_limit. */
+    @POST("sessions/{sessionId}/extend")
+    suspend fun extendSession(
+        @Path("sessionId") sessionId: String,
+    ): ExtendDto
+
     @POST("sessions")
     suspend fun startSession(
         @Body body: SessionRequestDto,

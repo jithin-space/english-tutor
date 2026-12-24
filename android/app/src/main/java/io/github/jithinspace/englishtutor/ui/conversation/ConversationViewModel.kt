@@ -284,6 +284,7 @@ class ConversationViewModel
                         turnJob = viewModelScope.launch { sendTurn(recording) }
                     }
                 RetryAction.EndSession -> endSession()
+                RetryAction.ExtendSession -> extendSession()
                 null -> Unit
             }
         }
@@ -321,7 +322,36 @@ class ConversationViewModel
 
         /** "Keep practising" on Lily's goodbye: the session goes on. */
         fun keepPractising() {
-            _state.update { it.copy(endsAfterReply = false) }
+            _state.update { it.copy(endsAfterReply = false, timeUp = false) }
+        }
+
+        /** "Keep going: 5 more minutes" on the time-is-up card (#188); asks once, the server refuses a second time. */
+        fun extendSession() {
+            val id = sessionId ?: return
+            if (_state.value.phase != Phase.Active) return
+            viewModelScope.launch {
+                when (val result = repository.extendSession(id)) {
+                    is Outcome.Success ->
+                        _state.update {
+                            it.copy(
+                                extraMinutes = it.extraMinutes + result.value.extensionMinutes,
+                                endsAfterReply = false,
+                                timeUp = false,
+                                error = null,
+                                retryAction = null,
+                            )
+                        }
+                    // Not offered any more (already used, or no limit): finish with the summary.
+                    is Outcome.Failure ->
+                        if (result.error ==
+                            TutorError.ExtendRefused
+                        ) {
+                            endSession()
+                        } else {
+                            fail(result.error, RetryAction.ExtendSession, Phase.Active)
+                        }
+                }
+            }
         }
 
         fun replay(messageId: Long) {
@@ -377,6 +407,7 @@ class ConversationViewModel
                                 sendingSinceMillis = null,
                                 messages = it.messages + learner + tutor,
                                 endsAfterReply = turn.endSession,
+                                timeUp = timeIsUp(it, turn.endSession),
                             ).withAction(turn)
                     }
                     val onStarted: () -> Unit = {
@@ -432,6 +463,7 @@ class ConversationViewModel
                                         messages = it.messages.filterNot { m -> m.id == heard?.id } + learner + tutor,
                                         liveText = if (it.playingMessageId != null) it.liveText else null,
                                         endsAfterReply = shown.endSession,
+                                        timeUp = timeIsUp(it, shown.endSession),
                                     ).withAction(shown)
                             }
                             timing.turnKnown(shown.turnId)
@@ -465,6 +497,13 @@ class ConversationViewModel
             action: RetryAction,
             phase: Phase,
         ) {
+            if (error == TutorError.SessionTooLong) {
+                // A forgotten session: the server stopped it, the summary is still there. A kind line, not an error.
+                discardPending()
+                _state.update { it.copy(sendingSinceMillis = null, liveText = null, notice = Notice.TooLong) }
+                endSession()
+                return
+            }
             // A turn that cannot be retried gives up its recording.
             if (action == RetryAction.SendTurn && !error.isRetryable) discardPending()
             _state.update {
@@ -584,3 +623,16 @@ internal fun ConversationUiState.withAction(turn: TurnResult): ConversationUiSta
         LilyAction.ShowPlan -> copy(actionChip = ActionChip.Plan)
         LilyAction.ChangePlan, LilyAction.None -> copy(actionChip = null)
     }
+
+/** The goodbye came with no time left on the clock: the session ran out, so "5 more minutes" is offered. */
+internal fun timeIsUp(
+    state: ConversationUiState,
+    goodbye: Boolean,
+    nowMillis: Long = monotonicMillis(),
+): Boolean {
+    val total = state.totalMinutes ?: return false
+    val start = state.timerStartMillis ?: return false
+    return goodbye && nowMillis - start >= total * MILLIS_PER_MINUTE
+}
+
+private const val MILLIS_PER_MINUTE = 60_000L

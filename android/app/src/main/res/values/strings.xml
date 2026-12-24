@@ -547,4 +547,15 @@
     <string name="tip_practise">Practise this</string>
     <string name="tip_in_plan">Added to your plan. It comes first next time.</string>
     <string name="tip_failed">Could not reach the server. Try again.</string>
+
+    <!-- Time is up (#188) -->
+    <string name="time_up_label">Time is up</string>
+    <string name="time_up_title">Time is up</string>
+    <string name="time_up_body">You can talk for 5 more minutes, once.</string>
+    <string name="time_up_keep">Keep going: 5 more minutes</string>
+    <string name="time_up_finish">Finish and see my summary</string>
+    <string name="time_up_done_title">Great work today</string>
+    <string name="time_up_done_body">That is 5 extra minutes. Time to rest and see how it went.</string>
+    <string name="time_up_summary">See my summary</string>
+    <string name="notice_too_long">That was a long one. This talk ran well past the time, so I wrapped it up.</string>
 </resources>

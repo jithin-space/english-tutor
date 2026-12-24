@@ -10,8 +10,15 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Literal
 
-StepKind = Literal["topic", "roleplay", "mistake_practice", "words", "free_chat"]
-STEP_KINDS: tuple[str, ...] = ("topic", "roleplay", "mistake_practice", "words", "free_chat")
+StepKind = Literal["topic", "roleplay", "mistake_practice", "words", "free_chat", "tone"]
+STEP_KINDS: tuple[str, ...] = (
+    "topic",
+    "roleplay",
+    "mistake_practice",
+    "words",
+    "free_chat",
+    "tone",
+)
 MAX_STEPS = 3
 # A step skipped (declined at the opening) this many times is dropped from the plan.
 MAX_SKIPS = 3

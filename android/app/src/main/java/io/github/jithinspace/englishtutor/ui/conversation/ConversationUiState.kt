@@ -34,13 +34,13 @@ sealed interface ChatMessage {
 enum class ActionChip { Progress, Plan }
 
 /** Short hints that are not server errors. */
-enum class Notice { TooShort, MicPermissionDenied, MicUnavailable, Cancelled }
+enum class Notice { TooShort, MicPermissionDenied, MicUnavailable, Cancelled, TooLong }
 
 /** What the learner did with the wording tip on the Summary. */
 enum class TipAnswer { Dismissed, Practising }
 
 /** What "Retry" does after a failure. */
-enum class RetryAction { StartSession, SendTurn, EndSession }
+enum class RetryAction { StartSession, SendTurn, EndSession, ExtendSession }
 
 data class ConversationUiState(
     val isConfigured: Boolean = true,
@@ -81,6 +81,10 @@ data class ConversationUiState(
     val tutorName: String? = null,
     /** The session length in minutes, or null when it has no time limit; the timer then counts down. */
     val minutes: Int? = null,
+    /** Minutes added by "5 more minutes" (#188); the clock counts down from the length plus these. */
+    val extraMinutes: Int = 0,
+    /** The goodbye came because the time ran out (not because the learner said goodbye): offer 5 more minutes. */
+    val timeUp: Boolean = false,
     /** True once a reply said goodbye: after it is heard, the session ends unless the learner keeps practising. */
     val endsAfterReply: Boolean = false,
     /** A shortcut Lily's last reply offered ("Show my progress", "See my plan"); the learner decides to tap it. */
@@ -94,6 +98,12 @@ data class ConversationUiState(
 ) {
     /** The goodbye has been heard: time to show "Keep practising" and end the session. */
     val goodbyeHeard: Boolean get() = endsAfterReply && playingMessageId == null && phase == Phase.Active
+
+    /** The session length with any extra minutes, or null when it has no time limit. */
+    val totalMinutes: Int? get() = minutes?.plus(extraMinutes)
+
+    /** The time-is-up card is showing: the goodbye was heard and the time had run out. */
+    val timeUpShown: Boolean get() = goodbyeHeard && timeUp
 
     val isSending: Boolean get() = sendingSinceMillis != null
 

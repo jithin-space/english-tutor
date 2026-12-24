@@ -18,6 +18,7 @@ from sqlalchemy.engine import CursorResult, Engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
+from . import tone
 from .coaching import Clarity, TurnSignals
 from .cost import CallRecord
 from .db import (
@@ -32,6 +33,8 @@ from .db import (
     LearnerFactRow,
     LearningPlanRow,
     SessionRow,
+    ToneNoteRow,
+    ToneTipRow,
     TurnMetricRow,
     TurnRow,
     UserProfileRow,
@@ -41,10 +44,27 @@ from .db import (
 )
 from .metrics import Sample, TokenUsage, TurnRecorder
 from .opening import OFFER_MAX_LEARNER_TURNS, Offer
-from .plan import Plan, PlanInputs, apply_change, build_plan, dump_steps, load_steps, skip
+from .plan import (
+    MAX_STEPS,
+    Plan,
+    PlanInputs,
+    Step,
+    apply_change,
+    build_plan,
+    dump_steps,
+    load_steps,
+    skip,
+)
 from .profile import Profile, render_profile
 from .progress import MistakeRow, ProgressTurn
-from .schemas import Correction, FactUpdate, Message, SessionReview, SessionSummary
+from .schemas import (
+    Correction,
+    FactUpdate,
+    Message,
+    SessionReview,
+    SessionSummary,
+    ToneNote,
+)
 from .stats import SessionActivity
 
 PROFILE_EXPORT_FIELDS = (
@@ -63,6 +83,7 @@ PROFILE_EXPORT_FIELDS = (
     "age_group",
     "welcomed_at",
     "name_sound",
+    "wording_tips",
 )
 SERVER_DIR = Path(__file__).resolve().parent.parent
 # An error pattern absent for this many sessions in a row counts as fixed.
@@ -857,7 +878,7 @@ class Store:
     def end_session(self, session_id: str, review: SessionReview) -> None:
         """Saves the summary, updates the error log and applies profile changes."""
         now = utcnow()
-        summary = SessionSummary(**review.model_dump(exclude={"profile_updates"}))
+        summary = SessionSummary(**review.model_dump(exclude={"profile_updates", "tone_notes"}))
         with self._db() as db, db.begin():
             session = self._owned(db, session_id)
             session.ended_at = now
@@ -880,6 +901,92 @@ class Store:
             self._update_error_log(db, self._uid, summary, now, self._is_evidence(db, session_id))
             self._refresh_plan(db, session_id, summary, now)
             self._apply_fact_updates(db, self._uid, review.profile_updates, session_id, now)
+
+    # --- wording tips (issue 265) ---
+
+    def add_tone_notes(self, session_id: str, notes: list[ToneNote]) -> None:
+        """Keeps what Claude noted about the words of one finished talk (at most two)."""
+        with self._db() as db, db.begin():
+            self._owned(db, session_id)
+            for n in notes[:2]:
+                if n.kind in tone.KINDS and n.example.strip() and n.better.strip():
+                    db.add(
+                        ToneNoteRow(
+                            user_id=self._uid,
+                            session_id=session_id,
+                            kind=n.kind,
+                            example=" ".join(n.example.split())[: tone.EXAMPLE_MAX],
+                            better=" ".join(n.better.split())[: tone.EXAMPLE_MAX],
+                            created_at=utcnow(),
+                        )
+                    )
+
+    def next_tone_tip(self, now: datetime) -> tone.NoteRow | None:
+        """The tip to show after a talk, or None. Marks it as shown (the cooldown starts)."""
+        with self._db() as db, db.begin():
+            profile = db.get(UserProfileRow, self._uid)
+            if profile is not None and not profile.wording_tips:
+                return None
+            notes = [
+                tone.NoteRow(n.kind, n.session_id, n.example, n.better, n.created_at)
+                for n in db.scalars(select(ToneNoteRow).where(ToneNoteRow.user_id == self._uid))
+            ]
+            recent = list(
+                db.scalars(
+                    select(SessionRow.id)
+                    .where(
+                        SessionRow.user_id == self._uid,
+                        SessionRow.ended_at.is_not(None),
+                        SessionRow.deleted_at.is_(None),
+                    )
+                    .order_by(SessionRow.ended_at.desc())
+                    .limit(tone.LOOKBACK)
+                )
+            )
+            states = db.scalars(select(ToneTipRow).where(ToneTipRow.user_id == self._uid)).all()
+            dismissed = {s.kind for s in states if s.dismissed_at is not None}
+            shown = [s.shown_at for s in states if s.shown_at is not None]
+            picked = tone.pick_tip(notes, recent, dismissed, max(shown, default=None), now)
+            if picked is not None:
+                state = db.get(ToneTipRow, (self._uid, picked.kind))
+                if state is None:
+                    state = ToneTipRow(user_id=self._uid, kind=picked.kind)
+                    db.add(state)
+                state.shown_at = now
+            return picked
+
+    def dismiss_tone(self, kind: str, now: datetime) -> None:
+        """ "Not for me": this kind of tip is not shown again."""
+        with self._db() as db, db.begin():
+            state = db.get(ToneTipRow, (self._uid, kind))
+            if state is None:
+                state = ToneTipRow(user_id=self._uid, kind=kind)
+                db.add(state)
+            state.dismissed_at = now
+
+    def add_tone_step(self, kind: str) -> bool:
+        """ "Practise this": puts a practice step of kind tone first in the plan."""
+        info = tone.KINDS.get(kind)
+        if info is None:
+            return False
+        with self._db() as db, db.begin():
+            row = db.get(LearningPlanRow, self._uid)
+            plan = self._plan_of(row) if row else Plan()
+            plan.steps = [s for s in plan.steps if s.kind != "tone"]
+            plan.steps.insert(
+                0,
+                Step(
+                    uuid.uuid4().hex[:8],
+                    "tone",
+                    info.step_title,
+                    "You chose to practise this",
+                    topic=info.topic,
+                    pinned=True,
+                ),
+            )
+            del plan.steps[MAX_STEPS:]
+            self._write_plan(db, self._uid, plan, utcnow())
+            return True
 
     # --- Lily's plan (issue #208) ---
 
@@ -1139,6 +1246,7 @@ class Store:
                 age_group=row.age_group if row else None,
                 welcomed_at=row.welcomed_at.isoformat() if row and row.welcomed_at else None,
                 name_sound=row.name_sound if row else None,
+                wording_tips=row.wording_tips if row else True,
             )
 
     def save_profile(self, profile: Profile) -> None:
@@ -1163,6 +1271,7 @@ class Store:
             row.daily_target_minutes = profile.daily_target_minutes
             row.age_group = profile.age_group
             row.name_sound = profile.name_sound
+            row.wording_tips = profile.wording_tips
 
     def mark_welcomed(self, now: datetime) -> None:
         """Remembers that the welcome flow is done. The first time is kept: a second phone or
@@ -1895,6 +2004,10 @@ class Store:
                     select(LearnerFactRow).where(LearnerFactRow.user_id == self._uid)
                 ).all()
             ]
+            wording_notes = [
+                {"kind": n.kind, "example": n.example, "better": n.better, "at": iso(n.created_at)}
+                for n in db.scalars(select(ToneNoteRow).where(ToneNoteRow.user_id == self._uid))
+            ]
             errors = [
                 {
                     "pattern": e.pattern,
@@ -1946,6 +2059,7 @@ class Store:
             "sessions": sessions,
             "learned_facts": facts,
             "error_log": errors,
+            "wording_notes": wording_notes,
             "feedback": feedback,
             "activities": activities,
             "plan": {
@@ -1966,6 +2080,8 @@ class Store:
             db.execute(delete(CorrectionRow).where(CorrectionRow.turn_id.in_(turn_ids)))
             db.execute(delete(TurnRow).where(TurnRow.session_id.in_(session_ids)))
             for table in (
+                ToneNoteRow,
+                ToneTipRow,
                 LearnerFactRow,
                 ErrorLogRow,
                 TurnMetricRow,
@@ -2103,6 +2219,11 @@ class Store:
                 .values(name="", last_tutor_line=None)
             )
             db.execute(delete(ActivityRow).where(*mine, ActivityRow.state != "finished"))
+            db.execute(
+                delete(ToneNoteRow).where(
+                    ToneNoteRow.user_id == self._uid, ToneNoteRow.session_id == session_id
+                )
+            )
             row.summary_json = None
             row.topic = None
             row.offer_ref = row.offer_type = row.offer_title = row.offer_topic = None

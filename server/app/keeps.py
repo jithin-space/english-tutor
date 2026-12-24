@@ -126,6 +126,8 @@ TABLE_KINDS: dict[str, str] = {
     "turn_metrics": "app_runs",
     "claude_calls": "app_runs",
     "feedback": "feedback",
+    "tone_notes": "wording",
+    "tone_tips": "wording",
     "admin_audit": "internal",
 }
 
@@ -147,4 +149,4 @@ TURN_COLUMN_KINDS: dict[str, str] = {
     "end_session": "practice",
 }
 
-KINDS_WITHOUT_TABLE = {"voice", "wording"}  # files that are deleted at once, or not built yet
+KINDS_WITHOUT_TABLE = {"voice"}  # files that are deleted at once
