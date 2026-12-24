@@ -319,7 +319,7 @@ class DefaultTutorRepository
                 Outcome.Success(block(apiFactory.create(current)))
             } catch (e: HttpException) {
                 // Not after the learner signed out themselves: that token is gone from the phone already.
-                if (e.code() == HTTP_UNAUTHORIZED && settings.serverSettings()?.token == current.token) {
+                if (e.code() == HttpErrors.HTTP_UNAUTHORIZED && settings.serverSettings()?.token == current.token) {
                     authState.onTokenRefused()
                 }
                 val error = httpErrors.of(e)

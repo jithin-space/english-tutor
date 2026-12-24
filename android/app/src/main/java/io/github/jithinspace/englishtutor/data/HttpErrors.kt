@@ -58,13 +58,13 @@ internal class HttpErrors(
             null
         }
 
-    private companion object {
+    companion object {
         const val HTTP_UNAUTHORIZED = 401
-        const val HTTP_NOT_FOUND = 404
-        const val HTTP_CONFLICT = 409
-        const val HTTP_TOO_LARGE = 413
-        const val HTTP_UNSUPPORTED_MEDIA = 415
-        const val HTTP_UNPROCESSABLE = 422
-        const val HTTP_UNAVAILABLE = 503
+        private const val HTTP_NOT_FOUND = 404
+        private const val HTTP_CONFLICT = 409
+        private const val HTTP_TOO_LARGE = 413
+        private const val HTTP_UNSUPPORTED_MEDIA = 415
+        private const val HTTP_UNPROCESSABLE = 422
+        private const val HTTP_UNAVAILABLE = 503
     }
 }
