@@ -2,6 +2,12 @@ package io.github.jithinspace.englishtutor.data
 
 /** Why a call to the tutor server failed, in terms the UI can explain to the learner. */
 sealed interface TutorError {
+    /** The talk ran 3 times past its length: the server stops taking turns but still gives the summary. */
+    data object SessionTooLong : TutorError
+
+    /** "5 more minutes" was refused: not yet time, already used, or the session has no time limit. */
+    data object ExtendRefused : TutorError
+
     /** The server URL or token has not been set yet. */
     data object NotConfigured : TutorError
 
@@ -84,6 +90,8 @@ val TutorError.isRetryable: Boolean
             TutorError.ConsentRequired -> true // after the learner agrees on the consent page
             TutorError.NotConfigured,
             TutorError.SessionGone,
+            TutorError.SessionTooLong,
+            TutorError.ExtendRefused,
             TutorError.OwnerAccount,
             TutorError.RecordingTooLong,
             TutorError.InvalidAudio,

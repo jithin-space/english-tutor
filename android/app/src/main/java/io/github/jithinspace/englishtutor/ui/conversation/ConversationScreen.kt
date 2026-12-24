@@ -76,6 +76,24 @@ fun ConversationScreen(
     }
 }
 
+/** The time-is-up card (#188) in place of the talk button once the time ran out; the talk button otherwise. */
+@Composable
+private fun TimeUpOr(
+    state: ConversationUiState,
+    viewModel: ConversationViewModel,
+    talkButton: @Composable () -> Unit,
+) {
+    if (state.timeUpShown) {
+        TimeUpCard(
+            extended = state.extraMinutes > 0,
+            onKeepGoing = viewModel::extendSession,
+            onFinish = viewModel::endSession,
+        )
+    } else {
+        talkButton()
+    }
+}
+
 /** What the body's buttons do, kept apart so the screen's own function stays short. */
 private class PhaseActions(
     val onChooseTopic: () -> Unit,
@@ -256,17 +274,19 @@ private fun ConversationBody(
             )
         }
         if (inSession) {
-            OrbZone(
-                state = state,
-                level = level,
-                hasMic = hasMic,
-                talkMode = talkMode,
-                onAskForMic = { askForMic.launch(Manifest.permission.RECORD_AUDIO) },
-                onPress = viewModel::onTalkPressed,
-                onTapStart = viewModel::onTapModeStarted,
-                onRelease = viewModel::onTalkReleased,
-                onCancel = viewModel::onTalkCancelled,
-            )
+            TimeUpOr(state, viewModel) {
+                OrbZone(
+                    state = state,
+                    level = level,
+                    hasMic = hasMic,
+                    talkMode = talkMode,
+                    onAskForMic = { askForMic.launch(Manifest.permission.RECORD_AUDIO) },
+                    onPress = viewModel::onTalkPressed,
+                    onTapStart = viewModel::onTapModeStarted,
+                    onRelease = viewModel::onTalkReleased,
+                    onCancel = viewModel::onTalkCancelled,
+                )
+            }
         }
     }
     if (showingEarlier) EarlierSheet(state.messages, onDismiss = { showingEarlier = false })
@@ -450,6 +470,7 @@ private fun NoticeCard(
                         Notice.MicPermissionDenied -> R.string.notice_mic_denied
                         Notice.MicUnavailable -> R.string.notice_mic_unavailable
                         Notice.Cancelled -> R.string.notice_cancelled
+                        Notice.TooLong -> R.string.notice_too_long
                     },
                 ),
             )
