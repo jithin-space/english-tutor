@@ -561,6 +561,20 @@
     <string name="past_delete_failed">Could not delete that conversation. It is back in the list.</string>
     <string name="past_more_failed">Could not load more conversations.</string>
     <string name="past_retry">Try again</string>
+    <string name="past_read">Read this conversation</string>
+    <string name="past_continue_topic">Continue this topic</string>
+    <string name="past_menu">More</string>
+    <string name="past_delete">Delete</string>
+    <string name="past_keep">Keep it</string>
+    <string name="past_delete_title">Delete this conversation?</string>
+    <string name="past_delete_body">Your progress, mistake counts, notes and plan stay. To erase everything, go to Settings. You can undo for 8 seconds.</string>
+    <string name="past_gone">This conversation was deleted.</string>
+    <string name="past_detail_failed">Could not load this conversation.</string>
+    <string name="past_when">%1$s, %2$s · %3$s</string>
+    <plurals name="past_minutes_long">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
     <string name="past_deleted">Conversation deleted</string>
     <string name="past_undo">Undo</string>
     <!-- Time is up (#188) -->

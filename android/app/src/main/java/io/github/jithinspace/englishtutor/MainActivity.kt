@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
@@ -45,7 +46,9 @@ import io.github.jithinspace.englishtutor.ui.consent.ConsentScreen
 import io.github.jithinspace.englishtutor.ui.conversation.ConversationScreen
 import io.github.jithinspace.englishtutor.ui.feedback.FeedbackScreen
 import io.github.jithinspace.englishtutor.ui.home.HomeScreen
+import io.github.jithinspace.englishtutor.ui.past.PAST_ID_ARG
 import io.github.jithinspace.englishtutor.ui.past.PastConversationsScreen
+import io.github.jithinspace.englishtutor.ui.past.PastDetailScreen
 import io.github.jithinspace.englishtutor.ui.profile.ProfileScreen
 import io.github.jithinspace.englishtutor.ui.progress.ProgressScreen
 import io.github.jithinspace.englishtutor.ui.settings.DisplayPrefsViewModel
@@ -114,6 +117,8 @@ private const val ARG_CONTINUE = "continue"
 private const val ROUTE_PRACTICE_PATTERN =
     "$ROUTE_PRACTICE?$ARG_TOPIC={$ARG_TOPIC}&$ARG_SUGGESTION={$ARG_SUGGESTION}&$ARG_CONTINUE={$ARG_CONTINUE}"
 private const val ROUTE_PAST = "past"
+private const val ROUTE_PAST_DETAIL = "$ROUTE_PAST/{$PAST_ID_ARG}"
+private const val KEY_DELETE = "delete"
 private const val ROUTE_CONNECT = "connect"
 private const val ROUTE_TOKEN = "token"
 private const val ROUTE_FEEDBACK = "feedback"
@@ -216,11 +221,28 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
                     onOpenPast = { navController.navigate(ROUTE_PAST) },
                 )
             }
-            composable(ROUTE_PAST) {
+            composable(ROUTE_PAST) { entry ->
+                val deleteRequest by entry.savedStateHandle.getStateFlow<String?>(KEY_DELETE, null).collectAsState()
                 PastConversationsScreen(
                     onBack = { navController.popBackStack() },
                     onContinue = { navController.navigate(practiceRoute(null, continueId = it.id)) },
                     onStart = { navController.navigate(practiceRoute(null)) },
+                    onOpen = { navController.navigate("$ROUTE_PAST/${Uri.encode(it.id)}") },
+                    deleteRequest = deleteRequest,
+                    onDeleteHandled = { entry.savedStateHandle[KEY_DELETE] = null },
+                )
+            }
+            composable(
+                ROUTE_PAST_DETAIL,
+                arguments = listOf(navArgument(PAST_ID_ARG) { type = NavType.StringType }),
+            ) {
+                PastDetailScreen(
+                    onBack = { navController.popBackStack() },
+                    onContinue = { navController.navigate(practiceRoute(null, continueId = it.id)) },
+                    onDelete = { id ->
+                        navController.previousBackStackEntry?.savedStateHandle?.set(KEY_DELETE, id)
+                        navController.popBackStack()
+                    },
                 )
             }
             composable(ROUTE_SETTINGS) {
