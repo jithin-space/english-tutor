@@ -108,9 +108,10 @@ class FeedbackViewModelTest {
     }
 
     @Test
-    fun `a rating alone is not sent for feedback outside a session`() {
+    fun `nothing is sent outside a session without a star or a few words`() {
         viewModel.bind(null)
-        viewModel.setRating(5)
+        viewModel.toggleTopic(FeedbackTopic.Idea)
+        viewModel.setText("too short")
 
         viewModel.send()
 
