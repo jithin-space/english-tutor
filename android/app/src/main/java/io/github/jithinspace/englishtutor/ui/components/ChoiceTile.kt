@@ -1,48 +1,44 @@
 package io.github.jithinspace.englishtutor.ui.components
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import io.github.jithinspace.englishtutor.R
-import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
-import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 
-private val TileShape = RoundedCornerShape(14.dp)
-private const val TINT = 0.15f
 private const val DIMMED = 0.5f
 
 /**
- * One answer in a welcome question (join-flow spec 4c). Always a 2 dp border (grey, or rose when chosen), so a tap
- * moves nothing. Chosen is shown by the filled tick circle, the border and bold text, never by colour alone.
- * [leading] is the 20 dp picture inside the 36 dp circle; without it the circle is an empty ring until chosen.
+ * A picture tile: pick one (round badge) or pick several ([multiple], square badge). Picture at the top left, badge
+ * at the top right, label under them, an optional second line. Always a 2 dp border, so a tap moves nothing.
+ * [icon] or [leading] is the 26 dp picture; with neither, the tile is the label and the badge only.
  */
 @Composable
 fun ChoiceTile(
@@ -51,68 +47,85 @@ fun ChoiceTile(
     label: String,
     modifier: Modifier = Modifier,
     text: String? = null,
-    dimmed: Boolean = false,
-    role: Role = Role.RadioButton,
+    @DrawableRes icon: Int? = null,
     leading: (@Composable () -> Unit)? = null,
+    multiple: Boolean = false,
+    enabled: Boolean = true,
+    error: Boolean = false,
+    dimmed: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val container = if (selected) tileTint(scheme.primary, scheme.background) else scheme.background
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val container =
+        when {
+            pressed -> Chooser.tint(Chooser.PRESSED_ALPHA)
+            selected -> Chooser.tint(Chooser.TINT_ALPHA)
+            else -> scheme.background
+        }
+    val press =
+        if (multiple) {
+            Modifier.toggleable(
+                value = selected,
+                enabled = enabled,
+                role = Role.Checkbox,
+                interactionSource = source,
+                indication = null,
+                onValueChange = { onClick() },
+            )
+        } else {
+            Modifier.selectable(
+                selected = selected,
+                enabled = enabled,
+                role = Role.RadioButton,
+                interactionSource = source,
+                indication = null,
+                onClick = onClick,
+            )
+        }
     Surface(
-        shape = TileShape,
+        shape = RoundedCornerShape(Chooser.TileRadius),
         color = container,
-        border = BorderStroke(2.dp, if (selected) scheme.primary else scheme.outlineVariant),
+        border = BorderStroke(Chooser.BORDER_DP.dp, Chooser.border(selected, error)),
         modifier =
             modifier
-                .alpha(if (dimmed && !selected) DIMMED else 1f)
-                .selectable(selected = selected, role = role, onClick = onClick),
+                .alpha(
+                    if (!enabled) {
+                        Chooser.DISABLED_ALPHA
+                    } else if (dimmed && !selected) {
+                        DIMMED
+                    } else {
+                        1f
+                    },
+                ).then(press),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = 52.dp)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+        Column(
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = Chooser.TileMinHeight).chooserPadding(),
         ) {
-            TileMark(selected, leading)
-            Column(modifier = Modifier.weight(1f, fill = false)) {
-                Text(
-                    label,
-                    style = RowTitleStyle,
-                    fontWeight = if (selected) FontWeight.Bold else null,
-                    color = scheme.onBackground,
-                )
-                if (text != null) Text(text, style = SecondaryStyle, color = scheme.onSurfaceVariant)
-            }
-        }
-    }
-}
-
-/** The 36 dp circle: a ring with the picture, or the rose circle with a tick once chosen. */
-@Composable
-private fun TileMark(
-    selected: Boolean,
-    leading: (@Composable () -> Unit)?,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val base = Modifier.size(36.dp)
-    if (selected) {
-        Box(contentAlignment = Alignment.Center, modifier = base.border(2.dp, scheme.primary, CircleShape)) {
-            Surface(shape = CircleShape, color = scheme.primary, modifier = Modifier.size(36.dp)) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        painterResource(R.drawable.ic_check),
-                        contentDescription = null,
-                        tint = scheme.onPrimary,
-                        modifier = Modifier.size(20.dp),
-                    )
+            Row(verticalAlignment = Alignment.Top, modifier = Modifier.fillMaxWidth()) {
+                when {
+                    leading != null -> leading()
+                    icon != null ->
+                        Icon(
+                            painterResource(icon),
+                            contentDescription = null,
+                            tint = scheme.onBackground,
+                            modifier = Modifier.size(Chooser.TileIcon),
+                        )
+                    else -> Spacer(Modifier.height(Chooser.TileIcon))
                 }
+                Spacer(Modifier.weight(1f))
+                ChooserBadge(chosen = selected, multiple = multiple, error = error)
             }
-        }
-    } else {
-        Box(contentAlignment = Alignment.Center, modifier = base.border(1.5.dp, scheme.outline, CircleShape)) {
-            leading?.invoke()
+            Text(label, style = Chooser.label(selected), color = scheme.onBackground)
+            if (text != null) {
+                Text(
+                    text,
+                    style = Chooser.label(chosen = false),
+                    color = scheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -122,7 +135,7 @@ private fun TileMark(
 fun LevelBars(lit: Int) {
     val on = MaterialTheme.colorScheme.onBackground
     val off = MaterialTheme.colorScheme.outlineVariant
-    Canvas(Modifier.size(20.dp)) {
+    Canvas(Modifier.size(Chooser.TileIcon)) {
         val bar = size.width / 5f
         repeat(3) { i ->
             val height = size.height * (0.4f + 0.3f * i)
@@ -135,9 +148,3 @@ fun LevelBars(lit: Int) {
         }
     }
 }
-
-/** Kept for previews and tests of the colours a tile uses. */
-internal fun tileTint(
-    primary: Color,
-    background: Color,
-): Color = primary.copy(alpha = TINT).compositeOver(background)

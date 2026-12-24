@@ -345,6 +345,7 @@
     <string name="account_remove_title">Remove the token?</string>
     <string name="account_remove_body">You will need your access token or an invite code to connect again.</string>
     <string name="account_cancel">Cancel</string>
+    <string name="chooser_choose">Choose</string>
     <string name="data_export">Export my data</string>
     <string name="data_erase">Erase everything</string>
     <string name="data_export_saved">Saved. The file has your profile, sessions and notes.</string>
