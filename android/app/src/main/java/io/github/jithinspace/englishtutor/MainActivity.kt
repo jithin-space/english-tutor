@@ -193,14 +193,14 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
             composable(ROUTE_PROFILE) { ProfileScreen(onBack = { navController.popBackStack() }) }
             composable(ROUTE_FEEDBACK) { FeedbackScreen(onBack = { navController.popBackStack() }) }
             composable(ROUTE_CONSENT) {
+                // First time (from Connect or the first start) the welcome questions follow; a later ask is alone.
+                val first =
+                    navController.previousBackStackEntry?.destination?.route.let {
+                        it == null || it == ROUTE_CONNECT || it == ROUTE_SWITCH
+                    }
                 ConsentScreen(
+                    withWelcome = first,
                     onDone = {
-                        val first =
-                            navController.previousBackStackEntry?.destination?.route.let {
-                                it == null ||
-                                    it == ROUTE_CONNECT ||
-                                    it == ROUTE_SWITCH
-                            }
                         if (first) {
                             // First time: on to the welcome flow, or Home when it is done already.
                             scope.launch { navController.openFirstPage(root.onboarding()) }

@@ -1,7 +1,10 @@
 package io.github.jithinspace.englishtutor.ui.consent
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,132 +21,244 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
+import io.github.jithinspace.englishtutor.ui.components.ONBOARDING_STEPS
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
+import io.github.jithinspace.englishtutor.ui.components.StepProgress
 import io.github.jithinspace.englishtutor.ui.theme.DisplayStyle
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
-import io.github.jithinspace.englishtutor.ui.theme.LearnerWordsStyle
+import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 
+private const val LARGE_TEXT = 1.3f
+
 /**
- * "How Lilibo uses your data" (#114): what is recorded, what leaves the server, how to erase it, and two ticks.
- * [onDone] runs once the choice is saved. Back is the system Back: it leaves without saving anything.
+ * "How Lilibo uses your data" (#114, #266): five short lines, the approved full sentence one tap under each, two
+ * separate ticks, and Continue pinned at the bottom. [withWelcome] is true when the questions follow, so the page is
+ * step 1 of the onboarding line. [onDone] runs once the choice is saved. Back is the system Back: it leaves without
+ * saving anything.
  */
 @Composable
 fun ConsentScreen(
     onDone: () -> Unit,
+    withWelcome: Boolean = true,
     viewModel: ConsentViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.done) { if (state.done) onDone() }
+    // At large text the ticks scroll with the points, so Continue never takes more than the lower part of the screen.
+    val largeText = LocalConfiguration.current.fontScale > LARGE_TEXT
     Column(
         modifier =
             Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
                 .padding(horizontal = Spacing.page),
     ) {
-        Spacer(Modifier.height(Spacing.xl))
-        Text(
-            stringResource(R.string.consent_eyebrow),
-            style = EyebrowStyle,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Spacer(Modifier.height(Spacing.s))
-        Text(
-            stringResource(R.string.consent_title),
-            style = DisplayStyle,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.semantics { heading() },
-        )
+        Spacer(Modifier.height(Spacing.m))
+        if (withWelcome) StepProgress(filled = 1)
         Spacer(Modifier.height(Spacing.l))
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
-            listOf(
-                R.string.consent_voice,
-                R.string.consent_ai,
-                R.string.consent_keep,
-                R.string.consent_operator,
-                R.string.consent_erase,
-            ).forEach { Point(stringResource(it)) }
+        Header(withWelcome)
+        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            Points(state.open, viewModel::onTogglePoint)
+            if (largeText) Choices(state, viewModel)
         }
-        Spacer(Modifier.height(Spacing.l))
-        TickRow(stringResource(R.string.consent_adult), state.adult, !state.saving, viewModel::onAdultChange)
-        TickRow(stringResource(R.string.consent_agree), state.agreed, !state.saving, viewModel::onAgreedChange)
-        Spacer(Modifier.height(Spacing.l))
+        Footer(state, viewModel, showChoices = !largeText)
+    }
+}
+
+@Composable
+private fun Header(withWelcome: Boolean) {
+    Text(
+        if (withWelcome) {
+            stringResource(R.string.consent_eyebrow, 1, ONBOARDING_STEPS)
+        } else {
+            stringResource(R.string.consent_eyebrow_alone)
+        },
+        style = EyebrowStyle,
+        color = MaterialTheme.colorScheme.primary,
+    )
+    Spacer(Modifier.height(Spacing.s))
+    Text(
+        stringResource(R.string.consent_title),
+        style = DisplayStyle,
+        color = MaterialTheme.colorScheme.onBackground,
+        modifier = Modifier.semantics { heading() },
+    )
+    Spacer(Modifier.height(Spacing.m))
+}
+
+@Composable
+private fun Points(
+    open: ConsentPoint?,
+    onToggle: (ConsentPoint) -> Unit,
+) {
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    ConsentPoint.entries.forEach { point ->
+        PointRow(point, expanded = open == point, onClick = { onToggle(point) })
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    }
+}
+
+@Composable
+private fun Footer(
+    state: ConsentUiState,
+    viewModel: ConsentViewModel,
+    showChoices: Boolean,
+) {
+    Column(modifier = Modifier.padding(bottom = Spacing.s)) {
+        if (showChoices) Choices(state, viewModel)
+        if (!state.canContinue && !state.saving) {
+            Text(
+                stringResource(R.string.consent_choose_both),
+                style = SecondaryStyle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = Spacing.s),
+            )
+        }
         state.error?.let {
             Text(
                 stringResource(R.string.consent_failed),
                 style = SecondaryStyle,
                 color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(bottom = Spacing.m).semantics { liveRegion = LiveRegionMode.Polite },
+                modifier = Modifier.padding(top = Spacing.s).semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
+        Spacer(Modifier.height(Spacing.m))
         PrimaryButton(
             text = stringResource(R.string.consent_continue),
             onClick = viewModel::onContinue,
             enabled = state.canContinue,
         )
-        Spacer(Modifier.height(Spacing.m))
-        Text(
-            stringResource(R.string.consent_draft),
-            style = SecondaryStyle,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(Spacing.l))
     }
 }
 
 @Composable
-private fun Point(text: String) {
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.m), verticalAlignment = Alignment.Top) {
-        // A small accent dot, not a glyph, so the text lines up the same at any text size.
-        Spacer(
+private fun Choices(
+    state: ConsentUiState,
+    viewModel: ConsentViewModel,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s), modifier = Modifier.padding(top = Spacing.m)) {
+        ChoiceRow(stringResource(R.string.consent_adult), state.adult, !state.saving, viewModel::onAdultChange)
+        ChoiceRow(stringResource(R.string.consent_agree), state.agreed, !state.saving, viewModel::onAgreedChange)
+    }
+}
+
+/** One point: icon, the short line, a caret; the whole row is the control and opens the full sentence under it. */
+@Composable
+private fun PointRow(
+    point: ConsentPoint,
+    expanded: Boolean,
+    onClick: () -> Unit,
+) {
+    val stateText =
+        stringResource(if (expanded) R.string.consent_row_open else R.string.consent_row_closed)
+    Column(
+        modifier =
             Modifier
-                .padding(top = 10.dp)
-                .size(6.dp)
-                .background(MaterialTheme.colorScheme.primary, CircleShape),
-        )
-        Text(text, style = LearnerWordsStyle, color = MaterialTheme.colorScheme.onBackground)
+                .fillMaxWidth()
+                .clickable(role = Role.Button, onClick = onClick)
+                .semantics { stateDescription = stateText }
+                .padding(vertical = Spacing.s),
+    ) {
+        Row(
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+            modifier = Modifier.heightIn(min = 48.dp),
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier =
+                    Modifier
+                        .size(40.dp)
+                        .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
+            ) {
+                Icon(
+                    painterResource(point.icon),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Text(
+                stringResource(point.short),
+                style = RowTitleStyle,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.weight(1f).padding(top = 8.dp),
+            )
+            Icon(
+                painterResource(if (expanded) R.drawable.ic_caret_up else R.drawable.ic_caret_down),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 12.dp).size(20.dp),
+            )
+        }
+        if (expanded) {
+            Text(
+                stringResource(point.full),
+                style = SecondaryStyle,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(start = 40.dp + Spacing.m, end = 20.dp + Spacing.m, top = 4.dp),
+            )
+        }
     }
 }
 
+/** A tick choice in a bordered row, like the welcome choices: ink border and bold text once chosen. */
 @Composable
-private fun TickRow(
+private fun ChoiceRow(
     text: String,
     checked: Boolean,
     enabled: Boolean,
     onChange: (Boolean) -> Unit,
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = if (checked) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.background,
+        border =
+            BorderStroke(
+                if (checked) 2.dp else 1.dp,
+                if (checked) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
+            ),
         modifier =
             Modifier
                 .fillMaxWidth()
-                .heightIn(min = 56.dp)
+                .heightIn(min = 52.dp)
                 .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onChange),
     ) {
         // The row is the control, so TalkBack reads one checkbox with the whole sentence.
-        Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
-        Spacer(Modifier.size(Spacing.m))
-        Text(text, style = LearnerWordsStyle, color = MaterialTheme.colorScheme.onBackground)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = Spacing.s)) {
+            Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
+            Spacer(Modifier.size(Spacing.s))
+            Text(
+                text,
+                style = RowTitleStyle,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+        }
     }
 }
