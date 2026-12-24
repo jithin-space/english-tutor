@@ -283,7 +283,7 @@ internal fun ChoiceRow(
                 .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onChange),
     ) {
         // The row is the control, so TalkBack reads one checkbox with the whole sentence.
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = Spacing.s)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = Spacing.backStart)) {
             Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
             Spacer(Modifier.size(Spacing.s))
             Text(

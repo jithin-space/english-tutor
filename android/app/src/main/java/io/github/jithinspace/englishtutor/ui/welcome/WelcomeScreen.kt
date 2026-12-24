@@ -156,7 +156,7 @@ private fun Footer(
     state: WelcomeUiState,
     viewModel: WelcomeViewModel,
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(bottom = Spacing.s)) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(bottom = Spacing.footer)) {
         if (state.failed) {
             Text(
                 stringResource(R.string.welcome_failed),

@@ -146,7 +146,13 @@ internal fun SummaryButtons(
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Column(
             verticalArrangement = Arrangement.spacedBy(Spacing.s),
-            modifier = Modifier.padding(horizontal = Spacing.page, vertical = Spacing.s),
+            modifier =
+                Modifier.padding(
+                    start = Spacing.page,
+                    end = Spacing.page,
+                    top = Spacing.s,
+                    bottom = Spacing.footer,
+                ),
         ) {
             PrimaryButton(
                 text = stringResource(if (practise != null) R.string.summary_practise_now else R.string.practise_again),

@@ -89,8 +89,10 @@ fun PastDetailScreen(
                     onClick = { onContinue(detail.conversation) },
                     modifier =
                         Modifier.navigationBarsPadding().padding(
-                            horizontal = Spacing.page,
-                            vertical = Spacing.m,
+                            start = Spacing.page,
+                            end = Spacing.page,
+                            top = Spacing.m,
+                            bottom = Spacing.footer,
                         ),
                 )
             }
@@ -117,7 +119,7 @@ private fun DetailTopBar(
     onAskDelete: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = Spacing.s)) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = Spacing.backStart)) {
         IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
             Icon(painterResource(R.drawable.ic_arrow_left), stringResource(R.string.past_back))
         }

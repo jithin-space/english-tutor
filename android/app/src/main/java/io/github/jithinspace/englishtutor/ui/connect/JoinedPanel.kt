@@ -82,7 +82,6 @@ internal fun JoinedPanel(
             )
         }
         PrimaryButton(text = stringResource(R.string.join_continue), onClick = onContinue)
-        androidx.compose.foundation.layout
-            .Spacer(Modifier.padding(bottom = Spacing.l))
+        Spacer(Modifier.height(Spacing.footer))
     }
 }

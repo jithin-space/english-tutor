@@ -139,7 +139,7 @@ private fun ScanTopBar(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.s),
-        modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = Spacing.s),
+        modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(start = Spacing.backStart),
     ) {
         IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
             Icon(painterResource(R.drawable.ic_x), stringResource(R.string.scan_close), tint = WhiteText)
