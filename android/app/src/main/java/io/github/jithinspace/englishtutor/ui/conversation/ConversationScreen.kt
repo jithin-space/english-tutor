@@ -49,6 +49,7 @@ import io.github.jithinspace.englishtutor.data.SessionSummary
 import io.github.jithinspace.englishtutor.data.TutorError
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.feedback.FeedbackViewModel
+import io.github.jithinspace.englishtutor.ui.guide.PageVoiceViewModel
 import io.github.jithinspace.englishtutor.ui.plan.PlanSheet
 import io.github.jithinspace.englishtutor.ui.settings.DisplayPrefsViewModel
 import io.github.jithinspace.englishtutor.ui.theme.LocalTutorName
@@ -167,6 +168,7 @@ private fun PhaseBody(
     viewModel: ConversationViewModel,
     feedback: FeedbackViewModel,
     actions: PhaseActions,
+    spoken: SpokenNow,
 ) {
     when (state.phase) {
         Phase.Idle -> StartPanel(state.isConfigured, actions.onChooseTopic, actions.onOpenSettings)
@@ -186,6 +188,7 @@ private fun PhaseBody(
                     week = state.week,
                     sessionId = state.summarySessionId,
                     feedback = feedback,
+                    spoken = spoken,
                     tip =
                         TipActions(
                             answer = state.tipAnswer,
@@ -260,6 +263,7 @@ private fun ConversationBody(
             )
         }
         val summaryShown = state.phase == Phase.Ended && state.summary != null
+        val spoken = rememberSpokenSummary(state.summary.takeIf { summaryShown }, state.summarySessionId)
         if (inSession) {
             LilyStrip(
                 speaking = state.playingMessageId != null,
@@ -272,6 +276,7 @@ private fun ConversationBody(
                 state = state,
                 viewModel = viewModel,
                 feedback = feedback,
+                spoken = spoken,
                 actions =
                     PhaseActions(
                         onChooseTopic = { choosingTopic = true },
@@ -285,6 +290,7 @@ private fun ConversationBody(
         if (summaryShown) {
             SummaryButtons(
                 practise = state.summary?.let(::firstFocusTitle),
+                lit = spoken.action,
                 onPractise = {
                     feedback.onLeave()
                     viewModel.startSession(it)
@@ -393,12 +399,16 @@ private fun ConversationScroll(
             ),
     ) {
         val scroll = rememberScrollState()
+        // A finger on the page silences Lily at once (#299). Not "any scroll": she scrolls the page herself to the part
+        // she is talking about, and that must not cut her off.
+        val voice: PageVoiceViewModel = hiltViewModel()
         LaunchedEffect(scroll.maxValue, inSession) { scroll.scrollTo(scrollTarget(inSession, scroll.maxValue)) }
         val spacing = Spacing.m
         Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
+                    .stopsLilyOnTouch(voice::stop)
                     .verticalScroll(scroll)
                     .heightIn(min = maxHeight)
                     .padding(start = Spacing.page, end = Spacing.page, bottom = Spacing.l),

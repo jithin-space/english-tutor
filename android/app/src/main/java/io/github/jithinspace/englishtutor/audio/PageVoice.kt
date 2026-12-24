@@ -23,6 +23,8 @@ data class PageVoiceState(
     val speaking: Boolean = false,
     /** The line being spoken, for the word highlight; null otherwise. */
     val line: SpokenLine? = null,
+    /** Which of a page's several lines is being spoken (the Summary has two); null for a one-line page. */
+    val index: Int? = null,
 )
 
 /**
@@ -77,6 +79,39 @@ class PageVoice(
         speak(page, text)
     }
 
+    /**
+     * A page with several lines in order (the Summary, #299): each is loaded and played after the one before. The
+     * [PageVoiceState.index] says which one is playing. Heard once, like [pageOpened], and the same rules of silence.
+     */
+    fun linesOpened(
+        page: String,
+        texts: List<String>,
+    ) {
+        stop()
+        val key = texts.joinToString("\n")
+        val before = spoken[page]
+        val heardJustNow = before != null && before.first == key && now() - before.second < AGAIN_AFTER_MILLIS
+        if (texts.isEmpty() || heardJustNow || !canSpeak()) return
+        val mine = ++turn
+        job =
+            scope.launch {
+                try {
+                    for ((index, text) in texts.withIndex()) {
+                        val line = audio.load(text) ?: return@launch
+                        if (turn != mine) return@launch
+                        spoken[page] = key to now()
+                        _state.update { it.copy(speaking = true, line = line, index = index) }
+                        player.play(line.audio)
+                        if (turn != mine) return@launch
+                    }
+                } finally {
+                    if (turn == mine) _state.update { it.copy(speaking = false, line = null, index = null) }
+                }
+            }
+    }
+
+    private fun canSpeak() = _state.value.enabled && !politeness.mustStaySilent()
+
     /** The speaker was tapped: while it speaks it stops; On mutes everywhere (remembered); Off turns on and reads. */
     fun toggle(
         page: String,
@@ -99,7 +134,7 @@ class PageVoice(
         turn++
         job?.cancel()
         job = null
-        _state.update { it.copy(speaking = false, line = null) }
+        _state.update { it.copy(speaking = false, line = null, index = null) }
     }
 
     private fun speak(
