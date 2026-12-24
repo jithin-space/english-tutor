@@ -513,8 +513,14 @@ class FakeSummarySource(
     val statuses = ArrayDeque<Outcome<SummaryStatus>>()
     var retried = 0
 
+    /** When set, the end call answers this at once (a lost 202 followed by 409, say), without taking an end result. */
+    var endAnswer: Outcome<Unit>? = null
+
+    /** When set, the retry call answers this (409: the summary is not failed). */
+    var retryAnswer: Outcome<Unit> = Outcome.Success(Unit)
+
     override suspend fun endInBackground(sessionId: String): Outcome<Unit> =
-        when (val result = repository.endResults.removeFirst()) {
+        endAnswer ?: when (val result = repository.endResults.removeFirst()) {
             is Outcome.Success -> {
                 ready = result.value
                 Outcome.Success(Unit)
@@ -527,6 +533,6 @@ class FakeSummarySource(
 
     override suspend fun retry(sessionId: String): Outcome<Unit> {
         retried++
-        return Outcome.Success(Unit)
+        return retryAnswer
     }
 }
