@@ -350,6 +350,8 @@
     <string name="feedback_write_first">Write a few words first</string>
     <string name="feedback_back">Back to settings</string>
     <string name="settings_send_feedback">Send feedback</string>
+    <string name="settings_lily_speaks">%1$s speaks</string>
+    <string name="settings_lily_speaks_hint">On Home, Summary, Progress and Settings. Not in a talk, and never over a call or other sound.</string>
     <string name="settings_early_replies">Faster replies</string>
     <string name="settings_early_replies_hint">%1$s answers sooner.</string>
     <string name="settings_early_replies_help">%1$s starts speaking while she is still writing her answer, so you wait less. Turn this off to hear her only after she has finished writing it.</string>
