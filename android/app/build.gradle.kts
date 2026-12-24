@@ -146,6 +146,7 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
     testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.okhttp.tls)
     // The journey tests (docs/e2e.md): the real app with fake sound and a scripted server.
     testImplementation(libs.hilt.android.testing)
     kspTest(libs.hilt.compiler)
