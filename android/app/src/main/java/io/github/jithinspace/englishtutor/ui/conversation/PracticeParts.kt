@@ -115,6 +115,7 @@ internal fun PracticeBody(
     topicActions: TopicActions,
     onShowEarlier: () -> Unit,
     onTryAgainStart: () -> Unit,
+    replyPosition: State<Int>,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.l), modifier = Modifier.padding(top = Spacing.m)) {
         if (state.phase == Phase.Active) TopicBar(state, topicActions)
@@ -136,7 +137,7 @@ internal fun PracticeBody(
             words != null && question != null && state.messages.indexOf(words) < state.messages.indexOf(question)
         val waiting = state.isSending && state.playingMessageId == null
         if (wordsFirst && words != null) YourWords(words, state)
-        TutorQuestion(state, waiting, onReplay, onTryAgainStart)
+        TutorQuestion(state, waiting, onReplay, onTryAgainStart, replyPosition)
         if (waiting) ThinkingMark()
         if (!wordsFirst && words != null) YourWords(words, state)
         Spacer(Modifier.size(Spacing.m))
@@ -149,6 +150,7 @@ private fun TutorQuestion(
     waiting: Boolean,
     onReplay: (Long) -> Unit,
     onTryAgainStart: () -> Unit,
+    replyPosition: State<Int>,
 ) {
     val question = state.question
     // A streamed reply shows its words sentence by sentence as they are spoken; never ahead of the voice.
@@ -158,7 +160,12 @@ private fun TutorQuestion(
         StartWaiting(slow = state.startSlow, onTryAgain = onTryAgainStart)
     } else {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s), modifier = Modifier.entrance(0)) {
-            ReplyText(questionText, final = state.liveText == null && !waiting, waiting = waiting)
+            val saying = state.saying
+            if (saying != null && state.liveText != null) {
+                SayingReply(state.liveText, saying, replyPosition)
+            } else {
+                ReplyText(questionText, final = state.liveText == null && !waiting, waiting = waiting)
+            }
             if (question?.audio != null && state.liveText == null) {
                 EdgeTextButton(
                     onClick = { onReplay(question.id) },

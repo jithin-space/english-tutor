@@ -87,6 +87,14 @@ data class TurnDto(
     @SerialName("words_said") val wordsSaid: List<String> = emptyList(),
 )
 
+/** One word of a spoken sentence and when it is said (ms from the start of that sentence's sound). */
+@Serializable
+data class WordTimeDto(
+    val word: String = "",
+    @SerialName("start_ms") val startMs: Int = 0,
+    @SerialName("end_ms") val endMs: Int = 0,
+)
+
 /** One pattern to keep working on, from GET /focus (#203). */
 @Serializable
 data class KeepWorkingDto(
@@ -357,6 +365,8 @@ data class StreamLineDto(
     val topic: String? = null,
     /** On a `turn` line: the words of today this answer ticked. */
     @SerialName("words_said") val wordsSaid: List<String> = emptyList(),
+    /** On an `audio` line: when each word of [text] is said, in ms from the start of this sentence's sound. */
+    val words: List<WordTimeDto> = emptyList(),
 )
 
 /** One suggestion from GET /opening. The id is opaque: send it back unchanged. */

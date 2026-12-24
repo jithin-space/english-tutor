@@ -6,9 +6,12 @@ import android.media.audiofx.Visualizer
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.jithinspace.englishtutor.data.ReplyAudio
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -19,6 +22,9 @@ import kotlin.coroutines.resume
 interface Player {
     /** Loudness of the sound being played, 0 to 1, for Lily's mouth. 0 when nothing plays or it cannot be read. */
     val level: StateFlow<Float> get() = MutableStateFlow(0f)
+
+    /** Where the sound being played is, in ms from its start, for the word that is tinted. 0 when nothing plays. */
+    val position: StateFlow<Int> get() = MutableStateFlow(0)
 
     /**
      * Plays the audio and returns when it finishes. Cancelling the coroutine stops playback.
@@ -37,6 +43,8 @@ class MediaPlayerPlayer
     ) : Player {
         private val _level = MutableStateFlow(0f)
         override val level: StateFlow<Float> = _level.asStateFlow()
+        private val _position = MutableStateFlow(0)
+        override val position: StateFlow<Int> = _position.asStateFlow()
 
         override suspend fun play(
             audio: ReplyAudio,
@@ -49,22 +57,39 @@ class MediaPlayerPlayer
             try {
                 player.setDataSource(file.path)
                 withContext(Dispatchers.IO) { player.prepare() }
-                suspendCancellableCoroutine { continuation ->
-                    player.setOnCompletionListener { continuation.resume(Unit) }
-                    player.setOnErrorListener { _, _, _ ->
-                        continuation.resume(Unit)
-                        true
+                coroutineScope {
+                    val ticker = launch { followPosition(player) }
+                    try {
+                        suspendCancellableCoroutine { continuation ->
+                            player.setOnCompletionListener { continuation.resume(Unit) }
+                            player.setOnErrorListener { _, _, _ ->
+                                continuation.resume(Unit)
+                                true
+                            }
+                            player.start()
+                            visualizer = watchLevel(player)
+                            onStarted()
+                        }
+                    } finally {
+                        ticker.cancel()
                     }
-                    player.start()
-                    visualizer = watchLevel(player)
-                    onStarted()
                 }
             } catch (_: IOException) {
                 // A reply that cannot be played still shows as text.
             } finally {
                 visualizer?.release()
                 _level.value = 0f
+                _position.value = 0
                 player.release()
+            }
+        }
+
+        /** Reports where [player] is every [POSITION_MILLIS] while it plays, for the word-by-word tint. */
+        private suspend fun followPosition(player: MediaPlayer) {
+            while (true) {
+                // A player that just went to its error state throws here: keep the last position.
+                runCatching { player.currentPosition }.onSuccess { _position.value = it }
+                delay(POSITION_MILLIS)
             }
         }
 
@@ -112,6 +137,7 @@ internal fun loudness(waveform: ByteArray): Float {
     return (rms * SPEECH_GAIN).toFloat().coerceIn(0f, 1f)
 }
 
+private const val POSITION_MILLIS = 40L
 private const val SPEECH_GAIN = 4.0
 private const val SILENCE = 128
 private const val BYTE_MASK = 0xFF

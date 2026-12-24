@@ -186,7 +186,13 @@ internal class TurnStream(
         val format = line.format ?: return null
         val base64 = line.audioBase64 ?: return null
         return try {
-            ReplyAudio(Base64.getDecoder().decode(base64), format, line.text, line.ack)
+            ReplyAudio(
+                Base64.getDecoder().decode(base64),
+                format,
+                line.text,
+                line.ack,
+                line.words.map { WordTime(it.word, it.startMs, it.endMs) },
+            )
         } catch (_: IllegalArgumentException) {
             null
         }
