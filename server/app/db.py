@@ -142,6 +142,7 @@ class TurnRow(Base):
     filler_count: Mapped[int | None]
     restart_count: Mapped[int | None]
     clarity: Mapped[str | None] = mapped_column(String(10))
+    answer_ms: Mapped[int | None]  # how long the spoken answer was; the audio itself is deleted
     # The app's Idempotency-Key for this request; only on the learner's turn.
     idempotency_key: Mapped[str | None] = mapped_column(String(64))
     # On a tutor turn: the reply is a goodbye and the app should end the session.

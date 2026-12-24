@@ -3,6 +3,7 @@
 import logging
 import re
 import uuid
+import wave
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -81,6 +82,26 @@ def save_audio(data_dir: Path, session_id: str, data: bytes) -> Path:
     path = audio_dir / f"{uuid.uuid4().hex}.{extension}"
     path.write_bytes(data)
     return path
+
+
+MAX_ANSWER_MS = 10 * 60 * 1000  # a recording is at most this long; a larger value is a mistake
+
+
+def audio_ms(path: Path) -> int | None:
+    """How long a recording is, in milliseconds, or None when it cannot be told. Only this
+    number is kept (consent notice 3, "how long each answer is"), never the audio."""
+    try:
+        if path.suffix == ".wav":
+            with wave.open(str(path)) as wav:
+                ms = round(1000 * wav.getnframes() / wav.getframerate())
+        else:
+            import av  # installed with faster-whisper
+
+            with av.open(str(path)) as container:
+                ms = round((container.duration or 0) / 1000)  # microseconds
+    except Exception:  # an odd file just has no length; the turn is not affected
+        return None
+    return ms if 0 < ms <= MAX_ANSWER_MS else None
 
 
 async def transcribe(transcriber: Transcriber, audio_path: Path) -> str:
@@ -193,6 +214,7 @@ def save_turn(
     transcript: str,
     audio_path: Path | None,
     idempotency_key: str | None = None,
+    answer_ms: int | None = None,
 ) -> TurnResult:
     """Saves the whole exchange once the tutor has answered."""
     corrections = turn.corrections[: request.max_corrections]
@@ -208,6 +230,7 @@ def save_turn(
             signals=request.signals,
             idempotency_key=idempotency_key,
             end_session=end_session,
+            answer_ms=answer_ms,
         )
     except IntegrityError:
         # Two copies of the same request ran at once and the other saved first.
@@ -249,6 +272,7 @@ async def take_turn(
     audio_path: Path | None,
     tutor_name: str,
     idempotency_key: str | None = None,
+    answer_ms: int | None = None,
 ) -> TurnResult:
     """Asks the tutor first, and saves the exchange only once it has answered,
     so a failed turn can be retried without duplicating the learner's words."""
@@ -266,4 +290,5 @@ async def take_turn(
         transcript=transcript,
         audio_path=audio_path,
         idempotency_key=idempotency_key,
+        answer_ms=answer_ms,
     )
