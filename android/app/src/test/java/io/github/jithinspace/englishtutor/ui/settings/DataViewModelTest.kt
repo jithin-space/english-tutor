@@ -58,7 +58,7 @@ class DataViewModelTest {
     }
 
     @Test
-    fun `erase succeeded: the screen is told to leave`() {
+    fun `a successful erase tells the screen to leave`() {
         repository.eraseResult = Outcome.Success(Unit)
 
         viewModel.erase()
