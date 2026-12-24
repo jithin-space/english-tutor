@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.jithinspace.englishtutor.data.ConnectionNotice
+import io.github.jithinspace.englishtutor.data.Conversation
 import io.github.jithinspace.englishtutor.data.FocusArea
 import io.github.jithinspace.englishtutor.data.Idea
 import io.github.jithinspace.englishtutor.data.Outcome
@@ -49,7 +50,16 @@ data class HomeUiState(
     val situations: List<Situation> = emptyList(),
     /** The card chosen in the Change window for today's session, or null. */
     val situation: Situation? = null,
+    /** The newest past conversation (GET /conversations), or null: none yet, or not loaded. */
+    val lastTalk: Conversation? = null,
 ) {
+    /**
+     * The conversation the Continue card offers: the newest one, when it was cut off, for a learner who has not
+     * picked something else for today. A conversation the learner ended on purpose is not offered again.
+     */
+    val continueCard: Conversation?
+        get() = lastTalk?.takeIf { it.stoppedHalfway && topic == null && situation == null }
+
     /** The main card, or null when there are no ideas. */
     val main: Idea? get() = ideas.getOrNull(mainIdea)
 
@@ -122,6 +132,11 @@ class HomeViewModel
                 // Optional: with no cards (old server, no network) the Change window just has two choices.
                 val cards = (repository.situations() as? Outcome.Success)?.value
                 if (cards != null) _state.update { it.copy(situations = cards) }
+            }
+            viewModelScope.launch {
+                // Optional too: an old server or no network leaves Home as it was.
+                val page = (repository.conversations() as? Outcome.Success)?.value
+                if (page != null) _state.update { it.copy(lastTalk = page.items.firstOrNull()) }
             }
             // Feedback that could not go out earlier is tried again whenever Home comes back into view.
             viewModelScope.launch { feedback.flush() }
