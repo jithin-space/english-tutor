@@ -12,7 +12,7 @@ metadata:
 
 ## In this repository (Lilibo)
 
-This is a copy of unslop (upstream commit 7b01aa9, https://github.com/heydamir/unslop) with this section and the line `disable-model-invocation: true` added, and the scripts and sample images left out. Not copied: `scripts/` (snapshot.mjs, story.mjs, story-path.mjs) and `references/refs/*.webp`; where the text below mentions them, ignore those steps or fetch them from upstream. Credit and the CC BY 4.0 licence (file `LICENSE`) stay with every copy.
+This is a copy of unslop (upstream commit 7b01aa9, https://github.com/heydamir/unslop) with this section and the line `disable-model-invocation: true` added, and the scripts and sample images left out. Not copied: `scripts/` (snapshot.mjs, story.mjs, story-path.mjs) and `references/refs/*.webp`; where the text below mentions them, ignore those steps; do not fetch or run upstream scripts or install tools for this skill. Credit and the CC BY 4.0 licence (file `LICENSE`) stay with every copy.
 
 How Arjun uses it on Lilibo (an Android app, not a web page):
 - Mode: polish. The direction already exists (design-tokens-v5.md); do not write a new one and do not change palette, type or layout. Run the audit (`references/signs.md`), fix what it finds, and send bigger ideas to Vikram as a short list, with a drawing only for the ones recommended.
