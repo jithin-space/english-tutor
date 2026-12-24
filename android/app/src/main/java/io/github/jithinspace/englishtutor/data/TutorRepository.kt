@@ -22,6 +22,7 @@ import io.github.jithinspace.englishtutor.data.auth.AuthState
 import io.github.jithinspace.englishtutor.data.focus.FocusRepository
 import io.github.jithinspace.englishtutor.data.settings.EarlyReplies
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
+import io.github.jithinspace.englishtutor.data.words.toModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -274,6 +275,7 @@ class DefaultTutorRepository
                 endSession = dto.endSession,
                 action = LilyAction.parse(dto.action),
                 topic = dto.topic,
+                wordsSaid = dto.wordsSaid,
             )
         }
 
@@ -370,6 +372,8 @@ private fun SessionEndDto.toModel() =
         currentStreakDays = currentStreakDays,
         practisedToday = practisedToday,
         toneTip = toneTip?.toModel(),
+        words = words?.toModel(),
+        wordsSaid = wordsSaid,
     )
 
 /** A tip with no kind or no example cannot be answered or shown, so it is dropped. */

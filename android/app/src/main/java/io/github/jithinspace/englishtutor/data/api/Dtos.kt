@@ -83,6 +83,26 @@ data class TurnDto(
     val action: String? = null,
     /** The topic now in use, only when a spoken start or resume was accepted just now. */
     val topic: String? = null,
+    /** The three words of today this answer ticked (#199); empty from an older server. */
+    @SerialName("words_said") val wordsSaid: List<String> = emptyList(),
+)
+
+@Serializable
+data class WordDto(
+    val word: String = "",
+    val meaning: String = "",
+    val example: String = "",
+    val said: Boolean = false,
+)
+
+/** GET /words/today, also `words` of the session end: today's three words and the week's count (#198). */
+@Serializable
+data class WordsTodayDto(
+    val words: List<WordDto> = emptyList(),
+    val said: Int = 0,
+    val total: Int = 0,
+    @SerialName("week_said") val weekSaid: Int = 0,
+    @SerialName("week_total") val weekTotal: Int = 0,
 )
 
 @Serializable
@@ -118,6 +138,10 @@ data class SessionEndDto(
     @SerialName("practised_today") val practisedToday: Boolean = false,
     /** One gentle wording tip, or null (#265). */
     @SerialName("tone_tip") val toneTip: ToneTipDto? = null,
+    /** Today's three words as they stand after this talk, or null (#199). */
+    val words: WordsTodayDto? = null,
+    /** The words this talk ticked. */
+    @SerialName("words_said") val wordsSaid: List<String> = emptyList(),
 )
 
 @Serializable
@@ -286,6 +310,8 @@ data class StreamLineDto(
     /** On a `turn` line: see [TurnDto.action] and [TurnDto.topic]. */
     val action: String? = null,
     val topic: String? = null,
+    /** On a `turn` line: the words of today this answer ticked. */
+    @SerialName("words_said") val wordsSaid: List<String> = emptyList(),
 )
 
 /** One suggestion from GET /opening. The id is opaque: send it back unchanged. */
