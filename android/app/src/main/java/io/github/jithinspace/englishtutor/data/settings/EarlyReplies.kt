@@ -10,8 +10,8 @@ import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
 /**
- * "Faster replies" (ADR 0005, phase 2): the server starts speaking while the tutor is still writing. It is off until
- * it has been measured on the laptop, and the learner can switch it on in Settings.
+ * "Faster replies" (ADR 0005, phase 2): the server starts speaking while the tutor is still writing. It is on for
+ * everyone from 0.1.1 (Jithin, 24 Dec), unless the learner switched it off in Settings; a saved choice always wins.
  */
 interface EarlyReplies {
     val enabled: Flow<Boolean>
@@ -26,7 +26,7 @@ class DataStoreEarlyReplies
     constructor(
         private val dataStore: DataStore<Preferences>,
     ) : EarlyReplies {
-        override val enabled: Flow<Boolean> = dataStore.data.map { it[KEY] ?: false }
+        override val enabled: Flow<Boolean> = dataStore.data.map { it[KEY] ?: DEFAULT_ENABLED }
 
         override suspend fun isEnabled(): Boolean = enabled.first()
 
@@ -36,5 +36,6 @@ class DataStoreEarlyReplies
 
         private companion object {
             val KEY = booleanPreferencesKey("early_replies")
+            const val DEFAULT_ENABLED = true
         }
     }
