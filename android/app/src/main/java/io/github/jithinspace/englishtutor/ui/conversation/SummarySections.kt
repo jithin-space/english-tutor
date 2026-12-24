@@ -105,12 +105,32 @@ internal fun NextTimeSection(
             FocusCard(
                 title = title,
                 tip = if (withTip) tip else title,
-                why = summary.focusWhy.getOrNull(index).orEmpty(),
-                example = summary.focusExample.getOrNull(index).orEmpty(),
+                why = focusWhy(summary, index),
+                example = focusExample(summary, index),
             )
         }
     }
 }
+
+/** Why the focus area at [index] matters; "" when the server sent none (a blank one is not drawn). */
+internal fun focusWhy(
+    summary: SessionSummary,
+    index: Int,
+): String =
+    summary.focusWhy
+        .getOrNull(index)
+        ?.trim()
+        .orEmpty()
+
+/** A better way to say it for the focus area at [index]; "" when there is none. */
+internal fun focusExample(
+    summary: SessionSummary,
+    index: Int,
+): String =
+    summary.focusExample
+        .getOrNull(index)
+        ?.trim()
+        .orEmpty()
 
 /** The title of the first thing to work on (the next-step button starts a talk on it), or null when there is none. */
 internal fun firstFocusTitle(summary: SessionSummary): String? =
