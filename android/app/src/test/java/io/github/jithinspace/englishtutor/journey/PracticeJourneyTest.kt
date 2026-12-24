@@ -61,13 +61,13 @@ class PracticeJourneyTest : JourneyTest() {
             )
     }
 
-    /** The talk button answers a double-tap action (what TalkBack uses), so the test needs no finger. */
-    private fun pressTalkButton() {
+    /** The talk button answers a double-tap action (what TalkBack uses), so the test needs no finger. [described] tells it from the Cancel button. */
+    private fun pressTalkButton(described: String) {
         step("talk button on screen") {
-            compose.onAllNodes(hasContentDescription("Double-tap", substring = true)).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasContentDescription(described, substring = true)).fetchSemanticsNodes().isNotEmpty()
         }
         compose
-            .onAllNodes(hasContentDescription("Double-tap", substring = true))
+            .onAllNodes(hasContentDescription(described, substring = true))
             .onFirst()
             .performSemanticsAction(SemanticsActions.OnClick)
     }
@@ -80,9 +80,9 @@ class PracticeJourneyTest : JourneyTest() {
         tap("Start talking")
         see("Hi Asha, I'm Lily!")
 
-        pressTalkButton()
+        pressTalkButton("Talk. Double-tap")
         see("Listening")
-        pressTalkButton()
+        pressTalkButton("Listening. Double-tap")
 
         see("I go to office")
         see("What did you talk about with your manager?")
