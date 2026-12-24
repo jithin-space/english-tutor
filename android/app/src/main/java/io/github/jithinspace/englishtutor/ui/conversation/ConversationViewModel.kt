@@ -7,6 +7,7 @@ import io.github.jithinspace.englishtutor.audio.Player
 import io.github.jithinspace.englishtutor.audio.Recorder
 import io.github.jithinspace.englishtutor.audio.Recording
 import io.github.jithinspace.englishtutor.data.Correction
+import io.github.jithinspace.englishtutor.data.LilyAction
 import io.github.jithinspace.englishtutor.data.Outcome
 import io.github.jithinspace.englishtutor.data.ReplyAudio
 import io.github.jithinspace.englishtutor.data.TurnResult
@@ -55,6 +56,7 @@ class ConversationViewModel
         private var textJob: Job? = null
         private var nextMessageId = 0L
         private var requestedTopic: String? = null
+        private var requestedSuggestion: String? = null
 
         init {
             viewModelScope.launch {
@@ -62,16 +64,23 @@ class ConversationViewModel
             }
         }
 
-        /** Starts a session on [topic] the learner chose, or on one the tutor picks when it is null. */
-        fun startSession(topic: String? = null) {
+        /**
+         * Starts a session on [topic] the learner chose, or on one the tutor picks when it is null. A [suggestionId]
+         * (the learner tapped Lily's suggestion) is sent along; the server may not take it and start a normal session.
+         */
+        fun startSession(
+            topic: String? = null,
+            suggestionId: String? = null,
+        ) {
             val phase = _state.value.phase
             if (phase != Phase.Idle && phase != Phase.Ended) return
             sessionId = null
             textJob?.cancel()
             requestedTopic = topic
+            requestedSuggestion = suggestionId
             _state.value = ConversationUiState(isConfigured = _state.value.isConfigured, phase = Phase.Starting)
             viewModelScope.launch {
-                when (val result = repository.startSession(topic, sessionLength.current())) {
+                when (val result = repository.startSession(topic, sessionLength.current(), suggestionId)) {
                     is Outcome.Success -> {
                         sessionId = result.value.sessionId
                         val greeting = ChatMessage.Tutor(nextMessageId++, result.value.greeting, result.value.audio)
@@ -214,7 +223,7 @@ class ConversationViewModel
 
         fun retry() {
             when (_state.value.retryAction) {
-                RetryAction.StartSession -> startSession(requestedTopic)
+                RetryAction.StartSession -> startSession(requestedTopic, requestedSuggestion)
                 RetryAction.SendTurn ->
                     pendingRecording?.let { recording ->
                         turnJob = viewModelScope.launch { sendTurn(recording) }
@@ -286,11 +295,12 @@ class ConversationViewModel
                     val learner = ChatMessage.Learner(nextMessageId++, turn.transcript, turn.corrections)
                     val tutor = ChatMessage.Tutor(nextMessageId++, turn.reply, turn.audio)
                     _state.update {
-                        it.copy(
-                            sendingSinceMillis = null,
-                            messages = it.messages + learner + tutor,
-                            endsAfterReply = turn.endSession,
-                        )
+                        it
+                            .copy(
+                                sendingSinceMillis = null,
+                                messages = it.messages + learner + tutor,
+                                endsAfterReply = turn.endSession,
+                            ).withAction(turn)
                     }
                     val onStarted: () -> Unit = {
                         viewModelScope.reportFirstSound(
@@ -328,12 +338,13 @@ class ConversationViewModel
                             val learner = ChatMessage.Learner(nextMessageId++, shown.transcript, shown.corrections)
                             val tutor = ChatMessage.Tutor(tutorId, shown.reply, null)
                             _state.update {
-                                it.copy(
-                                    sendingSinceMillis = null,
-                                    messages = it.messages + learner + tutor,
-                                    liveText = if (it.playingMessageId != null) it.liveText else null,
-                                    endsAfterReply = shown.endSession,
-                                )
+                                it
+                                    .copy(
+                                        sendingSinceMillis = null,
+                                        messages = it.messages + learner + tutor,
+                                        liveText = if (it.playingMessageId != null) it.liveText else null,
+                                        endsAfterReply = shown.endSession,
+                                    ).withAction(shown)
                             }
                             timing.turnKnown(shown.turnId)
                         }
@@ -344,6 +355,9 @@ class ConversationViewModel
                     }
                 }
         }
+
+        /** The learner dismissed Lily's shortcut, or used it. */
+        fun clearActionChip() = _state.update { it.copy(actionChip = null) }
 
         private fun fail(
             error: TutorError,
@@ -453,3 +467,17 @@ private fun ConversationUiState.afterPlayback(
             },
     )
 }
+
+/**
+ * What Lily's reply asks the app to do. A spoken yes that the server accepted only changes the topic line (the server
+ * has switched already). Progress and plan become a tappable chip: the app never opens them alone. Everything else,
+ * `change_plan` and words this app does not know included, does nothing here.
+ */
+internal fun ConversationUiState.withAction(turn: TurnResult): ConversationUiState =
+    when (turn.action) {
+        LilyAction.StartActivity, LilyAction.ResumeActivity ->
+            copy(topic = turn.topic ?: topic, actionChip = null)
+        LilyAction.ShowProgress -> copy(actionChip = ActionChip.Progress)
+        LilyAction.ShowPlan -> copy(actionChip = ActionChip.Plan)
+        LilyAction.ChangePlan, LilyAction.None -> copy(actionChip = null)
+    }

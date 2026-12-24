@@ -23,6 +23,8 @@ data class SessionStart(
     val tutorName: String? = null,
     /** The session length in minutes, or null when it has no time limit. */
     val minutes: Int? = null,
+    /** Whether the server took the suggestion id that was sent; null when none was sent. */
+    val suggestionAccepted: Boolean? = null,
 )
 
 /** The tutor's line after the learner changed the topic of a running session. */
@@ -59,6 +61,58 @@ data class TurnResult(
     val textLater: Deferred<Outcome<TurnResult>>? = null,
     /** True when the reply is a goodbye: the app plays it, then ends the session. */
     val endSession: Boolean = false,
+    /** What the reply asks the app to do; [LilyAction.None] when it asks nothing or the action is unknown. */
+    val action: LilyAction = LilyAction.None,
+    /** The topic now in use, set only when a spoken start or resume was accepted just now. */
+    val topic: String? = null,
+)
+
+/** What Lily's reply can ask the app to do. The app obeys only this list; a word it does not know is [None]. */
+enum class LilyAction(
+    val wire: String,
+) {
+    None("none"),
+    StartActivity("start_activity"),
+    ResumeActivity("resume_activity"),
+    ShowProgress("show_progress"),
+    ShowPlan("show_plan"),
+    ChangePlan("change_plan"),
+    ;
+
+    companion object {
+        fun parse(word: String?): LilyAction = entries.firstOrNull { it.wire == word } ?: None
+    }
+}
+
+/** What Lily suggests: [type] is a closed list on the server, but an unknown one is still shown by its [title]. */
+data class Suggestion(
+    val id: String,
+    val type: String,
+    val title: String,
+    val why: String,
+    /** Lily's last line, only for a resume offer. */
+    val recap: String? = null,
+) {
+    val isResume: Boolean get() = recap != null
+}
+
+/** GET /opening. With no [suggestion], Home keeps its normal Start button. */
+data class Opening(
+    val suggestion: Suggestion?,
+    /** A plan change in one sentence, to tell once. */
+    val note: String?,
+)
+
+data class PlanStep(
+    val id: String,
+    val title: String,
+    val why: String,
+)
+
+data class LearnerPlan(
+    val focusSkill: String?,
+    val steps: List<PlanStep>,
+    val changeNote: String?,
 )
 
 /** One practice day from GET /stats; [sessions] counts practice sessions started that day. */

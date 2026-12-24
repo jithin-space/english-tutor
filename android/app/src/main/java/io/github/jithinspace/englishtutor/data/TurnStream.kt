@@ -136,6 +136,8 @@ internal class TurnStream(
             audio = null,
             turnId = line.turnId,
             endSession = line.endSession,
+            action = LilyAction.parse(line.action),
+            topic = line.topic,
         )
 
     /**

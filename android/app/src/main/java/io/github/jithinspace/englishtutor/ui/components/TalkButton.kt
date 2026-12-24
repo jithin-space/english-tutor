@@ -12,21 +12,20 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -50,16 +49,20 @@ import kotlinx.coroutines.CancellationException
 private val ButtonSize = 72.dp
 private const val RING_DP = 1.5f
 private const val RING_LISTENING_DP = 2.5f
-private const val REST_PETAL_ALPHA = 0.2f
-private const val REST_PETAL_LENGTH = 0.55f
+private const val UNDERLAY_REST = 0.3f
+private const val UNDERLAY_LISTENING = 0.6f
+private const val UNDERLAY_SPEAKING = 0.4f
+private const val PETAL_LINE = 1.8f
+private const val MIC_LINE = 3f
+private const val STEM_LINE = 2f
+private const val BUD_SCALE = 0.94f
 private const val ARC_MS = 2200
 private const val ARC_SWEEP = 100f
-private const val UNITS = 100f
-private const val PETAL_OPEN_DEGREES = 12f
 
 /**
- * The Lilibo talk button: a 140 dp circle with a drawn bud. Fixed states, no morphing: idle is a mic with petals,
- * listening opens the petals wider, thinking adds a slow arc on the ring, speaking is the bud alone.
+ * The Lilibo talk button: a 72 dp circle with a mic and two petals. Idle: the petals breathe. Listening: they open
+ * with the mic [level]. Thinking: they close and a slow arc runs on the ring. Speaking: the mic crossfades to a bud
+ * and the petals pulse (see [rememberPetalPose]).
  *
  * A press shorter than [TAP_MAX_MILLIS] is a tap: [onTapStart] runs after [onPress] and the recording stays on until
  * the next tap calls [onRelease]. A longer press is a hold: letting go calls [onRelease], and ending the press more
@@ -77,6 +80,7 @@ fun TalkButton(
     onRelease: () -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
+    level: State<Float>? = null,
 ) {
     val gesture = TalkGesture(state, tapMode, enabled, talkMode, TalkActions(onPress, onTapStart, onRelease, onCancel))
     val current by rememberUpdatedState(gesture)
@@ -90,6 +94,7 @@ fun TalkButton(
         )
     val reduceMotion = rememberReduceMotion()
     val sweep = if (state == OrbState.Thinking && !reduceMotion) rememberArcAngle() else 0f
+    val pose = rememberPetalPose(state, level, reduceMotion)
     Canvas(
         modifier =
             modifier
@@ -104,6 +109,7 @@ fun TalkButton(
                 },
     ) {
         drawTalkFace(state, colors, sweep, reduceMotion)
+        drawPetalLayers(state, colors, pose)
     }
 }
 
@@ -245,101 +251,65 @@ private fun DrawScope.drawTalkFace(
             style = Stroke(ring * 1.5f, cap = StrokeCap.Round),
         )
     }
-    val unit = size.minDimension / UNITS
-    val line = Stroke(2.4f * unit, cap = StrokeCap.Round, join = StrokeJoin.Round)
-    if (state == OrbState.Speaking) {
-        drawBud(unit, accent, ink, line)
-    } else {
-        // At rest the petals are short, thin and only faintly tinted; rose appears only while listening.
-        val petalFill = if (listening) accent else accent.copy(alpha = REST_PETAL_ALPHA)
-        val length = if (listening) 1f else REST_PETAL_LENGTH
-        drawPetals(unit, PetalLook(petalFill, ink, line), if (listening) PETAL_OPEN_DEGREES else 0f, length)
-        drawMic(unit, ink, line)
+}
+
+/**
+ * The drawn parts, in Arjun's 110 x 128 viewport scaled to the button: the side petals (turned by the pose), then
+ * the mic, or while Lily speaks the third petal and the stem, crossfaded by [PetalPose.bud]. Outline: the edge colour
+ * at rest, rose while listening or speaking; the soft fill under each petal is rose at 30, 60 or 40 percent.
+ */
+private fun DrawScope.drawPetalLayers(
+    state: OrbState,
+    colors: TalkColors,
+    pose: PetalPose,
+) {
+    val unit = size.minDimension / PETAL_VIEW_HEIGHT
+    val left = (size.width - PETAL_VIEW_WIDTH * unit) / 2
+    val active = state == OrbState.Listening || state == OrbState.Speaking
+    val outline = if (active) colors.accent else colors.edge
+    val underlay =
+        colors.accent.copy(
+            alpha =
+                when (state) {
+                    OrbState.Listening -> UNDERLAY_LISTENING
+                    OrbState.Speaking -> UNDERLAY_SPEAKING
+                    else -> UNDERLAY_REST
+                },
+        )
+    val bud = pose.bud.value
+    val pivot = Offset(PIVOT_X, PIVOT_Y)
+    withTransform({
+        translate(left, 0f)
+        scale(unit, unit, Offset.Zero)
+    }) {
+        val line = Stroke(PETAL_LINE, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        rotate(-pose.angle.value, pivot) { drawPetal(PetalArt.left, underlay, outline, line) }
+        rotate(pose.angle.value, pivot) { drawPetal(PetalArt.right, underlay, outline, line) }
+        if (bud > 0f) {
+            scale(BUD_SCALE, pivot) { drawPetal(PetalArt.centre, underlay, outline, line, alpha = bud) }
+            drawPath(PetalArt.stem, colors.ink.copy(alpha = bud), style = Stroke(STEM_LINE, cap = StrokeCap.Round))
+        }
+        if (bud < 1f) drawMic(colors, 1f - bud)
     }
 }
 
-/** The fill, outline colour and outline stroke of the petals. */
-private class PetalLook(
-    val fill: Color,
-    val ink: Color,
-    val line: Stroke,
-)
-
-private fun DrawScope.drawPetals(
-    unit: Float,
-    look: PetalLook,
-    open: Float,
-    length: Float = 1f,
+private fun DrawScope.drawPetal(
+    petal: PetalPaths,
+    underlay: Color,
+    outline: Color,
+    line: Stroke,
+    alpha: Float = 1f,
 ) {
-    val petal =
-        Path().apply {
-            moveTo(50f * unit, 68f * unit)
-            cubicTo(30f * unit, 68f * unit, 14f * unit, 56f * unit, 14f * unit, 38f * unit)
-            cubicTo(30f * unit, 40f * unit, 44f * unit, 50f * unit, 50f * unit, 68f * unit)
-            close()
-        }
-    val pivot = Offset(50f * unit, 68f * unit)
-    scale(length, length, pivot) {
-        rotate(-open, pivot) {
-            drawPath(petal, look.fill)
-            drawPath(petal, look.ink, style = look.line)
-        }
-        // The right petal is the left one mirrored.
-        scale(-1f, 1f, Offset(50f * unit, 0f)) {
-            rotate(-open, pivot) {
-                drawPath(petal, look.fill)
-                drawPath(petal, look.ink, style = look.line)
-            }
-        }
-    }
+    drawPath(petal.underlay, underlay.copy(alpha = underlay.alpha * alpha))
+    drawPath(petal.outline, outline.copy(alpha = outline.alpha * alpha), style = line)
 }
 
 private fun DrawScope.drawMic(
-    unit: Float,
-    ink: Color,
-    line: Stroke,
+    colors: TalkColors,
+    alpha: Float,
 ) {
-    val body =
-        Path().apply {
-            addRoundRect(RoundRect(42f * unit, 22f * unit, 58f * unit, 56f * unit, CornerRadius(8f * unit)))
-        }
-    drawPath(body, ink, style = line)
-    drawLine(ink, Offset(45f * unit, 32f * unit), Offset(55f * unit, 32f * unit), line.width, StrokeCap.Round)
-    drawLine(ink, Offset(45f * unit, 39f * unit), Offset(55f * unit, 39f * unit), line.width, StrokeCap.Round)
-    drawLine(ink, Offset(45f * unit, 46f * unit), Offset(55f * unit, 46f * unit), line.width, StrokeCap.Round)
-    drawArc(
-        color = ink,
-        startAngle = 0f,
-        sweepAngle = 180f,
-        useCenter = false,
-        topLeft = Offset(35f * unit, 36f * unit),
-        size = Size(30f * unit, 30f * unit),
-        style = line,
-    )
-    drawLine(ink, Offset(50f * unit, 66f * unit), Offset(50f * unit, 78f * unit), line.width, StrokeCap.Round)
-    drawLine(ink, Offset(42f * unit, 78f * unit), Offset(58f * unit, 78f * unit), line.width, StrokeCap.Round)
-}
-
-private fun DrawScope.drawBud(
-    unit: Float,
-    accent: Color,
-    ink: Color,
-    line: Stroke,
-) {
-    val centre =
-        Path().apply {
-            moveTo(50f * unit, 66f * unit)
-            cubicTo(38f * unit, 54f * unit, 38f * unit, 36f * unit, 50f * unit, 22f * unit)
-            cubicTo(62f * unit, 36f * unit, 62f * unit, 54f * unit, 50f * unit, 66f * unit)
-            close()
-        }
-    drawPetals(unit, PetalLook(accent, ink, line), PETAL_OPEN_DEGREES)
-    drawPath(centre, accent)
-    drawPath(centre, ink, style = line)
-    val stem =
-        Path().apply {
-            moveTo(50f * unit, 66f * unit)
-            cubicTo(50f * unit, 74f * unit, 52f * unit, 80f * unit, 51f * unit, 86f * unit)
-        }
-    drawPath(stem, ink, style = line)
+    val line = Stroke(MIC_LINE, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    drawPath(PetalArt.capsule, colors.fill.copy(alpha = alpha))
+    drawPath(PetalArt.capsule, colors.ink.copy(alpha = alpha), style = line)
+    drawPath(PetalArt.cup, colors.ink.copy(alpha = alpha), style = line)
 }

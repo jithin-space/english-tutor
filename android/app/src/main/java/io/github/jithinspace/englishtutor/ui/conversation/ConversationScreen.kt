@@ -49,6 +49,7 @@ import io.github.jithinspace.englishtutor.data.SessionSummary
 import io.github.jithinspace.englishtutor.data.TutorError
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.feedback.FeedbackViewModel
+import io.github.jithinspace.englishtutor.ui.plan.PlanSheet
 import io.github.jithinspace.englishtutor.ui.settings.DisplayPrefsViewModel
 import io.github.jithinspace.englishtutor.ui.theme.LocalTutorName
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
@@ -60,8 +61,10 @@ import kotlinx.coroutines.flow.map
 fun ConversationScreen(
     onOpenSettings: () -> Unit,
     onHome: () -> Unit,
+    onOpenProgress: () -> Unit = {},
     startOnOpen: Boolean = false,
     topic: String? = null,
+    suggestionId: String? = null,
     viewModel: ConversationViewModel = hiltViewModel(),
     feedback: FeedbackViewModel = hiltViewModel(),
 ) {
@@ -69,7 +72,7 @@ fun ConversationScreen(
     val sessionName by remember { viewModel.state.map { it.tutorName }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(initialValue = null)
     CompositionLocalProvider(LocalTutorName provides (sessionName ?: LocalTutorName.current)) {
-        ConversationBody(onOpenSettings, onHome, startOnOpen, topic, viewModel, feedback)
+        ConversationBody(onOpenSettings, onHome, onOpenProgress, startOnOpen, topic, suggestionId, viewModel, feedback)
     }
 }
 
@@ -77,6 +80,7 @@ fun ConversationScreen(
 private class PhaseActions(
     val onChooseTopic: () -> Unit,
     val onChangeTopic: () -> Unit,
+    val onShowEarlier: () -> Unit,
     val onOpenSettings: () -> Unit,
     val onHome: () -> Unit,
 )
@@ -95,6 +99,7 @@ private fun PhaseBody(
                 state = state,
                 onReplay = viewModel::replay,
                 topicActions = TopicActions(onAnother = actions.onChangeTopic, onRetry = viewModel::changeTopic),
+                onShowEarlier = actions.onShowEarlier,
             )
         Phase.Ended ->
             state.summary?.let {
@@ -112,8 +117,10 @@ private fun PhaseBody(
 private fun ConversationBody(
     onOpenSettings: () -> Unit,
     onHome: () -> Unit,
+    onOpenProgress: () -> Unit,
     startOnOpen: Boolean,
     topic: String?,
+    suggestionId: String?,
     viewModel: ConversationViewModel,
     feedback: FeedbackViewModel,
 ) {
@@ -121,9 +128,10 @@ private fun ConversationBody(
     val level = viewModel.micLevel.collectAsStateWithLifecycle()
     val talkMode by hiltViewModel<DisplayPrefsViewModel>().talkMode.collectAsStateWithLifecycle()
     // Coming from Home's "Start session" button: no second tap needed once the server is set up.
-    StartOnOpen(startOnOpen && state.isConfigured) { viewModel.startSession(topic) }
+    StartOnOpen(startOnOpen && state.isConfigured) { viewModel.startSession(topic, suggestionId) }
     var choosingTopic by remember { mutableStateOf(false) }
     var changingTopic by remember { mutableStateOf(false) }
+    var showingEarlier by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var hasMic by remember { mutableStateOf(context.hasMicPermission()) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { hasMic = context.hasMicPermission() }
@@ -170,6 +178,7 @@ private fun ConversationBody(
             )
         }
         val summaryShown = state.phase == Phase.Ended && state.summary != null
+        if (inSession) LilyShortcut(state.actionChip, viewModel, onOpenProgress)
         ConversationScroll(inSession = inSession, padNav = !summaryShown, modifier = Modifier.weight(1f)) {
             PhaseBody(
                 state = state,
@@ -179,6 +188,7 @@ private fun ConversationBody(
                     PhaseActions(
                         onChooseTopic = { choosingTopic = true },
                         onChangeTopic = { changingTopic = true },
+                        onShowEarlier = { showingEarlier = true },
                         onOpenSettings = onOpenSettings,
                         onHome = onHome,
                     ),
@@ -210,6 +220,7 @@ private fun ConversationBody(
             )
         }
     }
+    if (showingEarlier) EarlierSheet(state.messages, onDismiss = { showingEarlier = false })
     if (changingTopic) {
         TopicSheet(
             title = stringResource(R.string.topic_sheet_change),
@@ -231,6 +242,29 @@ private fun ConversationBody(
             onDismiss = { choosingTopic = false },
         )
     }
+}
+
+/**
+ * What Lily offered to show after her last reply: one chip the learner may tap. "Show my progress" opens the Progress
+ * tab, "See my plan" opens the plan card. Nothing opens until the tap.
+ */
+@Composable
+private fun LilyShortcut(
+    chip: ActionChip?,
+    viewModel: ConversationViewModel,
+    onOpenProgress: () -> Unit,
+) {
+    var showingPlan by remember { mutableStateOf(false) }
+    chip?.let {
+        ActionChipRow(
+            chip = it,
+            onClick = {
+                viewModel.clearActionChip()
+                if (it == ActionChip.Progress) onOpenProgress() else showingPlan = true
+            },
+        )
+    }
+    if (showingPlan) PlanSheet(onDismiss = { showingPlan = false })
 }
 
 /**
