@@ -101,7 +101,6 @@ private fun WhyStep(
     StepHeader(eyebrow, stringResource(R.string.welcome_why_title), null)
     val atLimit = state.goals.size >= MAX_GOALS_SHOWN
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        val ownMissing = Goal.Other in state.goals && state.goals.size > 0
         ChooserHelper(
             text =
                 stringResource(
@@ -111,7 +110,7 @@ private fun WhyStep(
                         else -> R.string.welcome_own_error
                     },
                 ),
-            error = state.showError && (state.goals.isEmpty() || ownMissing),
+            error = state.showError,
             modifier = Modifier.weight(1f),
         )
         Text(
