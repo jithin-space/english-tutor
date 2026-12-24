@@ -259,3 +259,17 @@ data class PlanDto(
     val steps: List<PlanStepDto> = emptyList(),
     @SerialName("change_note") val changeNote: String? = null,
 )
+
+/** One situation card from GET /situations. Every field but the id may be missing or new. */
+@Serializable
+data class SituationDto(
+    val id: String = "",
+    val title: String = "",
+    val line: String = "",
+    val icon: String = "",
+)
+
+@Serializable
+data class SituationListDto(
+    val situations: List<SituationDto> = emptyList(),
+)

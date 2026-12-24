@@ -83,6 +83,10 @@ class FakeTutorRepository : TutorRepository {
 
     override suspend fun plan(): Outcome<LearnerPlan> = planResult
 
+    var situationsResult: Outcome<List<Situation>> = Outcome.Success(emptyList())
+
+    override suspend fun situations(): Outcome<List<Situation>> = situationsResult
+
     var exportResult: Outcome<String> = Outcome.Failure(TutorError.Network)
     var eraseResult: Outcome<Unit> = Outcome.Failure(TutorError.Network)
     var erased = false

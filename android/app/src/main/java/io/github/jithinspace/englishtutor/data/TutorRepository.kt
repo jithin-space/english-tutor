@@ -8,6 +8,7 @@ import io.github.jithinspace.englishtutor.data.api.OpeningDto
 import io.github.jithinspace.englishtutor.data.api.PlanDto
 import io.github.jithinspace.englishtutor.data.api.SessionEndDto
 import io.github.jithinspace.englishtutor.data.api.SessionRequestDto
+import io.github.jithinspace.englishtutor.data.api.SituationListDto
 import io.github.jithinspace.englishtutor.data.api.StatsDto
 import io.github.jithinspace.englishtutor.data.api.TopicRequestDto
 import io.github.jithinspace.englishtutor.data.api.TurnDto
@@ -42,7 +43,12 @@ import java.time.format.DateTimeParseException
 import java.util.Base64
 import javax.inject.Inject
 
-interface TutorRepository {
+/** The situation cards (role-plays) for the Change window. Its own interface keeps [TutorRepository] small. */
+interface SituationSource {
+    suspend fun situations(): Outcome<List<Situation>>
+}
+
+interface TutorRepository : SituationSource {
     /** Starts a session on [topic] (the learner's own), or on one the tutor picks when it is null. */
     suspend fun startSession(
         topic: String? = null,
@@ -134,6 +140,8 @@ class DefaultTutorRepository
         override suspend fun opening(): Outcome<Opening> = call { api -> api.opening().toModel() }
 
         override suspend fun plan(): Outcome<LearnerPlan> = call { api -> api.plan().toModel() }
+
+        override suspend fun situations(): Outcome<List<Situation>> = call { api -> api.situations().toModels() }
 
         override suspend fun sendTurn(
             sessionId: String,
@@ -412,6 +420,12 @@ internal fun OpeningDto.toModel(): Opening {
 }
 
 private const val MAX_IDEAS = 3
+
+/** Cards with no id or no title are dropped; an unknown icon key is kept for the screen to show neutrally. */
+internal fun SituationListDto.toModels(): List<Situation> =
+    situations
+        .filter { it.id.isNotBlank() && it.title.isNotBlank() }
+        .map { Situation(it.id, it.title, it.line, it.icon) }
 
 private fun PlanDto.toModel() =
     LearnerPlan(

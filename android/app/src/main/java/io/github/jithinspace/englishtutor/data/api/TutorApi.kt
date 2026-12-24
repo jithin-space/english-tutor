@@ -25,6 +25,10 @@ interface TutorApi {
     @GET("opening")
     suspend fun opening(): OpeningDto
 
+    /** The situation cards for role-play practice: the same list for everyone. */
+    @GET("situations")
+    suspend fun situations(): SituationListDto
+
     /** Lily's plan, read only. */
     @GET("plan")
     suspend fun plan(): PlanDto
