@@ -96,7 +96,10 @@ class PracticeJourneyTest : JourneyTest() {
             "the recording was sent",
             seen.any {
                 it.method == "POST" &&
-                    it.path.orEmpty().endsWith("/turns/stream")
+                    it.path
+                        .orEmpty()
+                        .substringBefore('?')
+                        .endsWith("/turns/stream")
             },
         )
     }
@@ -119,9 +122,10 @@ class PracticeJourneyTest : JourneyTest() {
         see("What Lilibo keeps")
         tap("Keep reading")
         tapExact("I am 18 or older")
+        compose.waitForIdle()
         tapExact("I agree")
 
-        step("version 3 saved") { agreed.get() }
+        step("version 3 saved (requests so far: ${server.requestCount})") { agreed.get() }
         val consent = requests().single { it.method == "POST" && it.path == "/me/consent" }
         assertEquals("""{"version":3,"adult_confirmed":true}""", consent.body.readUtf8())
     }
