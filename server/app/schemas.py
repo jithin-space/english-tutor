@@ -367,6 +367,19 @@ class ToneTipOut(BaseModel):
     note: str = Field(description="Always shown under the example")
 
 
+class SpokenLine(BaseModel):
+    """One sentence Lily says on the Summary, read aloud with POST /speak."""
+
+    text: str
+    tag: Literal[
+        "summary.how_it_went", "summary.went_well", "summary.worth_fixing", "summary.next_step"
+    ] = Field(description="The part of the page this line is about: scroll to it and light it")
+    action: Literal["practise_next", "go_home"] | None = Field(
+        default=None,
+        description="The next useful button to light after this line; nothing starts without a tap",
+    )
+
+
 class SessionEndOut(SessionSummary):
     session_id: str
     learner_words: int
@@ -376,6 +389,10 @@ class SessionEndOut(SessionSummary):
     )
     current_streak_days: int = Field(description="Practice days in a row, as in GET /stats")
     practised_today: bool
+    spoken: list[SpokenLine] = Field(
+        default_factory=list,
+        description="What Lily says aloud, one or two lines in order; read each with POST /speak",
+    )
     words: WordsOut | None = Field(
         default=None,
         description="Today's words after this talk, with `words_said` listing those it ticked",
@@ -386,6 +403,15 @@ class SessionEndOut(SessionSummary):
     tone_tip: ToneTipOut | None = Field(
         default=None,
         description="A wording tip for the Summary card, or null: then the app shows nothing",
+    )
+
+
+class SummaryOut(BaseModel):
+    """The summary of an ended talk (issue 291)."""
+
+    status: Literal["pending", "ready", "failed"]
+    result: SessionEndOut | None = Field(
+        default=None, description="Set when ready: the same answer POST /end gives"
     )
 
 
