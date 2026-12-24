@@ -99,6 +99,7 @@ def test_the_dashboard_shows_the_counts_and_never_a_word_a_learner_said(app):
     assert "How Lily works" in html and "Suggestions accepted" in html
     assert "Steps dropped after 3 skips" in html and "Plans changed by a rule" in html
     assert "Plain rule used instead of Claude" in html and "50%" in html
+    assert "Talks extended by 5 minutes" in html and "after the hard stop" in html
     assert "Ben" in html
     for secret in ("SECRET-TITLE", "SECRET-TOPIC"):
         assert secret not in html
