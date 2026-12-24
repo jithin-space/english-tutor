@@ -439,3 +439,41 @@ def test_ack_never_repeats_the_same_clip_twice_in_a_row():
     assert all(a != b for a, b in zip(picks, picks[1:], strict=False))
     assert len(set(picks)) == len(PHRASES)
     assert ack.pick("Hello") is None and ack.pick("") is None
+
+
+# --- The learner's words first (X-Stream-Heard) ---------------------------------------
+
+
+def early_heard(client, session_id, **form):
+    return client.post(
+        f"/sessions/{session_id}/turns/stream?early=true",
+        data=form or {"text": "I go"},
+        headers={"X-Stream-Heard": "1"},
+    )
+
+
+def test_heard_line_comes_first_so_the_reply_is_never_shown_under_an_older_sentence(client):
+    session_id = new_session(client)
+    got = lines(early_heard(client, session_id, text="I go to office"))
+    assert got[0] == {"type": "heard", "transcript": "I go to office"}
+    assert [line["type"] for line in got] == ["heard", "audio", "audio", "turn", "done"]
+    assert got[3]["transcript"] == "I go to office"  # the turn line still carries it
+
+
+def test_without_the_header_the_stream_is_exactly_as_before(client):
+    session_id = new_session(client)
+    got = lines(early(client, session_id))
+    assert [line["type"] for line in got] == ["audio", "audio", "turn", "done"]
+
+
+def test_heard_goes_out_even_when_the_tutor_then_fails_before_its_first_sentence(client, fakes):
+    _, tutor, _ = fakes
+    tutor.error = TutorUnavailable("Claude API error: APIConnectionError")
+    session_id = new_session(client)
+    response = early_heard(client, session_id, text="I go to office")
+    assert response.status_code == 200  # the stream had started: the failure is a line
+    got = lines(response)
+    assert got[0]["type"] == "heard"
+    assert got[-1] == {"type": "error", "code": "tutor_unavailable"}
+    tutor.error = None
+    assert lines(early_heard(client, session_id))[-1]["type"] == "done"  # nothing was saved

@@ -1243,7 +1243,10 @@ def create_app(
         acknowledger: Acknowledger | None = state.acknowledger
         ack = acknowledger.pick(heard.transcript) if acknowledger else None
         first: streaming.Sentence | turns.TurnResult | streaming.TurnFailed | None = None
-        if ack is None:
+        # A new app asks for the learner's words first (X-Stream-Heard: 1): the stream then starts
+        # at once, and a tutor failure before the first sentence arrives as an `error` line.
+        show_heard = request.headers.get("x-stream-heard") == "1"
+        if ack is None and not show_heard:
             first = await queue.get()
             if first is None:  # the tutor ended without saying anything
                 first = streaming.TurnFailed(TutorRefused("Claude gave no reply"))
@@ -1266,6 +1269,7 @@ def create_app(
                 store=store,
                 ack=ack,
                 ack_format=acknowledger.audio_format if acknowledger else "mp3",
+                heard=heard.transcript if show_heard else None,
             ),
             media_type="application/x-ndjson",
             headers=headers,
