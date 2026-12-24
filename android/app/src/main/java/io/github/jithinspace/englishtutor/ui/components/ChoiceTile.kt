@@ -6,12 +6,14 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -99,36 +101,63 @@ fun ChoiceTile(
                     } else {
                         1f
                     },
-                ).then(press),
+                ),
     ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = Chooser.TileMinHeight).chooserPadding(),
-        ) {
-            Row(verticalAlignment = Alignment.Top, modifier = Modifier.fillMaxWidth()) {
-                when {
-                    leading != null -> leading()
-                    icon != null ->
-                        Icon(
-                            painterResource(icon),
-                            contentDescription = null,
-                            tint = scheme.onBackground,
-                            modifier = Modifier.size(Chooser.TileIcon),
-                        )
-                    else -> Spacer(Modifier.height(Chooser.TileIcon))
-                }
-                Spacer(Modifier.weight(1f))
-                ChooserBadge(chosen = selected, multiple = multiple, error = error)
+        Column {
+            // Only the header is the tile's one control. A field in [extra] sits outside it, so TalkBack can reach it
+            // and a tap in the field never ticks or unticks the tile.
+            TileHeader(press, selected, multiple, error, label, text, icon, leading)
+            if (extra != null) {
+                Box(modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp)) { extra() }
             }
-            Text(label, style = Chooser.label(selected), color = scheme.onBackground)
-            if (text != null) {
-                Text(
-                    text,
-                    style = Chooser.label(chosen = false),
-                    color = scheme.onSurfaceVariant,
-                )
+        }
+    }
+}
+
+@Composable
+private fun TileHeader(
+    press: Modifier,
+    selected: Boolean,
+    multiple: Boolean,
+    error: Boolean,
+    label: String,
+    text: String?,
+    @DrawableRes icon: Int?,
+    leading: (@Composable () -> Unit)?,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .then(
+                    press,
+                ).defaultMinSize(minHeight = Chooser.TileMinHeight)
+                .chooserPadding(),
+    ) {
+        Row(verticalAlignment = Alignment.Top, modifier = Modifier.fillMaxWidth()) {
+            when {
+                leading != null -> leading()
+                icon != null ->
+                    Icon(
+                        painterResource(icon),
+                        contentDescription = null,
+                        tint = scheme.onBackground,
+                        modifier = Modifier.size(Chooser.TileIcon),
+                    )
+                else -> Spacer(Modifier.height(Chooser.TileIcon))
             }
-            extra?.invoke()
+            Spacer(Modifier.weight(1f))
+            ChooserBadge(chosen = selected, multiple = multiple, error = error)
+        }
+        Text(label, style = Chooser.label(selected), color = scheme.onBackground)
+        if (text != null) {
+            Text(
+                text,
+                style = Chooser.label(chosen = false),
+                color = scheme.onSurfaceVariant,
+            )
         }
     }
 }
