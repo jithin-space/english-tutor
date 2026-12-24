@@ -218,7 +218,8 @@ private fun HomeTopRow(
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+        // The avatar button adds 4 dp of air and a 4 dp offset: 4 dp here is 12 dp from the pill to the avatar.
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier.fillMaxWidth().padding(top = Spacing.s),
     ) {
         val who = name.trim()
