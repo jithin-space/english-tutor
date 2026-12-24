@@ -8,26 +8,57 @@ import kotlin.random.Random
 
 class LilyMouthTest {
     @Test
-    fun `quiet audio keeps the mouth at rest`() {
-        assertEquals(LilyMouth.Neutral, mouthFor(0f, 0))
-        assertEquals(LilyMouth.Neutral, mouthFor(0.05f, 3))
+    fun `loudness picks closed, half or open`() {
+        assertEquals(LilyMouth.Closed, mouthFor(0.05f))
+        assertEquals(LilyMouth.Half, mouthFor(0.1f))
+        assertEquals(LilyMouth.Ah, mouthFor(0.3f))
+        assertEquals(LilyMouth.Ah, mouthFor(0.9f))
     }
 
     @Test
-    fun `soft audio rounds the mouth`() {
-        assertEquals(LilyMouth.Oo, mouthFor(0.1f, 0))
+    fun `the shape changes at most every 80 ms`() {
+        val tracker = MouthTracker()
+        assertEquals(LilyMouth.Closed, tracker.update(0, 0f))
+        assertEquals(LilyMouth.Ah, tracker.update(100, 0.9f))
+        assertEquals(LilyMouth.Ah, tracker.update(130, 0f))
+        assertEquals(LilyMouth.Closed, tracker.update(190, 0f))
     }
 
     @Test
-    fun `medium audio alternates ee and ah`() {
-        assertEquals(LilyMouth.Ee, mouthFor(0.3f, 0))
-        assertEquals(LilyMouth.Ah, mouthFor(0.3f, 1))
+    fun `oo shows about every 1_2 s of speech`() {
+        val tracker = MouthTracker()
+        val seen = mutableSetOf<LilyMouth>()
+        var now = 0L
+        while (now < 1_500) {
+            seen += tracker.update(now, 0.9f)
+            now += 33
+        }
+        assertTrue(LilyMouth.Oo in seen)
     }
 
     @Test
-    fun `loud audio opens the mouth`() {
-        assertEquals(LilyMouth.Ah, mouthFor(0.9f, 0))
-        assertEquals(LilyMouth.Ah, mouthFor(0.9f, 1))
+    fun `a smile shows when a long stretch of speech ends`() {
+        val tracker = MouthTracker()
+        var now = 0L
+        while (now < 1_100) {
+            tracker.update(now, 0.9f)
+            now += 33
+        }
+        val seen = mutableSetOf<LilyMouth>()
+        repeat(10) {
+            seen += tracker.update(now, 0f)
+            now += 33
+        }
+        assertTrue(LilyMouth.Ee in seen)
+    }
+
+    @Test
+    fun `a short sound does not smile`() {
+        val tracker = MouthTracker()
+        tracker.update(0, 0.9f)
+        tracker.update(300, 0.9f)
+        assertEquals(LilyMouth.Ah, tracker.update(350, 0f))
+        assertEquals(LilyMouth.Closed, tracker.update(600, 0f))
     }
 
     @Test

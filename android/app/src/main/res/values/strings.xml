@@ -116,6 +116,8 @@
     <string name="error_server">The server had a problem (error %1$d).</string>
 
     <string name="default_tutor_name">Lily</string>
+    <string name="settings_tutor_hint">Your tutor. Tap to rename.</string>
+    <string name="settings_about_ai_face">%1$s is an AI tutor. Her face is AI-generated.</string>
     <string name="tab_home">Home</string>
     <string name="tab_progress">Progress</string>
 

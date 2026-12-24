@@ -53,6 +53,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.ConnectionResult
+import io.github.jithinspace.englishtutor.ui.components.LilyFace
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
 import io.github.jithinspace.englishtutor.ui.plan.PlanSheet
@@ -63,6 +64,7 @@ import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 import io.github.jithinspace.englishtutor.ui.theme.TutorTheme
+import io.github.jithinspace.englishtutor.ui.theme.tutorName
 
 /**
  * The Settings tab, or with [firstRun] the full-screen "Connect" page shown until a server is saved.
@@ -152,6 +154,7 @@ fun SettingsScreen(
             Spacer(Modifier.height(Spacing.l))
         }
         if (!showFields) {
+            TutorRow(onOpenProfile)
             AccountSection(AccountPart.Who, onSignedOut)
             // One line at the top of the list; every row draws only the line under it.
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -215,6 +218,32 @@ private fun PlanRow(viewModel: PlanViewModel = hiltViewModel()) {
     if (plan.plan == null) return
     LinkRow(R.drawable.ic_calendar_check, R.string.settings_plan, onClick = { showing = true })
     if (showing) PlanSheet(onDismiss = { showing = false })
+}
+
+/** Lily's face, her name and a hint that the row renames her (it opens the profile, where her name is set). */
+@Composable
+private fun TutorRow(onClick: () -> Unit) {
+    val name = tutorName()
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 88.dp)
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(vertical = Spacing.s),
+    ) {
+        LilyFace(72.dp)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(name, style = RowTitleStyle)
+            Text(
+                stringResource(R.string.settings_tutor_hint),
+                style = SecondaryStyle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }
 
 /** A row under the connection fields that opens another screen. */
