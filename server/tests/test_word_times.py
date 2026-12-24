@@ -100,6 +100,62 @@ async def test_a_kokoro_without_the_route_is_asked_only_once():
     assert seen == ["/dev/captioned_speech", "/v1/audio/speech", "/v1/audio/speech"]
 
 
+@pytest.mark.anyio
+async def test_a_sick_timed_route_rests_after_three_failures_in_a_row_and_comes_back(monkeypatch):
+    seen = []
+    sick = [True]
+
+    def handler(request):
+        seen.append(request.url.path)
+        if request.url.path == "/dev/captioned_speech":
+            if sick[0]:
+                return httpx.Response(503, text="busy")
+            body = {
+                "audio": base64.b64encode(b"MP3").decode(),
+                "audio_format": "mp3",
+                "timestamps": stamps(("Hi", 0.0, 0.3)),
+            }
+            return httpx.Response(200, json=body)
+        return httpx.Response(200, content=b"PLAIN")
+
+    clock = [1000.0]
+    monkeypatch.setattr("app.tts.time.monotonic", lambda: clock[0])
+    speaker = kokoro(handler)
+    for _ in range(3):
+        await speaker.speak_timed("Hi")
+    seen.clear()
+    spoken = await speaker.speak_timed("Hi")  # resting: plain speech only, no second request
+    assert spoken.audio == b"PLAIN" and seen == ["/v1/audio/speech"]
+    clock[0] += 301
+    sick[0] = False
+    spoken = await speaker.speak_timed("Hi")  # rested: the timed route is tried again
+    assert spoken.words == [WordTime("Hi", 0, 300)]
+
+
+@pytest.mark.anyio
+async def test_a_good_answer_resets_the_count_and_odd_times_do_not_count(monkeypatch):
+    answers = iter([500, 200, 500, 500, 200])
+
+    def handler(request):
+        if request.url.path != "/dev/captioned_speech":
+            return httpx.Response(200, content=b"PLAIN")
+        code = next(answers)
+        if code == 500:
+            return httpx.Response(500)
+        body = {
+            "audio": base64.b64encode(b"MP3").decode(),
+            "audio_format": "mp3",
+            "timestamps": stamps(("Hi", 0.0, 0.3)),
+        }
+        return httpx.Response(200, json=body)
+
+    speaker = kokoro(handler)
+    for _ in range(5):
+        await speaker.speak_timed("Hi")
+    assert speaker._timed_rest_until == 0.0  # never three in a row
+    assert speaker._timed_failures == 0
+
+
 def test_each_streamed_sentence_carries_its_word_times(client):
     session_id = new_session(client)
     got = [line for line in lines(early(client, session_id)) if line["type"] == "audio"]

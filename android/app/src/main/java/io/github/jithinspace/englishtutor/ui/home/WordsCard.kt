@@ -1,5 +1,6 @@
 package io.github.jithinspace.englishtutor.ui.home
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -11,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -18,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -65,14 +68,29 @@ internal fun WordsCard(words: TodayWords) {
 internal fun WordPill(
     word: TodayWord,
     said: Boolean = word.said,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)? = null,
 ) {
     val saidText = stringResource(R.string.words_said_description, word.word)
-    AssistChip(
-        onClick = onClick,
-        label = { Text(if (said) "\u2713 ${word.word}" else word.word) },
-        modifier = if (said) Modifier.semantics { contentDescription = saidText } else Modifier,
-    )
+    val label = if (said) "\u2713 ${word.word}" else word.word
+    val described = if (said) Modifier.semantics { contentDescription = saidText } else Modifier
+    if (onClick != null) {
+        AssistChip(onClick = onClick, label = { Text(label) }, modifier = described)
+    } else {
+        // Not tappable (in a talk and on the Summary): a plain pill, so TalkBack does not call it a button.
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            color = Color.Transparent,
+            modifier = described,
+        ) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s),
+            )
+        }
+    }
 }
 
 @Composable
