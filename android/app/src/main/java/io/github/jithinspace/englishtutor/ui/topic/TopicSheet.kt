@@ -57,6 +57,8 @@ fun TopicSheet(
     onDismiss: () -> Unit,
     ownOnly: Boolean = false,
     situations: List<Situation> = emptyList(),
+    currentTopic: String? = null,
+    currentSituation: String? = null,
     onSituation: (Situation) -> Unit = {},
     viewModel: TopicViewModel = hiltViewModel(),
 ) {
@@ -89,6 +91,7 @@ fun TopicSheet(
                     title = title,
                     recent = recent,
                     situations = situations,
+                    current = CurrentChoice(currentTopic, currentSituation),
                     onForget = viewModel::forget,
                     onDone = { choice ->
                         when (choice) {

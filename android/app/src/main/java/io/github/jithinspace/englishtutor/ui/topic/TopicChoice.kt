@@ -44,6 +44,12 @@ internal sealed interface TopicChoice {
     ) : TopicChoice
 }
 
+/** What is chosen when the window opens: the learner's own topic, a situation card, or neither (the tutor picks). */
+internal data class CurrentChoice(
+    val topic: String? = null,
+    val situationId: String? = null,
+)
+
 private const val ANYTHING = "anything"
 private const val TUTOR = "tutor"
 private const val FIELD_LINES = 2
@@ -58,12 +64,21 @@ internal fun ChooseWhat(
     title: String,
     recent: List<String>,
     situations: List<Situation>,
+    current: CurrentChoice,
     onForget: (String) -> Unit,
     onDone: (TopicChoice) -> Unit,
 ) {
-    // The picked tile: ANYTHING, TUTOR or a card id; the tutor's pick is the starting point.
-    var picked by rememberSaveable { mutableStateOf(TUTOR) }
-    var text by rememberSaveable { mutableStateOf("") }
+    // The picked tile: ANYTHING, TUTOR or a card id; it starts on what is chosen now, so Done at once changes nothing.
+    var picked by rememberSaveable {
+        mutableStateOf(
+            when {
+                current.situationId != null && situations.any { it.id == current.situationId } -> current.situationId
+                current.topic != null -> ANYTHING
+                else -> TUTOR
+            },
+        )
+    }
+    var text by rememberSaveable { mutableStateOf(current.topic.orEmpty()) }
     val topic = cleanTopic(text)
     val card = situations.firstOrNull { it.id == picked }
     val ready = picked != ANYTHING || topic.isNotEmpty()

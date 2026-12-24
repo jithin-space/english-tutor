@@ -124,6 +124,8 @@ fun HomeScreen(
             title = stringResource(R.string.topic_sheet_title),
             // Cards are for a learner who has had a session; the first one is the tutor's pick.
             situations = if (state.isNewLearner) emptyList() else state.situations,
+            currentTopic = state.topic,
+            currentSituation = state.situation?.id,
             onSituation = { card ->
                 choosingTopic = false
                 viewModel.setSituation(card)
