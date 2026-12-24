@@ -74,7 +74,7 @@ def test_export_has_the_persons_data_and_nothing_of_anyone_else(tmp_path, fakes)
         a.post(f"/sessions/{sid}/end")
         a.put("/me", json={"goals": "talk at work", "age_group": "35_44"})
         a.post("/me/welcome")
-        a.post("/feedback", json={"text": "nice app"})
+        a.post("/feedback", json={"text": "nice app", "rating": 4, "topics": ["design"]})
         add_fact(app, uid, sid)
         b_sid = b.post("/sessions").json()["session_id"]
         say(b, b_sid, "Ben's private words")
@@ -91,6 +91,7 @@ def test_export_has_the_persons_data_and_nothing_of_anyone_else(tmp_path, fakes)
         assert any(t["corrections"] for t in turns)
         assert "job" in {f["key"] for f in data["learned_facts"]}
         assert data["feedback"][0]["text"] == "nice app"
+        assert data["feedback"][0]["rating"] == 4 and data["feedback"][0]["topics"] == ["design"]
         assert data["error_log"] and data["sessions"][0]["summary"]
 
 

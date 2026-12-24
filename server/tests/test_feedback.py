@@ -87,9 +87,12 @@ def test_text_length_and_kind_are_limited(client):
     assert send(client, sid, kind="rant").status_code == 422
 
 
-def test_app_feedback_needs_text_and_has_no_rating(client):
+def test_app_feedback_needs_a_rating_or_text(client):
     assert client.post("/feedback", json={"kind": "idea"}).status_code == 422
     assert client.post("/feedback", json={"text": "   "}).status_code == 422
+    assert client.post("/feedback", json={"topics": ["voice"]}).status_code == 422
+    assert client.post("/feedback", json={"rating": 0}).status_code == 422
+    assert client.post("/feedback", json={"rating": 6, "text": "x"}).status_code == 422
     ok = client.post(
         "/feedback",
         json={"text": "Add a dark mode", "kind": "idea", "rating": 5, "app_version": "0.1.0"},
@@ -97,9 +100,27 @@ def test_app_feedback_needs_text_and_has_no_rating(client):
     assert ok.status_code == 200
     item = client.get("/feedback").json()["feedback"][0]
     assert item["session_id"] is None
-    assert item["rating"] is None
+    assert item["rating"] == 5
+    assert item["topics"] == []
     assert item["app_version"] == "0.1.0"
     assert item["session"] is None
+
+
+def test_app_feedback_with_stars_and_topics_and_no_text(client):
+    ok = client.post("/feedback", json={"rating": 4, "topics": ["voice", "speed", "voice"]})
+    assert ok.status_code == 200
+    item = client.get("/feedback").json()["feedback"][0]
+    assert item["rating"] == 4 and item["text"] is None
+    assert item["topics"] == ["voice", "speed"]  # a repeat is dropped
+
+
+def test_topics_are_a_fixed_list_of_at_most_three(client):
+    base = {"rating": 3}
+    assert client.post("/feedback", json={**base, "topics": ["cats"]}).status_code == 422
+    four = ["voice", "conversation", "design", "speed"]
+    assert client.post("/feedback", json={**base, "topics": four}).status_code == 422
+    three = four[:3]
+    assert client.post("/feedback", json={**base, "topics": three}).status_code == 200
 
 
 def test_two_app_feedback_items_do_not_replace_each_other(client):

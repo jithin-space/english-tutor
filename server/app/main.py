@@ -552,7 +552,7 @@ def create_app(
             raise TurnError(status.HTTP_404_NOT_FOUND, "turn_not_found", "Turn not found")
 
     def feedback_fields(body: SessionFeedbackIn | AppFeedbackIn) -> dict[str, Any]:
-        return body.model_dump(exclude={"rating"})
+        return body.model_dump(exclude={"rating"})  # the rating goes in on its own
 
     def feedback_out(store: Store, item: FeedbackRecord) -> FeedbackOut:
         stats = None
@@ -593,8 +593,11 @@ def create_app(
         response_model=FeedbackAck,
     )
     async def app_feedback(request: Request, body: AppFeedbackIn) -> FeedbackAck:
-        """Feedback that is not about one session (a bug, an idea). Needs some text."""
-        new_id, _ = request.state.store.save_feedback(None, rating=None, **feedback_fields(body))
+        """Feedback that is not about one session (the app, a bug, an idea): a rating of 1 to 5
+        and/or some text, and up to three topics."""
+        new_id, _ = request.state.store.save_feedback(
+            None, rating=body.rating, **feedback_fields(body)
+        )
         return FeedbackAck(id=new_id)
 
     @app.get("/feedback", dependencies=[Depends(require_user)], response_model=FeedbackListOut)

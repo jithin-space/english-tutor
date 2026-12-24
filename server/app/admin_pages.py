@@ -216,7 +216,7 @@ style="{% if d.height %}height:{{ d.height }}px{% endif %}"></div>{% endfor %}</
 {% elif not feedback.entries %}<p class="empty">No feedback yet.</p>{% else %}
 {% for f in feedback.entries %}<div class="item">
 <div>{% if f.rating %}<span aria-label="Rating {{ f.rating }} of 5">{{ f.rating }} of 5
-{{ '●' * f.rating }}{{ '○' * (5 - f.rating) }}</span> · {% endif %}{{ f.kind }}
+{{ '●' * f.rating }}{{ '○' * (5 - f.rating) }}</span> · {% endif %}{{ f.kind }}{% if f.topics %} · {{ f.topics }}{% endif %}
 <span class="muted"> · {{ f.date }}</span></div>
 {% if f.text %}<div class="text">{{ f.text }}</div>{% endif %}
 <div class="muted">{{ f.meta }}</div></div>{% endfor %}
@@ -333,8 +333,8 @@ style="height:{{ m.now_h }}%"></i></div>
 {% elif data.speech.now is not none %}<b>{{ data.speech.now }} per 100 words</b>
 {% else %}<b>Not enough speech yet</b>{% endif %}</div>
 <h2 class="sec">Their feedback</h2>
-{% for f in data.feedback %}<div class="fb"><div>{% if f.face %}{{ face(f.face) }}<b>{{ f.face }}</b> &middot; {% endif %}{{ f.kind }}
-&middot; {{ f.date }}</div>{% if f.text %}<div class="text">{{ f.text }}</div>{% endif %}</div>
+{% for f in data.feedback %}<div class="fb"><div>{% if f.face %}{{ face(f.face) }}<b>{{ f.face }}</b>{% if f.rating %} ({{ f.rating }}){% endif %} &middot; {% endif %}{{ f.kind }}{% if f.topics %}
+&middot; {{ f.topics }}{% endif %} &middot; {{ f.date }}</div>{% if f.text %}<div class="text">{{ f.text }}</div>{% endif %}</div>
 {% else %}<p class="empty">No feedback yet.</p>{% endfor %}</div></div>
 {% endif %}</main>{% endblock %}"""
 
