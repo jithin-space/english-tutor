@@ -356,7 +356,8 @@ The sign-in and welcome pages can read themselves aloud (`GET /guide/{key}`, `PO
 The lines are fixed text, so each clip is made once by the voice and kept in `data/guide/`; nothing
 of a person is stored there. A new `TTS_VOICE` or `TTS_SPEED` makes new files by itself; the old
 files can be deleted. These two routes are public (the pages come before sign-in); the consent
-clip is limited to 10 new texts a day per address.
+clip is limited to 10 new texts a day per address, and the folder keeps at most 300 clips (the
+oldest are deleted first).
 
 ### Accounts: people, phones and invite codes
 

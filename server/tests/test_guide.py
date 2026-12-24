@@ -93,3 +93,25 @@ def test_an_opened_line_can_be_read_without_the_closing_line(app_and_speaker):
     client, speaker = app_and_speaker
     r = client.post("/guide/consent", json={"text": "We keep ten things.", "closing": False})
     assert r.status_code == 200 and speaker.spoken[-1] == "We keep ten things."
+
+
+def test_the_clip_folder_keeps_only_the_newest_files(tmp_path):
+    import os
+
+    for n in range(5):
+        path = tmp_path / f"{n}.mp3"
+        path.write_bytes(b"x")
+        os.utime(path, (1000 + n, 1000 + n))
+    assert guide.trim(tmp_path, keep=3) == 2
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["2.mp3", "3.mp3", "4.mp3"]
+
+
+def test_the_daily_counter_forgets_yesterdays_callers():
+    from app.names import DailyCap
+
+    cap = DailyCap(1)
+    cap.MAX_KEYS = 3
+    for n in range(4):
+        assert cap.allow(f"ip{n}", "mon")
+    assert cap.allow("late", "tue") and len(cap._seen) == 1
+    assert not cap.allow("late", "tue")
