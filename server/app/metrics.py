@@ -34,7 +34,16 @@ if TYPE_CHECKING:
 log = logging.getLogger("english_tutor")
 
 Stage = Literal["upload", "stt", "tutor", "tts"]
-STAGES = ("upload_ms", "stt_ms", "tutor_ms", "tts_ms", "first_audio_ms", "first_sound_ms")
+STAGES = (
+    "upload_ms",
+    "stt_ms",
+    "tutor_ms",
+    "tts_ms",
+    "first_audio_ms",
+    "first_sentence_ms",
+    "first_sentence_tts_ms",
+    "first_sound_ms",
+)
 SLOWEST_SESSIONS = 20
 MAX_HEADER_LENGTH = 32
 
@@ -97,6 +106,8 @@ class TurnRecorder:
     tutor_ms: int | None = None
     tts_ms: int | None = None
     first_audio_ms: int | None = None
+    first_sentence_ms: int | None = None
+    first_sentence_tts_ms: int | None = None
     total_ms: int | None = None
     turn_id: int | None = None
     error_stage: Stage | None = None
@@ -143,6 +154,8 @@ class Sample:
     app_version: str | None
     network: str | None
     user_id: int = 0
+    first_sentence_ms: int | None = None
+    first_sentence_tts_ms: int | None = None
 
     @property
     def failed(self) -> bool:

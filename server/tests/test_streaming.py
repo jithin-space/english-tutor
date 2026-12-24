@@ -206,6 +206,9 @@ def test_early_stream_saves_the_turn_once_and_counts_it(client, fakes):
     assert len(rows) == 2  # one metric for each turn, none doubled
     streamed, plain = sorted(rows, key=lambda r: r.created_at)
     assert streamed.first_audio_ms is not None and plain.first_audio_ms is None
+    # The split of the first sound is stored for early turns only, as numbers.
+    assert streamed.first_sentence_ms is not None and streamed.first_sentence_tts_ms is not None
+    assert plain.first_sentence_ms is None and plain.first_sentence_tts_ms is None
     assert streamed.output_tokens == 35  # the tutor's tokens were counted
 
 
@@ -486,3 +489,11 @@ def test_heard_goes_out_even_when_the_tutor_then_fails_before_its_first_sentence
     assert got[-1] == {"type": "error", "code": "tutor_unavailable"}
     tutor.error = None
     assert lines(early_heard(client, session_id))[-1]["type"] == "done"  # nothing was saved
+
+
+def test_the_dashboard_shows_the_split_of_the_first_sound_when_early_turns_exist(client, fakes):
+    session_id = new_session(client)
+    early(client, session_id)
+    window = client.get("/metrics/performance").json()["windows"][0]
+    assert window["stages"]["first_sentence_ms"]["median_ms"] is not None
+    assert window["stages"]["first_sentence_tts_ms"]["median_ms"] is not None

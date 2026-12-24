@@ -72,6 +72,14 @@ for a week only once that week is over. The team's own admin accounts are left o
 CSV (numbers only)** gives one row per week: the week's start date and numbers, never a name.
 Alerts for cost or failed-turn spikes are not built: only if Jithin asks at the beta.
 
+## Where the first sound waits (early turns)
+
+For turns spoken early (the first sentence is spoken while Claude still writes), the Speed table
+also shows "Claude to first sentence" and "Voice for first sentence", both from the end of the
+upload (migration 0033). Their sum is about `first_audio_ms`; `first_sound_ms` from the app adds
+the network and playback. They tell which of the two to work on first; typed turns and old turns
+have no value and are left out.
+
 ## How sign-in works
 
 - The token goes in the login form, never in a URL, and is compared in constant time.
