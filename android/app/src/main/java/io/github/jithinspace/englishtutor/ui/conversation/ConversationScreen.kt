@@ -9,6 +9,7 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -37,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -73,16 +75,24 @@ fun ConversationScreen(
     // The session's own tutor name (from POST /sessions) wins over the profile's while it runs.
     val sessionName by remember { viewModel.state.map { it.tutorName }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(initialValue = null)
+    val ending by remember { viewModel.state.map { it.phase == Phase.Ending }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(initialValue = false)
     CompositionLocalProvider(LocalTutorName provides (sessionName ?: LocalTutorName.current)) {
-        ConversationBody(
-            onOpenSettings,
-            onHome,
-            onOpenProgress,
-            startOnOpen,
-            StartIntent(topic, suggestionId, continueSessionId),
-            viewModel,
-            feedback,
-        )
+        Box {
+            // Under the preparing page the talk stays composed (its state is kept) but is hidden from TalkBack.
+            Box(modifier = if (ending) Modifier.clearAndSetSemantics {} else Modifier) {
+                ConversationBody(
+                    onOpenSettings,
+                    onHome,
+                    onOpenProgress,
+                    startOnOpen,
+                    StartIntent(topic, suggestionId, continueSessionId),
+                    viewModel,
+                    feedback,
+                )
+            }
+            if (ending) PreparingPage(viewModel, onHome)
+        }
     }
 }
 
@@ -130,7 +140,6 @@ private fun SessionTop(
     onCancelStart: () -> Unit,
     onKeepPractising: () -> Unit,
     onEndNow: () -> Unit,
-    onRetrySummary: () -> Unit,
 ) {
     PracticeTopBar(
         state = state,
@@ -144,7 +153,7 @@ private fun SessionTop(
         },
     )
     Column(modifier = Modifier.padding(horizontal = Spacing.page)) {
-        EndBar(state, endStuck, pendingEnd, onKeepPractising, onEndNow, onRetrySummary)
+        EndBar(state, endStuck, pendingEnd, onKeepPractising, onEndNow)
     }
 }
 
@@ -255,7 +264,6 @@ private fun ConversationBody(
                 onCancelStart = { if (viewModel.cancelStart()) onHome() },
                 onKeepPractising = viewModel::keepPractising,
                 onEndNow = endNow,
-                onRetrySummary = viewModel::retrySummary,
             )
         }
         // Pinned under the top bar, so an error or notice stays visible at large text.

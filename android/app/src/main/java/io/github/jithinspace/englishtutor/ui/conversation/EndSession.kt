@@ -296,7 +296,6 @@ internal fun EndBar(
     pendingEnd: PendingEnd,
     onKeepPractising: () -> Unit,
     onEndNow: () -> Unit,
-    onRetrySummary: () -> Unit,
 ) {
     val reason = pendingEnd.reason
     when {
@@ -311,50 +310,6 @@ internal fun EndBar(
                     onEndNow()
                 },
             )
-        state.phase == Phase.Ending -> PreparingSummary(state, onRetrySummary)
         else -> EndSessionCaption(state, stuck)
-    }
-}
-
-/** Shown from the moment the session really ends until the summary arrives, so the screen never looks stuck. */
-@Composable
-internal fun PreparingSummary(
-    state: ConversationUiState,
-    onRetry: () -> Unit,
-) {
-    val message =
-        when {
-            state.summaryFailed -> stringResource(R.string.end_session_failed)
-            state.summarySlow -> stringResource(R.string.end_session_slow)
-            else -> stringResource(R.string.end_session_preparing, tutorName())
-        }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.m),
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .padding(Spacing.m)
-                .semantics { liveRegion = LiveRegionMode.Polite },
-    ) {
-        if (!state.summaryFailed) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 3.dp)
-        Text(
-            message,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f),
-        )
-        if (state.summaryFailed) {
-            EdgeTextButton(onClick = onRetry, atRight = true) {
-                Text(
-                    stringResource(R.string.end_session_try_again),
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-        }
     }
 }
