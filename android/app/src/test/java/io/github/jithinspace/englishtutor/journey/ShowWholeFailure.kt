@@ -9,7 +9,7 @@ import org.junit.runners.model.Statement
  * failure as "suppressed", which Gradle does not print). This outermost rule rethrows the failure with every
  * suppressed error and cause written out in the message, so the CI log has the real reason.
  */
-internal class ShowWholeFailure : TestRule {
+class ShowWholeFailure : TestRule {
     override fun apply(
         base: Statement,
         description: Description,
