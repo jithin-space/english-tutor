@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -81,7 +82,8 @@ fun PageVoicePill(
 /** "Tap to mute", once, under the speaker the first time she speaks; it fades by itself after five seconds. */
 @Composable
 private fun MuteHint() {
-    Popup(alignment = Alignment.BottomEnd, offset = IntOffset(0, HINT_OFFSET_PX)) {
+    val offset = with(LocalDensity.current) { IntOffset(0, HINT_OFFSET.roundToPx()) }
+    Popup(alignment = Alignment.BottomEnd, offset = offset) {
         Surface(
             shape = RoundedCornerShape(8.dp),
             color = MaterialTheme.colorScheme.inverseSurface,
@@ -96,7 +98,7 @@ private fun MuteHint() {
     }
 }
 
-private const val HINT_OFFSET_PX = 90
+private val HINT_OFFSET = 36.dp
 
 /** Any scroll silences her at once (spec: any touch, scroll or leaving stops her). */
 @Composable
