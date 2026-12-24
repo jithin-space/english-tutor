@@ -764,7 +764,10 @@ class PlanStepOut(BaseModel):
         "show an unknown kind generically"
     )
     title: str
-    why: str
+    why: str = Field(description="One short line (120 characters at most) on why Lily suggests it")
+    done_today: bool = Field(
+        default=False, description="The learner finished a talk with this title today"
+    )
 
 
 class PlanOut(BaseModel):
@@ -773,6 +776,7 @@ class PlanOut(BaseModel):
     change_note: str | None = Field(
         default=None, description="One light sentence on what Lily changed after the last session"
     )
+    done_today: int = Field(default=0, description="Talks finished today, for the Done today tick")
     updated_at: datetime | None = None
 
 

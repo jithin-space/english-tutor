@@ -177,3 +177,44 @@ def test_pinned_steps_and_candidates_never_make_more_than_three():
     assert [s.title for s in two.steps] == ["Asked 0", "Asked 1", "Articles"]
     over = build_plan(Plan(steps=pinned), inputs())  # more pinned than the cap
     assert len(over.steps) == MAX_STEPS
+
+
+def test_the_plan_marks_what_was_finished_today_and_shortens_the_reason(tmp_path, fakes):
+    app = make_app(tmp_path, fakes)
+    with TestClient(app) as _:
+        uid, a, _ = signed_in(app, "Asha")
+        _, b, _ = signed_in(app, "Ben")
+        sid = a.post("/sessions").json()["session_id"]
+        a.post(f"/sessions/{sid}/turns", data={"text": "I go to office yesterday"})
+        a.post(f"/sessions/{sid}/end")
+        steps = a.get("/plan").json()["steps"]
+        assert steps and not any(s["done_today"] for s in steps)
+        assert a.get("/plan").json()["done_today"] == 0
+        store = app.state.store.for_user(uid)
+        now = utcnow()
+        with store._db() as db, db.begin():
+            db.add(
+                ActivityRow(
+                    user_id=uid,
+                    kind="topic",
+                    name=steps[0]["title"].upper(),  # the match ignores case
+                    state="finished",
+                    created_at=now,
+                    updated_at=now,
+                )
+            )
+            db.add(
+                ActivityRow(
+                    user_id=uid,
+                    kind="topic",
+                    name="Declined one",
+                    state="declined",
+                    created_at=now,
+                    updated_at=now,
+                )
+            )
+        body = a.get("/plan").json()
+        assert body["done_today"] == 1  # a declined talk is not done
+        assert [s["done_today"] for s in body["steps"]][0] is True
+        assert all(len(s["why"]) <= 120 for s in body["steps"])
+        assert b.get("/plan").json()["done_today"] == 0  # another person's ticks are not shared
