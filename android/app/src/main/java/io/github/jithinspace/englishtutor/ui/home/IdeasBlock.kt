@@ -28,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -150,8 +149,7 @@ private fun SmallIdeaCard(
             modifier
                 .heightIn(min = 48.dp)
                 .border(Chooser.BORDER_DP.dp, outline, RoundedCornerShape(CardRadius))
-                .semantics(mergeDescendants = true) { role = Role.Button }
-                .clickable(onClick = onClick)
+                .clickable(role = Role.Button, onClick = onClick)
                 .padding(Spacing.s),
     ) {
         IdeaIconCircle(idea.icon, Modifier.padding(bottom = 4.dp))
