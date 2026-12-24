@@ -28,13 +28,19 @@ class HomeJourneyTest : JourneyTest() {
             )
     }
 
+    /** The Home greeting names the learner; "You're in, Asha." on the join page must not count. */
+    private fun seeGreeting() =
+        step("the Home greeting") {
+            Regex("(Good (morning|afternoon|evening)|Hello|Hi), Asha").containsMatchIn(compose.screenText())
+        }
+
     @Test
     fun `Home greets the learner by name and offers the plan and Start talking`() {
         serverWith { FakeServer.answer(it) }
         joinAndContinue()
 
-        see("Asha")
         see("Start talking")
+        seeGreeting()
         assertTrue("the plan was asked for", requests().any { it.path == "/opening" })
     }
 
@@ -43,7 +49,7 @@ class HomeJourneyTest : JourneyTest() {
         serverWith { FakeServer.answer("error_503.json", 503) }
         joinAndContinue()
 
-        see("Asha")
         see("Start talking")
+        seeGreeting()
     }
 }
