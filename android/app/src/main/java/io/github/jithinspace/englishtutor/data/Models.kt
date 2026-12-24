@@ -61,6 +61,8 @@ data class TurnResult(
     val textLater: Deferred<Outcome<TurnResult>>? = null,
     /** True when the reply is a goodbye: the app plays it, then ends the session. */
     val endSession: Boolean = false,
+    /** The words of today this answer ticked (#199); empty when none or from an older server. */
+    val wordsSaid: List<String> = emptyList(),
     /** What the reply asks the app to do; [LilyAction.None] when it asks nothing or the action is unknown. */
     val action: LilyAction = LilyAction.None,
     /** The topic now in use, set only when a spoken start or resume was accepted just now. */
@@ -300,6 +302,10 @@ data class SessionSummary(
     val currentStreakDays: Int = 0,
     val practisedToday: Boolean = false,
     val toneTip: ToneTip? = null,
+    /** Today's three words as they stand after this talk; null when there are none (#199). */
+    val words: TodayWords? = null,
+    /** The words this talk ticked, lower case as the server sends them. */
+    val wordsSaid: List<String> = emptyList(),
 ) {
     val hasSpeech: Boolean get() = learnerWords + tutorWords > 0
 }
@@ -310,3 +316,20 @@ fun List<ReplyAudio>.joined(): ReplyAudio? {
     if (any { it.format != format }) return null
     return ReplyAudio(fold(ByteArray(0)) { all, part -> all + part.bytes }, format)
 }
+
+/** One of today's three words: [meaning] and [example] are shown when the learner taps it; [said] once they used it. */
+data class TodayWord(
+    val word: String,
+    val meaning: String,
+    val example: String,
+    val said: Boolean,
+)
+
+/** Today's three words and how the week is going ("9 of 12"). Never empty: no words means no [TodayWords]. */
+data class TodayWords(
+    val words: List<TodayWord>,
+    val said: Int,
+    val total: Int,
+    val weekSaid: Int,
+    val weekTotal: Int,
+)

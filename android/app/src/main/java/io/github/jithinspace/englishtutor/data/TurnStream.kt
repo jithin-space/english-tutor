@@ -142,6 +142,7 @@ internal class TurnStream(
             endSession = line.endSession,
             action = LilyAction.parse(line.action),
             topic = line.topic,
+            wordsSaid = line.wordsSaid,
         )
 
     /**

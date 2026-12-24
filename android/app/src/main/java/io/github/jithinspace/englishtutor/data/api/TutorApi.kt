@@ -69,6 +69,10 @@ interface TutorApi {
         @Path("sessionId") sessionId: String,
     ): ExtendDto
 
+    /** Today's three words (#198): empty `words` means show nothing. */
+    @GET("words/today")
+    suspend fun wordsToday(): WordsTodayDto
+
     /** One line of Lily's voice outside a session (#300): 503 voice_unavailable, 429 daily_limit, 422 bad text. */
     @POST("speak")
     suspend fun speak(
