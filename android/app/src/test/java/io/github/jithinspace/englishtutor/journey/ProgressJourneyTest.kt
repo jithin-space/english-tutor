@@ -1,0 +1,69 @@
+package io.github.jithinspace.englishtutor.journey
+
+import dagger.hilt.android.testing.HiltAndroidTest
+import dagger.hilt.android.testing.HiltTestApplication
+import okhttp3.mockwebserver.MockResponse
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * Progress for a learner who is all set up (S10): the first-day message, the path with the plan's steps once the
+ * learner has talked, and the page when the server cannot answer (a message and Retry, not a blank page).
+ */
+@HiltAndroidTest
+@RunWith(RobolectricTestRunner::class)
+@Config(application = HiltTestApplication::class, sdk = [34])
+class ProgressJourneyTest : JourneyTest() {
+    private fun serverWith(
+        stats: () -> MockResponse,
+        plan: () -> MockResponse = { FakeServer.answer("opening_with_step.json") },
+    ) {
+        server.dispatcher =
+            FakeServer.routes(
+                "POST /auth/redeem" to { FakeServer.answer("join.json") },
+                "GET /me" to { welcomedLearner(consent = 3) },
+                "GET /stats" to stats,
+                "GET /plan" to plan,
+            )
+    }
+
+    /** The real `stats.json` of a learner who has talked three times (the server's numbers stay as they are). */
+    private fun statsAfterThreeTalks(): MockResponse {
+        val body = FakeServer.fixture("stats.json").replace("\"total_sessions\": 0", "\"total_sessions\": 3")
+        check("\"total_sessions\": 3" in body) { "stats.json no longer has the field this test changes" }
+        return MockResponse().setHeader("Content-Type", "application/json").setBody(body)
+    }
+
+    private fun openProgress() {
+        joinAndContinue()
+        see("Start talking")
+        tapExact("Progress")
+    }
+
+    @Test
+    fun `a learner who has not talked yet sees the first-day message`() {
+        serverWith(stats = { FakeServer.answer("stats.json") })
+        openProgress()
+
+        see("Your progress will show here after your first session.")
+    }
+
+    @Test
+    fun `after three talks Progress shows the path with the plan's steps`() {
+        serverWith(stats = ::statsAfterThreeTalks)
+        openProgress()
+
+        see("Past tense")
+    }
+
+    @Test
+    fun `Progress says so and offers Retry when the server answers 503`() {
+        serverWith(stats = { FakeServer.answer("error_503.json", 503) })
+        openProgress()
+
+        see("Your progress could not be loaded")
+        see("Retry")
+    }
+}
