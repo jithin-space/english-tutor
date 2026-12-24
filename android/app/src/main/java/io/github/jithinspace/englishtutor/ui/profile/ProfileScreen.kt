@@ -1,26 +1,18 @@
 package io.github.jithinspace.englishtutor.ui.profile
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -33,7 +25,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -43,14 +34,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.profile.Level
 import io.github.jithinspace.englishtutor.data.profile.Strictness
+import io.github.jithinspace.englishtutor.ui.components.ChoiceSheetRow
+import io.github.jithinspace.englishtutor.ui.components.ChoiceSwitcher
 import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 import io.github.jithinspace.englishtutor.ui.theme.tutorName
-
-private val ChipShape = RoundedCornerShape(percent = 50)
 
 /**
  * "Your profile" (#111): what the tutor may use to fit the practice to the learner. It reads the whole profile first
@@ -185,14 +176,13 @@ private fun ProfileForm(
         Field(R.string.profile_interests, state.interestsText, MAX_INTERESTS * (MAX_INTEREST_CHARS + 2)) { text ->
             viewModel.edit { it.copy(interestsText = text) }
         }
-        ChoiceGroup(
-            title = R.string.profile_target,
-            options = DAILY_TARGETS,
+        ChoiceSheetRow(
+            label = stringResource(R.string.profile_target),
+            options = DAILY_TARGETS.map { it to stringResource(R.string.profile_minutes, it) },
             selected = state.dailyTargetMinutes,
-            label = { stringResource(R.string.profile_minutes, it) },
-        ) { choice ->
-            viewModel.edit { it.copy(dailyTargetMinutes = if (it.dailyTargetMinutes == choice) null else choice) }
-        }
+            onSelect = { choice -> viewModel.edit { it.copy(dailyTargetMinutes = choice) } },
+            clearable = true,
+        )
         Spacer(Modifier.height(Spacing.s))
     }
 }
@@ -213,8 +203,7 @@ private fun Field(
     )
 }
 
-/** One choice out of a few, as pills with a check on the chosen one; tap it again to clear. */
-@OptIn(ExperimentalLayoutApi::class)
+/** One choice out of three, as a switcher with a tick; tap the chosen part again to clear it. */
 @Composable
 private fun <T> ChoiceGroup(
     title: Int,
@@ -230,37 +219,11 @@ private fun <T> ChoiceGroup(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.semantics { heading() },
         )
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s),
-            verticalArrangement = Arrangement.spacedBy(Spacing.s),
-        ) {
-            options.forEach { option ->
-                val isSelected = option == selected
-                val border =
-                    if (isSelected) {
-                        BorderStroke(2.dp, MaterialTheme.colorScheme.onSurface)
-                    } else {
-                        BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                    }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.s),
-                    modifier =
-                        Modifier
-                            .heightIn(min = 48.dp)
-                            .background(MaterialTheme.colorScheme.surface, ChipShape)
-                            .border(border, ChipShape)
-                            .clickable(role = Role.RadioButton) { onChoose(option) }
-                            .semantics { this.selected = isSelected }
-                            .padding(horizontal = Spacing.l, vertical = Spacing.s),
-                ) {
-                    if (isSelected) {
-                        Icon(painterResource(R.drawable.ic_check), null, modifier = Modifier.size(16.dp))
-                    }
-                    Text(label(option), style = MaterialTheme.typography.bodyLarge)
-                }
-            }
-        }
+        ChoiceSwitcher(
+            options = options.map { label(it) },
+            selected = options.indexOf(selected).takeIf { it >= 0 },
+            onSelect = { onChoose(options[it]) },
+        )
     }
 }
 
