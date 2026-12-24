@@ -51,6 +51,18 @@ interface TutorApi {
     @GET("plan")
     suspend fun plan(): PlanDto
 
+    /** "Not for me": stops this tip. 204. */
+    @POST("tips/{kind}/dismiss")
+    suspend fun dismissTip(
+        @Path("kind") kind: String,
+    )
+
+    /** "Practise this": the plan gets a step of kind "tone" first. 204. */
+    @POST("tips/{kind}/practise")
+    suspend fun practiseTip(
+        @Path("kind") kind: String,
+    )
+
     /** Adds 5 minutes once, when the time is up. 409 codes: not_time_yet, already_extended, no_time_limit. */
     @POST("sessions/{sessionId}/extend")
     suspend fun extendSession(

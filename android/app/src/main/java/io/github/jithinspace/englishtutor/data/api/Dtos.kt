@@ -116,6 +116,18 @@ data class SessionEndDto(
     @SerialName("learner_word_share") val learnerWordShare: Float = 0f,
     @SerialName("current_streak_days") val currentStreakDays: Int = 0,
     @SerialName("practised_today") val practisedToday: Boolean = false,
+    /** One gentle wording tip, or null (#265). */
+    @SerialName("tone_tip") val toneTip: ToneTipDto? = null,
+)
+
+@Serializable
+data class ToneTipDto(
+    val kind: String = "",
+    val title: String = "",
+    val why: String = "",
+    @SerialName("instead_of") val insteadOf: String = "",
+    val example: String = "",
+    val note: String = "",
 )
 
 @Serializable

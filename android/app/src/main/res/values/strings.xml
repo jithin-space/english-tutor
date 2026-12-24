@@ -592,6 +592,16 @@
     <string name="switch_confirm_title">Switch to a new server?</string>
     <string name="switch_confirm_button">Switch</string>
     <!-- Practice: the conversation list (#167) -->
+    <!-- Wording tip (#265) -->
+    <string name="tip_eyebrow">A small tip</string>
+    <string name="tip_label">Wording</string>
+    <string name="tip_instead_of">Instead of “%1$s”</string>
+    <string name="tip_try">Try “%1$s”</string>
+    <string name="tip_not_for_me">Not for me</string>
+    <string name="tip_practise">Practise this</string>
+    <string name="tip_in_plan">Added to your plan. It comes first next time.</string>
+    <string name="tip_failed">Could not reach the server. Try again.</string>
+
     <!-- Past conversations (#304) -->
     <string name="progress_past_hint">Read or continue an earlier talk</string>
     <string name="past_title">Past conversations</string>

@@ -94,6 +94,20 @@ class FakeTutorRepository : TutorRepository {
 
     override suspend fun situations(): Outcome<List<Situation>> = situationsResult
 
+    var tipResult: Outcome<Unit> = Outcome.Success(Unit)
+    val tipsDismissed = mutableListOf<String>()
+    val tipsPractised = mutableListOf<String>()
+
+    override suspend fun dismissTip(kind: String): Outcome<Unit> {
+        tipsDismissed += kind
+        return tipResult
+    }
+
+    override suspend fun practiseTip(kind: String): Outcome<Unit> {
+        tipsPractised += kind
+        return tipResult
+    }
+
     var extendResult: Outcome<Extension> = Outcome.Success(Extension(5.0, 5))
     val extended = mutableListOf<String>()
 
