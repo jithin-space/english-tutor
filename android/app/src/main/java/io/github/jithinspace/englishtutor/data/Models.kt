@@ -308,6 +308,8 @@ data class SessionSummary(
     val words: TodayWords? = null,
     /** The words this talk ticked, lower case as the server sends them. */
     val wordsSaid: List<String> = emptyList(),
+    /** What Lily says on this page, in order (#299); empty from an older server. */
+    val spoken: List<SummaryLine> = emptyList(),
 ) {
     val hasSpeech: Boolean get() = learnerWords + tutorWords > 0
 }
@@ -335,3 +337,27 @@ data class TodayWords(
     val weekSaid: Int,
     val weekTotal: Int,
 )
+
+/** The part of the Summary a spoken line is about; the page scrolls to it and lights it while the line plays. */
+enum class SummaryPart { HowItWent, WentWell, WorthFixing, NextStep }
+
+/** The button to light after a spoken line; nothing starts without a tap. */
+enum class SummaryAction { PractiseNext, GoHome }
+
+/** One line Lily says on the Summary, with the part it is about and the button it points to. */
+data class SummaryLine(
+    val text: String,
+    val part: SummaryPart?,
+    val action: SummaryAction?,
+)
+
+/** Where a summary prepared in the background stands (#291). */
+sealed interface SummaryStatus {
+    data object Pending : SummaryStatus
+
+    data class Ready(
+        val summary: SessionSummary,
+    ) : SummaryStatus
+
+    data object Failed : SummaryStatus
+}

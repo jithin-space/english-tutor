@@ -142,6 +142,30 @@ data class SessionEndDto(
     val words: WordsTodayDto? = null,
     /** The words this talk ticked. */
     @SerialName("words_said") val wordsSaid: List<String> = emptyList(),
+    /** One or two lines Lily says on the Summary (#299), in the order she says them. */
+    val spoken: List<SpokenSummaryDto> = emptyList(),
+)
+
+@Serializable
+data class SpokenSummaryDto(
+    val text: String = "",
+    /** Which part of the page the line is about: summary.how_it_went, went_well, worth_fixing or next_step. */
+    val tag: String = "",
+    /** practise_next, go_home or null: the button to light after the line. */
+    val action: String? = null,
+)
+
+/** The 202 answer of `POST /sessions/{id}/end?background=true`. */
+@Serializable
+data class PendingDto(
+    val status: String = "",
+)
+
+/** GET /sessions/{id}/summary: `result` is there once the status is `ready`. */
+@Serializable
+data class SummaryStatusDto(
+    val status: String = "",
+    val result: SessionEndDto? = null,
 )
 
 @Serializable

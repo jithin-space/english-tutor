@@ -161,4 +161,21 @@ interface TutorApi {
     suspend fun endSession(
         @Path("sessionId") sessionId: String,
     ): SessionEndDto
+
+    /** Closes the talk at once (202) and prepares the summary in the background (#291). */
+    @POST("sessions/{sessionId}/end")
+    suspend fun endInBackground(
+        @Path("sessionId") sessionId: String,
+        @Query("background") background: Boolean = true,
+    ): PendingDto
+
+    @GET("sessions/{sessionId}/summary")
+    suspend fun summaryStatus(
+        @Path("sessionId") sessionId: String,
+    ): SummaryStatusDto
+
+    @POST("sessions/{sessionId}/summary/retry")
+    suspend fun retrySummary(
+        @Path("sessionId") sessionId: String,
+    ): PendingDto
 }

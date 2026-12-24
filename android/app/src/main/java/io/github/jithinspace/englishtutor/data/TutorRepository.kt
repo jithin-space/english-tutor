@@ -12,6 +12,7 @@ import io.github.jithinspace.englishtutor.data.api.PlanDto
 import io.github.jithinspace.englishtutor.data.api.SessionEndDto
 import io.github.jithinspace.englishtutor.data.api.SessionRequestDto
 import io.github.jithinspace.englishtutor.data.api.SituationListDto
+import io.github.jithinspace.englishtutor.data.api.SpokenSummaryDto
 import io.github.jithinspace.englishtutor.data.api.StatsDto
 import io.github.jithinspace.englishtutor.data.api.ToneTipDto
 import io.github.jithinspace.englishtutor.data.api.TopicRequestDto
@@ -359,7 +360,7 @@ class DefaultTutorRepository
 
 internal fun CorrectionDto.toModel() = Correction(original, corrected, explanation)
 
-private fun SessionEndDto.toModel() =
+internal fun SessionEndDto.toModel() =
     SessionSummary(
         summary = summary,
         strengths = strengths,
@@ -374,7 +375,28 @@ private fun SessionEndDto.toModel() =
         toneTip = toneTip?.toModel(),
         words = words?.toModel(),
         wordsSaid = wordsSaid,
+        spoken = spoken.mapNotNull { it.toModel() },
     )
+
+/** A line without text is dropped; a part or action this app does not know is just not lit. */
+internal fun SpokenSummaryDto.toModel(): SummaryLine? {
+    if (text.isBlank()) return null
+    val part =
+        when (tag) {
+            "summary.how_it_went" -> SummaryPart.HowItWent
+            "summary.went_well" -> SummaryPart.WentWell
+            "summary.worth_fixing" -> SummaryPart.WorthFixing
+            "summary.next_step" -> SummaryPart.NextStep
+            else -> null
+        }
+    val button =
+        when (action) {
+            "practise_next" -> SummaryAction.PractiseNext
+            "go_home" -> SummaryAction.GoHome
+            else -> null
+        }
+    return SummaryLine(text, part, button)
+}
 
 /** A tip with no kind or no example cannot be answered or shown, so it is dropped. */
 internal fun ToneTipDto.toModel(): ToneTip? =
