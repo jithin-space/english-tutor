@@ -479,6 +479,9 @@
     <string name="home_hello">Hello</string>
     <string name="home_hi_named">Hi, %1$s</string>
     <string name="home_start_talking">Start talking</string>
+    <string name="home_continue_talking">Continue talking</string>
+    <string name="home_ideas_label">%1$s suggests</string>
+    <string name="home_more_ideas">More ideas</string>
     <string name="home_new_learner_line">%1$s will ask a few easy questions. Just talk.</string>
     <string name="home_new_learner_hint">No streak, words or skills yet. They appear after your first session.</string>
     <string name="home_today_with">Today with %1$s:</string>
@@ -487,10 +490,6 @@
     <string name="home_minutes_short">%1$d min</string>
     <string name="home_start_minutes">Talk for %1$d minutes</string>
     <string name="home_start_first">Let\'s start talking</string>
-    <string name="home_suggestion_start">Let\'s try: %1$s</string>
-    <string name="home_suggestion_continue">Continue: %1$s</string>
-    <string name="home_suggestion_recap">%1$s said last: “%2$s”</string>
-    <string name="home_suggestion_not_now">Not now</string>
     <string name="avatar_description">Settings and account</string>
     <!-- Settings behind the avatar (#168) -->
     <string name="settings_about">About</string>

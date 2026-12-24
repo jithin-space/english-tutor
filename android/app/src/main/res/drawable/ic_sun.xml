@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A plain line icon drawn for this app (not from an icon set). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="256"
+    android:viewportHeight="256">
+    <path
+        android:pathData="M128,128m-44,0a44,44 0,1 1,88 0a44,44 0,1 1,-88 0M128,32L128,48M128,208L128,224M32,128L48,128M208,128L224,128M60,60L71,71M185,185L196,196M60,196L71,185M185,71L196,60"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="16"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

@@ -162,7 +162,8 @@ class HomeViewModel
 
         /** "Change": today's topic, or null to let the tutor pick again. */
         fun setTopic(topic: String?) {
-            _state.update { it.copy(topic = topic) }
+            // Choosing in the Change list answers the suggestions: the topic line (or the tutor's pick) replaces them.
+            _state.update { it.copy(topic = topic, ideas = emptyList(), mainIdea = 0) }
         }
 
         fun closeArea() {

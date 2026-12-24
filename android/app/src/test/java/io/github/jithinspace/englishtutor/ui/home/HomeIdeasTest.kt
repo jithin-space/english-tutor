@@ -87,4 +87,23 @@ class HomeIdeasTest {
 
         assertNull(model.state.value.main)
     }
+
+    @Test
+    fun `choosing in the Change list replaces the suggestions with the chosen topic`() {
+        repository.openingResult = Outcome.Success(Opening(null, null, listOf(first, second)))
+        val model = viewModel()
+        model.refresh()
+
+        model.setTopic("Meetings at work")
+
+        assertNull(model.state.value.main)
+        assertEquals("Meetings at work", model.state.value.topic)
+    }
+
+    @Test
+    fun `every icon key of the server has its own picture and an unknown one a neutral one`() {
+        val keys = listOf("brief", "people", "spark", "clock", "bank", "sun", "book", "plane", "coffee", "chat")
+        assertEquals(keys.size, keys.map(::ideaIcon).toSet().size)
+        assertEquals(ideaIcon("spark"), ideaIcon("rocket"))
+    }
 }

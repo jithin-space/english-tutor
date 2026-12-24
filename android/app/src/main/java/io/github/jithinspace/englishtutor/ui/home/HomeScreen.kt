@@ -44,7 +44,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
-import io.github.jithinspace.englishtutor.data.Suggestion
+import io.github.jithinspace.englishtutor.data.Idea
 import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.components.LilyFace
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
@@ -76,7 +76,11 @@ fun HomeScreen(
     val largeText = configuration.fontScale > LARGE_TEXT
     // On a short screen or at large text the Start button is pinned under the scrolling part, so it never scrolls away.
     val pinStart = configuration.screenHeightDp < PIN_START_BELOW_DP || largeText
-    val showStart = state.isConfigured && state.suggestion == null
+    val main = state.main
+    val showStart = state.isConfigured
+    val start = { if (main != null) startIdea(viewModel, main, onStartSession) else onStartSession(state.topic, null) }
+    val startText =
+        stringResource(if (main?.kind == "resume") R.string.home_continue_talking else R.string.home_start_talking)
     Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
         Column(
             modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.page),
@@ -92,31 +96,21 @@ fun HomeScreen(
             }
             Spacer(Modifier.height(Spacing.xl))
             // Lily's face fills the free space on a tall screen at normal text size.
-            if (!pinStart && configuration.screenHeightDp >= LILY_MIN_SCREEN_DP) {
-                Box(Modifier.fillMaxWidth().padding(bottom = Spacing.l), contentAlignment = Alignment.Center) {
-                    LilyFace(
-                        if (configuration.screenWidthDp <= NARROW_DP) LILY_SIZE_NARROW else LILY_SIZE,
-                        animate = false,
-                    )
-                }
-            }
+            if (!pinStart) HomeLily(hasIdeas = state.main != null)
             NextStep(
                 state = state,
                 onChange = { choosingTopic = true },
                 onSelectMinutes = viewModel::selectMinutes,
                 showStart = showStart && !pinStart,
-                onStart = { onStartSession(state.topic, null) },
-                onAcceptSuggestion = { suggestion ->
-                    viewModel.noteTold()
-                    onStartSession(null, suggestion.id)
-                },
-                onNotNow = viewModel::dismissSuggestion,
+                startText = startText,
+                onStart = start,
+                onPickIdea = { viewModel.swapIdea(it.id) },
                 onOpenSettings = onOpenSettings,
                 modifier = Modifier.entrance(2),
             )
             Spacer(Modifier.height(Spacing.xl))
         }
-        if (showStart && pinStart) PinnedStart(onStart = { onStartSession(state.topic, null) })
+        if (showStart && pinStart) PinnedStart(startText, onStart = start)
     }
     if (choosingTopic) {
         TopicSheet(
@@ -128,6 +122,32 @@ fun HomeScreen(
             onDismiss = { choosingTopic = false },
         )
     }
+}
+
+/** Lily's face, still, on a tall screen: 96 dp when ideas share the screen, else 140 dp (120 dp on a narrow one). */
+@Composable
+private fun HomeLily(hasIdeas: Boolean) {
+    val configuration = LocalConfiguration.current
+    if (configuration.screenHeightDp < LILY_MIN_SCREEN_DP) return
+    val size =
+        when {
+            hasIdeas -> LILY_SIZE_IDEAS
+            configuration.screenWidthDp <= NARROW_DP -> LILY_SIZE_NARROW
+            else -> LILY_SIZE
+        }
+    Box(Modifier.fillMaxWidth().padding(bottom = Spacing.l), contentAlignment = Alignment.Center) {
+        LilyFace(size, animate = false)
+    }
+}
+
+/** Starts the main idea: the server decides the topic from the id. */
+private fun startIdea(
+    viewModel: HomeViewModel,
+    idea: Idea,
+    onStartSession: (topic: String?, suggestionId: String?) -> Unit,
+) {
+    viewModel.noteTold()
+    onStartSession(null, idea.id)
 }
 
 /** The greeting on the left, the avatar (Settings and account) on the right. */
@@ -165,9 +185,9 @@ private fun NextStep(
     onChange: () -> Unit,
     onSelectMinutes: (Int) -> Unit,
     showStart: Boolean,
+    startText: String,
     onStart: () -> Unit,
-    onAcceptSuggestion: (Suggestion) -> Unit,
-    onNotNow: () -> Unit,
+    onPickIdea: (Idea) -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -181,25 +201,31 @@ private fun NextStep(
             PrimaryButton(text = stringResource(R.string.open_settings), onClick = onOpenSettings)
             return
         }
-        val suggestion = state.suggestion
-        if (suggestion != null) {
-            LengthPicker(state.lengths, state.selectedMinutes, onSelectMinutes)
-            SuggestionCard(suggestion, state.openingNote, { onAcceptSuggestion(suggestion) }, onNotNow)
-            return
+        val main = state.main
+        if (main != null) {
+            state.openingNote?.let {
+                Text(it, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            MainIdeaCard(main, onChange)
+            MoreIdeas(state.moreIdeas, onPickIdea)
+        } else {
+            TopicLine(state.topic, onChange)
         }
-        TopicLine(state.topic, onChange)
         LengthPicker(state.lengths, state.selectedMinutes, onSelectMinutes)
-        if (showStart) PrimaryButton(text = stringResource(R.string.home_start_talking), onClick = onStart)
+        if (showStart) PrimaryButton(text = startText, onClick = onStart)
     }
 }
 
 /** The Start button under the scrolling part, with a line above it. */
 @Composable
-private fun PinnedStart(onStart: () -> Unit) {
+private fun PinnedStart(
+    text: String,
+    onStart: () -> Unit,
+) {
     Column {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         PrimaryButton(
-            text = stringResource(R.string.home_start_talking),
+            text = text,
             onClick = onStart,
             modifier = Modifier.padding(horizontal = Spacing.page, vertical = Spacing.s),
         )
@@ -211,6 +237,7 @@ private const val PIN_START_BELOW_DP = 700
 private const val LILY_MIN_SCREEN_DP = 760
 private val LILY_SIZE = 140.dp
 private val LILY_SIZE_NARROW = 120.dp
+private val LILY_SIZE_IDEAS = 96.dp
 private const val NARROW_DP = 320
 
 /** "Today with Lily: Meetings at work  Change": what the session will be about, and a way to change it. */
