@@ -4,6 +4,7 @@ import okhttp3.MultipartBody
 import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.Multipart
@@ -73,6 +74,14 @@ interface TutorApi {
 
     @GET("me")
     suspend fun profile(): ProfileDto
+
+    /** Everything kept about the learner, as one JSON text (the consent page promises this). */
+    @GET("me/export")
+    suspend fun exportData(): ResponseBody
+
+    /** 204 once the learner and all of theirs is deleted; the owner account answers 409 `owner_cannot_be_erased`. */
+    @DELETE("me")
+    suspend fun eraseMe()
 
     /** Replaces the whole profile: a field left out is cleared (display_name stays). */
     @PUT("me")

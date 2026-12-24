@@ -13,6 +13,9 @@ sealed interface TutorError {
 
     data object Timeout : TutorError
 
+    /** HTTP 409 `owner_cannot_be_erased`: the owner account cannot be erased from the app. */
+    data object OwnerAccount : TutorError
+
     /** No connection, DNS failure, TLS error and similar. */
     data object Network : TutorError
 
@@ -81,6 +84,7 @@ val TutorError.isRetryable: Boolean
             TutorError.ConsentRequired -> true // after the learner agrees on the consent page
             TutorError.NotConfigured,
             TutorError.SessionGone,
+            TutorError.OwnerAccount,
             TutorError.RecordingTooLong,
             TutorError.InvalidAudio,
             TutorError.AudioUnreadable,

@@ -86,6 +86,15 @@ interface TutorRepository {
     suspend fun endSession(sessionId: String): Outcome<SessionSummary>
 
     suspend fun stats(): Outcome<PracticeStats>
+
+    /** Everything the server keeps about this learner, as the JSON text of GET /me/export. */
+    suspend fun exportData(): Outcome<String>
+
+    /**
+     * Deletes the learner and everything of theirs on the server (DELETE /me), then forgets this phone's sign-in and
+     * saved answers. When the server cannot be reached or refuses, nothing is deleted and nothing is forgotten.
+     */
+    suspend fun eraseAccount(): Outcome<Unit>
 }
 
 class DefaultTutorRepository
@@ -232,6 +241,14 @@ class DefaultTutorRepository
 
         override suspend fun stats(): Outcome<PracticeStats> = call { api -> api.stats().toModel() }
 
+        override suspend fun exportData(): Outcome<String> = call { api -> api.exportData().use { it.string() } }
+
+        override suspend fun eraseAccount(): Outcome<Unit> {
+            val outcome = call { api -> api.eraseMe() }
+            if (outcome is Outcome.Success) settings.clearToken()
+            return outcome
+        }
+
         private suspend fun <T> call(block: suspend (TutorApi) -> T): Outcome<T> {
             val current = settings.serverSettings() ?: return Outcome.Failure(TutorError.NotConfigured)
             return try {
@@ -280,6 +297,7 @@ class DefaultTutorRepository
                 "tutor_busy" -> TutorError.TutorBusy
                 "server_misconfigured" -> TutorError.ServerMisconfigured
                 "consent_required" -> TutorError.ConsentRequired
+                "owner_cannot_be_erased" -> TutorError.OwnerAccount
                 else -> null
             }
 
