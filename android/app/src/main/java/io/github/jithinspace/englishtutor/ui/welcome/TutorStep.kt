@@ -37,7 +37,7 @@ internal fun TutorStep(
 ) {
     val current = tutorName()
     val shown = state.tutor.trim().ifEmpty { current }
-    val eyebrow = stringResource(R.string.welcome_eyebrow_tutor, state.step.ordinal + 2, ONBOARDING_STEPS)
+    val eyebrow = stringResource(R.string.welcome_eyebrow_tutor, WelcomeStep.Tutor.ordinal + 2, ONBOARDING_STEPS)
     Text(eyebrow.uppercase(), style = EyebrowStyle, color = MaterialTheme.colorScheme.primary)
     Spacer(Modifier.size(Spacing.s))
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
