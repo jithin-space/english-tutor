@@ -155,6 +155,10 @@ interface TutorApi {
         @Body body: WelcomeDto,
     ): ProfileDto
 
+    /** The ten kinds of data kept, who sees them, and the notice version these words belong to. */
+    @GET("me/keeps")
+    suspend fun keeps(): KeepsDto
+
     /** 204 once saved. Every route that processes words answers 403 `consent_required` until this is sent. */
     @POST("me/consent")
     suspend fun giveConsent(

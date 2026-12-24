@@ -29,7 +29,10 @@ import io.github.jithinspace.englishtutor.data.auth.AccountRepository
 import io.github.jithinspace.englishtutor.data.auth.InviteRedeemer
 import io.github.jithinspace.englishtutor.data.auth.JoinResult
 import io.github.jithinspace.englishtutor.data.consent.ConsentRepository
+import io.github.jithinspace.englishtutor.data.consent.KeepItem
+import io.github.jithinspace.englishtutor.data.consent.Keeps
 import io.github.jithinspace.englishtutor.data.consent.OnboardingStatus
+import io.github.jithinspace.englishtutor.data.consent.WhoSees
 import io.github.jithinspace.englishtutor.data.feedback.FeedbackKind
 import io.github.jithinspace.englishtutor.data.feedback.FeedbackRepository
 import io.github.jithinspace.englishtutor.data.feedback.FeedbackResult
@@ -262,12 +265,19 @@ class FakeNameVoice : NameVoice {
 class FakeConsentRepository : ConsentRepository {
     var status = OnboardingStatus(needsConsent = true, needsWelcome = true)
     var acceptResult: Outcome<Unit> = Outcome.Success(Unit)
+    var keepsResult: Outcome<Keeps> = Outcome.Success(sampleKeeps())
     var accepts = 0
+
+    /** The version of each saved choice, in order. */
+    val acceptedVersions = mutableListOf<Int>()
 
     override suspend fun status(): OnboardingStatus = status
 
-    override suspend fun accept(): Outcome<Unit> {
+    override suspend fun keeps(): Outcome<Keeps> = keepsResult
+
+    override suspend fun accept(version: Int): Outcome<Unit> {
         accepts++
+        acceptedVersions += version
         return acceptResult
     }
 }
@@ -558,3 +568,16 @@ class FakeSummarySource(
         return retryAnswer
     }
 }
+
+/** Notice 3 in short: two rows, two boxes. The real words come from the server. */
+fun sampleKeeps(version: Int = 3) =
+    Keeps(
+        version = version,
+        items =
+            listOf(
+                KeepItem("voice", "mic", "Your voice", "Turned into text, then deleted right away.", false),
+                KeepItem("practice", "clock", "Your practice", "Days, times and minutes with {tutor}.", true),
+            ),
+        whoSees = listOf(WhoSees("Only you (and {tutor})", "Your voice and what you say.")),
+        always = "Export or erase everything in Settings.",
+    )
