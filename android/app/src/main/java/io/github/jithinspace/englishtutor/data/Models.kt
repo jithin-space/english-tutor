@@ -125,6 +125,38 @@ data class PlanStep(
     val why: String,
 )
 
+/** A past conversation for the list: no text except the tutor's last line (GET /conversations). */
+data class Conversation(
+    val id: String,
+    /** The topic or card title, or "Free talk". */
+    val title: String,
+    val startedAt: java.time.Instant?,
+    val minutes: Float,
+    /** The learner's share of the spoken words, 0 to 100; null when nothing was spoken. */
+    val learnerShare: Int?,
+    /** Cut off, not ended on purpose. */
+    val stoppedHalfway: Boolean,
+    val lastTutorLine: String?,
+    val situationId: String?,
+)
+
+/** One line of a past conversation. */
+data class ConversationMessage(
+    val fromLearner: Boolean,
+    val text: String,
+)
+
+data class ConversationDetail(
+    val conversation: Conversation,
+    val messages: List<ConversationMessage>,
+)
+
+/** One page of the list; [nextBefore] goes back to the server as `before` for the next page, null at the end. */
+data class ConversationPage(
+    val items: List<Conversation>,
+    val nextBefore: String?,
+)
+
 /** A situation card (a role-play): [id] starts it as the suggestion `c:<id>`, [icon] is an icon key. */
 data class Situation(
     val id: String,

@@ -2,6 +2,9 @@ package io.github.jithinspace.englishtutor.data
 
 import io.github.jithinspace.englishtutor.audio.AudioCompressor
 import io.github.jithinspace.englishtutor.audio.CompressedAudio
+import io.github.jithinspace.englishtutor.data.api.ConversationDetailDto
+import io.github.jithinspace.englishtutor.data.api.ConversationDto
+import io.github.jithinspace.englishtutor.data.api.ConversationListDto
 import io.github.jithinspace.englishtutor.data.api.CorrectionDto
 import io.github.jithinspace.englishtutor.data.api.FirstSoundDto
 import io.github.jithinspace.englishtutor.data.api.OpeningDto
@@ -38,7 +41,11 @@ import retrofit2.Response
 import java.io.File
 import java.io.IOException
 import java.net.SocketTimeoutException
+import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
 import java.time.format.DateTimeParseException
 import java.util.Base64
 import javax.inject.Inject
@@ -48,7 +55,19 @@ interface SituationSource {
     suspend fun situations(): Outcome<List<Situation>>
 }
 
-interface TutorRepository : SituationSource {
+/** Past conversations (#304): the list, one conversation with its words, and delete. */
+interface ConversationSource {
+    suspend fun conversations(before: String? = null): Outcome<ConversationPage>
+
+    suspend fun conversation(id: String): Outcome<ConversationDetail>
+
+    /** Deletes the words of one conversation; the server refuses (404) while it still runs. */
+    suspend fun deleteConversation(id: String): Outcome<Unit>
+}
+
+interface TutorRepository :
+    SituationSource,
+    ConversationSource {
     /** Starts a session on [topic] (the learner's own), or on one the tutor picks when it is null. */
     suspend fun startSession(
         topic: String? = null,
@@ -142,6 +161,14 @@ class DefaultTutorRepository
         override suspend fun plan(): Outcome<LearnerPlan> = call { api -> api.plan().toModel() }
 
         override suspend fun situations(): Outcome<List<Situation>> = call { api -> api.situations().toModels() }
+
+        override suspend fun conversations(before: String?): Outcome<ConversationPage> =
+            call { api -> api.conversations(CONVERSATION_PAGE, before).toModel() }
+
+        override suspend fun conversation(id: String): Outcome<ConversationDetail> =
+            call { api -> api.conversation(id).toModel() }
+
+        override suspend fun deleteConversation(id: String): Outcome<Unit> = call { api -> api.deleteConversation(id) }
 
         override suspend fun sendTurn(
             sessionId: String,
@@ -422,6 +449,45 @@ internal fun OpeningDto.toModel(): Opening {
 private const val MAX_IDEAS = 3
 
 /** Cards with no id or no title are dropped; an unknown icon key is kept for the screen to show neutrally. */
+private const val CONVERSATION_PAGE = 20
+
+internal fun ConversationListDto.toModel() =
+    ConversationPage(
+        conversations.filter { it.id.isNotBlank() }.map { it.toModel() },
+        nextBefore?.takeIf { it.isNotBlank() },
+    )
+
+internal fun ConversationDto.toModel() =
+    Conversation(
+        id = id,
+        title = title,
+        startedAt = parseServerTime(startedAt),
+        minutes = minutes.toFloat(),
+        learnerShare = learnerShare,
+        stoppedHalfway = stoppedHalfway,
+        lastTutorLine = lastTutorLine?.takeIf { it.isNotBlank() },
+        situationId = situationId,
+    )
+
+internal fun ConversationDetailDto.toModel() =
+    ConversationDetail(
+        ConversationDto(id, title, startedAt, minutes, learnerShare, stoppedHalfway, lastTutorLine, situationId)
+            .toModel(),
+        messages.filter { it.text.isNotBlank() }.map { ConversationMessage(it.role == "learner", it.text) },
+    )
+
+/** A time from the server, with or without a zone (a time without one is UTC); null when it cannot be read. */
+internal fun parseServerTime(text: String): Instant? =
+    try {
+        OffsetDateTime.parse(text).toInstant()
+    } catch (_: DateTimeParseException) {
+        try {
+            LocalDateTime.parse(text).toInstant(ZoneOffset.UTC)
+        } catch (_: DateTimeParseException) {
+            null
+        }
+    }
+
 internal fun SituationListDto.toModels(): List<Situation> =
     situations
         .filter { it.id.isNotBlank() && it.title.isNotBlank() }

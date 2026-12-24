@@ -7,6 +7,8 @@ import io.github.jithinspace.englishtutor.audio.Recorder
 import io.github.jithinspace.englishtutor.audio.Recording
 import io.github.jithinspace.englishtutor.data.ConnectionChecker
 import io.github.jithinspace.englishtutor.data.ConnectionResult
+import io.github.jithinspace.englishtutor.data.ConversationDetail
+import io.github.jithinspace.englishtutor.data.ConversationPage
 import io.github.jithinspace.englishtutor.data.FocusArea
 import io.github.jithinspace.englishtutor.data.LearnerPlan
 import io.github.jithinspace.englishtutor.data.Opening
@@ -87,6 +89,26 @@ class FakeTutorRepository : TutorRepository {
     var situationsResult: Outcome<List<Situation>> = Outcome.Success(emptyList())
 
     override suspend fun situations(): Outcome<List<Situation>> = situationsResult
+
+    var conversationsResult: Outcome<ConversationPage> = Outcome.Success(ConversationPage(emptyList(), null))
+    val conversationPagesAsked = mutableListOf<String?>()
+
+    override suspend fun conversations(before: String?): Outcome<ConversationPage> {
+        conversationPagesAsked += before
+        return conversationsResult
+    }
+
+    var conversationResult: Outcome<ConversationDetail> = Outcome.Failure(TutorError.Network)
+
+    override suspend fun conversation(id: String): Outcome<ConversationDetail> = conversationResult
+
+    var deleteConversationResult: Outcome<Unit> = Outcome.Success(Unit)
+    val deletedConversations = mutableListOf<String>()
+
+    override suspend fun deleteConversation(id: String): Outcome<Unit> {
+        deletedConversations += id
+        return deleteConversationResult
+    }
 
     var exportResult: Outcome<String> = Outcome.Failure(TutorError.Network)
     var eraseResult: Outcome<Unit> = Outcome.Failure(TutorError.Network)
