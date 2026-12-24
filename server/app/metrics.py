@@ -55,7 +55,7 @@ class TokenUsage:
     cache_read_tokens: int
     cache_write_tokens: int
     output_tokens: int
-    call: str = "turn"  # turn, greeting or summary
+    call: str = "turn"  # turn, greeting, summary or practice
     ms: int | None = None
 
 

@@ -56,6 +56,24 @@ The reason is one plain sentence made by the server (never Claude, never learner
 `reason` in `GET /plan`, and is said once as the plan's change note. The scores are kept as
 numbers in `learning_plans.priority_json`, in the export and the erase.
 
+## Practice of a repeated mistake (issue 202)
+
+Not a screen: Lily brings it into the talk. A pattern that came up in at least 3 talks
+(`error_log.count`, counted once per talk) and is still active becomes a plan step of kind
+`mistake_practice` ("Practise past tense"; the step keeps the pattern key). When the learner says
+yes to it (a tap, or a spoken yes), the session gets a practice state (`sessions.practice_json`).
+At the first practice turn the server asks Claude once for 2 sentences (gentle strictness) or 3,
+each holding exactly that mistake, made for the pattern and never copied from the learner; if that
+fails, the practice is dropped and the talk goes on. While it runs, the coaching note is replaced
+by the practice note (sentences are quoted data) and the tutor returns a fixed
+`practice_result`: `correct`, `still_wrong`, `unclear` or `stop`. The server owns the count: a
+wrong answer gets the right form once and one more try, a second miss moves on, `unclear` changes
+nothing, `stop` ends it. At the end Lily says how many were right in one sentence. Counts per
+pattern (right first, right second, missed) are kept in `practice_results`, shown to Lily as
+evidence, exported and erased with the person. Practice never marks a mistake fixed: that rule
+(`FIXED_AFTER_SESSIONS` clean talks) is unchanged. Once per talk; the time-up goodbye wins over a
+running practice.
+
 ## Roadmap
 
 1. Repository scaffold.

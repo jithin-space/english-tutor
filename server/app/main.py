@@ -1201,6 +1201,8 @@ def create_app(
             offer_accepted=bool(accepted),
             situation_id=card.id if card else None,
         )
+        if accepted and offer is not None and offer.type == "mistake_practice":
+            store.begin_practice(session_id)  # the sentences are made at the first practice turn
         context: str | None
         if earlier is not None:
             context = continue_context(
@@ -1593,6 +1595,7 @@ def create_app(
         store: Store = request.state.store
         queue: asyncio.Queue[streaming.Sentence | turns.TurnResult | streaming.TurnFailed | None]
         queue = asyncio.Queue()
+        await turns.prepare_practice(store, state.tutor, session_id)
         tutor_request = turns.tutor_request(
             store, session_id, heard.transcript, settings.tutor_name
         )

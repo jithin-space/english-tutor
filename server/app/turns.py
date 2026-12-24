@@ -10,8 +10,8 @@ from typing import Any
 
 from sqlalchemy.exc import IntegrityError
 
+from . import metrics, practice, situations
 from . import profile as learner_profile
-from . import situations
 from .coaching import coaching_note, rate_turn
 from .opening import Offer, pending_note
 from .schemas import Correction, Message, TutorTurn
@@ -161,6 +161,7 @@ class TutorRequest:
     situation: str | None = None  # the role-play card's prompt block, if any
     time_up: bool = False  # the length the learner chose is over: this reply is the goodbye
     offer: Offer | None = None  # Lily's offer, still waiting for the learner's answer
+    practising: bool = False  # a practice of a repeated mistake runs in this talk (issue 202)
 
     def kwargs(self) -> dict[str, Any]:
         return {
@@ -191,6 +192,11 @@ def tutor_request(store: Store, session_id: str, transcript: str, tutor_name: st
     offer = store.pending_offer(session_id)
     if offer is not None:
         note = f"{note}\n{pending_note(offer)}"
+    practising = False
+    state = store.practice_state(session_id)
+    if state is not None and state.ready and not state.done and (left is None or left > 0):
+        note = practice.note(state)  # the practice replaces the usual steering
+        practising = True
     return TutorRequest(
         history=conversation_for_tutor(history, transcript),
         learner_notes=store.learner_notes(),
@@ -204,6 +210,7 @@ def tutor_request(store: Store, session_id: str, transcript: str, tutor_name: st
         situation=situation_prompt(store, session_id),
         time_up=left is not None and left <= 0,
         offer=offer,
+        practising=practising,
     )
 
 
@@ -239,6 +246,11 @@ def save_turn(
             return stored
         raise
     action, topic = resolve_action(store, request, turn)
+    if request.practising:
+        try:
+            store.advance_practice(request.session_id, turn.practice_result)
+        except Exception:  # a practice failure must never fail the turn
+            log.exception("Could not move the practice on")
     try:
         said = store.tick_words(transcript, request.session_id)
     except Exception:  # a words failure must never fail the turn
@@ -257,7 +269,10 @@ def resolve_action(store: Store, request: TutorRequest, turn: TutorTurn) -> tupl
     if offer is not None:
         wanted = "resume_activity" if offer.kind == "resume" else "start_activity"
         if turn.action == wanted:
-            return wanted, store.accept_offer(request.session_id)
+            accepted = store.accept_offer(request.session_id)
+            if offer.type == "mistake_practice":
+                store.begin_practice(request.session_id)
+            return wanted, accepted
         if turn.offer_declined:
             store.decline_offer(request.session_id)
             return "none", None
@@ -267,6 +282,29 @@ def resolve_action(store: Store, request: TutorRequest, turn: TutorTurn) -> tupl
         if store.change_plan(turn.plan_change.op, turn.plan_change.value):
             return "change_plan", None
     return "none", None
+
+
+async def prepare_practice(store: Store, tutor: Tutor, session_id: str) -> None:
+    """Makes the practice sentences before the first practice turn. If Claude cannot, the
+    practice is dropped and the talk goes on as usual. Spends its own tokens (counted)."""
+    state = store.practice_state(session_id)
+    if state is None or state.done or state.ready:
+        return
+    try:
+        with metrics.usage_scope() as used:
+            try:
+                made = await tutor.practice_sentences(
+                    state.pattern, state.total, store.learner_notes(), session_id=session_id
+                )
+            finally:
+                store.add_claude_calls(session_id, used)
+        clean = [" ".join(s.split())[: practice.SENTENCE_MAX_CHARS] for s in made if s.strip()]
+        if len(clean) < state.total:
+            raise ValueError("too few practice sentences")
+        store.set_practice_sentences(session_id, clean)
+    except Exception:
+        log.warning("The practice sentences could not be made; the talk goes on without them")
+        store.drop_practice(session_id)
 
 
 async def take_turn(
@@ -282,6 +320,7 @@ async def take_turn(
 ) -> TurnResult:
     """Asks the tutor first, and saves the exchange only once it has answered,
     so a failed turn can be retried without duplicating the learner's words."""
+    await prepare_practice(store, tutor, session_id)
     request = tutor_request(store, session_id, transcript, tutor_name)
     turn = await tutor.respond(
         request.history,

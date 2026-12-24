@@ -129,6 +129,7 @@ TABLE_KINDS: dict[str, str] = {
     "lily_events": "app_runs",
     "feedback": "feedback",
     "daily_words": "practice",
+    "practice_results": "mistakes",
     "tone_notes": "wording",
     "tone_tips": "wording",
     "admin_audit": "internal",

@@ -119,6 +119,10 @@ class SessionRow(Base):
     offer_title: Mapped[str | None] = mapped_column(String(100))
     offer_topic: Mapped[str | None] = mapped_column(String(100))
     offer_state: Mapped[str | None] = mapped_column(String(10))
+    # The practice of a repeated mistake in this talk (issue 202): the pattern, the three made-up
+    # sentences, where it stands and the results so far. Server-made sentences, never the
+    # learner's own words.
+    practice_json: Mapped[str | None] = mapped_column(Text)
     # The situation card the learner started this session from (issue 200), or NULL.
     situation_id: Mapped[str | None] = mapped_column(String(40))
     # Ending in the background (issue 291): "pending" while the summary is being made, "failed"
@@ -194,6 +198,20 @@ class ErrorLogRow(Base):
     last_fix: Mapped[str] = mapped_column(Text)
     # Set when a pattern marked fixed shows up again; cleared when it is fixed again.
     returned_at: Mapped[datetime | None]
+
+
+class PracticeResultRow(Base):
+    """How the practice of one repeated mistake went, in counts: right at the first try, right at
+    the second, missed. Shown to Lily as evidence; it never marks a mistake fixed."""
+
+    __tablename__ = "practice_results"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    pattern: Mapped[str] = mapped_column(String(64), primary_key=True)
+    right_first: Mapped[int] = mapped_column(default=0, server_default="0")
+    right_second: Mapped[int] = mapped_column(default=0, server_default="0")
+    missed: Mapped[int] = mapped_column(default=0, server_default="0")
+    updated_at: Mapped[datetime] = mapped_column(default=utcnow)
 
 
 class ToneNoteRow(Base):

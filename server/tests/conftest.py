@@ -71,6 +71,9 @@ class FakeTutor:
         self.events: list[str] = []
         self.fail_after_reply = False
         self.goodbye = False  # the fake tutor sets end_session on its replies
+        self.practice_results: list[str] = []  # what the fake tutor judges, one per turn
+        self.practice_calls: list[tuple[str, int]] = []
+        self.practice_fail = False
 
     async def respond(
         self,
@@ -99,6 +102,7 @@ class FakeTutor:
             action=self.action,  # type: ignore[arg-type]
             offer_declined=self.offer_declined,
             plan_change=self.plan_change,
+            practice_result=self.practice_results.pop(0) if self.practice_results else "none",  # type: ignore[arg-type]
             reply="Nice! What did you talk about with your manager?",
             corrections=[
                 Correction(
@@ -166,6 +170,15 @@ class FakeTutor:
             raise self.error
         report_usage(TokenUsage("fake-model", 500, 0, 0, 30, "greeting"))
         return "Welcome back! How did the client call go?"
+
+    async def practice_sentences(
+        self, pattern: str, count: int, learner_notes: str, *, session_id: str
+    ) -> list[str]:
+        self.practice_calls.append((pattern, count))
+        if self.practice_fail:
+            raise TutorUnavailable("Claude API error: APIConnectionError")
+        report_usage(TokenUsage("fake-model", 200, 0, 0, 40, "practice"))
+        return [f"Practice sentence {n + 1}." for n in range(count)]
 
 
 class FakeSpeaker:
