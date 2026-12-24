@@ -138,14 +138,14 @@ fun ProgressScreen(
                     Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .padding(horizontal = Spacing.page, vertical = Spacing.m),
+                        .padding(start = Spacing.page, end = Spacing.page, top = Spacing.m, bottom = Spacing.footer),
             )
         }
     }
 }
 
 /** The space under the last card: the button, its margins and some air. */
-private const val PINNED_CLEARANCE_DP = 80
+private const val PINNED_CLEARANCE_DP = 96
 
 @Composable
 private fun Loading() {
