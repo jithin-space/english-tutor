@@ -26,6 +26,10 @@ data class WelcomeUiState(
     val work: String = "",
     /** "Something else" is ticked: [work] is what the learner typed. */
     val workElse: Boolean = false,
+    /** The tutor's name as chosen or typed; empty: not changed, the name the tutor already has. */
+    val tutor: String = "",
+    /** "Something else" is ticked on the tutor step: [tutor] is what the learner typed. */
+    val tutorElse: Boolean = false,
     val level: Level? = null,
     val age: AgeGroup? = null,
     val skipped: Set<WelcomeStep> = emptySet(),
@@ -43,6 +47,7 @@ data class WelcomeUiState(
         get() =
             when (step) {
                 WelcomeStep.Name -> isValidName(name)
+                WelcomeStep.Tutor -> !tutorElse || tutorNameProblem(tutor) == null
                 WelcomeStep.Why -> goals.isNotEmpty() && (Goal.Other !in goals || otherGoal.isNotBlank())
                 WelcomeStep.Work -> work.isNotBlank()
                 WelcomeStep.Level -> level != null
@@ -86,6 +91,14 @@ class WelcomeViewModel
             change { it.copy(name = value.take(MAX_NAME_LENGTH + 1), failed = false) }
         }
 
+        /** A tap on one of the offered tutor names. */
+        fun pickTutor(name: String) = change { it.copy(tutor = name, tutorElse = false) }
+
+        /** "Something else" opens the field for a name of the learner's own; ticked again it closes and forgets it. */
+        fun toggleTutorElse() = change { it.copy(tutor = "", tutorElse = !it.tutorElse) }
+
+        fun onTutorChange(value: String) = change { it.copy(tutor = value.take(MAX_TUTOR_NAME + 1)) }
+
         fun toggleGoal(goal: Goal) =
             change {
                 val next =
@@ -125,6 +138,7 @@ class WelcomeViewModel
             change {
                 val cleared =
                     when (step) {
+                        WelcomeStep.Tutor -> it.copy(tutor = "", tutorElse = false)
                         WelcomeStep.Why -> it.copy(goals = emptyList(), otherGoal = "")
                         WelcomeStep.Work -> it.copy(work = "", workElse = false)
                         WelcomeStep.Level -> it.copy(level = null)
@@ -187,6 +201,8 @@ class WelcomeViewModel
             handle[KEY_OTHER] = state.otherGoal
             handle[KEY_WORK] = state.work
             handle[KEY_WORK_ELSE] = state.workElse
+            handle[KEY_TUTOR] = state.tutor
+            handle[KEY_TUTOR_ELSE] = state.tutorElse
             handle[KEY_LEVEL] = state.level?.wire
             handle[KEY_AGE] = state.age?.wire
             handle[KEY_SKIPPED] = ArrayList(state.skipped.map { it.name })
@@ -206,6 +222,8 @@ class WelcomeViewModel
                 otherGoal = handle[KEY_OTHER] ?: "",
                 work = handle[KEY_WORK] ?: "",
                 workElse = handle[KEY_WORK_ELSE] ?: false,
+                tutor = handle[KEY_TUTOR] ?: "",
+                tutorElse = handle[KEY_TUTOR_ELSE] ?: false,
                 level = Level.entries.find { it.wire == handle.get<String>(KEY_LEVEL) },
                 age = AgeGroup.entries.find { it.wire == handle.get<String>(KEY_AGE) },
                 skipped =
@@ -225,6 +243,8 @@ class WelcomeViewModel
             const val KEY_GOALS = "goals"
             const val KEY_WORK = "work"
             const val KEY_WORK_ELSE = "work_else"
+            const val KEY_TUTOR = "tutor"
+            const val KEY_TUTOR_ELSE = "tutor_else"
             const val KEY_OTHER = "other_goal"
             const val KEY_LEVEL = "level"
             const val KEY_AGE = "age"
@@ -238,6 +258,7 @@ internal fun mergeInto(
     answers: WelcomeUiState,
 ) = profile.copy(
     displayName = answers.name.trim(),
+    tutorName = answers.tutor.trim().ifEmpty { profile.tutorName },
     goals = if (answers.goals.isEmpty()) profile.goals else topics(answers).joinToString(", "),
     jobDomain = answers.work.trim().ifEmpty { profile.jobDomain },
     level = answers.level ?: profile.level,

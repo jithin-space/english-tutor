@@ -175,7 +175,15 @@ internal fun EndUndoBar(
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .semantics { liveRegion = LiveRegionMode.Polite }
     val goodbye = reason == EndReason.Goodbye
-    val message = stringResource(if (goodbye) R.string.end_session_goodbye else R.string.end_session_ending)
+    val message =
+        if (goodbye) {
+            stringResource(
+                R.string.end_session_goodbye,
+                tutorName(),
+            )
+        } else {
+            stringResource(R.string.end_session_ending)
+        }
     val undoLabel = stringResource(if (goodbye) R.string.keep_practising else R.string.end_session_undo)
     // Two lines at every size: the words on top, the buttons under them on the right.
     Column(modifier = modifier.padding(start = Spacing.m)) {

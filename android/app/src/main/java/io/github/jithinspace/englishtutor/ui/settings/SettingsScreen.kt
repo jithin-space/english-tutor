@@ -158,9 +158,9 @@ fun SettingsScreen(
             AccountSection(AccountPart.Who, onSignedOut)
             // One line at the top of the list; every row draws only the line under it.
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            LinkRow(R.drawable.ic_user, R.string.settings_your_profile, onOpenProfile)
+            LinkRow(R.drawable.ic_user, stringResource(R.string.settings_your_profile), onOpenProfile)
             PlanRow()
-            LinkRow(R.drawable.ic_chat_text, R.string.settings_send_feedback, onOpenFeedback)
+            LinkRow(R.drawable.ic_chat_text, stringResource(R.string.settings_send_feedback), onOpenFeedback)
             TalkModeRow()
             EarlyRepliesRow()
             ThemeRow()
@@ -217,7 +217,10 @@ private fun PlanRow(viewModel: PlanViewModel = hiltViewModel()) {
     val plan by viewModel.state.collectAsStateWithLifecycle()
     var showing by remember { mutableStateOf(false) }
     if (plan.plan == null) return
-    LinkRow(R.drawable.ic_calendar_check, R.string.settings_plan, onClick = { showing = true })
+    LinkRow(R.drawable.ic_calendar_check, stringResource(R.string.settings_plan, tutorName()), onClick = {
+        showing =
+            true
+    })
     if (showing) PlanSheet(onDismiss = { showing = false })
 }
 
@@ -251,7 +254,7 @@ private fun TutorRow(onClick: () -> Unit) {
 @Composable
 private fun LinkRow(
     icon: Int,
-    label: Int,
+    label: String,
     onClick: () -> Unit,
 ) {
     Row(
@@ -265,7 +268,7 @@ private fun LinkRow(
                 .padding(vertical = Spacing.s),
     ) {
         Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp))
-        Text(stringResource(label), style = RowTitleStyle, modifier = Modifier.weight(1f))
+        Text(label, style = RowTitleStyle, modifier = Modifier.weight(1f))
         Icon(
             painterResource(R.drawable.ic_caret_right),
             contentDescription = null,

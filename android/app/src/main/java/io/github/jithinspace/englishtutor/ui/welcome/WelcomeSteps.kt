@@ -39,6 +39,7 @@ import io.github.jithinspace.englishtutor.ui.theme.LearnerWordsStyle
 import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
+import io.github.jithinspace.englishtutor.ui.theme.tutorName
 
 @Composable
 internal fun StepContent(
@@ -54,6 +55,7 @@ internal fun StepContent(
         }
     when (state.step) {
         WelcomeStep.Name -> NameStep(eyebrow, state, viewModel)
+        WelcomeStep.Tutor -> TutorStep(eyebrow, state, viewModel)
         WelcomeStep.Why -> WhyStep(eyebrow, state, viewModel)
         WelcomeStep.Work -> WorkStep(eyebrow, state, viewModel)
         WelcomeStep.Level -> LevelStep(eyebrow, state, viewModel)
@@ -149,7 +151,7 @@ private const val MAX_OTHER_SHOWN = 40
 
 /** The field that opens inside a ticked "Other" tile: it takes focus, shows a count, and Done closes the keyboard. */
 @Composable
-private fun OtherField(
+internal fun OtherField(
     value: String,
     onChange: (String) -> Unit,
     label: String,
@@ -175,7 +177,7 @@ private fun OtherField(
 
 /** Tiles in two equal columns inside the page margins; a lone last tile takes one column, never the whole row. */
 @Composable
-private fun <T> TileGrid(
+internal fun <T> TileGrid(
     items: List<T>,
     cell: @Composable (T, Modifier) -> Unit,
 ) {
@@ -257,7 +259,11 @@ private fun LevelStep(
     state: WelcomeUiState,
     viewModel: WelcomeViewModel,
 ) {
-    StepHeader(eyebrow, stringResource(R.string.welcome_level_title), stringResource(R.string.welcome_level_help))
+    StepHeader(
+        eyebrow,
+        stringResource(R.string.welcome_level_title),
+        stringResource(R.string.welcome_level_help, tutorName()),
+    )
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
         LevelChoice.entries.forEachIndexed { index, choice ->
             ChoiceTile(
@@ -278,7 +284,11 @@ private fun AgeStep(
     state: WelcomeUiState,
     viewModel: WelcomeViewModel,
 ) {
-    StepHeader(eyebrow, stringResource(R.string.welcome_age_title), stringResource(R.string.welcome_age_help))
+    StepHeader(
+        eyebrow,
+        stringResource(R.string.welcome_age_title),
+        stringResource(R.string.welcome_age_help, tutorName()),
+    )
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
         AgeChoice.entries.forEach { choice ->
             ChoiceTile(
@@ -302,7 +312,11 @@ private fun GuideStep(eyebrow: String) {
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.width(24.dp),
                 )
-                Text(stringResource(line), style = LearnerWordsStyle, color = MaterialTheme.colorScheme.onBackground)
+                Text(
+                    stringResource(line, tutorName()),
+                    style = LearnerWordsStyle,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
             }
         }
     }
