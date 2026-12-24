@@ -52,7 +52,7 @@ from .opening import (
     greeting_context,
 )
 from .profile import Profile
-from .progress import compute_progress
+from .progress import compute_progress, pick_focus
 from .schemas import (
     AppFeedbackIn,
     ConsentGuideIn,
@@ -69,6 +69,7 @@ from .schemas import (
     FeedbackOut,
     FeedbackSessionStats,
     FirstSoundIn,
+    FocusOutWrapper,
     IdeaOut,
     KeepOut,
     KeepsOut,
@@ -540,6 +541,13 @@ def create_app(
             tz,
         )
         return result.model_copy(update={"progress": progress})
+
+    @app.get("/focus", dependencies=[Depends(require_user)], response_model=FocusOutWrapper)
+    async def focus(request: Request) -> FocusOutWrapper:
+        """The skill to keep working on, for the Home card. No Claude call."""
+        store: Store = request.state.store
+        talks = len(store.practice_sessions(settings.practice_min_turns))
+        return FocusOutWrapper(focus=pick_focus(store.mistake_rows(), talks))
 
     @app.get(
         "/metrics/performance", dependencies=[Depends(require_admin)], response_model=PerformanceOut

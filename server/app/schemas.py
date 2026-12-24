@@ -441,6 +441,26 @@ class MistakeProgress(BaseModel):
     talks: int = Field(description="In how many talks it showed up")
 
 
+class FocusOut(BaseModel):
+    """The one skill to keep working on (Home, issue 203): the learner's top active mistake."""
+
+    pattern: str
+    title: str = Field(description="A short name, for example 'Past tense in stories'")
+    state: Literal["working", "came_back"] = Field(
+        description="working: growing; came_back: a mistake marked fixed that returned (bud)"
+    )
+    why: str = Field(description="One line, for example 'It came back in 3 talks.'")
+    example: str = Field(description="The learner's own last sentence with this mistake")
+    fix: str = Field(description="The better way to say it, for the tiny example box")
+    talks: int
+
+
+class FocusOutWrapper(BaseModel):
+    focus: FocusOut | None = Field(
+        default=None, description="null for a new learner or when nothing is active: show nothing"
+    )
+
+
 class ProgressOut(BaseModel):
     starting_point: StartingPoint | None
     talking_share: Metric = Field(
