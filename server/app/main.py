@@ -90,6 +90,8 @@ from .schemas import (
     SessionReview,
     SituationListOut,
     SituationOut,
+    SpeakIn,
+    SpeakOut,
     StatsOut,
     SuggestionOut,
     ToneTipOut,
@@ -113,6 +115,7 @@ MAX_TOPIC_CHANGES = 10
 TOPIC_SWITCH = "Sure, let's talk about {topic}. What would you like to say about it?"
 HARD_STOP_TIMES = 3  # turns stop at this many times the chosen length
 EXTENSION_MINUTES = 5  # "Keep going: 5 more minutes", once per session
+SPEAK_LINES_PER_DAY = 150  # lines of Lily read aloud outside a talk (Home, Summary, Progress)
 NAME_CHECKS_PER_DAY = 20  # "How do you say it?" tries a person gets each day
 TOPIC_GREETING = "Hi, I'm {name}! Let's talk about {topic}. What would you like to say about it?"
 GREETING = "Hi, I'm {name}! It's good to hear from you. What's been happening in your day so far?"
@@ -838,6 +841,33 @@ def create_app(
             )
         audio_format, audio_b64 = await speak(request, text)
         return NameSpeakOut(spoken=text, audio_format=audio_format, audio_base64=audio_b64)
+
+    speak_lines = names.DailyCap(SPEAK_LINES_PER_DAY)
+
+    @app.post(
+        "/speak",
+        dependencies=[Depends(require_user), Depends(needs_consent)],
+        response_model=SpeakOut,
+    )
+    async def speak_line(request: Request, body: SpeakIn) -> SpeakOut:
+        """Reads one line of Lily's aloud for the screens outside a talk (Home, Summary,
+        Progress, Settings). Nothing goes to Claude, nothing is stored and the text is not
+        logged. Word times come with the audio when the voice can give them."""
+        if not speak_lines.allow(request.state.user.id, start_of_today().date().isoformat()):
+            raise daily_limit_error()
+        speaker: Speaker = request.app.state.speaker
+        try:
+            spoken = await speaker.speak_timed(body.text)
+        except Exception:
+            log.exception("A line could not be read aloud")
+            raise TurnError(
+                status.HTTP_503_SERVICE_UNAVAILABLE, "voice_unavailable", "The voice is not ready."
+            ) from None
+        return SpeakOut(
+            audio_format=speaker.audio_format,
+            audio_base64=base64.b64encode(spoken.audio).decode(),
+            words=[w.as_json() for w in spoken.words] if spoken.words else None,
+        )
 
     guide_dir = settings.data_dir / "guide"
     consent_tries = names.DailyCap(guide.CONSENT_TRIES_PER_DAY)

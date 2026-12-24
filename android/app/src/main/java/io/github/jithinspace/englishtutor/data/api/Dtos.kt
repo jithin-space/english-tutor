@@ -234,6 +234,8 @@ data class ProfileDto(
     @SerialName("age_group") val ageGroup: String? = null,
     /** When the welcome flow was finished; null before. Read only: the server ignores it on PUT. */
     @SerialName("welcomed_at") val welcomedAt: String? = null,
+    /** Whether gentle wording tips are on (#265); null from an older server, and then left out of a PUT. */
+    @SerialName("wording_tips") val wordingTips: Boolean? = null,
 )
 
 /** The body of POST /me/welcome: which steps were answered and which skipped, never the answers. */
@@ -259,6 +261,8 @@ data class FeedbackDto(
     @SerialName("app_version") val appVersion: String,
     @SerialName("device_model") val deviceModel: String,
     val network: String,
+    /** What the feedback is about (voice, conversation, design, speed, problem, idea); up to 3, left out when empty. */
+    val topics: List<String> = emptyList(),
 )
 
 /** One line of the NDJSON stream from `POST /sessions/{id}/turns/stream` (ADR 0005); unknown types are ignored. */
