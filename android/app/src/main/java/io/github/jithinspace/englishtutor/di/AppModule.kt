@@ -114,9 +114,6 @@ abstract class BindingsModule {
     abstract fun earlyReplies(impl: DataStoreEarlyReplies): EarlyReplies
 
     @Binds
-    abstract fun lilySpeaks(impl: DataStoreLilySpeaks): LilySpeaks
-
-    @Binds
     abstract fun themePreference(impl: DataStoreThemePreference): ThemePreference
 
     @Binds
@@ -165,11 +162,19 @@ abstract class BindingsModule {
     abstract fun guideAudio(impl: ServerGuideAudio): GuideAudio
 
     @Binds
+    abstract fun player(impl: MediaPlayerPlayer): Player
+}
+
+/** Lily's voice outside a session (#300): the line audio, the polite rules and the one switch. */
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class VoiceBindingsModule {
+    @Binds
     abstract fun pageAudio(impl: ServerPageAudio): PageAudio
 
     @Binds
     abstract fun politeness(impl: AndroidPoliteness): Politeness
 
     @Binds
-    abstract fun player(impl: MediaPlayerPlayer): Player
+    abstract fun lilySpeaks(impl: DataStoreLilySpeaks): LilySpeaks
 }
