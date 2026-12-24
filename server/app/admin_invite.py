@@ -99,6 +99,40 @@ def qr_data_uri(link: str) -> str:
     return "data:image/svg+xml;base64," + base64.b64encode(out.getvalue()).decode()
 
 
+def issue_invite(
+    page: Callable[..., Response],
+    request: Request,
+    store: Store,
+    settings: Settings,
+    now: datetime,
+    user_id: int,
+    name: str,
+) -> Response:
+    """Makes a code for this person, writes the audit line and shows the code once. Any code
+    of theirs that is still unused stops working (a new code replaces it)."""
+    now = now.astimezone(UTC)
+    store.close_open_invites(user_id, now)
+    code = auth.new_invite_code()
+    expires = now + timedelta(days=settings.invite_days)
+    store.create_invite(user_id, auth.hash_invite_code(code), expires)
+    store.add_audit("invite", user_id)
+    server = (settings.public_url or "").rstrip("/")
+    link = join_link(server, code) if server else None
+    email = email_text(name, code, server, expires, settings.invite_days, link) if link else None
+    response = page(
+        "invite",
+        request=request,
+        person=name,
+        code=code,
+        link=link,
+        qr=qr_data_uri(connect_link(server, code)) if server else None,
+        email=email,
+        days=settings.invite_days,
+    )
+    response.headers["Content-Security-Policy"] = INVITE_CSP
+    return response
+
+
 def parse_limit(raw: str) -> tuple[int | None, str | None]:
     """(limit, error). An empty box means the usual limit."""
     raw = raw.strip()
@@ -198,27 +232,7 @@ def register(
         user_id = store.create_user(clean)
         if daily is not None:
             store.set_daily_limit(user_id, daily)
-        code = auth.new_invite_code()
-        expires = clock().astimezone(UTC) + timedelta(days=settings.invite_days)
-        store.create_invite(user_id, auth.hash_invite_code(code), expires)
-        store.add_audit("invite", user_id)
-        server = (settings.public_url or "").rstrip("/")
-        link = join_link(server, code) if server else None
-        email = (
-            email_text(clean, code, server, expires, settings.invite_days, link) if link else None
-        )
-        response = page(
-            "invite",
-            request=request,
-            person=clean,
-            code=code,
-            link=link,
-            qr=qr_data_uri(connect_link(server, code)) if server else None,
-            email=email,
-            days=settings.invite_days,
-        )
-        response.headers["Content-Security-Policy"] = INVITE_CSP
-        return response
+        return issue_invite(page, request, store, settings, clock(), user_id, clean)
 
     @router.get("/copy.js")
     async def copy_script() -> Response:

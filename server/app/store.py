@@ -1912,6 +1912,46 @@ class Store:
             db.add(InviteRow(user_id=user_id, code_hash=code_hash, expires_at=expires_at))
             return True
 
+    def close_open_invites(self, user_id: int, now: datetime) -> int:
+        """Ends every unused code of this person at once. Returns how many there were."""
+        with self._db() as db, db.begin():
+            result = cast(
+                CursorResult[Any],
+                db.execute(
+                    update(InviteRow)
+                    .where(
+                        InviteRow.user_id == user_id,
+                        InviteRow.used_at.is_(None),
+                        InviteRow.expires_at > _naive(now),
+                    )
+                    .values(expires_at=_naive(now))
+                ),
+            )
+            return result.rowcount
+
+    def revoke_user_tokens(self, user_id: int) -> int:
+        """Signs out every phone of this person. The owner's API_TOKEN (source "env") is not
+        touched. Returns how many phones were signed out."""
+        with self._db() as db, db.begin():
+            result = cast(
+                CursorResult[Any],
+                db.execute(
+                    update(UserTokenRow)
+                    .where(
+                        UserTokenRow.user_id == user_id,
+                        UserTokenRow.source != "env",
+                        UserTokenRow.revoked_at.is_(None),
+                    )
+                    .values(revoked_at=utcnow())
+                ),
+            )
+            return result.rowcount
+
+    def user_name(self, user_id: int) -> str | None:
+        with self._db() as db:
+            user = db.get(UserRow, user_id)
+            return user.display_name if user else None
+
     def redeem_invite(
         self, code_hash: str, token_hash: str, device_name: str, now: datetime
     ) -> RedeemResult:

@@ -181,8 +181,10 @@ def person_context(
     )
     practised = "Practised today" if detail.practised_today else when(row.last_practice, today)
     return {
+        "id": user_id,
         "name": row.name,
         "disabled": row.disabled,
+        "limit_now": "usual limit" if account.daily_limit is None else str(account.daily_limit),
         "status": f"{practised} · joined {short_date(row.joined)}",
         "days_text": f"{row.days_practised} of {days}",
         "range": days,

@@ -134,6 +134,13 @@ min-height:48px;padding:0 22px;background:var(--accent);color:var(--bg);border:0
 border-radius:999px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}
 button.ghost{min-height:48px;padding:0 22px;background:none;color:var(--accent);
 border:2px solid var(--accent);border-radius:999px;font:inherit;font-weight:600;cursor:pointer}
+.act label{display:block;font-weight:600;margin:18px 0 6px}
+.act input[type=text]{width:100%;max-width:320px;min-height:48px;padding:8px 12px;font:inherit;
+color:var(--text);background:var(--bg);border:1px solid var(--outline);border-radius:12px}
+button.danger{min-height:48px;padding:0 22px;background:none;color:var(--bad);
+border:2px solid var(--bad);border-radius:999px;font:inherit;font-weight:600;cursor:pointer}
+button.danger.solid{background:var(--bad);color:var(--bg)}
+p.error{color:var(--bad);font-weight:600;margin-top:12px}
 .actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:20px}
 .addrow{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .qr{display:block;width:240px;height:240px;margin:16px 0;background:#fff;border-radius:12px;
@@ -312,6 +319,17 @@ PERSON = """{% extends "base" %}{% block title %}{{ data.name if data else 'Pers
 Sign out</button></form></div></header>
 {% if data is none %}<p class="empty">Could not load this page.</p>{% else %}
 <h1 class="title">{{ data.name }}</h1><p class="sub">{{ data.status }}{% if data.disabled %} · turned off{% endif %}</p>
+{% if notice %}<p class="{{ 'error' if error_notice else 'note' }}" role="status">{{ notice }}</p>{% endif %}
+{% if actions %}<h2 class="sec">Actions</h2>
+<form class="act" method="post" action="/admin/people/{{ data.id }}/ask"><input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="actions">
+<button class="ghost" type="submit" name="action" value="invite">New invite code</button>
+<button class="ghost" type="submit" name="action" value="{{ 'on' if data.disabled else 'off' }}">{{ 'Turn on' if data.disabled else 'Turn off' }}</button>
+<button class="danger" type="submit" name="action" value="signout">Sign out their phone</button></div>
+<label for="limit">Daily limit (turns a day, 0 = no limit, empty = the usual limit)</label>
+<input type="text" id="limit" name="limit" inputmode="numeric" autocomplete="off" placeholder="{{ data.limit_now }}">
+<div class="actions"><button class="ghost" type="submit" name="action" value="limit">Change daily limit</button></div>
+<p class="hint">Every action asks first and is saved in the log with the time.</p></form>{% endif %}
 <div class="bignums four"><div><b>{{ data.days_text }}</b><span>days practised</span></div>
 <div><b>{{ data.minutes }}</b><span>minutes</span></div>
 <div><b>{{ data.streak }}</b><span>day streak</span></div>
@@ -355,6 +373,15 @@ style="height:{{ m.now_h }}%"></i></div>
 &middot; {{ f.topics }}{% endif %} &middot; {{ f.date }}</div>{% if f.text %}<div class="text">{{ f.text }}</div>{% endif %}</div>
 {% else %}<p class="empty">No feedback yet.</p>{% endfor %}</div></div>
 {% endif %}</main>{% endblock %}"""
+
+CONFIRMACTION = """{% extends "base" %}{% block title %}Confirm · Lilibo admin{% endblock %}
+{% block body %}<main class="formpage"><header><a class="back" href="/admin/people/{{ uid }}">&#8249; Back</a></header>
+<h1 class="title">{{ question }}</h1><p class="sub">{{ detail }}</p>
+<form method="post" action="/admin/people/{{ uid }}/do">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="{{ action }}">
+<input type="hidden" name="limit" value="{{ limit }}"><input type="hidden" name="token" value="{{ once }}">
+<div class="actions"><button class="{{ 'danger solid' if red else 'primary' }}" type="submit">{{ button }}</button>
+<a href="/admin/people/{{ uid }}">Cancel</a></div></form></main>{% endblock %}"""
 
 NOTFOUND = """{% extends "base" %}{% block title %}Not found{% endblock %}{% block body %}
 <main><header><a class="back" href="/admin/people">&#8249; People</a></header>
@@ -439,6 +466,7 @@ env = Environment(
             "forbidden": FORBIDDEN,
             "newperson": NEWPERSON,
             "confirmperson": CONFIRMPERSON,
+            "confirmaction": CONFIRMACTION,
             "invite": INVITE,
             "invitegone": INVITEGONE,
         }
