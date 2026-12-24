@@ -167,11 +167,13 @@ def _candidates(data: PlanInputs) -> list[Step]:
             )
         )
     if data.goal:
+        from . import suggest  # imported here: suggest imports the plan
+
         found.append(
             Step(
                 "",
                 "topic",
-                f"Your goal: {data.goal}"[:TITLE_MAX],
+                suggest.goal_title(data.goal),
                 "Your goal",
                 topic=data.goal[:TITLE_MAX],
             )

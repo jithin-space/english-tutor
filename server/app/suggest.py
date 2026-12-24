@@ -80,6 +80,25 @@ def short(text: str, limit: int = REASON_MAX) -> str:
     return cut.rstrip(" ,.;:") + "…"
 
 
+GOAL_TITLE_MAX = 40
+
+
+def goal_list(goals: str | None) -> list[str]:
+    """The learner's goals as typed in the welcome step, one per comma, semicolon or line."""
+    parts = re.split(r"[,;\n]", goals or "")
+    return [" ".join(part.split()) for part in parts if part.strip()]
+
+
+def goal_title(goals: str | None) -> str:
+    """The card title for the learner's goals: the first goal only, then "+2 more" when there are
+    more. A long first goal is cut at a word, never in the middle of one."""
+    found = goal_list(goals)
+    if not found:
+        return ""
+    first = short(found[0], GOAL_TITLE_MAX)
+    return f"{first} +{len(found) - 1} more" if len(found) > 1 else first
+
+
 def _words(*texts: str | None) -> set[str]:
     return set(re.findall(r"[a-z]+", " ".join(t or "" for t in texts).lower()))
 
@@ -161,11 +180,7 @@ def compute_suggestions(
     for item in fitting:
         add(item)
     if profile.goals:  # the learner's own goal comes before cards that do not fit them
-        add(
-            Suggestion(
-                GOAL_ID, f"Your goal: {profile.goals}"[:100], "Your own goal", "spark", "goal"
-            )
-        )
+        add(Suggestion(GOAL_ID, goal_title(profile.goals), "Your own goal", "spark", "goal"))
     for item in others:
         add(item)
     return found[:MAX_SUGGESTIONS]
