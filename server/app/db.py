@@ -303,10 +303,12 @@ class TurnMetricRow(Base):
 
 
 class LilyEventRow(Base):
-    """One thing Lily's rules did, counted for the admin page (issue 263): `step_dropped` (a plan
-    step taken out after 3 skips), `plan_change` (the plan changed by a rule and the learner is
-    told), `plain_fallback` (a failed Claude call replaced by the plain rule). A kind and a time,
-    never any text. Kept METRICS_RETENTION_DAYS days, like turn_metrics."""
+    """One thing Lily's rules did, counted for the admin page (issues 263 and 188): `step_dropped`
+    (a plan step taken out after 3 skips), `plan_change` (the plan changed by a rule and the
+    learner is told), `plain_fallback` (a failed Claude call replaced by the plain rule),
+    `extended` (a talk got its 5 extra minutes), `hard_stop` (a turn refused at 3 times the chosen
+    length). A kind and a time, never any text. Kept METRICS_RETENTION_DAYS days, like
+    turn_metrics."""
 
     __tablename__ = "lily_events"
 

@@ -273,6 +273,8 @@ def lily_section(store: Store, settings: Settings, today: date, days: int) -> di
         "dropped": total_events.get("step_dropped", 0),
         "changes": total_events.get("plan_change", 0),
         "fallbacks": total_events.get("plain_fallback", 0),
+        "extended": total_events.get("extended", 0),
+        "hard_stops": total_events.get("hard_stop", 0),
         "people": people,
     }
 

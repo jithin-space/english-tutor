@@ -613,6 +613,7 @@ class Store:
             if (utcnow() - started).total_seconds() / 60 < row.target_minutes:
                 return "not_time_yet"
             row.extended_minutes = minutes
+            db.add(LilyEventRow(user_id=self._uid, kind="extended"))
         return "ok"
 
     def too_long(self, session_id: str, factor: int) -> bool:

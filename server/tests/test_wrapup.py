@@ -171,6 +171,9 @@ def test_the_extension_is_offered_once_and_only_when_the_time_is_up(client, monk
     assert 4.7 < ok.json()["minutes_left"] <= 5.0
     again = client.post(f"/sessions/{sid}/extend")
     assert again.status_code == 409 and again.json()["code"] == "already_extended"
+    # Counted once for the admin page (a kind and a time, no text).
+    counts = client.app.state.store.for_user(1).lily_event_counts(started - timedelta(days=1))
+    assert counts == {"extended": 1}
 
 
 def test_no_extension_without_a_time_limit_or_after_the_session_ended(client):
@@ -210,6 +213,8 @@ def test_a_turn_is_refused_at_three_times_the_length_and_the_summary_still_works
     assert refused.status_code == 409 and refused.json()["code"] == "session_too_long"
     streamed = stream(client, sid, text="forgot")
     assert streamed.status_code == 409 and streamed.json()["code"] == "session_too_long"
+    counts = client.app.state.store.for_user(1).lily_event_counts(started - timedelta(days=1))
+    assert counts == {"hard_stop": 2}  # each refused turn is counted
     assert client.post(f"/sessions/{sid}/end").status_code == 200  # the app shows the summary
 
 

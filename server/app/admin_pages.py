@@ -210,7 +210,9 @@ style="{% if d.height %}height:{{ d.height }}px{% endif %}"></div>{% endfor %}</
 <div class="num"><b>{{ '–' if lily.accepted_percent is none else lily.accepted_percent ~ '%' }}</b><span>Accepted</span></div></div>
 <div class="scroll"><table><tr><th scope="row">Steps dropped after 3 skips</th><td>{{ lily.dropped }}</td></tr>
 <tr><th scope="row">Plans changed by a rule</th><td>{{ lily.changes }}</td></tr>
-<tr><th scope="row">Plain rule used instead of Claude (a failed Claude call)</th><td>{{ lily.fallbacks }}</td></tr></table></div>
+<tr><th scope="row">Plain rule used instead of Claude (a failed Claude call)</th><td>{{ lily.fallbacks }}</td></tr>
+<tr><th scope="row">Talks extended by 5 minutes</th><td>{{ lily.extended }}</td></tr>
+<tr><th scope="row">Turns refused after the hard stop (3 times the length)</th><td>{{ lily.hard_stops }}</td></tr></table></div>
 {% if lily.people %}<div class="scroll"><table><caption>Per person</caption>
 <tr><th scope="col">Person</th><th scope="col">Accepted</th><th scope="col">Skipped</th>
 <th scope="col">Dropped</th><th scope="col">Plan changes</th><th scope="col">Plain rule</th>

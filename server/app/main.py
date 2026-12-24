@@ -395,6 +395,7 @@ def create_app(
         """A turn is refused once the session has run three times the chosen length (a forgotten
         session). The app then goes to the summary page; it is not an error for the learner."""
         if request.state.store.too_long(session_id, HARD_STOP_TIMES):
+            request.state.store.add_lily_event("hard_stop")
             raise TurnError(
                 status.HTTP_409_CONFLICT,
                 "session_too_long",
