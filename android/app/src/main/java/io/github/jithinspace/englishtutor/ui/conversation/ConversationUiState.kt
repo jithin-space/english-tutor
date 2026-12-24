@@ -89,6 +89,8 @@ data class ConversationUiState(
     val endsAfterReply: Boolean = false,
     /** A shortcut Lily's last reply offered ("Show my progress", "See my plan"); the learner decides to tap it. */
     val actionChip: ActionChip? = null,
+    /** The words of today that answers in this talk have ticked so far, lower case (#199). */
+    val wordsSaid: Set<String> = emptySet(),
     /** The answer to the wording tip, once given; the card then goes (Not for me) or says it is in the plan. */
     val tipAnswer: TipAnswer? = null,
     /** The last answer to the tip did not reach the server: the card stays and says so. */
