@@ -29,6 +29,24 @@ interface TutorApi {
     @GET("situations")
     suspend fun situations(): SituationListDto
 
+    /** Past conversations, newest first; [before] is the `next_before` of the page before. */
+    @GET("conversations")
+    suspend fun conversations(
+        @Query("limit") limit: Int,
+        @Query("before") before: String? = null,
+    ): ConversationListDto
+
+    @GET("conversations/{id}")
+    suspend fun conversation(
+        @Path("id") id: String,
+    ): ConversationDetailDto
+
+    /** Deletes the words of one conversation (404 while it still runs); progress and the plan stay. */
+    @DELETE("conversations/{id}")
+    suspend fun deleteConversation(
+        @Path("id") id: String,
+    )
+
     /** Lily's plan, read only. */
     @GET("plan")
     suspend fun plan(): PlanDto

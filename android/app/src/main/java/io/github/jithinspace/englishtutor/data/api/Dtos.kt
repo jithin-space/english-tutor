@@ -273,3 +273,44 @@ data class SituationDto(
 data class SituationListDto(
     val situations: List<SituationDto> = emptyList(),
 )
+
+/** One past conversation from GET /conversations: no text except the tutor's last line. */
+@Serializable
+data class ConversationDto(
+    val id: String,
+    val title: String = "",
+    @SerialName("started_at") val startedAt: String = "",
+    val minutes: Double = 0.0,
+    @SerialName("learner_share") val learnerShare: Int? = null,
+    @SerialName("stopped_halfway") val stoppedHalfway: Boolean = false,
+    @SerialName("last_tutor_line") val lastTutorLine: String? = null,
+    @SerialName("situation_id") val situationId: String? = null,
+)
+
+@Serializable
+data class ConversationListDto(
+    val conversations: List<ConversationDto> = emptyList(),
+    /** Send as `before` to get the next page; null when there is no more. */
+    @SerialName("next_before") val nextBefore: String? = null,
+)
+
+@Serializable
+data class ConversationMessageDto(
+    val role: String,
+    val text: String,
+    val at: String = "",
+)
+
+/** GET /conversations/{id}: the same fields as a list item, plus the messages. */
+@Serializable
+data class ConversationDetailDto(
+    val id: String,
+    val title: String = "",
+    @SerialName("started_at") val startedAt: String = "",
+    val minutes: Double = 0.0,
+    @SerialName("learner_share") val learnerShare: Int? = null,
+    @SerialName("stopped_halfway") val stoppedHalfway: Boolean = false,
+    @SerialName("last_tutor_line") val lastTutorLine: String? = null,
+    @SerialName("situation_id") val situationId: String? = null,
+    val messages: List<ConversationMessageDto> = emptyList(),
+)
