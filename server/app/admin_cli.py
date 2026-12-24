@@ -26,6 +26,11 @@ def connect_link(server: str, code: str) -> str:
     return "englishtutor://connect?" + urlencode({"server": server.rstrip("/"), "code": code})
 
 
+def join_link(server: str, code: str) -> str:
+    """The https page that opens the app (app/join.py). The code sits after the `#`."""
+    return f"{server.rstrip('/')}/join#" + urlencode({"server": server.rstrip("/"), "code": code})
+
+
 def print_qr(link: str, out: TextIO) -> None:
     import qrcode
 
@@ -51,6 +56,7 @@ def _invite(store: Store, settings: Settings, args: argparse.Namespace, out: Tex
     if server:
         link = connect_link(server, code)
         print(f"Link: {link}", file=out)
+        print(f"Link to send by mail or chat: {join_link(server, code)}", file=out)
         print_qr(link, out)
     else:
         print("Add --server https://... (or set PUBLIC_URL) to get a QR code.", file=out)
