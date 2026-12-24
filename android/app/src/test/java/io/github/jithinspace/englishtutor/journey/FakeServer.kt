@@ -1,7 +1,9 @@
 package io.github.jithinspace.englishtutor.journey
 
+import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
 import java.io.File
@@ -31,6 +33,20 @@ object FakeServer {
             start()
         }
 
+    /**
+     * Answers by "METHOD /path" instead of in order, for journeys where the app asks several things. Anything not
+     * listed gets a quick 404, so a stray request can never hang a test (and shows up in [MockWebServer.takeRequest]).
+     */
+    fun routes(vararg routes: Pair<String, () -> MockResponse>): Dispatcher {
+        val table = routes.toMap()
+        return object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val key = request.method + " " + request.path?.substringBefore('?')
+                return table[key]?.invoke() ?: MockResponse().setResponseCode(NOT_FOUND)
+            }
+        }
+    }
+
     /** The address a learner would type for [server]. */
     fun address(server: MockWebServer): String = "https://localhost:${server.port}"
 
@@ -45,6 +61,8 @@ object FakeServer {
             .setResponseCode(status)
             .setHeader("Content-Type", "application/json")
             .setBody(fixture(fixture))
+
+    private const val NOT_FOUND = 404
 
     private val FIXTURES = File("../../server/tests/fixtures/app")
 }

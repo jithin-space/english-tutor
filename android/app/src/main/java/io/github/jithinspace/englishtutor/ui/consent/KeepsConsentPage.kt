@@ -20,10 +20,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -62,6 +66,10 @@ internal fun KeepsConsentPage(
 ) {
     val scroll = rememberScrollState()
     val atEnd by remember { derivedStateOf { !scroll.canScrollForward } }
+    // Once the end has been reached, "I agree" stays. The bottom bar is taller with "I agree" and "Not now" than with
+    // "Keep reading", so without this the page would shrink, no longer be at its end, and flip back and forth.
+    var reachedEnd by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(atEnd) { if (atEnd) reachedEnd = true }
     val tutor = tutorName()
     Column(
         modifier =
@@ -84,7 +92,7 @@ internal fun KeepsConsentPage(
             ChoiceRow(stringResource(R.string.consent_adult), state.adult, !state.saving, viewModel::onAdultChange)
             Spacer(Modifier.height(Spacing.m))
         }
-        KeepsFooter(state, atEnd, viewModel, scroll)
+        KeepsFooter(state, reachedEnd, viewModel, scroll)
     }
 }
 
