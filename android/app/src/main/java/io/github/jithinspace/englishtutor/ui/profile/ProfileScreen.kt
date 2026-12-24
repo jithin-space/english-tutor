@@ -120,7 +120,7 @@ private fun SaveBar(
         PrimaryButton(
             text = stringResource(if (state.saving) R.string.profile_saving else R.string.profile_save),
             onClick = onSave,
-            enabled = !state.saving,
+            enabled = !state.saving && soundIsAcceptable(state.nameSound),
         )
     }
 }
@@ -149,8 +149,20 @@ private fun ProfileForm(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Field(R.string.profile_name, state.displayName, MAX_NAME_CHARS) { text ->
+            viewModel.hearing.reset()
             viewModel.edit { it.copy(displayName = text) }
         }
+        val hearing by viewModel.hearing.state.collectAsStateWithLifecycle()
+        NameSoundField(
+            name = state.displayName,
+            sound = state.nameSound,
+            hearing = hearing,
+            onSoundChange = { text ->
+                viewModel.hearing.reset()
+                viewModel.edit { it.copy(nameSound = text.take(MAX_NAME_CHARS)) }
+            },
+            onHear = viewModel.hearing::hear,
+        )
         Field(R.string.profile_tutor_name, state.tutorName, MAX_NAME_CHARS) { text ->
             viewModel.edit { it.copy(tutorName = text) }
         }

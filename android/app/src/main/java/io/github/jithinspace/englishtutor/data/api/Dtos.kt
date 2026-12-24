@@ -313,6 +313,22 @@ data class ProfileDto(
     @SerialName("welcomed_at") val welcomedAt: String? = null,
     /** Whether gentle wording tips are on (#265); null from an older server, and then left out of a PUT. */
     @SerialName("wording_tips") val wordingTips: Boolean? = null,
+    /** English letters for how to say the name (#278), or null. Sent back on every save (a PUT clears the rest). */
+    @SerialName("name_sound") val nameSound: String? = null,
+)
+
+/** POST /me/name/speak: the spelling to say, or null to say the saved name. */
+@Serializable
+data class NameSpeakInDto(
+    @SerialName("name_sound") val nameSound: String? = null,
+)
+
+/** The name said aloud. Both audio fields are null when the voice could not make it. */
+@Serializable
+data class NameSpeakOutDto(
+    val spoken: String = "",
+    @SerialName("audio_format") val audioFormat: String? = null,
+    @SerialName("audio_base64") val audioBase64: String? = null,
 )
 
 /** The body of POST /me/welcome: which steps were answered and which skipped, never the answers. */

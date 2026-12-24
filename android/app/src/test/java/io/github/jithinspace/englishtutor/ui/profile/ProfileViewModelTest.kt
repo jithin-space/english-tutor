@@ -5,6 +5,7 @@ import io.github.jithinspace.englishtutor.data.TutorError
 import io.github.jithinspace.englishtutor.data.profile.Level
 import io.github.jithinspace.englishtutor.data.profile.Profile
 import io.github.jithinspace.englishtutor.data.profile.Strictness
+import io.github.jithinspace.englishtutor.testing.FakeNameVoice
 import io.github.jithinspace.englishtutor.testing.FakeProfileRepository
 import io.github.jithinspace.englishtutor.testing.MainDispatcherRule
 import org.junit.Assert.assertEquals
@@ -34,7 +35,7 @@ class ProfileViewModelTest {
     fun `loading fills the form`() {
         repository.loadResult = Outcome.Success(kept)
 
-        val state = ProfileViewModel(repository).state.value
+        val state = ProfileViewModel(repository, FakeNameVoice()).state.value
 
         assertTrue(state.loaded)
         assertEquals("Jithin", state.displayName)
@@ -46,7 +47,7 @@ class ProfileViewModelTest {
     @Test
     fun `saving sends the whole profile, not only the edited field`() {
         repository.loadResult = Outcome.Success(kept)
-        val viewModel = ProfileViewModel(repository)
+        val viewModel = ProfileViewModel(repository, FakeNameVoice())
 
         viewModel.edit { it.copy(tutorName = "Asha") }
         viewModel.save()
@@ -59,7 +60,7 @@ class ProfileViewModelTest {
     @Test
     fun `saving is blocked until the profile was read`() {
         repository.loadResult = Outcome.Failure(TutorError.Network)
-        val viewModel = ProfileViewModel(repository)
+        val viewModel = ProfileViewModel(repository, FakeNameVoice())
 
         viewModel.edit { it.copy(displayName = "Someone") }
         viewModel.save()
@@ -71,7 +72,7 @@ class ProfileViewModelTest {
     @Test
     fun `a failed load can be retried`() {
         repository.loadResult = Outcome.Failure(TutorError.Unauthorized)
-        val viewModel = ProfileViewModel(repository)
+        val viewModel = ProfileViewModel(repository, FakeNameVoice())
         assertEquals(ProfileProblem.Token, viewModel.state.value.loadProblem)
 
         repository.loadResult = Outcome.Success(kept)
@@ -86,7 +87,7 @@ class ProfileViewModelTest {
     fun `a refused save shows a problem and keeps the typed values`() {
         repository.loadResult = Outcome.Success(kept)
         repository.saveError = TutorError.Server(422, null)
-        val viewModel = ProfileViewModel(repository)
+        val viewModel = ProfileViewModel(repository, FakeNameVoice())
 
         viewModel.edit { it.copy(goals = "New goal") }
         viewModel.save()

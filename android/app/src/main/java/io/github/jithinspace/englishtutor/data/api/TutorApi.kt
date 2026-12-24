@@ -143,6 +143,12 @@ interface TutorApi {
         @Body body: ProfileDto,
     ): ProfileDto
 
+    /** Says the name aloud ("Hear it"): 422 `name_not_speakable`, 429 `daily_limit`. Nothing is stored. */
+    @POST("me/name/speak")
+    suspend fun speakName(
+        @Body body: NameSpeakInDto,
+    ): NameSpeakOutDto
+
     /** Marks the welcome flow as done; the first time is kept. */
     @POST("me/welcome")
     suspend fun finishWelcome(

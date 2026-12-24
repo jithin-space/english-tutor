@@ -7,6 +7,7 @@ import io.github.jithinspace.englishtutor.data.Outcome
 import io.github.jithinspace.englishtutor.data.TutorError
 import io.github.jithinspace.englishtutor.data.profile.AgeGroup
 import io.github.jithinspace.englishtutor.data.profile.Level
+import io.github.jithinspace.englishtutor.data.profile.NameVoice
 import io.github.jithinspace.englishtutor.data.profile.Profile
 import io.github.jithinspace.englishtutor.data.profile.ProfileRepository
 import io.github.jithinspace.englishtutor.data.profile.Strictness
@@ -34,6 +35,8 @@ data class ProfileUiState(
     val loaded: Boolean = false,
     val loadProblem: ProfileProblem? = null,
     val displayName: String = "",
+    /** English letters for how the name sounds (#278); empty: said as written. */
+    val nameSound: String = "",
     val tutorName: String = "",
     val level: Level? = null,
     val strictness: Strictness? = null,
@@ -75,9 +78,13 @@ class ProfileViewModel
     @Inject
     constructor(
         private val repository: ProfileRepository,
+        voice: NameVoice,
     ) : ViewModel() {
         private val _state = MutableStateFlow(ProfileUiState())
         val state: StateFlow<ProfileUiState> = _state.asStateFlow()
+
+        /** "Hear it" beside the name. */
+        val hearing = NameHearing(voice, viewModelScope)
 
         init {
             load()
@@ -99,7 +106,8 @@ class ProfileViewModel
 
         fun save() {
             val current = _state.value
-            if (!current.loaded || current.saving) return
+            // A spelling the voice cannot say would make the server refuse the whole profile.
+            if (!current.loaded || current.saving || !soundIsAcceptable(current.nameSound)) return
             _state.update { it.copy(saving = true, saved = false, saveProblem = null) }
             viewModelScope.launch {
                 when (val result = repository.save(toProfile(current))) {
@@ -115,6 +123,7 @@ class ProfileViewModel
             profile: Profile,
         ) = state.copy(
             displayName = profile.displayName,
+            nameSound = profile.nameSound,
             tutorName = profile.tutorName,
             level = profile.level,
             strictness = profile.strictness,
@@ -129,6 +138,7 @@ class ProfileViewModel
         private fun toProfile(state: ProfileUiState) =
             Profile(
                 displayName = state.displayName,
+                nameSound = state.nameSound,
                 tutorName = state.tutorName,
                 level = state.level,
                 strictness = state.strictness,

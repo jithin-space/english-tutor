@@ -3,6 +3,7 @@ package io.github.jithinspace.englishtutor.ui.welcome
 import androidx.lifecycle.SavedStateHandle
 import io.github.jithinspace.englishtutor.data.Outcome
 import io.github.jithinspace.englishtutor.data.profile.Profile
+import io.github.jithinspace.englishtutor.testing.FakeNameVoice
 import io.github.jithinspace.englishtutor.testing.FakeProfileRepository
 import io.github.jithinspace.englishtutor.testing.MainDispatcherRule
 import io.github.jithinspace.englishtutor.ui.components.ONBOARDING_STEPS
@@ -19,7 +20,7 @@ class TutorStepTest {
 
     private val repository = FakeProfileRepository()
     private val handle = SavedStateHandle()
-    private val viewModel by lazy { WelcomeViewModel(repository, handle) }
+    private val viewModel by lazy { WelcomeViewModel(repository, handle, FakeNameVoice()) }
     private val state get() = viewModel.state.value
 
     private fun toTutor() {
