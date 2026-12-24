@@ -83,4 +83,27 @@ class ConsentViewModelTest {
 
         assertNull(viewModel.state.value.error)
     }
+
+    @Test
+    fun `one point is open at a time and a second tap closes it`() {
+        assertNull(viewModel.state.value.open)
+
+        viewModel.onTogglePoint(ConsentPoint.Voice)
+        assertEquals(ConsentPoint.Voice, viewModel.state.value.open)
+
+        viewModel.onTogglePoint(ConsentPoint.Operator)
+        assertEquals(ConsentPoint.Operator, viewModel.state.value.open)
+
+        viewModel.onTogglePoint(ConsentPoint.Operator)
+        assertNull(viewModel.state.value.open)
+    }
+
+    @Test
+    fun `reading the points does not tick anything`() {
+        ConsentPoint.entries.forEach(viewModel::onTogglePoint)
+
+        assertFalse(viewModel.state.value.adult)
+        assertFalse(viewModel.state.value.agreed)
+        assertFalse(viewModel.state.value.canContinue)
+    }
 }

@@ -3,13 +3,11 @@ package io.github.jithinspace.englishtutor.ui.welcome
 import android.content.Context
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
@@ -40,7 +38,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
+import io.github.jithinspace.englishtutor.ui.components.ONBOARDING_STEPS
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
+import io.github.jithinspace.englishtutor.ui.components.StepProgress
 import io.github.jithinspace.englishtutor.ui.theme.DisplayStyle
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
@@ -71,7 +71,8 @@ fun WelcomeScreen(
                 .padding(horizontal = Spacing.page),
     ) {
         Spacer(Modifier.height(Spacing.m))
-        ProgressSegments(state.step)
+        // Consent was step 1: the questions are steps 2 to 6, and the guide page shows everything filled.
+        StepProgress(filled = if (state.step == WelcomeStep.Guide) ONBOARDING_STEPS else state.step.ordinal + 2)
         BackRow(show = state.step != WelcomeStep.Name, onBack = { if (!viewModel.back()) onLeave() })
         Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             StepContent(state, viewModel, autoAdvance)
@@ -85,22 +86,6 @@ private fun rememberAssistiveTechOn(): Boolean {
     val context = LocalContext.current
     val manager = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
     return manager?.isTouchExplorationEnabled == true
-}
-
-/** Five segments for the five questions ("1 of 5" to "5 of 5"); the guide page after them shows all five filled. */
-@Composable
-private fun ProgressSegments(step: WelcomeStep) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-        WelcomeStep.entries.filter { it != WelcomeStep.Guide }.forEach {
-            val color =
-                if (it.ordinal <= step.ordinal) {
-                    MaterialTheme.colorScheme.onBackground
-                } else {
-                    MaterialTheme.colorScheme.outlineVariant
-                }
-            Spacer(Modifier.weight(1f).height(3.dp).background(color))
-        }
-    }
 }
 
 @Composable

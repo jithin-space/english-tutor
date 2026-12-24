@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Two stacked boxes, drawn for this app (not from an icon set). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="256"
+    android:viewportHeight="256">
+    <path
+        android:pathData="M56,40L200,40A16,16 0 0 1 216,56L216,104A16,16 0 0 1 200,120L56,120A16,16 0 0 1 40,104L40,56A16,16 0 0 1 56,40ZM56,136L200,136A16,16 0 0 1 216,152L216,200A16,16 0 0 1 200,216L56,216A16,16 0 0 1 40,200L40,152A16,16 0 0 1 56,136ZM68,80L92,80M68,176L92,176"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="16"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>
