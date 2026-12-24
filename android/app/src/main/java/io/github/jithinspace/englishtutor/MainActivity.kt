@@ -110,10 +110,10 @@ class MainActivity : ComponentActivity() {
 private const val ROUTE_PRACTICE = "practice"
 private const val ARG_TOPIC = "topic"
 private const val ARG_SUGGESTION = "suggestion"
+private const val ARG_CONTINUE = "continue"
 private const val ROUTE_PRACTICE_PATTERN =
     "$ROUTE_PRACTICE?$ARG_TOPIC={$ARG_TOPIC}&$ARG_SUGGESTION={$ARG_SUGGESTION}&$ARG_CONTINUE={$ARG_CONTINUE}"
 private const val ROUTE_PAST = "past"
-private const val ARG_CONTINUE = "continue"
 private const val ROUTE_CONNECT = "connect"
 private const val ROUTE_TOKEN = "token"
 private const val ROUTE_FEEDBACK = "feedback"
