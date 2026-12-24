@@ -12,8 +12,11 @@ import java.io.IOException
 import java.net.SocketTimeoutException
 import javax.inject.Inject
 
-/** The version of the data notice this app shows. The server asks again when its own version moves past it. */
-const val NOTICE_VERSION = 2
+/**
+ * The version of the old five-point notice. Only an older server (one without `GET /me/keeps`) is shown that page, and
+ * it is the only one this version is recorded for: the app records the version whose words it showed, never another.
+ */
+const val LEGACY_NOTICE_VERSION = 2
 
 /** What a learner still has to do before practising: agree to the data notice, and see the welcome flow. */
 data class OnboardingStatus(
@@ -28,8 +31,11 @@ interface ConsentRepository {
      */
     suspend fun status(): OnboardingStatus
 
-    /** Saves that the learner read the notice and is 18 or older. */
-    suspend fun accept(): Outcome<Unit>
+    /** The notice's words, and the version they belong to. A server that does not know the page answers 404. */
+    suspend fun keeps(): Outcome<Keeps>
+
+    /** Saves that the learner read notice [version] and is 18 or older. */
+    suspend fun accept(version: Int): Outcome<Unit>
 }
 
 class DefaultConsentRepository
@@ -47,8 +53,10 @@ class DefaultConsentRepository
             )
         }
 
-        override suspend fun accept(): Outcome<Unit> =
-            call { it.giveConsent(ConsentDto(version = NOTICE_VERSION, adultConfirmed = true)) }
+        override suspend fun keeps(): Outcome<Keeps> = call { it.keeps().toKeeps() }
+
+        override suspend fun accept(version: Int): Outcome<Unit> =
+            call { it.giveConsent(ConsentDto(version = version, adultConfirmed = true)) }
 
         private suspend fun <T> call(block: suspend (TutorApi) -> T): Outcome<T> {
             val server = settings.serverSettings() ?: return Outcome.Failure(TutorError.NotConfigured)

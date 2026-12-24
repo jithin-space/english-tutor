@@ -329,6 +329,30 @@ data class ConsentDto(
     @SerialName("adult_confirmed") val adultConfirmed: Boolean,
 )
 
+/** GET /me/keeps: the notice's own words, the same for everyone; `{tutor}` stands for the tutor's name. */
+@Serializable
+data class KeepsDto(
+    val version: Int,
+    val items: List<KeepDto>,
+    @SerialName("who_sees") val whoSees: List<WhoSeesDto>,
+    val always: String,
+)
+
+@Serializable
+data class KeepDto(
+    val id: String,
+    val icon: String,
+    val title: String,
+    val text: String,
+    val sees: String,
+)
+
+@Serializable
+data class WhoSeesDto(
+    val title: String,
+    val text: String,
+)
+
 /** Feedback to the server (README, "Feedback"). [rating] is only sent for a session's feedback. */
 @Serializable
 data class FeedbackDto(
