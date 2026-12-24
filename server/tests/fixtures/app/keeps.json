@@ -1,0 +1,90 @@
+{
+  "always": "Export or erase everything in Settings; erased data leaves backups within 14 days.",
+  "items": [
+    {
+      "icon": "mic",
+      "id": "voice",
+      "sees": "you",
+      "text": "Turned into text, then deleted right away.",
+      "title": "Your voice"
+    },
+    {
+      "icon": "chat",
+      "id": "text",
+      "sees": "you",
+      "text": "Your sessions, with {tutor}'s replies and corrections. Sent to Anthropic's Claude to write {tutor}'s answers.",
+      "title": "What you say, as text"
+    },
+    {
+      "icon": "bars",
+      "id": "speak",
+      "sees": "operator",
+      "text": "Word count, fillers, restarts, clarity and how long each answer is in seconds.",
+      "title": "How you speak"
+    },
+    {
+      "icon": "pencil",
+      "id": "mistakes",
+      "sees": "operator",
+      "text": "The kinds you repeat, with an example and a fix from your own sessions, and small facts {tutor} remembers about you (for example your goals).",
+      "title": "Your mistakes"
+    },
+    {
+      "icon": "clock",
+      "id": "practice",
+      "sees": "operator",
+      "text": "Days, times and minutes, streak, topics, and what you stopped in the middle.",
+      "title": "Your practice"
+    },
+    {
+      "icon": "plan",
+      "id": "plan",
+      "sees": "operator",
+      "text": "Your focus and next steps.",
+      "title": "{tutor}'s plan for you"
+    },
+    {
+      "icon": "person",
+      "id": "profile",
+      "sees": "you",
+      "text": "Your answers, including your age group, and your consent.",
+      "title": "Your profile"
+    },
+    {
+      "icon": "bulb",
+      "id": "wording",
+      "sees": "you",
+      "text": "Gentle tips about how you phrase requests, with a short sentence of yours as the example. Only you see them.",
+      "title": "Wording tips"
+    },
+    {
+      "icon": "star",
+      "id": "feedback",
+      "sees": "operator",
+      "text": "Rating, topic, text, app version and phone model.",
+      "title": "Your feedback"
+    },
+    {
+      "icon": "gear",
+      "id": "app_runs",
+      "sees": "operator",
+      "text": "Reply speed, errors, app version, network type and cost, with no text.",
+      "title": "How the app runs"
+    }
+  ],
+  "version": 3,
+  "who_sees": [
+    {
+      "text": "Your voice (deleted right away), what you say as text, and your wording tips. What you say also goes to Anthropic's Claude to write {tutor}'s answers.",
+      "title": "Only you (and {tutor})"
+    },
+    {
+      "text": "Your practice numbers and how you speak in numbers (fillers, restarts, answer length), the kinds of mistakes you repeat, {tutor}'s plan as a focus and kinds of steps, your feedback, and how the app ran for you.",
+      "title": "The person who runs Lilibo also sees, on their admin page"
+    },
+    {
+      "text": "Only the person who runs the server could reach the stored text, and only to fix a problem.",
+      "title": "Our admin page never shows what you say"
+    }
+  ]
+}

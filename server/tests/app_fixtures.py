@@ -108,6 +108,7 @@ def build() -> dict[str, str]:
                 "/me/consent", json={"version": settings.consent_version, "adult_confirmed": True}
             )
             out["profile.json"] = pretty(client.get("/me").json())
+            out["keeps.json"] = pretty(client.get("/me/keeps").json())
             out["opening.json"] = pretty(client.get("/plan").json())
 
             started = client.post("/sessions", json={"minutes": 5})
