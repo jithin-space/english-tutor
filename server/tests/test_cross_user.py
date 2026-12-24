@@ -139,6 +139,11 @@ def _(w):
     same_answer(w, lambda sid: w.b.post(f"/sessions/{sid}/end"))
 
 
+@case("POST", "/sessions/{session_id}/extend")
+def _(w):
+    same_answer(w, lambda sid: w.b.post(f"/sessions/{sid}/extend"))
+
+
 @case("POST", "/sessions/{session_id}/turns/{turn_id}/first-sound")
 def _(w):
     same_answer(

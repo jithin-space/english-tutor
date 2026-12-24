@@ -108,6 +108,8 @@ class SessionRow(Base):
     )
     # How long the learner chose for this session, in minutes; NULL means no time limit.
     target_minutes: Mapped[int | None]
+    # The one extension a session gets ("Keep going: 5 more minutes", issue 188): 0 or 5.
+    extended_minutes: Mapped[int] = mapped_column(default=0, server_default="0")
     # The one offer Lily made in the greeting (issue #209): "a12" or "s3f9c1d2", its type and
     # title, and where it stands (offered, accepted or declined).
     offer_ref: Mapped[str | None] = mapped_column(String(20))
