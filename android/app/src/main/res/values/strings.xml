@@ -300,8 +300,8 @@
     <string name="practice_topic_tutor">%1$s\'s choice</string>
     <string name="practice_new_topic">New topic: %1$s</string>
     <string name="join_eyebrow">JOIN YOUR TUTOR</string>
-    <string name="join_title">Scan your invite</string>
-    <string name="join_body">The person who runs your tutor gave you a QR code or a code. Either one works.</string>
+    <string name="join_title">Join with your invite</string>
+    <string name="join_body">Scan the QR code, or type the code you were given.</string>
     <string name="join_address">Server address</string>
     <string name="join_address_help">Starts with https://, from your invite</string>
     <string name="join_address_invalid">Use an address that starts with https://</string>
@@ -309,12 +309,13 @@
     <string name="join_code_help">The short code from your invite</string>
     <string name="join_button">Join</string>
     <string name="join_checking">Joining…</string>
-    <string name="join_have_token">I already have an access token</string>
     <string name="join_status_checking">Checking your invite…</string>
     <string name="join_still_checking">Still checking…</string>
     <string name="join_done">You\'re in.</string>
     <string name="join_done_name">You\'re in, %1$s.</string>
-    <string name="join_done_tutor">Your tutor is %1$s.</string>
+    <string name="join_done_tutor_line">%1$s is your tutor.</string>
+    <string name="join_done_next">A few quick questions, then you can talk.</string>
+    <string name="join_continue">Continue</string>
     <string name="join_error_code">That code is not right. Check it and try again, or ask for a new invite.</string>
     <string name="join_error_expired">This invite has expired. Ask the person who runs your tutor for a new one.</string>
     <string name="join_error_disabled">This account is switched off. Ask the person who runs your tutor.</string>
@@ -336,9 +337,16 @@
     <string name="join_signed_out">You were signed out. Your access may have ended. Join again with a new invite, or ask the person who runs your tutor.</string>
     <string name="join_error_save">You joined, but this phone could not keep the sign-in. Ask for a new invite and try again.</string>
     <string name="join_scan">Scan QR code</string>
-    <string name="join_or">or</string>
-    <string name="join_type_instead">Type it instead</string>
-    <string name="join_camera_off">Camera is off for this app. You can type your server address and code below.</string>
+    <string name="join_mode_scan">Scan</string>
+    <string name="join_mode_type">Type</string>
+    <string name="join_scan_frame">Point the camera at the QR code from your invite.</string>
+    <string name="join_version">Lilibo %1$s</string>
+    <string name="join_version_more">%1$d more taps</string>
+    <string name="join_sheet_title">Join this tutor?</string>
+    <string name="join_sheet_server">SERVER</string>
+    <string name="join_sheet_body">Your voice and your words go to this server. Join only if you know and trust who runs it.</string>
+    <string name="switch_sheet_body">Your practice here stays on the old server. Your voice and your words go to the new one, so switch only if you know and trust who runs it.</string>
+    <string name="join_camera_off">Camera is off for this app. Type your server address and code instead.</string>
     <string name="join_open_app_settings">Open app settings</string>
     <string name="scan_title">Scan the QR code</string>
     <string name="scan_hint">Hold the phone so the whole code is in the square.</string>
@@ -347,8 +355,6 @@
     <string name="scan_close">Close</string>
     <string name="scan_torch_on">Torch on</string>
     <string name="scan_torch_off">Torch off</string>
-    <string name="join_confirm_title">Join as a learner at %1$s?</string>
-    <string name="join_confirm_body">Your voice and your words will be sent to this server. Only join one that you know and trust.</string>
     <!-- Consent page (#114, #266): a short line for each point, the approved full sentence opens under it. -->
     <string name="consent_eyebrow">Before we start · %1$d of %2$d</string>
     <string name="consent_eyebrow_alone">Before we start</string>
@@ -462,7 +468,6 @@
     <string name="switch_title">Scan a new code</string>
     <string name="switch_body">Point the camera at the invite code for the other server.</string>
     <string name="switch_confirm_title">Switch to a new server?</string>
-    <string name="switch_confirm_body">Your practice here stays on the old server. New server: %1$s. Your voice and your words will be sent to it, so only switch to one you know and trust.</string>
     <string name="switch_confirm_button">Switch</string>
     <!-- Practice: the conversation list (#167) -->
 </resources>
