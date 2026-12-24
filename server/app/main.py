@@ -19,7 +19,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from . import admin, auth, backup, cost, metrics, streaming, turns
+from . import admin, auth, backup, cost, join, metrics, streaming, turns
 from .ack import Acknowledger
 from .config import Settings, get_settings
 from .db import OWNER_ID
@@ -241,6 +241,7 @@ def create_app(
     app.add_middleware(ReceivedAtMiddleware)
     app.add_middleware(RequestGuard)  # added last, so it runs first
     trusted_proxies = parse_networks(settings.trusted_proxies)
+    app.include_router(join.build_router())
     if settings.admin_enabled:
         app.include_router(admin.build_router(settings, now))
     bearer = HTTPBearer(auto_error=False)

@@ -366,6 +366,13 @@ docker compose exec api python -m app.admin usage --days 30    # turns, speed an
 the code); it works once and for `INVITE_DAYS`. On Railway use `railway ssh` instead of
 `docker compose exec`.
 
+`invite` also prints a second link to send by mail or chat:
+`https://<server>/join#server=...&code=...`. It opens a small page of this server
+(`GET /join`, no sign-in) with an "Open Lilibo" button; the tap opens the app, which asks for
+its own confirmation. The code is after the `#`, so it is never sent to the server, a proxy
+or a log, and the page loads nothing from other sites. The proxy must pass `/join` and
+`/join.js` through (Caddy in this kit does).
+
 ### Accounts migration (the first start after updating)
 
 The update that adds accounts changes the database (migration 0011). Do it like this:
