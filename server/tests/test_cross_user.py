@@ -326,6 +326,8 @@ def _(w):
 PUBLIC = {
     ("POST", "/auth/redeem"),
     ("GET", "/health"),
+    ("GET", "/guide/{key}"),  # fixed public lines of the pages before sign-in
+    ("POST", "/guide/consent"),
     ("GET", "/admin"),
     ("GET", "/admin/people"),
     ("GET", "/admin/people/{user_id}"),
@@ -477,3 +479,18 @@ def _(w):  # says only the caller's own saved name
     w.b.put("/me", json={"display_name": "Bela", "name_sound": "Bay-la"})
     assert w.a.post("/me/name/speak").json()["spoken"] != "Bay-la"
     assert w.b.post("/me/name/speak").json()["spoken"] == "Bay-la"
+
+
+@case("GET", "/guide/{key}")
+def _(w):  # fixed public text: the same clip for everyone, signed in or not
+    assert w.a.get("/guide/join").content == w.b.get("/guide/join").content
+    assert w.anon.get("/guide/join").status_code == 200
+
+
+@case("POST", "/guide/consent")
+def _(w):  # public; the clip depends only on the text sent, never on who asks
+    body = {"text": "Your data. We keep ten things."}
+    assert (
+        w.a.post("/guide/consent", json=body).content
+        == w.anon.post("/guide/consent", json=body).content
+    )

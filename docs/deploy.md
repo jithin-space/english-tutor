@@ -350,6 +350,14 @@ The nightly backups never contain recordings. Check `find data/audio -type f` af
 these (or after the first update that has this rule): old files with no database row are
 only removed automatically in the until-end mode.
 
+### The spoken guide of the onboarding pages
+
+The sign-in and welcome pages can read themselves aloud (`GET /guide/{key}`, `POST /guide/consent`).
+The lines are fixed text, so each clip is made once by the voice and kept in `data/guide/`; nothing
+of a person is stored there. A new `TTS_VOICE` or `TTS_SPEED` makes new files by itself; the old
+files can be deleted. These two routes are public (the pages come before sign-in); the consent
+clip is limited to 10 new texts a day per address.
+
 ### Accounts: people, phones and invite codes
 
 Everyone has their own data and their own token per phone (ADR 0007). Your `API_TOKEN` is the
