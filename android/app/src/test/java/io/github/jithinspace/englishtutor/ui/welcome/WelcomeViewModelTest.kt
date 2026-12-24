@@ -65,7 +65,7 @@ class WelcomeViewModelTest {
     fun `keeps a name already typed instead of the profile's`() {
         repository.loadResult = Outcome.Success(Profile(displayName = "Jithin"))
 
-        val model = WelcomeViewModel(repository, SavedStateHandle(mapOf("name" to "Asha")))
+        val model = WelcomeViewModel(repository, SavedStateHandle(mapOf("name" to "Asha")), FakeNameVoice())
 
         assertEquals("Asha", model.state.value.name)
     }
