@@ -2,10 +2,6 @@ package io.github.jithinspace.englishtutor.journey
 
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.printToString
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
@@ -35,10 +31,12 @@ class FirstLaunchJourneyTest {
         hilt.inject()
 
         // The first page is chosen after the saved settings are read, so wait for it.
-        compose.waitUntil(WAIT_MILLIS) {
-            compose.onAllNodesWithText("Connect to your tutor").fetchSemanticsNodes().isNotEmpty()
+        try {
+            compose.waitUntil(WAIT_MILLIS) { compose.shows("Connect to your tutor") }
+        } catch (error: ComposeTimeoutException) {
+            // A failed journey says what the learner saw instead (the last screen's text).
+            throw AssertionError("No connect page. The screen showed:\n" + compose.screenText(), error)
         }
-        compose.onNodeWithText("Connect to your tutor").assertExists()
     }
 }
 
