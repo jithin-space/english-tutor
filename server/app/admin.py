@@ -277,6 +277,7 @@ def feedback_section(store: Store, settings: Settings, more: bool) -> dict[str, 
         items.append(
             {
                 "rating": f.rating,
+                "topics": ", ".join(f.topics),
                 "kind": KINDS.get(f.kind, "Other"),
                 "date": _local_time(f.created_at, tz),
                 "text": text if len(text) <= TEXT_LIMIT else text[:TEXT_LIMIT] + "…",
