@@ -7,6 +7,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,6 +26,8 @@ data class PageVoiceState(
     val line: SpokenLine? = null,
     /** Which of a page's several lines is being spoken (the Summary has two); null for a one-line page. */
     val index: Int? = null,
+    /** The first time she speaks: a small "Tap to mute" bubble by the speaker, for [HINT_MILLIS]. */
+    val showMuteHint: Boolean = false,
 )
 
 /**
@@ -62,6 +65,7 @@ class PageVoice(
     private var job: Job? = null
     private var turn = 0
     private val spoken = HashMap<String, Pair<String, Long>>()
+    private var hintStarted = false
 
     init {
         speaks.enabled.onEach { on -> _state.update { it.copy(enabled = on) } }.launchIn(scope)
@@ -101,6 +105,7 @@ class PageVoice(
                         if (turn != mine) return@launch
                         spoken[page] = key to now()
                         _state.update { it.copy(speaking = true, line = line, index = index) }
+                        muteHintOnce()
                         player.play(line.audio)
                         if (turn != mine) return@launch
                     }
@@ -108,6 +113,19 @@ class PageVoice(
                     if (turn == mine) _state.update { it.copy(speaking = false, line = null, index = null) }
                 }
             }
+    }
+
+    /** The very first time she speaks, once in the life of the app, the speaker says what a tap does. */
+    private fun muteHintOnce() {
+        if (hintStarted) return
+        hintStarted = true
+        scope.launch {
+            if (speaks.muteHintShown()) return@launch
+            speaks.markMuteHintShown()
+            _state.update { it.copy(showMuteHint = true) }
+            delay(HINT_MILLIS)
+            _state.update { it.copy(showMuteHint = false) }
+        }
     }
 
     private fun canSpeak() = _state.value.enabled && !politeness.mustStaySilent()
@@ -118,6 +136,7 @@ class PageVoice(
         text: String,
     ) {
         val current = _state.value
+        _state.update { it.copy(showMuteHint = false) }
         when {
             current.speaking -> stop()
             current.enabled -> scope.launch { speaks.setEnabled(false) }
@@ -148,6 +167,7 @@ class PageVoice(
                 if (turn != mine) return@launch
                 spoken[page] = text to now()
                 _state.update { it.copy(speaking = true, line = line) }
+                muteHintOnce()
                 try {
                     player.play(line.audio)
                 } finally {
@@ -159,5 +179,8 @@ class PageVoice(
     companion object {
         /** A page read once is read again only after this long away: four hours. */
         const val AGAIN_AFTER_MILLIS = 4L * 60 * 60 * 1000
+
+        /** The "Tap to mute" bubble stays this long. */
+        const val HINT_MILLIS = 5_000L
     }
 }

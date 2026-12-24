@@ -4,6 +4,11 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -15,7 +20,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -67,8 +74,29 @@ fun PageVoicePill(
                 },
     ) {
         PillBody(on = state.enabled, speaking = state.speaking)
+        if (state.showMuteHint) MuteHint()
     }
 }
+
+/** "Tap to mute", once, under the speaker the first time she speaks; it fades by itself after five seconds. */
+@Composable
+private fun MuteHint() {
+    Popup(alignment = Alignment.BottomEnd, offset = IntOffset(0, HINT_OFFSET_PX)) {
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = MaterialTheme.colorScheme.inverseSurface,
+        ) {
+            Text(
+                stringResource(R.string.guide_mute_hint),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.inverseOnSurface,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+        }
+    }
+}
+
+private const val HINT_OFFSET_PX = 90
 
 /** Any scroll silences her at once (spec: any touch, scroll or leaving stops her). */
 @Composable
