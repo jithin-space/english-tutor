@@ -333,7 +333,7 @@ private fun practiceRoute(
 }
 
 /** Settings and the account sit behind the avatar: a page of their own, and Back returns. */
-private fun NavHostController.openSettings() {
+internal fun NavHostController.openSettings() {
     navigate(ROUTE_SETTINGS) { launchSingleTop = true }
 }
 
@@ -343,7 +343,7 @@ private fun NavHostController.openSettings() {
  * graph's start destination is not used: for a new learner it is Welcome, which is gone from the stack, and popping
  * up to it did nothing, so "Back to Home" in the Summary stayed where it was.
  */
-private fun NavHostController.openTab(tab: Tab) {
+internal fun NavHostController.openTab(tab: Tab) {
     if (tab == Tab.Home && popBackStack(Tab.Home.route, inclusive = false)) return
     navigate(tab.route) {
         popUpTo(Tab.Home.route) { saveState = true }
