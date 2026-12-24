@@ -9,7 +9,9 @@
     <string name="plan_empty">%1$s will make a plan after your first sessions.</string>
     <string name="plan_focus">This week: %1$s</string>
     <string name="plan_close">Close</string>
-    <string name="settings_plan">%1$s’s plan</string>
+    <string name="settings_group_practice">Practice</string>
+    <string name="settings_group_look">Look and sound</string>
+    <string name="settings_group_help">Feedback and help</string>
     <string name="chip_show_progress">Show my progress</string>
     <string name="chip_show_plan">See my plan</string>
     <string name="dismiss">Dismiss</string>

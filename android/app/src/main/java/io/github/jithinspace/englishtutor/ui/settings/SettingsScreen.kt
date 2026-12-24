@@ -31,9 +31,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -56,8 +53,6 @@ import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.components.LilyFace
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
-import io.github.jithinspace.englishtutor.ui.plan.PlanSheet
-import io.github.jithinspace.englishtutor.ui.plan.PlanViewModel
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.NoteShape
 import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
@@ -159,17 +154,22 @@ fun SettingsScreen(
             // One line at the top of the list; every row draws only the line under it.
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             LinkRow(R.drawable.ic_user, stringResource(R.string.settings_your_profile), onOpenProfile)
-            PlanRow()
-            LinkRow(R.drawable.ic_chat_text, stringResource(R.string.settings_send_feedback), onOpenFeedback)
+            GroupTitle(R.string.settings_group_practice)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             TalkModeRow()
             EarlyRepliesRow()
+            GroupTitle(R.string.settings_group_look)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             ThemeRow()
+            GroupTitle(R.string.settings_group_help)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            LinkRow(R.drawable.ic_chat_text, stringResource(R.string.settings_send_feedback), onOpenFeedback)
+            DataSection(onErased = onSignedOut)
             AboutSection(
                 advancedAvailable = account.loaded && account.displayName.isNullOrBlank(),
                 onOpenAdvanced = onOpenAdvanced,
                 onScanNewCode = onScanNewCode,
             )
-            DataSection(onErased = onSignedOut)
             AccountSection(AccountPart.SignOut, onSignedOut)
         }
         Spacer(Modifier.height(Spacing.xl))
@@ -208,20 +208,15 @@ private fun ConnectionFields(
     }
 }
 
-/**
- * "Lily's plan": the same read-only plan as the card in Practice, for people who cannot speak to ask for it. The row
- * shows only once the server has answered with a plan, so an older server never offers a card that cannot load.
- */
+/** A quiet group heading. Neutral, not rose: rose is for the one main action of a screen. */
 @Composable
-private fun PlanRow(viewModel: PlanViewModel = hiltViewModel()) {
-    val plan by viewModel.state.collectAsStateWithLifecycle()
-    var showing by remember { mutableStateOf(false) }
-    if (plan.plan == null) return
-    LinkRow(R.drawable.ic_calendar_check, stringResource(R.string.settings_plan, tutorName()), onClick = {
-        showing =
-            true
-    })
-    if (showing) PlanSheet(onDismiss = { showing = false })
+private fun GroupTitle(text: Int) {
+    Text(
+        stringResource(text).uppercase(),
+        style = EyebrowStyle,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = Spacing.l, bottom = Spacing.s).semantics { heading() },
+    )
 }
 
 /** Lily's face, her name and a hint that the row renames her (it opens the profile, where her name is set). */
