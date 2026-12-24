@@ -10,6 +10,7 @@ Never use it with real data: the fakes answer for everyone."""
 import argparse
 import asyncio
 import random
+import secrets
 import shutil
 import sys
 import tempfile
@@ -26,7 +27,6 @@ from app.main import create_app  # noqa: E402
 from app.store import Store  # noqa: E402
 from tests.conftest import FakeSpeaker, FakeTranscriber, FakeTutor  # noqa: E402
 
-TOKEN = "e2e-owner-token-0123456789-abcdefghijkl"
 SENTENCES = [
     "yesterday I go to office and meet my manager",
     "I am working on a project since three weeks",
@@ -47,7 +47,7 @@ def make_invite(data_dir: Path) -> str:
 async def serve(args: argparse.Namespace, data_dir: Path) -> None:
     transcriber = FakeTranscriber()
     transcriber.text = random.Random(args.seed).choice(SENTENCES)
-    settings = Settings(api_token=TOKEN, data_dir=data_dir)
+    settings = Settings(api_token=secrets.token_urlsafe(32)  # per run, never printed, data_dir=data_dir)
     app = create_app(settings, transcriber=transcriber, tutor=FakeTutor(), speaker=FakeSpeaker())
     config = uvicorn.Config(app, host=args.host, port=args.port, log_level="warning")
     server = uvicorn.Server(config)

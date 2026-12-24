@@ -10,3 +10,4 @@ stopped; the database is deleted on exit.
 
 `--seed` picks the learner's fake sentence, so a run is repeatable. Consent is required, as on
 the real server. The code works once. Never run it with real data.
+Run it only on a developer machine or in CI, never on the Google server. The owner token is made fresh each run and is not printed.
