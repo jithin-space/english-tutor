@@ -120,7 +120,7 @@ private fun SaveBar(
         PrimaryButton(
             text = stringResource(if (state.saving) R.string.profile_saving else R.string.profile_save),
             onClick = onSave,
-            enabled = !state.saving,
+            enabled = !state.saving && soundIsAcceptable(state.nameSound),
         )
     }
 }

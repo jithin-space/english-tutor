@@ -106,7 +106,8 @@ class ProfileViewModel
 
         fun save() {
             val current = _state.value
-            if (!current.loaded || current.saving) return
+            // A spelling the voice cannot say would make the server refuse the whole profile.
+            if (!current.loaded || current.saving || !soundIsAcceptable(current.nameSound)) return
             _state.update { it.copy(saving = true, saved = false, saveProblem = null) }
             viewModelScope.launch {
                 when (val result = repository.save(toProfile(current))) {

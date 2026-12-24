@@ -75,6 +75,22 @@ class NameSoundTest {
     }
 
     @Test
+    fun `Profile does not save a spelling the voice cannot say`() {
+        val repository = FakeProfileRepository()
+        val model = ProfileViewModel(repository, voice)
+        model.edit { it.copy(nameSound = "Ji7") }
+
+        model.save()
+
+        assertTrue(repository.saved.isEmpty())
+
+        model.edit { it.copy(nameSound = "Ji-thin") }
+        model.save()
+
+        assertEquals("Ji-thin", repository.saved.single().nameSound)
+    }
+
+    @Test
     fun `the welcome name step keeps the sound, and a bad sound keeps Continue off`() {
         val model = WelcomeViewModel(FakeProfileRepository(), SavedStateHandle(), voice)
         model.onNameChange("Jithin")
