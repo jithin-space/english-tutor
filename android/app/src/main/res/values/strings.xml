@@ -9,7 +9,7 @@
     <string name="plan_empty">%1$s will make a plan after your first sessions.</string>
     <string name="plan_focus">This week: %1$s</string>
     <string name="plan_close">Close</string>
-    <string name="settings_plan">Lily’s plan</string>
+    <string name="settings_plan">%1$s’s plan</string>
     <string name="chip_show_progress">Show my progress</string>
     <string name="chip_show_plan">See my plan</string>
     <string name="dismiss">Dismiss</string>
@@ -256,8 +256,8 @@
     <string name="feedback_back">Back to settings</string>
     <string name="settings_send_feedback">Send feedback</string>
     <string name="settings_early_replies">Faster replies</string>
-    <string name="settings_early_replies_hint">Lily answers sooner.</string>
-    <string name="settings_early_replies_help">Lily starts speaking while she is still writing her answer, so you wait less. Turn this off to hear her only after she has finished writing it.</string>
+    <string name="settings_early_replies_hint">%1$s answers sooner.</string>
+    <string name="settings_early_replies_help">%1$s starts speaking while she is still writing her answer, so you wait less. Turn this off to hear her only after she has finished writing it.</string>
     <string name="settings_early_replies_ok">Got it</string>
     <string name="settings_early_replies_what">What is Faster replies?</string>
     <string name="settings_your_profile">Your profile</string>
@@ -407,7 +407,7 @@
     <string name="consent_failed">Could not save your choice. Check your connection and try again.</string>
     <string name="error_consent_required">Please read and agree to how Lilibo uses your data first. Then try again.</string>
     <string name="session_time_left_spoken">%1$d minutes %2$d seconds left</string>
-    <string name="end_session_goodbye">Lily is saying goodbye. The session ends in a moment.</string>
+    <string name="end_session_goodbye">%1$s is saying goodbye. The session ends in a moment.</string>
     <!-- Welcome flow (#181) -->
     <string name="welcome_back">Back</string>
     <string name="welcome_continue">Continue</string>
@@ -437,6 +437,9 @@
     <string name="welcome_work_help">Tap one, or choose Something else.</string>
     <string name="welcome_work_label">Your work or field</string>
     <string name="welcome_work_else">Something else</string>
+    <string name="welcome_tutor_title">Your tutor is %1$s</string>
+    <string name="welcome_tutor_help">Keep this name or choose another. You can change it later in Settings.</string>
+    <string name="welcome_tutor_label">Tutor name</string>
     <string name="welcome_other_count">%1$d of %2$d</string>
     <string name="welcome_work_software">Software</string>
     <string name="welcome_work_healthcare">Healthcare</string>
@@ -447,7 +450,7 @@
     <string name="welcome_work_student">Student</string>
     <string name="welcome_work_business">Business owner</string>
     <string name="welcome_level_title">Which sounds most like you?</string>
-    <string name="welcome_level_help">Lily will match your level.</string>
+    <string name="welcome_level_help">%1$s will match your level.</string>
     <string name="welcome_level_starting">Starting out</string>
     <string name="welcome_level_starting_text">I can talk about simple things, but I stop to find words.</string>
     <string name="welcome_level_getting">Getting there</string>
@@ -455,7 +458,7 @@
     <string name="welcome_level_nearly">Nearly fluent</string>
     <string name="welcome_level_nearly_text">I speak freely, but I want to sound sharper.</string>
     <string name="welcome_age_title">Your age group</string>
-    <string name="welcome_age_help">Helps Lily pick examples and pace. We keep only the range.</string>
+    <string name="welcome_age_help">Helps %1$s pick examples and pace. We keep only the range.</string>
     <string name="welcome_age_18">18 to 24</string>
     <string name="welcome_age_25">25 to 34</string>
     <string name="welcome_age_35">35 to 44</string>
@@ -464,7 +467,7 @@
     <string name="welcome_guide_title">Talking is the whole app.</string>
     <string name="welcome_guide_1">Hold the button and speak.</string>
     <string name="welcome_guide_2">Let go to send.</string>
-    <string name="welcome_guide_3">Lily answers and fixes one or two things, gently.</string>
+    <string name="welcome_guide_3">%1$s answers and fixes one or two things, gently.</string>
     <string name="welcome_guide_later">Change any answer later in Profile.</string>
     <!-- Home (#168) -->
     <string name="home_eyebrow">LILIBO</string>

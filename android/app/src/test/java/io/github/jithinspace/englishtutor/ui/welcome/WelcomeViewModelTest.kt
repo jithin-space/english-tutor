@@ -33,7 +33,7 @@ class WelcomeViewModelTest {
     private fun toGuide(name: String = "Asha") {
         viewModel.onNameChange(name)
         viewModel.onContinue()
-        repeat(4) { viewModel.skip() }
+        repeat(5) { viewModel.skip() }
     }
 
     @Test
@@ -47,7 +47,7 @@ class WelcomeViewModelTest {
         viewModel.onNameChange("Asha")
         viewModel.onContinue()
 
-        assertEquals(WelcomeStep.Why, step)
+        assertEquals(WelcomeStep.Tutor, step)
     }
 
     @Test
@@ -123,6 +123,7 @@ class WelcomeViewModelTest {
     fun `skip drops that step's answer and moves on`() {
         viewModel.onNameChange("Asha")
         viewModel.onContinue()
+        viewModel.onContinue()
         viewModel.toggleGoal(Goal.Daily)
 
         viewModel.skip()
@@ -138,6 +139,7 @@ class WelcomeViewModelTest {
     @Test
     fun `answers are kept when the app is closed and reopened`() {
         viewModel.onNameChange("Asha")
+        viewModel.onContinue()
         viewModel.onContinue()
         viewModel.toggleGoal(Goal.Meetings)
         viewModel.onContinue()
@@ -155,6 +157,7 @@ class WelcomeViewModelTest {
     fun `other needs its own words, which are saved instead of the word Other`() {
         viewModel.onNameChange("Asha")
         viewModel.onContinue()
+        viewModel.onContinue()
         viewModel.toggleGoal(Goal.Meetings)
         viewModel.toggleGoal(Goal.Other)
         assertFalse(viewModel.state.value.canContinue)
@@ -169,6 +172,7 @@ class WelcomeViewModelTest {
         repository.loadResult =
             Outcome.Success(Profile(displayName = "Old", strictness = Strictness.Strict, interests = listOf("maps")))
         viewModel.onNameChange(" Asha ")
+        viewModel.onContinue()
         viewModel.onContinue()
         viewModel.toggleGoal(Goal.Meetings)
         viewModel.onContinue()

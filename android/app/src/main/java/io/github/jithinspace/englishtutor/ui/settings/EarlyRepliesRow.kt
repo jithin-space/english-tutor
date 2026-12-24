@@ -38,6 +38,7 @@ import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
+import io.github.jithinspace.englishtutor.ui.theme.tutorName
 
 /**
  * "Faster replies": the tutor starts speaking while it is still writing. On for everyone unless switched off. The
@@ -61,7 +62,7 @@ internal fun EarlyRepliesRow(viewModel: EarlyRepliesViewModel = hiltViewModel())
             Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.weight(1f)) {
                 Text(stringResource(R.string.settings_early_replies), style = RowTitleStyle)
                 Text(
-                    stringResource(R.string.settings_early_replies_hint),
+                    stringResource(R.string.settings_early_replies_hint, tutorName()),
                     style = SecondaryStyle,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -91,7 +92,7 @@ internal fun EarlyRepliesRow(viewModel: EarlyRepliesViewModel = hiltViewModel())
         AlertDialog(
             onDismissRequest = { explaining = false },
             title = { Text(stringResource(R.string.settings_early_replies)) },
-            text = { Text(stringResource(R.string.settings_early_replies_help)) },
+            text = { Text(stringResource(R.string.settings_early_replies_help, tutorName())) },
             confirmButton = {
                 TextButton(onClick = { explaining = false }, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text(stringResource(R.string.settings_early_replies_ok))

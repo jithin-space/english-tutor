@@ -11,6 +11,9 @@ enum class WelcomeStep(
     val wire: String,
 ) {
     Name("name"),
+
+    /** The tutor's name. The server only knows the other steps by name, so this one is never reported. */
+    Tutor("tutor_name"),
     Why("goals"),
     Work("work"),
     Level("level"),
@@ -71,3 +74,13 @@ enum class AgeChoice(
     Over45(AgeGroup.Over45, R.string.welcome_age_45),
     PreferNot(AgeGroup.PreferNotToSay, R.string.welcome_age_none),
 }
+
+/** The tutor names offered on the tutor step; the learner may type their own instead. */
+val TUTOR_NAMES = listOf("Lily", "Asha", "Maya", "Leela")
+
+/** The longest tutor name the learner can type. */
+const val MAX_TUTOR_NAME = 20
+
+/** What is wrong with a tutor name the learner typed: the rule of a name, but at most [MAX_TUTOR_NAME] characters. */
+fun tutorNameProblem(name: String): NameProblem? =
+    if (name.length > MAX_TUTOR_NAME) NameProblem.TooLong else nameProblem(name)
