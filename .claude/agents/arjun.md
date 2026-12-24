@@ -18,6 +18,7 @@ skill_map:
   - prototype
   - remove-animations
   - review-animations
+  - unslop
 ---
 # Arjun, UI/UX designer
 
