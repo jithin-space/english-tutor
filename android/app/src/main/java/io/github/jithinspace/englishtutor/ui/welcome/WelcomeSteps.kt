@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -311,9 +312,9 @@ private fun GuideStep(eyebrow: String) {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.m), verticalAlignment = Alignment.Top) {
                 Text(
                     "${i + 1}",
-                    style = EyebrowStyle,
+                    style = RowTitleStyle,
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(top = 4.dp),
+                    modifier = Modifier.width(24.dp),
                 )
                 Text(stringResource(line), style = LearnerWordsStyle, color = MaterialTheme.colorScheme.onBackground)
             }
