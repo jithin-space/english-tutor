@@ -49,6 +49,7 @@ from .opening import (
     greeting_context,
 )
 from .profile import Profile
+from .progress import compute_progress
 from .schemas import (
     AppFeedbackIn,
     ConsentIn,
@@ -463,7 +464,21 @@ def create_app(
     @app.get("/stats", dependencies=[Depends(require_user)], response_model=StatsOut)
     async def stats(request: Request) -> StatsOut:
         """Daily practice streak and speaking stats, from sessions already stored."""
-        return practice_stats(request.state.store)
+        store: Store = request.state.store
+        tz = settings.timezone
+        today = now().astimezone(tz).date()
+        result = practice_stats(store)
+        since = datetime(today.year, today.month, today.day, tzinfo=tz).astimezone(UTC) - timedelta(
+            days=13
+        )
+        progress = compute_progress(
+            store.practice_sessions(settings.practice_min_turns),
+            store.progress_turns(since, settings.practice_min_turns),
+            store.mistake_rows(),
+            today,
+            tz,
+        )
+        return result.model_copy(update={"progress": progress})
 
     @app.get(
         "/metrics/performance", dependencies=[Depends(require_admin)], response_model=PerformanceOut

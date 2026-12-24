@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 
 from . import cost
 from .config import Settings
+from .patterns import label
 from .people import (
     FULL_BAR_MINUTES,
     PersonDetail,
@@ -26,21 +27,6 @@ from .store import FeedbackRecord, Store
 
 TEXT_LIMIT = 600
 RANGES = (14, 30)
-LABELS = {
-    "articles": "Articles",
-    "past_tense": "Past tense",
-    "other_tenses": "Other tenses",
-    "subject_verb_agreement": "Verb agreement",
-    "question_word_order": "Question word order",
-    "word_order": "Word order",
-    "word_choice": "Word choice",
-    "prepositions": "Prepositions",
-    "plurals_and_countability": "Plurals",
-    "pronouns": "Pronouns",
-    "missing_words": "Missing words",
-    "pronunciation": "Pronunciation",
-    "other": "Other mistakes",
-}
 FACES = {1: "Hard", 2: "Hard", 3: "Okay", 4: "Great", 5: "Great"}
 KINDS = {"bug": "Bug", "idea": "Idea", "tutor": "Tutor reply", "other": "Other"}
 TREND_WORDS: dict[str, tuple[str, str, str]] = {
@@ -48,10 +34,6 @@ TREND_WORDS: dict[str, tuple[str, str, str]] = {
     "same": ("→", "Same", ""),
     "more": ("↑", "More", "bad"),
 }
-
-
-def label(pattern: str) -> str:
-    return LABELS.get(pattern) or pattern.replace("_", " ").strip().capitalize() or "Other mistakes"
 
 
 def money(value: float | None) -> str:
