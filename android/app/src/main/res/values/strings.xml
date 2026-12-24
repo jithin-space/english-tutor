@@ -699,4 +699,7 @@
     <string name="words_week">This week: %1$d of %2$d</string>
     <string name="words_said_description">%1$s, said</string>
     <string name="words_example">For example: %1$s</string>
+    <string name="keep_eyebrow_working">Keep working on</string>
+    <string name="keep_eyebrow_came_back">Came back, keep working on</string>
+    <string name="keep_practise">Practise: %1$s</string>
 </resources>
