@@ -65,6 +65,7 @@ fun ConversationScreen(
     startOnOpen: Boolean = false,
     topic: String? = null,
     suggestionId: String? = null,
+    continueSessionId: String? = null,
     viewModel: ConversationViewModel = hiltViewModel(),
     feedback: FeedbackViewModel = hiltViewModel(),
 ) {
@@ -72,9 +73,24 @@ fun ConversationScreen(
     val sessionName by remember { viewModel.state.map { it.tutorName }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(initialValue = null)
     CompositionLocalProvider(LocalTutorName provides (sessionName ?: LocalTutorName.current)) {
-        ConversationBody(onOpenSettings, onHome, onOpenProgress, startOnOpen, topic, suggestionId, viewModel, feedback)
+        ConversationBody(
+            onOpenSettings,
+            onHome,
+            onOpenProgress,
+            startOnOpen,
+            StartIntent(topic, suggestionId, continueSessionId),
+            viewModel,
+            feedback,
+        )
     }
 }
+
+/** What the session on this page starts from: a topic, a suggestion or an earlier conversation. */
+private class StartIntent(
+    val topic: String?,
+    val suggestionId: String?,
+    val continueSessionId: String?,
+)
 
 /** The time-is-up card (#188) in place of the talk button once the time ran out; the talk button otherwise. */
 @Composable
@@ -187,8 +203,7 @@ private fun ConversationBody(
     onHome: () -> Unit,
     onOpenProgress: () -> Unit,
     startOnOpen: Boolean,
-    topic: String?,
-    suggestionId: String?,
+    intent: StartIntent,
     viewModel: ConversationViewModel,
     feedback: FeedbackViewModel,
 ) {
@@ -196,7 +211,9 @@ private fun ConversationBody(
     val level = viewModel.micLevel.collectAsStateWithLifecycle()
     val talkMode by hiltViewModel<DisplayPrefsViewModel>().talkMode.collectAsStateWithLifecycle()
     // Coming from Home's "Start session" button: no second tap needed once the server is set up.
-    StartOnOpen(startOnOpen && state.isConfigured) { viewModel.startSession(topic, suggestionId) }
+    StartOnOpen(startOnOpen && state.isConfigured) {
+        viewModel.startSession(intent.topic, intent.suggestionId, intent.continueSessionId)
+    }
     var choosingTopic by remember { mutableStateOf(false) }
     var changingTopic by remember { mutableStateOf(false) }
     var showingEarlier by remember { mutableStateOf(false) }
