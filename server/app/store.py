@@ -43,6 +43,7 @@ from .metrics import Sample, TokenUsage, TurnRecorder
 from .opening import OFFER_MAX_LEARNER_TURNS, Offer
 from .plan import Plan, PlanInputs, apply_change, build_plan, dump_steps, load_steps, skip
 from .profile import Profile, render_profile
+from .progress import MistakeRow, ProgressTurn
 from .schemas import Correction, FactUpdate, Message, SessionReview, SessionSummary
 from .stats import SessionActivity
 
@@ -775,6 +776,53 @@ class Store:
             for started, words, fillers, restarts, last_turn in rows
         ]
 
+    def progress_turns(self, since: datetime, min_learner_turns: int) -> list[ProgressTurn]:
+        """The turns of practice talks since `since`, for the Progress page. A deleted talk still
+        counts by its numbers (the words are kept as a count), but its text is gone, so it adds no
+        different words. The text is counted on the server, never sent."""
+        with self._db() as db:
+            rows = db.execute(
+                select(
+                    TurnRow.session_id,
+                    TurnRow.role,
+                    TurnRow.created_at,
+                    TurnRow.text,
+                    TurnRow.word_count,
+                )
+                .join(SessionRow, SessionRow.id == TurnRow.session_id)
+                .where(
+                    SessionRow.user_id == self._uid,
+                    TurnRow.created_at >= since,
+                )
+                .order_by(TurnRow.created_at)
+            ).all()
+        learner_turns: dict[str, int] = {}
+        for sid, role, *_ in rows:
+            if role == "learner":
+                learner_turns[sid] = learner_turns.get(sid, 0) + 1
+        return [
+            ProgressTurn(at, role, text, int(words or _word_count(text)), sid)
+            for sid, role, at, text, words in rows
+            if learner_turns.get(sid, 0) >= min_learner_turns
+        ]
+
+    def mistake_rows(self) -> list[MistakeRow]:
+        """Every mistake kind the learner has made, for the Progress page."""
+        with self._db() as db:
+            rows = db.scalars(select(ErrorLogRow).where(ErrorLogRow.user_id == self._uid)).all()
+            return [
+                MistakeRow(
+                    r.pattern,
+                    r.count,
+                    r.status,
+                    r.last_example,
+                    r.last_fix,
+                    r.returned_at is not None and r.status == "active",
+                    r.last_seen,
+                )
+                for r in rows
+            ]
+
     def focus_patterns(self, limit: int = 2) -> list[str]:
         """The learner's most frequent error patterns, to practise this session."""
         return [e.pattern for e in self.top_errors(limit)]
@@ -942,6 +990,7 @@ class Store:
             row.sessions_absent += 1
             if row.status == "active" and row.sessions_absent >= FIXED_AFTER_SESSIONS:
                 row.status = "fixed"
+                row.returned_at = None
         for pattern, error in seen.items():
             log_row = db.get(ErrorLogRow, (user_id, pattern))
             if log_row is None:
@@ -960,6 +1009,8 @@ class Store:
                 )
             else:
                 log_row.count += 1
+                if log_row.status == "fixed":
+                    log_row.returned_at = now  # it came back: the Progress page says so
                 log_row.status = "active"  # a fixed pattern that returns resurfaces
                 log_row.sessions_absent = 0
                 log_row.last_seen = now
