@@ -57,7 +57,7 @@ def test_rule_order_is_unfinished_then_mistake_then_focus_then_goal():
 
 def test_goal_and_free_chat_fill_an_empty_plan():
     plan = build_plan(None, inputs(goal="client calls"))
-    assert titles(plan) == ["Your goal: client calls", "Free chat"]
+    assert titles(plan) == ["client calls", "Free chat"]
     assert plan.focus_skill is None
 
 
