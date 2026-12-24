@@ -46,12 +46,14 @@ import io.github.jithinspace.englishtutor.data.guide.ServerPageAudio
 import io.github.jithinspace.englishtutor.data.profile.DefaultProfileRepository
 import io.github.jithinspace.englishtutor.data.profile.ProfileRepository
 import io.github.jithinspace.englishtutor.data.settings.DataStoreEarlyReplies
+import io.github.jithinspace.englishtutor.data.settings.DataStoreLilySpeaks
 import io.github.jithinspace.englishtutor.data.settings.DataStoreSessionLength
 import io.github.jithinspace.englishtutor.data.settings.DataStoreSettingsRepository
 import io.github.jithinspace.englishtutor.data.settings.DataStoreTalkModePreference
 import io.github.jithinspace.englishtutor.data.settings.DataStoreThemePreference
 import io.github.jithinspace.englishtutor.data.settings.EarlyReplies
 import io.github.jithinspace.englishtutor.data.settings.KeystoreTokenCipher
+import io.github.jithinspace.englishtutor.data.settings.LilySpeaks
 import io.github.jithinspace.englishtutor.data.settings.SessionLength
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
 import io.github.jithinspace.englishtutor.data.settings.TalkModePreference
@@ -110,6 +112,9 @@ abstract class BindingsModule {
 
     @Binds
     abstract fun earlyReplies(impl: DataStoreEarlyReplies): EarlyReplies
+
+    @Binds
+    abstract fun lilySpeaks(impl: DataStoreLilySpeaks): LilySpeaks
 
     @Binds
     abstract fun themePreference(impl: DataStoreThemePreference): ThemePreference
