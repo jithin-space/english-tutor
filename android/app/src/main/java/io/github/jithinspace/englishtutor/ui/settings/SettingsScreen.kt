@@ -27,7 +27,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -53,6 +52,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.ConnectionResult
+import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.components.LilyFace
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
@@ -109,7 +109,7 @@ fun SettingsScreen(
                 .padding(horizontal = Spacing.page),
     ) {
         if (onBack != null && !firstRun) {
-            TextButton(onClick = onBack, modifier = Modifier.padding(top = Spacing.s).heightIn(min = 48.dp)) {
+            EdgeTextButton(onClick = onBack, modifier = Modifier.padding(top = Spacing.s)) {
                 Icon(
                     painterResource(R.drawable.ic_arrow_left),
                     contentDescription = null,
@@ -200,7 +200,7 @@ private fun ConnectionFields(
             enabled = !state.loading && !testing,
         )
         if (!firstRun) {
-            TextButton(onClick = viewModel::testOnly, enabled = !testing) {
+            EdgeTextButton(onClick = viewModel::testOnly, enabled = !testing) {
                 Text(stringResource(R.string.settings_test_only))
             }
         }
@@ -234,7 +234,7 @@ private fun TutorRow(onClick: () -> Unit) {
                 .clickable(role = Role.Button, onClick = onClick)
                 .padding(vertical = Spacing.s),
     ) {
-        LilyFace(72.dp)
+        LilyFace(72.dp, animate = false)
         Column(modifier = Modifier.weight(1f)) {
             Text(name, style = RowTitleStyle)
             Text(

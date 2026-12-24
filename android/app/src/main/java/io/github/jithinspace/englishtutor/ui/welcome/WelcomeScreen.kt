@@ -20,7 +20,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
+import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.components.ONBOARDING_STEPS
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.StepProgress
@@ -95,7 +95,7 @@ private fun BackRow(
 ) {
     Row(modifier = Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         if (show) {
-            TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) {
+            EdgeTextButton(onClick = onBack) {
                 Icon(
                     painterResource(R.drawable.ic_arrow_left),
                     contentDescription = null,
@@ -146,7 +146,7 @@ private const val LARGE_TEXT = 1.3f
 
 @Composable
 private fun SkipButton(onSkip: () -> Unit) {
-    TextButton(onClick = onSkip, modifier = Modifier.heightIn(min = 48.dp)) {
+    EdgeTextButton(onClick = onSkip, atRight = true) {
         Text(stringResource(R.string.welcome_skip), style = SecondaryStyle)
     }
 }
