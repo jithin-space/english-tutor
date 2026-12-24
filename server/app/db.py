@@ -264,7 +264,10 @@ class FeedbackRow(Base):
     user_id: Mapped[int] = user_fk()
     session_id: Mapped[str | None] = mapped_column(String(32), unique=True)
     kind: Mapped[str] = mapped_column(String(8))  # bug, idea, tutor or other
-    rating: Mapped[int | None]  # 1 to 5, session feedback only
+    rating: Mapped[int | None]  # 1 to 5
+    # What the feedback is about: up to 3 of voice, conversation, design, speed, problem, idea,
+    # comma separated; empty when none was chosen.
+    topics: Mapped[str] = mapped_column(String(60), default="", server_default="")
     text: Mapped[str | None] = mapped_column(Text)
     app_version: Mapped[str | None] = mapped_column(String(32))
     device_model: Mapped[str | None] = mapped_column(String(64))

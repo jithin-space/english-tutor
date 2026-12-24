@@ -30,6 +30,7 @@ from .opening import (
     Opening,
     accepted_context,
     compute_opening,
+    continue_context,
     default_question,
     find_step_offer,
     greeting_context,
@@ -551,7 +552,7 @@ def create_app(
             raise TurnError(status.HTTP_404_NOT_FOUND, "turn_not_found", "Turn not found")
 
     def feedback_fields(body: SessionFeedbackIn | AppFeedbackIn) -> dict[str, Any]:
-        return body.model_dump(exclude={"rating"})
+        return body.model_dump(exclude={"rating"})  # the rating goes in on its own
 
     def feedback_out(store: Store, item: FeedbackRecord) -> FeedbackOut:
         stats = None
@@ -592,8 +593,11 @@ def create_app(
         response_model=FeedbackAck,
     )
     async def app_feedback(request: Request, body: AppFeedbackIn) -> FeedbackAck:
-        """Feedback that is not about one session (a bug, an idea). Needs some text."""
-        new_id, _ = request.state.store.save_feedback(None, rating=None, **feedback_fields(body))
+        """Feedback that is not about one session (the app, a bug, an idea): a rating of 1 to 5
+        and/or some text, and up to three topics."""
+        new_id, _ = request.state.store.save_feedback(
+            None, rating=body.rating, **feedback_fields(body)
+        )
         return FeedbackAck(id=new_id)
 
     @app.get("/feedback", dependencies=[Depends(require_user)], response_model=FeedbackListOut)
@@ -810,9 +814,12 @@ def create_app(
         "/conversations/{session_id}", dependencies=[Depends(require_user)], status_code=204
     )
     async def delete_conversation(request: Request, session_id: str) -> None:
-        """Deletes the words of one conversation. Progress, streak, mistake counts and the plan
-        stay as they are; DELETE /me erases everything."""
-        if not request.state.store.delete_conversation(session_id, settings.data_dir):
+        """Deletes the words of one conversation (404 while it is still running). Progress,
+        streak, mistake counts, the plan, notes about the learner and feedback stay as they are;
+        DELETE /me erases everything."""
+        if not request.state.store.delete_conversation(
+            session_id, settings.data_dir, settings.activity_cutoff_minutes
+        ):
             raise TurnError(
                 status.HTTP_404_NOT_FOUND, "conversation_not_found", "No such conversation"
             )
@@ -856,7 +863,24 @@ def create_app(
         offer: Offer | None = None
         accepted: bool | None = None
         picked = body.suggestion_id if body else None
-        if picked and card is None and picked.startswith(suggest.CARD_PREFIX):
+        earlier: Conversation | None = None
+        if body and body.continue_session_id:
+            earlier = store.get_conversation(
+                body.continue_session_id,
+                settings.activity_cutoff_minutes,
+                ACTIVITY_MIN_LEARNER_TURNS,
+            )
+            if earlier is None:
+                raise TurnError(
+                    status.HTTP_404_NOT_FOUND, "conversation_not_found", "No such conversation"
+                )
+            card = situations.find(situations.current(), earlier.situation_id or "")
+            topic = (
+                card.title if card else (earlier.title if earlier.title != "Free talk" else None)
+            )
+        if earlier is not None:
+            pass  # topic and card come from the earlier conversation; no offer is made
+        elif picked and card is None and picked.startswith(suggest.CARD_PREFIX):
             # A situation card from the suggestions. A card that is gone starts a plain session.
             card = situations.find(situations.current(), picked[len(suggest.CARD_PREFIX) :])
             accepted = card is not None
@@ -894,7 +918,12 @@ def create_app(
             situation_id=card.id if card else None,
         )
         context: str | None
-        if card is not None:
+        if earlier is not None:
+            context = continue_context(
+                earlier.title, [(role, text) for role, text, _at in earlier.messages or []]
+            )
+            question = ""
+        elif card is not None:
             context = situations.greeting_context(card)
             question = ""
         elif accepted and offer is not None:

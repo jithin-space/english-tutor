@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.jithinspace.englishtutor.R
+import io.github.jithinspace.englishtutor.ui.theme.TutorTheme
 
 private val TrackHeight = 48.dp
 private val PillHeight = 40.dp
@@ -70,8 +71,8 @@ fun ChoiceSwitcher(
                             .height(PillHeight)
                             .background(
                                 when {
-                                    pressed -> Chooser.tint(Chooser.PRESSED_ALPHA)
-                                    chosen -> scheme.background
+                                    pressed -> TutorTheme.colors.pressedFill
+                                    chosen -> scheme.onBackground
                                     else -> androidx.compose.ui.graphics.Color.Transparent
                                 },
                                 RoundedCornerShape(TrackRadius),
@@ -88,14 +89,23 @@ fun ChoiceSwitcher(
                         Icon(
                             painterResource(R.drawable.ic_check),
                             contentDescription = null,
-                            tint = scheme.onBackground,
+                            tint = scheme.background,
                             modifier = Modifier.padding(end = 4.dp).size(14.dp),
                         )
                     }
                     Text(
                         label,
                         style = Chooser.label(chosen),
-                        color = if (chosen) scheme.onBackground else scheme.onSurfaceVariant,
+                        color =
+                            if (chosen &&
+                                !pressed
+                            ) {
+                                scheme.background
+                            } else if (chosen) {
+                                scheme.onBackground
+                            } else {
+                                scheme.onSurfaceVariant
+                            },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

@@ -211,7 +211,13 @@ private fun WeekBars(days: List<PracticeDay>) {
                                 .width(24.dp)
                                 .height((4 + (BAR_AREA_DP - 4) * share).dp)
                                 .background(
-                                    if (index == days.lastIndex) MaterialTheme.colorScheme.primary else colors.barMuted,
+                                    if (index ==
+                                        days.lastIndex
+                                    ) {
+                                        MaterialTheme.colorScheme.onBackground
+                                    } else {
+                                        colors.barMuted
+                                    },
                                     RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp),
                                 ),
                     )

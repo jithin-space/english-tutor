@@ -80,6 +80,7 @@ def add_people(app) -> None:
         None,
         kind="idea",
         rating=5,
+        topics=["voice", "idea"],
         text='Show the streak <script>alert("x")</script>',
         app_version=None,
         device_model=None,
@@ -127,6 +128,7 @@ def test_the_person_page_has_numbers_and_names_but_no_sentences(app, browser):
     assert "Show the streak" in html and "&lt;script&gt;" in html
     assert 'alert("x")</script>' not in html
     assert "Great" in html  # the rating as a word
+    assert "5 of 5" in html and "Voice, Idea" in html  # the stars and the topics
 
 
 def test_an_empty_person_and_unknown_ids(app, browser):

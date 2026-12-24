@@ -268,12 +268,12 @@ private fun SaidLine(
     words: List<DiffWord>,
     better: Boolean,
 ) {
-    val blue = MaterialTheme.colorScheme.tertiary
-    val container = MaterialTheme.colorScheme.tertiaryContainer
+    val ink = MaterialTheme.colorScheme.onBackground
+    val soft = MaterialTheme.colorScheme.onSurfaceVariant
     Column {
         Text(label, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
-            highlighted(words, better, blue, container),
+            highlighted(words, better, ink, soft),
             style = SecondaryStyle.copy(fontSize = RowTitleStyle.fontSize),
             color = MaterialTheme.colorScheme.onBackground,
         )
@@ -283,8 +283,8 @@ private fun SaidLine(
 private fun highlighted(
     words: List<DiffWord>,
     better: Boolean,
-    blue: Color,
-    container: Color,
+    ink: Color,
+    soft: Color,
 ): AnnotatedString =
     buildAnnotatedString {
         words.forEachIndexed { index, word ->
@@ -292,8 +292,13 @@ private fun highlighted(
             val style =
                 when {
                     !word.changed -> null
-                    better -> SpanStyle(color = blue, fontWeight = FontWeight.SemiBold, background = container)
-                    else -> SpanStyle(color = blue, textDecoration = TextDecoration.Underline)
+                    better ->
+                        SpanStyle(
+                            color = ink,
+                            fontWeight = FontWeight.ExtraBold,
+                            textDecoration = TextDecoration.Underline,
+                        )
+                    else -> SpanStyle(color = soft, textDecoration = TextDecoration.LineThrough)
                 }
             if (style == null) append(word.text) else withStyle(style) { append(word.text) }
         }

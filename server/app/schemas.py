@@ -174,6 +174,9 @@ class SessionIn(BaseModel):
     suggestion_id: str | None = Field(default=None, max_length=20)
     # A situation card from GET /situations. It wins over a topic.
     situation_id: str | None = Field(default=None, max_length=40)
+    # A past conversation from GET /conversations: the new session takes up its topic or card
+    # and Lily recaps where it stopped. It wins over everything above.
+    continue_session_id: str | None = Field(default=None, max_length=32)
 
     @field_validator("topic")
     @classmethod
@@ -411,6 +414,8 @@ class CostOut(BaseModel):
 
 
 FeedbackKind = Literal["bug", "idea", "tutor", "other"]
+FeedbackTopic = Literal["voice", "conversation", "design", "speed", "problem", "idea"]
+FEEDBACK_TOPICS_MAX = 3
 FEEDBACK_TEXT_MAX = 1000
 
 
@@ -435,6 +440,11 @@ def _clean_text(value: str | None) -> str | None:
 class _FeedbackBase(BaseModel):
     text: str | None = Field(default=None, max_length=FEEDBACK_TEXT_MAX)
     kind: FeedbackKind = "other"
+    topics: list[FeedbackTopic] = Field(
+        default_factory=list,
+        max_length=FEEDBACK_TOPICS_MAX,
+        description="What it is about: voice, conversation, design, speed, problem, idea",
+    )
     app_version: str | None = Field(default=None, max_length=32)
     device_model: str | None = Field(default=None, max_length=64)
     network: str | None = Field(default=None, max_length=16)
@@ -444,16 +454,23 @@ class _FeedbackBase(BaseModel):
     def _clean(cls, value: str | None) -> str | None:
         return _clean_text(value)
 
+    @field_validator("topics")
+    @classmethod
+    def _unique(cls, value: list[str]) -> list[str]:
+        return list(dict.fromkeys(value))
+
 
 class SessionFeedbackIn(_FeedbackBase):
     rating: int = Field(ge=1, le=5)
 
 
 class AppFeedbackIn(_FeedbackBase):
+    rating: int | None = Field(default=None, ge=1, le=5)
+
     @model_validator(mode="after")
-    def _needs_text(self) -> "AppFeedbackIn":
-        if not self.text:
-            raise ValueError("Feedback outside a session needs some text")
+    def _needs_something(self) -> "AppFeedbackIn":
+        if not self.text and self.rating is None:
+            raise ValueError("Feedback outside a session needs a rating or some text")
         return self
 
 
@@ -477,6 +494,7 @@ class FeedbackOut(BaseModel):
     session_id: str | None
     kind: FeedbackKind
     rating: int | None
+    topics: list[FeedbackTopic] = Field(default_factory=list)
     text: str | None
     app_version: str | None
     device_model: str | None

@@ -6,7 +6,7 @@ import logging
 import re
 import shutil
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal, cast
@@ -215,6 +215,7 @@ class FeedbackRecord:
     device_model: str | None
     network: str | None
     read: bool
+    topics: list[str] = field(default_factory=list)
 
 
 def _feedback_record(row: FeedbackRow) -> FeedbackRecord:
@@ -229,6 +230,7 @@ def _feedback_record(row: FeedbackRow) -> FeedbackRecord:
         device_model=row.device_model,
         network=row.network,
         read=row.read_at is not None,
+        topics=[t for t in row.topics.split(",") if t],
     )
 
 
@@ -1285,13 +1287,14 @@ class Store:
         app_version: str | None,
         device_model: str | None,
         network: str | None,
+        topics: list[str] | None = None,
     ) -> tuple[int, bool]:
         """Saves feedback. A session keeps one item: sending again replaces it and makes it
         unread again. Returns (id, replaced)."""
         for attempt in (1, 2):
             try:
                 return self._save_feedback(
-                    session_id, kind, rating, text, app_version, device_model, network
+                    session_id, kind, rating, text, app_version, device_model, network, topics or []
                 )
             except IntegrityError:
                 # Two sends for one session at once: the second finds the first and replaces it.
@@ -1308,6 +1311,7 @@ class Store:
         app_version: str | None,
         device_model: str | None,
         network: str | None,
+        topics: list[str],
     ) -> tuple[int, bool]:
         with self._db() as db, db.begin():
             row = (
@@ -1326,6 +1330,7 @@ class Store:
             row.created_at = utcnow()
             row.kind = kind
             row.rating = rating
+            row.topics = ",".join(topics)
             row.text = text
             row.app_version = app_version
             row.device_model = device_model
@@ -1825,6 +1830,7 @@ class Store:
                     "session_id": f.session_id,
                     "kind": f.kind,
                     "rating": f.rating,
+                    "topics": [t for t in f.topics.split(",") if t],
                     "text": f.text,
                 }
                 for f in db.scalars(
@@ -1973,17 +1979,25 @@ class Store:
                 return None
             return self._conversation(db, row, cutoff_minutes, with_messages=True)
 
-    def delete_conversation(self, session_id: str, data_dir: Path) -> bool:
+    def delete_conversation(self, session_id: str, data_dir: Path, cutoff_minutes: int) -> bool:
         """Deletes the words of one conversation: turns' text, corrections, summary, topic,
         recordings and the activity that quotes it. The row and the numbers of its turns stay, so
-        the streak, counts, mistake counts and plan do not change. False if it is not theirs or
-        already deleted."""
+        the streak, counts, mistake counts and plan do not change. Notes about the learner and
+        feedback they wrote stay too. False if it is not theirs, already deleted, or still
+        running (an ended or cut-off one can be deleted)."""
+        cutoff = _naive(utcnow()) - timedelta(minutes=cutoff_minutes)
+        last = (
+            select(func.max(TurnRow.created_at))
+            .where(TurnRow.session_id == SessionRow.id)
+            .scalar_subquery()
+        )
         with self._db() as db, db.begin():
             row = db.scalar(
                 select(SessionRow).where(
                     SessionRow.id == session_id,
                     SessionRow.user_id == self._uid,
                     SessionRow.deleted_at.is_(None),
+                    or_(SessionRow.ended_at.is_not(None), last.is_(None), last < cutoff),
                 )
             )
             if row is None:

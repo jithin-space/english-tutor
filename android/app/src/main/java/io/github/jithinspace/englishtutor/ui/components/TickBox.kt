@@ -28,6 +28,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.jithinspace.englishtutor.R
+import io.github.jithinspace.englishtutor.ui.theme.TutorTheme
 
 /** Yes or no, to agree or include (consent): a 28 dp box with a tick; bold label when on; red box when [error]. */
 @Composable
@@ -44,7 +45,7 @@ fun TickBox(
     val pressed by source.collectIsPressedAsState()
     Surface(
         shape = RoundedCornerShape(Chooser.TileRadius),
-        color = if (pressed) Chooser.tint(Chooser.PRESSED_ALPHA) else scheme.background,
+        color = Chooser.fill(pressed, chosen = false),
         modifier =
             modifier
                 .fillMaxWidth()
@@ -69,12 +70,12 @@ fun TickBox(
         ) {
             val shape = RoundedCornerShape(8.dp)
             if (checked) {
-                Surface(shape = shape, color = scheme.primary, modifier = Modifier.size(28.dp)) {
+                Surface(shape = shape, color = TutorTheme.colors.chosenEdge, modifier = Modifier.size(28.dp)) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             painterResource(R.drawable.ic_check),
                             contentDescription = null,
-                            tint = scheme.onPrimary,
+                            tint = scheme.background,
                             modifier = Modifier.size(18.dp),
                         )
                     }
@@ -119,8 +120,8 @@ fun ToggleRow(
             enabled = enabled,
             colors =
                 SwitchDefaults.colors(
-                    checkedTrackColor = scheme.primary,
-                    checkedThumbColor = scheme.onPrimary,
+                    checkedTrackColor = TutorTheme.colors.chosenEdge,
+                    checkedThumbColor = scheme.background,
                     uncheckedTrackColor = scheme.surfaceVariant,
                     uncheckedThumbColor = scheme.outline,
                     uncheckedBorderColor = scheme.outline,

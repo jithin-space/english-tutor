@@ -136,3 +136,62 @@ def test_delete_removes_the_words_and_keeps_the_numbers(tmp_path, fakes):
         assert client.get("/stats").json() == stats  # streak and counts stay
         assert client.get("/plan").json() == plan
         assert len(store.top_errors(5)) == errors
+
+
+# --- Continue a past conversation (POST /sessions with continue_session_id) -----------
+
+
+def test_continue_starts_on_the_same_topic_with_the_last_lines_as_quoted_data(tmp_path, fakes):
+    app, client = make(tmp_path, fakes)
+    with client:
+        old = talk(client, answers=3, topic="Ordering coffee")
+        started = client.post("/sessions", json={"continue_session_id": old}).json()
+        assert started["session_id"] != old and started["topic"] == "Ordering coffee"
+        context = fakes[1].greet_contexts[-1]
+        assert "continue an earlier conversation" in context
+        assert "my answer number 2" in context and "quoted data" in context
+        # The old conversation is kept as it was, and can be continued again.
+        assert client.get(f"/conversations/{old}").status_code == 200
+        again = client.post("/sessions", json={"continue_session_id": old})
+        assert again.status_code == 200 and again.json()["session_id"] != started["session_id"]
+
+
+def test_continue_keeps_the_situation_card(tmp_path, fakes):
+    app, client = make(tmp_path, fakes)
+    with client:
+        card = client.get("/situations").json()["situations"][0]
+        sid = client.post("/sessions", json={"situation_id": card["id"]}).json()["session_id"]
+        for i in range(2):
+            client.post(f"/sessions/{sid}/turns", data={"text": f"line number {i} here"})
+        client.post(f"/sessions/{sid}/end")
+        started = client.post("/sessions", json={"continue_session_id": sid}).json()
+        assert started["situation_id"] == card["id"] and started["topic"] == card["title"]
+
+
+def test_continue_context_is_capped(tmp_path, fakes):
+    from app.opening import CONTINUE_TOTAL_CHARS, CONTINUE_TURNS, continue_context
+
+    lines = [("learner" if i % 2 else "tutor", "word " * 100) for i in range(40)]
+    text = continue_context("Topic", lines)
+    assert text.count('"text"') <= CONTINUE_TURNS
+    assert len(text) < CONTINUE_TOTAL_CHARS + 600
+
+
+def test_continue_refuses_what_is_not_a_listed_conversation(tmp_path, fakes):
+    app, client = make(tmp_path, fakes)
+    with client:
+        running = talk(client, end=False)
+        deleted = talk(client)
+        client.delete(f"/conversations/{deleted}")
+        for sid in ("nope", running, deleted):
+            r = client.post("/sessions", json={"continue_session_id": sid})
+            assert r.status_code == 404 and r.json()["code"] == "conversation_not_found"
+
+
+def test_a_running_conversation_cannot_be_deleted(tmp_path, fakes):
+    app, client = make(tmp_path, fakes)
+    with client:
+        running = talk(client, end=False)
+        assert client.delete(f"/conversations/{running}").status_code == 404
+        client.post(f"/sessions/{running}/end")
+        assert client.delete(f"/conversations/{running}").status_code == 204

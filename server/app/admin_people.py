@@ -145,6 +145,8 @@ def _feedback_view(item: FeedbackRecord, tz: ZoneInfo) -> dict[str, Any]:
     word = FACES.get(item.rating or 0)
     return {
         "face": word,
+        "rating": f"{item.rating} of 5" if item.rating else None,
+        "topics": ", ".join(t.capitalize() for t in item.topics),
         "kind": KINDS.get(item.kind, item.kind),
         "date": short_date(local_day(moment, tz)),
         "text": (item.text or "")[:TEXT_LIMIT],

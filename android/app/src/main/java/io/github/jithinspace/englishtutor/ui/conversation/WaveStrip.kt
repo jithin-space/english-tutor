@@ -55,7 +55,7 @@ internal fun WaveStrip(
             bars.add(level.value)
         }
     }
-    val accent = MaterialTheme.colorScheme.primary
+    val accent = MaterialTheme.colorScheme.onBackground
     val muted = TutorTheme.colors.barMuted
     val track = TutorTheme.colors.track
     Canvas(modifier = modifier.fillMaxWidth().height(StripHeight).clearAndSetSemantics {}) {

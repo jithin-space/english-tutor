@@ -148,6 +148,6 @@ private fun QuietCorrection(correction: Correction) {
         text = stringResource(R.string.correction_quiet, correction.corrected, correction.original),
         style = SecondaryStyle,
         fontWeight = FontWeight.Medium,
-        color = MaterialTheme.colorScheme.tertiary,
+        color = MaterialTheme.colorScheme.onBackground,
     )
 }

@@ -455,3 +455,12 @@ def _(w):
     _end_a(w)
     same_answer(w, lambda sid: w.b.delete(f"/conversations/{sid}"))
     assert SECRET in w.a.get(f"/conversations/{w.session}").text  # B changed nothing of A's
+
+
+def test_nobody_can_continue_a_conversation_of_someone_else(world):
+    _end_a(world)
+    assert world.a.post("/sessions", json={"continue_session_id": world.session}).status_code == 200
+    mine = world.b.post("/sessions", json={"continue_session_id": world.session})
+    ghost = world.b.post("/sessions", json={"continue_session_id": GHOST})
+    not_found(mine, "A's id")
+    assert mine.json() == ghost.json()
