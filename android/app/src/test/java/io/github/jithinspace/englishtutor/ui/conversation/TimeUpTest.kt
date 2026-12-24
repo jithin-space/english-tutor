@@ -33,7 +33,8 @@ class TimeUpTest {
     private val summary = SessionSummary("Good session.", listOf("Fluent"), emptyList(), listOf("Articles"))
     private val turn = TurnResult("Hello", "Which office?", emptyList(), ReplyAudio(byteArrayOf(2), "mp3"), turnId = 7)
 
-    private val viewModel =
+    // Built on first use: the TemporaryFolder rule runs after the properties are set.
+    private val viewModel by lazy {
         ConversationViewModel(
             repository,
             FakeRecorder(folder.root),
@@ -41,6 +42,7 @@ class TimeUpTest {
             FakeSettingsRepository("https://tutor.example.org/", "test-token"),
             FakeSessionLength(),
         )
+    }
 
     private fun startTimed() {
         repository.startResults +=
