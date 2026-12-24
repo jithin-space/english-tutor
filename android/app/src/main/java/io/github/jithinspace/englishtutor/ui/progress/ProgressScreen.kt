@@ -64,8 +64,10 @@ fun ProgressScreen(
     onOpenSettings: () -> Unit,
     onOpenPast: () -> Unit = {},
     onPractise: () -> Unit = {},
+    onOpenLateSummary: () -> Unit = {},
     viewModel: ProgressViewModel = hiltViewModel(),
     planViewModel: PlanViewModel = hiltViewModel(),
+    lateViewModel: LateSummaryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val plan by planViewModel.state.collectAsStateWithLifecycle()
@@ -73,7 +75,10 @@ fun ProgressScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.refresh()
         planViewModel.load()
+        lateViewModel.check()
     }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { lateViewModel.stop() }
+    val late by lateViewModel.state.collectAsStateWithLifecycle()
     val scroll = rememberScrollState()
     SilenceWhileScrolling(scroll)
     Box(modifier = Modifier.fillMaxSize()) {
@@ -101,6 +106,15 @@ fun ProgressScreen(
                 AvatarButton(onClick = onOpenSettings)
             }
             Spacer(Modifier.height(Spacing.l))
+            if (late != LateState.None) {
+                LateSummaryCard(
+                    late,
+                    onRead = onOpenLateSummary,
+                    onRetry = lateViewModel::retry,
+                    onDismiss = lateViewModel::done,
+                )
+                Spacer(Modifier.height(Spacing.l))
+            }
             val stats = state.stats
             when {
                 stats == null && state.loading -> Loading()

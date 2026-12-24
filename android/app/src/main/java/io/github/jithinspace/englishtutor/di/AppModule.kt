@@ -63,6 +63,8 @@ import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
 import io.github.jithinspace.englishtutor.data.settings.TalkModePreference
 import io.github.jithinspace.englishtutor.data.settings.ThemePreference
 import io.github.jithinspace.englishtutor.data.settings.TokenCipher
+import io.github.jithinspace.englishtutor.data.summary.DataStoreLateSummary
+import io.github.jithinspace.englishtutor.data.summary.LateSummary
 import io.github.jithinspace.englishtutor.data.summary.ServerSummarySource
 import io.github.jithinspace.englishtutor.data.summary.SummarySource
 import io.github.jithinspace.englishtutor.data.topic.DataStoreRecentTopics
@@ -137,6 +139,9 @@ abstract class BindingsModule {
 
     @Binds
     abstract fun focusRepository(impl: DataStoreFocusRepository): FocusRepository
+
+    @Binds
+    abstract fun lateSummary(impl: DataStoreLateSummary): LateSummary
 
     @Binds
     abstract fun feedbackRepository(impl: DataStoreFeedbackRepository): FeedbackRepository
