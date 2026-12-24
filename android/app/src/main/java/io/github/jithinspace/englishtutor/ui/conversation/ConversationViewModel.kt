@@ -626,6 +626,9 @@ private fun ConversationUiState.afterPlayback(
  * `change_plan` and words this app does not know included, does nothing here.
  */
 internal fun ConversationUiState.withAction(turn: TurnResult): ConversationUiState =
+    copy(wordsSaid = wordsSaid + turn.wordsSaid.map { it.lowercase() }).withChip(turn)
+
+private fun ConversationUiState.withChip(turn: TurnResult): ConversationUiState =
     when (turn.action) {
         LilyAction.StartActivity, LilyAction.ResumeActivity ->
             copy(topic = turn.topic ?: topic, actionChip = null)

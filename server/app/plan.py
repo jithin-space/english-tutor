@@ -8,7 +8,7 @@ cards) only need a new entry; stored kinds this code does not know are skipped w
 import json
 import uuid
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Any, Literal
 
 StepKind = Literal["topic", "roleplay", "mistake_practice", "words", "free_chat", "tone"]
 STEP_KINDS: tuple[str, ...] = (
@@ -20,6 +20,7 @@ STEP_KINDS: tuple[str, ...] = (
     "tone",
 )
 MAX_STEPS = 3
+FOCUS_TITLES = {"words": "Words", "situations": "Real conversations"}
 # A step skipped (declined at the opening) this many times is dropped from the plan.
 MAX_SKIPS = 3
 # After this many days without a session the plan starts with an easy warm-up chat.
@@ -52,6 +53,7 @@ class Plan:
     focus_pinned: bool = False
     steps: list[Step] = field(default_factory=list)
     change_note: str | None = None
+    priority: dict[str, Any] | None = None  # see priority.py: area, scores, since, reason
     # Titles of steps dropped after MAX_SKIPS skips (lower case), so they are not suggested again.
     dropped: list[str] = field(default_factory=list)
 
@@ -67,6 +69,7 @@ class PlanInputs:
     unfinished: tuple[str, str] | None  # (kind, name) of the unfinished activity
     days_since_last_session: int | None
     done_titles: tuple[str, ...] = ()  # activities finished in the session that just ended
+    priority_area: str | None = None  # the skill area that leads (priority.py), if decided
 
 
 def pattern_title(pattern: str) -> str:
@@ -130,6 +133,9 @@ def _candidates(data: PlanInputs) -> list[Step]:
         found.append(
             Step("", step_kind, name[:TITLE_MAX], "You stopped halfway", activity_kind=kind)
         )
+    leader = _area_step(data)
+    if leader is not None:  # grammar leads by the order below; words and situations go first
+        found.append(leader)
     for pattern in data.top_mistakes[:2]:
         found.append(Step("", "topic", pattern_title(pattern), "A mistake that keeps coming back"))
     for title in data.last_focus_titles[:1]:
@@ -154,6 +160,34 @@ def _candidates(data: PlanInputs) -> list[Step]:
         )
     found.append(Step("", "free_chat", "Free chat", "Talk about anything"))
     return found
+
+
+def _area_step(data: PlanInputs) -> Step | None:
+    """The step for a leading area other than grammar (issue 253)."""
+    if data.priority_area == "words":
+        return Step(
+            "",
+            "words",
+            "Today's three words",
+            "Words come first for you now",
+            topic="Practise today's three words",
+        )
+    if data.priority_area == "situations":
+        from . import situations, suggest  # the cards are the role-play steps
+
+        cards = situations.current()
+        if not cards:
+            return None
+        goal_words = suggest._words(data.goal)
+        card = max(cards, key=lambda c: suggest.card_score(c, goal_words)[0])
+        return Step(
+            "",
+            "roleplay",
+            f"Role-play: {card.title}"[:TITLE_MAX],
+            "Real conversations come first for you now",
+            topic=card.title,
+        )
+    return None
 
 
 def build_plan(previous: Plan | None, data: PlanInputs) -> Plan:
@@ -181,6 +215,8 @@ def build_plan(previous: Plan | None, data: PlanInputs) -> Plan:
         steps.append(candidate)
     pinned_focus = bool(previous and previous.focus_pinned and previous.focus_skill)
     focus = pattern_title(data.top_mistakes[0]) if data.top_mistakes else None
+    if data.priority_area in FOCUS_TITLES:
+        focus = FOCUS_TITLES[data.priority_area]
     if focus is None and data.last_focus_titles:
         focus = data.last_focus_titles[0][:TITLE_MAX]
     if pinned_focus and previous:

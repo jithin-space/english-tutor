@@ -645,6 +645,7 @@ def create_app(
         ]
         return PlanOut(
             focus_skill=plan.focus_skill,
+            reason=(plan.priority or {}).get("reason"),
             steps=[
                 PlanStepOut(
                     id=s.id,

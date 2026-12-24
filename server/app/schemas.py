@@ -942,6 +942,10 @@ class PlanOut(BaseModel):
     change_note: str | None = Field(
         default=None, description="One light sentence on what Lily changed after the last session"
     )
+    reason: str | None = Field(
+        default=None,
+        description="Why Lily put this skill area first, one plain sentence; shown as guidance",
+    )
     done_today: int = Field(default=0, description="Talks finished today, for the Done today tick")
     updated_at: datetime | None = None
 
