@@ -1,6 +1,7 @@
 package io.github.jithinspace.englishtutor.ui.conversation
 
 import io.github.jithinspace.englishtutor.data.Correction
+import io.github.jithinspace.englishtutor.data.PracticeDay
 import io.github.jithinspace.englishtutor.data.ReplyAudio
 import io.github.jithinspace.englishtutor.data.SessionSummary
 import io.github.jithinspace.englishtutor.data.TutorError
@@ -59,6 +60,8 @@ data class ConversationUiState(
     val summary: SessionSummary? = null,
     /** The id of the session [summary] is about; feedback on the Summary belongs to it. */
     val summarySessionId: String? = null,
+    /** The last seven days (oldest first) for the Summary's week card; empty until loaded or from an old server. */
+    val week: List<PracticeDay> = emptyList(),
     /** True when a turn has been waiting a long time, so the status line can mention the network. */
     val slowNetwork: Boolean = false,
     /** Monotonic ms when the tutor's greeting arrived; the session timer counts from here. */
