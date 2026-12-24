@@ -16,8 +16,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -27,17 +25,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.ui.theme.SchibstedGrotesk
+import io.github.jithinspace.englishtutor.ui.theme.TutorTheme
 
 /**
- * The one look of every chooser (choosers spec v1): chosen = tick badge + 2 dp rose border + bold + tinted fill,
- * nothing chosen = neutral border and an empty badge, error = red border and a helper line with words. Change a
- * number here and every chooser in the app follows.
+ * The one look of every chooser (choosers spec v1, tokens v5): chosen = tick badge + 2 dp neutral edge + bold + a
+ * neutral lifted fill (no rose), nothing chosen = neutral border and an empty badge, error = red border and a helper
+ * line with words. Change a number here and every chooser in the app follows.
  */
 internal object Chooser {
     const val BORDER_DP = 2
     const val DISABLED_ALPHA = 0.4f
-    const val TINT_ALPHA = 0.15f
-    const val PRESSED_ALPHA = 0.25f
     val TileRadius = 16.dp
     val TileMinHeight = 76.dp
     val RowMinHeight = 56.dp
@@ -57,31 +54,30 @@ internal object Chooser {
             fontWeight = if (chosen) FontWeight.ExtraBold else FontWeight.SemiBold,
         )
 
-    /** Red for errors only: #FF8A80 on dark, #B3261E on light. */
+    /** Red for errors only (token `error`). */
     @Composable
-    fun error(): Color =
-        if (MaterialTheme.colorScheme.background.luminance() <
-            0.5f
-        ) {
-            Color(0xFFFF8A80)
-        } else {
-            Color(0xFFB3261E)
+    fun error(): Color = MaterialTheme.colorScheme.error
+
+    /** The fill of a tile or row: the pressed fill, the chosen fill, or the plain background. */
+    @Composable
+    fun fill(
+        pressed: Boolean,
+        chosen: Boolean,
+    ): Color =
+        when {
+            pressed -> TutorTheme.colors.pressedFill
+            chosen -> TutorTheme.colors.chosenFill
+            else -> MaterialTheme.colorScheme.background
         }
 
-    @Composable
-    fun tint(alpha: Float): Color =
-        MaterialTheme.colorScheme.primary
-            .copy(alpha = alpha)
-            .compositeOver(MaterialTheme.colorScheme.background)
-
-    /** The border colour of a chooser: red on error, rose when chosen, neutral otherwise. */
+    /** The border colour of a chooser: the chosen edge, red on error, the outline otherwise. */
     @Composable
     fun border(
         chosen: Boolean,
         error: Boolean,
     ): Color =
         when {
-            chosen -> MaterialTheme.colorScheme.primary
+            chosen -> TutorTheme.colors.chosenEdge
             error -> error()
             else -> MaterialTheme.colorScheme.outline
         }
@@ -115,7 +111,7 @@ fun ChooserHelper(
     }
 }
 
-/** The 24 dp badge: round to pick one, square to pick several; an empty outline until chosen, then rose with a tick. */
+/** The 24 dp badge: round to pick one, square to pick several; empty until chosen, then neutral with a tick. */
 @Composable
 internal fun ChooserBadge(
     chosen: Boolean,
@@ -127,12 +123,12 @@ internal fun ChooserBadge(
     val shape = if (multiple) RoundedCornerShape(Chooser.SquareBadgeRadius) else CircleShape
     val base = modifier.size(Chooser.Badge)
     if (chosen) {
-        Surface(shape = shape, color = scheme.primary, modifier = base) {
+        Surface(shape = shape, color = TutorTheme.colors.chosenEdge, modifier = base) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     painterResource(R.drawable.ic_check),
                     contentDescription = null,
-                    tint = scheme.onPrimary,
+                    tint = scheme.background,
                     modifier = Modifier.size(15.dp),
                 )
             }

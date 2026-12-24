@@ -1,60 +1,45 @@
-# Lilibo: design token sheet v4 (Arjun, 22 Dec 2026). Accent: rose, chosen by Jithin 22 Dec. Replaces v3 (graphite + terracotta)
-Supersedes `design-tokens-v4-DRAFT.md` and `docs/design-tokens.md` v3. Look: type-led, neutral surfaces, one accent, the drawn lily as signature, stable Material 3 parts. Images: lilibo-practice/home/summary/settings-v1.png, colour-options.png.
+# Lilibo design tokens v5 (Arjun, 24 Dec 2026; Jithin chose palette B)
+**The token file wins.** This file replaces v4's colour, error, correction and chart rules. Old pictures (v1 to v4 drawings, Progress, Home kinds, choosers sheet) may still show blue, pink tints and bright pink text or borders: build from these tokens, not from the pixels. Look at `lilibo-palette-dark-ab.png` (row B), `lilibo-palette-light-ab.png` and `lilibo-colour-rule-v1.png`. Drawing only, nothing tested on a device. Typography, shape, spacing, motion, icons and the talk-button states stay as in v4.
 
-## One accent, one place
-Change the accent in **one place** (`Accent` in `Color.kt`). Everything below that says "accent" derives from it. `onAccent` is white on light, #121615 on dark; re-check with the table if the accent changes. The lily art (bud fill, petals, icon foreground) also reads `Accent`, so a new accent recolours them. Exception: the launcher icon and the splash icon are fixed colours (`ic_launcher_*` drawables and `ic_launcher_background`), so a new accent also needs a hand edit there.
-
-| Accent option | Light / Dark | On background | Text on accent |
-|---|---|---|---|
-| Rose (current) | #A3214F / #E5568F | 6.6 / 5.3 | 7.3 / 5.3 |
-| Deep green | #1E6A3A / #6FD08C | 6.0 / 9.6 | 6.6 / 9.6 (streak colour becomes teal #0B6B70 / #4FC3BD) |
-| Plum | #6E2A63 / #D68CCB | 8.7 / 7.4 | 9.7 / 7.4 |
-| Teal | #0B6B70 / #4FC3BD | 5.6 / 8.6 | 6.3 / 8.6 |
-Rule: accent on background at least 4.5:1, onAccent on accent at least 4.5:1, and accent must not equal the success or correction hue.
+## The rule
+Neutral surfaces and text. **One rose element per screen: the main action** (filled pill, or the talk ring on Practice). Links, labels, eyebrows, tabs, icons, ticks and chosen borders are neutral. Green only for done or fixed. Red only for errors. **No blue anywhere.** No tinted (pink, wine, blue) fills.
 
 ## Colour (light / dark)
 | Role | Light | Dark | Compose slot |
 |---|---|---|---|
-| background | #F4F3F0 | #121615 | background, surface |
-| surface | #E9E7E3 | #1D2321 | surfaceVariant, secondaryContainer, surfaceContainer* |
-| outline | #807C77 | #86918C | outline (control edges, 3.7 / 5.6) |
-| divider | #D9D6D1 | #2A312F | outlineVariant (decorative) |
-| onSurface | #17191A | #ECEFED | onBackground, onSurface |
-| onSurfaceVariant | #55595B | #A9B2AE | onSurfaceVariant, secondary |
-| accent | Accent | Accent | primary |
-| onAccent | #FFFFFF | #121615 | onPrimary |
-| correction | #2A5FA0 | #8DB8E8 | tertiary, onTertiaryContainer |
-| correctionContainer | #DDE8F7 | #1C2B3D | tertiaryContainer |
-| success | #216348 | #7CD3A0 | `TutorTheme.colors.success` |
-| track | #E9E7E3 | #1D2321 | wave track, ring track |
-| error | #B3382C | #FFB4AB | error |
-Dynamic colour OFF. No gradients, no glow, no pink containers. Selected segment/tab uses ink (onSurface), not accent; the accent marks one filled main action per screen, links, the wave, the lily and the "you said" rule.
+| background | #FAF6F0 | #151312 | background, surface |
+| surface | #EFE9DF | #1F1C1A | surfaceVariant, surfaceContainer* |
+| outline (control edges) | #857D74 | #8F8880 | outline (3.8 / 5.3 on background) |
+| divider (decorative) | #DDD6CB | #302B28 | outlineVariant |
+| onSurface | #1B1A18 | #F1EDE7 | onBackground, onSurface |
+| onSurfaceVariant | #665F58 | #B0AAA3 | secondary text (5.8 / 8.1; 5.2 / 7.4 on surface) |
+| accent | #A3214F | #D67498 | primary (6.75 / 6.0 on background) |
+| onAccent | #FFFFFF | #17110F | onPrimary (7.3 / 6.1 on accent) |
+| error | #C5221F | #F4504E | error (5.4 / 5.4); replaces #B3382C / #FFB4AB salmon |
+| success (done, fixed) | #216348 | #7CD3A0 | `TutorTheme.colors.success` |
+| chosen fill | #E6DFD3 | #272220 | neutral lift, never tinted |
+| pressed fill | #DCD3C5 | #322C29 | one step stronger than chosen |
+| chosen edge | #1B1A18 | #D9D4CD | = onSurface family, 2 dp (16 / 12.6) |
+| disabled | 40% alpha on the same colours | | |
+Delete the `correction` and `correctionContainer` roles (blue). Corrected words: onSurface, weight 800, 2 dp underline; the wrong word: onSurfaceVariant with strike-through. Dynamic colour OFF. No gradients, no glow.
 
-## Type: Schibsted Grotesk (static, bundled)
-- question and display: 34/36, weight 800, tracking -0.035em, **auto-shrinks to a floor of 24/27 for long text** (Kiran: confirm Compose auto-size support).
-- screen title 30/32 Bold; section title 21/26 SemiBold; row title 17/22 SemiBold; body 17/26 (your words); text 16/24; secondary 15/22; label 13/18 SemiBold; eyebrow 11-12/16 ExtraBold caps, tracking 0.1em; caption 12/16. Never below 12; body never below 16. No clipping at 200%.
+## Chosen, pressed, error (choosers, PR 319, `ui/components/Chooser.kt`)
+Chosen: 2 dp chosen edge + tick/badge in onSurface + chosen fill + bold label. Not chosen: 2 dp outline edge, surface-free background. Pressed: pressed fill. Error: error edge + error helper text with icon, no fill. Tint percentages (15% / 25%) are replaced by the solid fills above. The switcher's chosen pill = onSurface fill with background-colour text and a tick (as drawn).
 
-## Shape and space
-Segmented group: pill ends, 6 dp inner corners. Tonal buttons, chips: pill. Main action: pill, 56 dp, full width. Fields: 12 dp with a 1.5 dp edge. No cards; hairline dividers; "you said" and "next time" use a 3 dp left rule. Spacing 8, 13, 21, 34. Page padding 22 dp. Targets 48 dp minimum.
+## Status tags and lilies
+Tags (Working on it, Came back, Fixed): neutral 1.5 dp outline, onSurface text, icon (pen / replay / tick) plus the word; only **Fixed** uses success for the tick. Lilies: neutral line art; only the bloom is success green. Never colour alone.
 
-## Talk button (Practice)
-130-150 dp circle, 2 dp `outline` ring, `background` fill. Mic drawn in onSurface with two petals in `Accent` (a Canvas path, no MaterialShapes). Fixed states, no morph:
-- idle: mic with petals; label under: **Hold to talk**.
-- listening: petals wider, wavy level line above (stable `WavyLinearProgressIndicator`), status "Listening m:ss", label under: **Release to send**. In TalkBack toggle mode the label reads **Tap to send**.
-- thinking: slow `Accent` arc on the ring, status "Thinking…", label back to "Hold to talk".
-- speaking: bud only (no mic), status "Lily is speaking".
-Reduce motion: no arc or wave animation; the state text changes only. TalkBack: "Hold to talk" with the state announced.
+## Charts
+Older bars: onSurfaceVariant at solid #6B655F (dark, 3.2 on background) / #948C82 (light, 3.1 on background). **Newest bar: onSurface** (#F1EDE7 / #1B1A18), no rose. Share bar (Talking share): "you" part onSurface, rest the older-bar colour. Weekly dots: done = success fill with tick, empty = outline. Target lines: dashed divider colour.
 
-## Motion
-Entrance 260 ms ease-out, 8 dp rise, 40 ms stagger; press 0.97 for 120 ms; wave follows mic level; no motion on tab switches; all off with reduce motion.
+## Talk button and faces
+Talk ring (Practice, idle): 2 dp **accent**, the screen's one rose element; mic onSurface, petals accent. Listening: petals wider, level line onSurface. Thinking: slow arc in onSurface on a `divider` track. Speaking: bud only, ring in outline. Ring around the tutor's face (Home, Practice, Progress pill): 2 dp `outline`, never rose. The learner's speech bubble: neutral `surface` fill, 2 dp outline edge, no pink tint, label "YOU SAID" onSurfaceVariant.
 
-## Icons
-Phosphor Regular 24 dp, 1.75 stroke (unchanged). The lily is custom art in `res/drawable` (vector).
+## Where rose is allowed
+Home: "Start talking". Practice: the talk ring. Summary: the pinned next-step button. Progress: "Practise: ..." button. Settings: none (primary action absent; Sign out is neutral text; destructive window uses error). Windows (sheets): the single confirm button. Back arrows, tabs (selected = onSurface text and a neutral pill), Change/Rename/See details links: onSurface, weight 800.
 
-## App icon and splash (see app-icon-options.png, splash-screen.png)
-- Adaptive icon: `background` = solid colour, `foreground` = art inside the 66 dp safe zone of 108 dp, `monochrome` = single-colour silhouette for themed icons. Replace the blue `ic_launcher_background` (#2E5E8C). SVG sources: `design/lilibo/icon/option{1,2}-{background,foreground,monochrome}.svg`.
-  - Option 1: rose lily fan on #121615. Option 2: drawn bud and leaf (ink #17191A + Accent) on #F4F3F0.
-- Splash: Android's standard `core-splashscreen`. Theme `Theme.SplashScreen` with `windowSplashScreenBackground` = `background` (light #F4F3F0, night #121615 via `values-night`), `windowSplashScreenAnimatedIcon` = the icon foreground, `windowSplashScreenIconBackgroundColor` = the icon background (so the icon shows in a circle). No branding image, no extra delay: call `installSplashScreen()` and do not set a keep-on-screen condition unless the first screen truly needs data.
+## Icon and splash (still fit; no redraw)
+App icon stays fixed: light #F4F3F0 mark on solid #A3214F (not the softer UI rose; light and dark launcher unchanged). Splash: `windowSplashScreenBackground` = background (light #FAF6F0, `values-night` #151312); the icon sits in the rose circle #A3214F as before. On dark the circle against #151312 is 2.6:1, which is fine for a filled shape with a high-contrast mark inside (mark on rose 7:1).
 
-## Files Kiran changes (one PR for tokens, then one per screen)
-`ui/theme/Color.kt` (Accent + colours), `ui/theme/Type.kt` (weights, auto-size), `ui/components/Orb.kt` (replaced by the talk button), `res/values/colors.xml`, `res/values-night/`, `themes.xml` (splash), launcher icon drawables, `docs/design-tokens.md`, `docs/design-guide.md`.
+## Files Kiran changes
+`ui/theme/Color.kt` (all values above; remove correction colours and blue uses), `ui/components/Chooser.kt` (solid fills, error), chart components (Progress), talk button ring, tutor face ring, status tags, `res/values/colors.xml`, `res/values-night/colors.xml`, splash background, `docs/design-tokens.md`.

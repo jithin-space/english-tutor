@@ -48,7 +48,7 @@ fun ValueRow(
     val pressed by source.collectIsPressedAsState()
     Surface(
         shape = RoundedCornerShape(Chooser.TileRadius),
-        color = if (pressed) Chooser.tint(Chooser.PRESSED_ALPHA) else scheme.background,
+        color = Chooser.fill(pressed, chosen = false),
         border = BorderStroke(Chooser.BORDER_DP.dp, if (error) Chooser.error() else scheme.outline),
         modifier =
             modifier
