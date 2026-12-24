@@ -1,7 +1,9 @@
 package io.github.jithinspace.englishtutor.data.words
 
+import io.github.jithinspace.englishtutor.data.Outcome
 import io.github.jithinspace.englishtutor.data.TodayWord
 import io.github.jithinspace.englishtutor.data.TodayWords
+import io.github.jithinspace.englishtutor.data.TutorError
 import io.github.jithinspace.englishtutor.data.api.TutorApiFactory
 import io.github.jithinspace.englishtutor.data.api.WordsTodayDto
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
@@ -10,9 +12,12 @@ import retrofit2.HttpException
 import java.io.IOException
 import javax.inject.Inject
 
-/** Today's three words (#198). Null for "show nothing": no words yet, the feature off, an old server, a failure. */
+/**
+ * Today's three words (#198). Success(null) is the server saying there are none (the card goes); a failure (old server,
+ * no network) is a Failure, so the card that is shown stays.
+ */
 interface WordsSource {
-    suspend fun today(): TodayWords?
+    suspend fun today(): Outcome<TodayWords?>
 }
 
 class ServerWordsSource
@@ -21,16 +26,16 @@ class ServerWordsSource
         private val settings: SettingsRepository,
         private val apiFactory: TutorApiFactory,
     ) : WordsSource {
-        override suspend fun today(): TodayWords? {
-            val server = settings.serverSettings() ?: return null
+        override suspend fun today(): Outcome<TodayWords?> {
+            val server = settings.serverSettings() ?: return Outcome.Failure(TutorError.NotConfigured)
             return try {
-                apiFactory.create(server).wordsToday().toModel()
+                Outcome.Success(apiFactory.create(server).wordsToday().toModel())
             } catch (_: HttpException) {
-                null
+                Outcome.Failure(TutorError.Network)
             } catch (_: IOException) {
-                null
+                Outcome.Failure(TutorError.Network)
             } catch (_: SerializationException) {
-                null
+                Outcome.Failure(TutorError.Network)
             }
         }
     }
