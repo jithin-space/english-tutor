@@ -793,6 +793,7 @@ def create_app(
         headers = {"Cache-Control": "public, max-age=86400"}
         media = "audio/mpeg" if speaker.audio_format == "mp3" else f"audio/{speaker.audio_format}"
         if path.exists():
+            path.touch()  # a used clip stays among the newest, so the fixed lines are kept
             return Response(path.read_bytes(), media_type=media, headers=headers)
         try:
             audio = await speaker.speak(text)
