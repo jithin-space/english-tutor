@@ -21,8 +21,13 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -73,6 +78,9 @@ fun ProgressScreen(
     val late by lateViewModel.state.collectAsStateWithLifecycle()
     val scroll = rememberScrollState()
     SilenceWhileScrolling(scroll)
+    // The pinned button's real height (with its margins), so the last card clears it at any text size.
+    var barHeightPx by remember { mutableIntStateOf(0) }
+    val barHeight = with(LocalDensity.current) { barHeightPx.toDp() }
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier =
@@ -120,7 +128,7 @@ fun ProgressScreen(
                 }
             }
             // Clear of the pinned button, so the last card is never hidden behind it.
-            Spacer(Modifier.height(if (next != null) PINNED_CLEARANCE_DP.dp else Spacing.xl))
+            Spacer(Modifier.height(if (next != null) barHeight + Spacing.l else Spacing.xl))
         }
         next?.let {
             PrimaryButton(
@@ -130,14 +138,12 @@ fun ProgressScreen(
                     Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
+                        .onSizeChanged { size -> barHeightPx = size.height }
                         .padding(start = Spacing.page, end = Spacing.page, top = Spacing.m, bottom = Spacing.footer),
             )
         }
     }
 }
-
-/** The space under the last card: the button, its margins and some air. */
-private const val PINNED_CLEARANCE_DP = 96
 
 @Composable
 private fun Loading() {
