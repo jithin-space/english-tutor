@@ -709,6 +709,12 @@ class ProfileOut(BaseModel):
     welcomed_at: str | None  # null until the welcome flow is done: a new phone skips it if set
 
 
+class ConsentGuideIn(BaseModel):
+    text: str = Field(
+        min_length=1, max_length=1500, description="The consent title and lines as the app shows"
+    )
+
+
 class NameSpeakIn(BaseModel):
     """What to say: the spelling to try, or nothing to say the saved name as it is."""
 

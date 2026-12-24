@@ -9,6 +9,7 @@ after Claude has written it, and the stored line (which Claude sees again as his
 name in it."""
 
 import re
+from collections.abc import Hashable
 
 SOUND_MAX = 40
 _ENGLISH = re.compile(r"^[A-Za-z]+(?:[ '.\-]{1,2}[A-Za-z]+)*\.?$")
@@ -47,9 +48,9 @@ class DailyCap:
 
     def __init__(self, limit: int) -> None:
         self.limit = limit
-        self._seen: dict[int, tuple[str, int]] = {}
+        self._seen: dict[Hashable, tuple[str, int]] = {}
 
-    def allow(self, user_id: int, today: str) -> bool:
+    def allow(self, user_id: Hashable, today: str) -> bool:
         day, count = self._seen.get(user_id, (today, 0))
         if day != today:
             day, count = today, 0

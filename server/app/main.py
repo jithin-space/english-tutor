@@ -15,7 +15,7 @@ from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Query, Request, UploadFile, status
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -24,6 +24,7 @@ from . import (
     auth,
     backup,
     cost,
+    guide,
     join,
     keeps,
     metrics,
@@ -52,6 +53,7 @@ from .profile import Profile
 from .progress import compute_progress
 from .schemas import (
     AppFeedbackIn,
+    ConsentGuideIn,
     ConsentIn,
     ConversationDetailOut,
     ConversationListOut,
@@ -765,6 +767,57 @@ def create_app(
             )
         audio_format, audio_b64 = await speak(request, text)
         return NameSpeakOut(spoken=text, audio_format=audio_format, audio_base64=audio_b64)
+
+    guide_dir = settings.data_dir / "guide"
+    consent_tries = names.DailyCap(guide.CONSENT_TRIES_PER_DAY)
+
+    async def guide_audio(request: Request, text: str) -> Response:
+        """The clip for `text`: made once, then served from disk. 503 if the voice is down."""
+        speaker: Speaker = request.app.state.speaker
+        voice = f"{settings.tts_voice}:{settings.tts_speed}"
+        path = guide.cache_path(guide_dir, text, speaker.audio_format, voice)
+        headers = {"Cache-Control": "public, max-age=86400"}
+        media = "audio/mpeg" if speaker.audio_format == "mp3" else f"audio/{speaker.audio_format}"
+        if path.exists():
+            return Response(path.read_bytes(), media_type=media, headers=headers)
+        try:
+            audio = await speaker.speak(text)
+        except Exception:
+            log.exception("The spoken guide could not be made")
+            raise TurnError(
+                status.HTTP_503_SERVICE_UNAVAILABLE, "voice_unavailable", "The voice is not ready."
+            ) from None
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".part")
+        tmp.write_bytes(audio)
+        tmp.replace(path)  # a half-written file is never served
+        return Response(audio, media_type=media, headers=headers)
+
+    @app.get("/guide/{key}")
+    async def spoken_guide(request: Request, key: str) -> Response:
+        """The fixed spoken line of an onboarding page, before sign-in. Public: the text is the
+        same for everyone and nothing of a person is sent. Keys are in app/guide.py."""
+        text = guide.LINES.get(key)
+        if text is None:
+            raise TurnError(status.HTTP_404_NOT_FOUND, "guide_not_found", "No such page")
+        return await guide_audio(request, text)
+
+    @app.post("/guide/consent")
+    async def spoken_consent(request: Request, body: ConsentGuideIn) -> Response:
+        """The consent page read aloud: the text the app shows, word for word, then a closing
+        line. Public. The same text is made once; a new text counts against the address."""
+        text = guide.consent_line(body.text)
+        speaker: Speaker = request.app.state.speaker
+        voice = f"{settings.tts_voice}:{settings.tts_speed}"
+        if not guide.cache_path(guide_dir, text, speaker.audio_format, voice).exists():
+            ip = client_ip(
+                request.client.host if request.client else None,
+                request.headers.get("x-forwarded-for"),
+                trusted_proxies,
+            )
+            if not consent_tries.allow(ip, start_of_today().date().isoformat()):
+                raise daily_limit_error()
+        return await guide_audio(request, text)
 
     @app.post("/me/welcome", dependencies=[Depends(require_user)], response_model=ProfileOut)
     async def finish_welcome(request: Request, body: WelcomeIn | None = None) -> ProfileOut:

@@ -64,6 +64,8 @@ class RequestGuard:
         """(largest body, token needed before reading it, error code for a too-large body)"""
         if path in _PUBLIC_PATHS:
             return PUBLIC_LIMIT, False, "request_too_large"
+        if path.startswith("/guide/"):  # the spoken guide of the pages before sign-in
+            return PUBLIC_LIMIT, False, "request_too_large"
         if path.startswith("/admin"):  # the admin page signs in with a cookie
             return PUBLIC_LIMIT, False, "request_too_large"
         if method == "POST" and _UPLOAD_PATH.match(path):
