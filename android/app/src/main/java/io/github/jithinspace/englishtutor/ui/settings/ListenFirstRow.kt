@@ -24,6 +24,7 @@ import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
+import io.github.jithinspace.englishtutor.ui.theme.tutorName
 
 /** "Listen first" (#256): Lily's words stay hidden in a talk until "Show words" is tapped. */
 @Composable
@@ -42,7 +43,7 @@ internal fun ListenFirstRow(viewModel: ListenFirstViewModel = hiltViewModel()) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.weight(1f)) {
             Text(stringResource(R.string.settings_listen_first), style = RowTitleStyle)
             Text(
-                stringResource(R.string.settings_listen_first_hint),
+                stringResource(R.string.settings_listen_first_hint, tutorName()),
                 style = SecondaryStyle,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
