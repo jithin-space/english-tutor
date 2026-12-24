@@ -60,6 +60,8 @@ NOTICES = {
     **admin_actions.DONE,
     "badlimit": "The daily limit is a number from 0 to 10000, or empty.",
 }
+# Stages only some turns have (early streams, or an app that reports): shown when any turn has one.
+OPTIONAL_STAGES = ("first_sentence_ms", "first_sentence_tts_ms", "first_sound_ms")
 STAGES = {"upload": "network", "stt": "speech to text", "tutor": "Claude", "tts": "voice"}
 
 
@@ -197,6 +199,8 @@ def metric_sections(
         ("Speech to text", "stt_ms"),
         ("Claude", "tutor_ms"),
         ("Voice", "tts_ms"),
+        ("Claude to first sentence", "first_sentence_ms"),
+        ("Voice for first sentence", "first_sentence_tts_ms"),
         ("Time to first sound", "first_sound_ms"),
         ("Whole turn", "total_ms"),
     ]
@@ -205,7 +209,7 @@ def metric_sections(
         "rows": [
             row(name, field)
             for name, field in stages
-            if field != "first_sound_ms" or any(s.first_sound_ms is not None for s in ok)
+            if field not in OPTIONAL_STAGES or any(getattr(s, field) is not None for s in ok)
         ],
     }
     failed = sorted((s for s in samples if s.failed), key=lambda s: s.created_at, reverse=True)

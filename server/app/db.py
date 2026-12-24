@@ -283,6 +283,10 @@ class TurnMetricRow(Base):
     tutor_ms: Mapped[int | None]
     tts_ms: Mapped[int | None]  # all sentences when streamed
     first_audio_ms: Mapped[int | None]  # streamed turns only, from the end of the upload
+    # Early turns only, from the end of the upload: when Claude finished the first sentence, and
+    # how long the voice took for that sentence. first_audio_ms is about their sum.
+    first_sentence_ms: Mapped[int | None]
+    first_sentence_tts_ms: Mapped[int | None]
     turn_id: Mapped[int | None] = mapped_column(index=True)  # the learner turn, once it exists
     first_sound_ms: Mapped[int | None]  # app-reported: button release to first sound played
     total_ms: Mapped[int | None]  # server time, from the end of the upload

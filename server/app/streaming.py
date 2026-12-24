@@ -333,6 +333,10 @@ async def stream_turn_early(
         if recorder and store:
             now = time.monotonic()
             recorder.first_audio_ms = None if first_audio_ms is None else round(first_audio_ms)
+            recorder.first_sentence_ms = None if first_ready_ms is None else round(first_ready_ms)
+            recorder.first_sentence_tts_ms = (
+                None if first_speak_ms is None else round(first_speak_ms)
+            )
             recorder.total_ms = ms_since(started, now)
             tutor_ms = recorder.tutor_ms or 0
             recorder.tts_ms = max(0, round((now - started) * 1000 - stt_ms - tutor_ms))
