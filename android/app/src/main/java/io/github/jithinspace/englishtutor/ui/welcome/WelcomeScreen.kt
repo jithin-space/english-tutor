@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -80,7 +81,7 @@ fun WelcomeScreen(
         // Consent was step 1: the questions are steps 2 to 6, and the guide page shows everything filled.
         StepProgress(filled = if (state.step == WelcomeStep.Guide) ONBOARDING_STEPS else state.step.ordinal + 2)
         TopRow(
-            showBack = state.step != WelcomeStep.Name,
+            showBack = true,
             showSkip = state.step != WelcomeStep.Name && state.step != WelcomeStep.Guide,
             guide = GuideClip(state.step.guideKey),
             onBack = { if (!viewModel.back()) onLeave() },
@@ -137,7 +138,8 @@ internal fun StepHeader(
         Spacer(Modifier.height(Spacing.s))
         Text(
             title,
-            style = DisplayStyle,
+            // Balanced lines, so a title never leaves one word alone on the second line (alignment item 6).
+            style = DisplayStyle.copy(lineBreak = LineBreak.Heading),
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.semantics { heading() },
         )
