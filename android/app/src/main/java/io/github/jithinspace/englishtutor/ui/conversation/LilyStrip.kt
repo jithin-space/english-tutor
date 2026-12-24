@@ -6,11 +6,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import io.github.jithinspace.englishtutor.ui.components.LilyFace
+import io.github.jithinspace.englishtutor.ui.components.LilyMouth
 
 private const val LARGE_TEXT = 1.3f
 private const val SHORT_SCREEN_DP = 600
@@ -29,6 +32,8 @@ private val FACE_SMALL = 48.dp
 internal fun LilyStrip(
     speaking: Boolean,
     level: State<Float>,
+    saying: SayingSentence? = null,
+    position: State<Int>? = null,
 ) {
     val configuration = LocalConfiguration.current
     if (configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
@@ -41,6 +46,17 @@ internal fun LilyStrip(
         modifier = Modifier.fillMaxWidth().height(if (small) STRIP_SMALL else STRIP),
         contentAlignment = Alignment.Center,
     ) {
-        LilyFace(if (small) FACE_SMALL else FACE, speaking = speaking, level = level)
+        val mouth = rememberWordMouth(saying, position)
+        LilyFace(if (small) FACE_SMALL else FACE, speaking = speaking, level = level, wordMouth = mouth)
     }
 }
+
+/** The mouth from the word times of the sentence being said; null (so the loudness takes over) without them. */
+@Composable
+private fun rememberWordMouth(
+    saying: SayingSentence?,
+    position: State<Int>?,
+): State<LilyMouth?> =
+    remember(saying, position) {
+        derivedStateOf { if (saying != null && position != null) wordMouth(saying, position.value) else null }
+    }

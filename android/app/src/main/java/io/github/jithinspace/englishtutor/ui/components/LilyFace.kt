@@ -66,8 +66,8 @@ private val EyePatches =
 /**
  * Lily's face in a circle with a ring in the accent colour (thicker while she speaks). The still photo is the base;
  * the eyes and mouth are small patches laid on it. She blinks now and then. With [speaking] true and a [level] (the
- * loudness of her audio, 0 to 1) the mouth follows the sound. With reduce-motion on, or [animate] false, only the
- * still photo shows. Decorative: TalkBack skips it.
+ * loudness of her audio, 0 to 1) the mouth follows the sound, or the words when [wordMouth] has a shape. With
+ * reduce-motion on, or [animate] false, only the still photo shows. Decorative: TalkBack skips it.
  */
 @Composable
 fun LilyFace(
@@ -76,11 +76,14 @@ fun LilyFace(
     speaking: Boolean = false,
     level: State<Float>? = null,
     animate: Boolean = true,
+    wordMouth: State<LilyMouth?>? = null,
 ) {
     val moving = animate && !rememberReduceMotion()
     val images = rememberImages()
     val eyes = if (moving) rememberBlink() else LilyEyes.Open
-    val mouth = if (moving && speaking) rememberMouth(level) else LilyMouth.Closed
+    val byLoudness = if (moving && speaking) rememberMouth(level) else LilyMouth.Closed
+    // The mouth from the word times, when there are some; else from the loudness of the sound.
+    val mouth = if (moving && speaking) wordMouth?.value ?: byLoudness else byLoudness
     val ring = if (speaking) RING_SPEAKING else RING
     val gap = ringGap()
     val sway = rememberSway(moving && speaking && size.value >= SWAY_MIN_SIZE_DP)

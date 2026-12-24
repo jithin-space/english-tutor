@@ -272,6 +272,8 @@ private fun ConversationBody(
             LilyStrip(
                 speaking = state.playingMessageId != null,
                 level = viewModel.replyLevel.collectAsStateWithLifecycle(),
+                saying = state.saying,
+                position = viewModel.replyPosition.collectAsStateWithLifecycle(),
             )
             LilyShortcut(state.actionChip, viewModel, onOpenProgress)
         }
