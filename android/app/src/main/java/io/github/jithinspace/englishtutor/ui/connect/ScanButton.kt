@@ -42,15 +42,15 @@ import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 
 /**
- * "Scan QR code", then "or", then the label of the typed way. The camera permission is asked only when the button is
- * tapped; if it is refused the page says so and points to the typed way (and to the app's settings).
+ * "Scan QR code". The camera permission is asked only when the button is tapped; if it is refused the page moves to
+ * the typed way and says so ([CameraOff]).
  */
 @Composable
 internal fun ScanButton(
-    cameraDenied: Boolean,
     onScan: () -> Unit,
     onDenied: () -> Unit,
     autoStart: Boolean = false,
+    onAutoStarted: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val ask =
@@ -58,31 +58,18 @@ internal fun ScanButton(
             if (granted) onScan() else onDenied()
         }
     val start = { if (context.hasCamera()) onScan() else ask.launch(Manifest.permission.CAMERA) }
-    // "Scan a new code" in Settings opens the camera at once, once: coming back from it must not open it again.
-    var autoTried by rememberSaveable { mutableStateOf(false) }
+    // "Scan a new code" in Settings opens the camera at once, once: the caller clears [autoStart] when it has run.
     LaunchedEffect(autoStart) {
-        if (autoStart && !autoTried) {
-            autoTried = true
+        if (autoStart) {
+            onAutoStarted()
             start()
         }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
-        PrimaryButton(
-            text = stringResource(R.string.join_scan),
-            onClick = start,
-        )
-        if (cameraDenied) CameraOff(context)
-        OrDivider()
-        Text(
-            text = stringResource(R.string.join_type_instead).uppercase(),
-            style = EyebrowStyle,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+    PrimaryButton(text = stringResource(R.string.join_scan), onClick = start)
 }
 
 @Composable
-private fun CameraOff(context: Context) {
+internal fun CameraOff(context: Context = LocalContext.current) {
     Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalAlignment = Alignment.Top) {
             Icon(painterResource(R.drawable.ic_info), contentDescription = null, modifier = Modifier.size(20.dp))
@@ -91,20 +78,6 @@ private fun CameraOff(context: Context) {
         TextButton(onClick = { context.openAppSettings() }, modifier = Modifier.heightIn(min = 48.dp)) {
             Text(stringResource(R.string.join_open_app_settings))
         }
-    }
-}
-
-@Composable
-private fun OrDivider() {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.weight(1f))
-        Text(
-            stringResource(R.string.join_or),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(vertical = Spacing.s),
-        )
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.weight(1f))
     }
 }
 

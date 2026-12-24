@@ -1,5 +1,6 @@
 package io.github.jithinspace.englishtutor.ui.settings
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -29,5 +30,14 @@ class TapCounterTest {
         repeat(7) { counter.tap(it * 100L) }
 
         assertFalse(counter.tap(800L))
+    }
+
+    @Test
+    fun `it says how many taps are left`() {
+        val counter = TapCounter(required = 7)
+
+        repeat(3) { counter.tap(it * 100L) }
+
+        assertEquals(4, counter.tapsLeft)
     }
 }

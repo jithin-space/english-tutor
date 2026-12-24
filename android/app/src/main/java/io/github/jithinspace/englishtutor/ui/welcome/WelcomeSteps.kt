@@ -38,6 +38,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import io.github.jithinspace.englishtutor.R
+import io.github.jithinspace.englishtutor.ui.components.ONBOARDING_STEPS
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.LearnerWordsStyle
 import io.github.jithinspace.englishtutor.ui.theme.PillShape
@@ -45,20 +46,18 @@ import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 
-private const val STEP_COUNT = 5
-
 @Composable
 internal fun StepContent(
     state: WelcomeUiState,
     viewModel: WelcomeViewModel,
     autoAdvance: Boolean,
 ) {
-    val number = (state.step.ordinal + 1).coerceAtMost(STEP_COUNT)
+    // Consent is step 1 of the flow, so the first question is step 2.
+    val number = state.step.ordinal + 2
     val eyebrow =
         when (state.step) {
-            WelcomeStep.Name -> stringResource(R.string.welcome_eyebrow_first)
             WelcomeStep.Guide -> stringResource(R.string.welcome_eyebrow_ready)
-            else -> stringResource(R.string.welcome_eyebrow_step, number, STEP_COUNT)
+            else -> stringResource(R.string.welcome_eyebrow_step, number, ONBOARDING_STEPS)
         }
     when (state.step) {
         WelcomeStep.Name -> NameStep(eyebrow, state, viewModel)

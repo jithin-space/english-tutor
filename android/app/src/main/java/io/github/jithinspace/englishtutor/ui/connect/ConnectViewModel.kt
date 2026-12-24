@@ -4,13 +4,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.jithinspace.englishtutor.data.auth.AuthState
+import io.github.jithinspace.englishtutor.data.auth.IncomingInvite
 import io.github.jithinspace.englishtutor.data.auth.InviteLink
 import io.github.jithinspace.englishtutor.data.auth.InviteRedeemer
 import io.github.jithinspace.englishtutor.data.auth.JoinProblem
 import io.github.jithinspace.englishtutor.data.auth.JoinResult
 import io.github.jithinspace.englishtutor.data.settings.ServerUrl
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -50,6 +50,12 @@ data class ConnectUiState(
     val cooldownSeconds: Int = 0,
     /** True when the success screen is done and the app should go to Home. */
     val done: Boolean = false,
+    /** The invite that opened the app (#268), waiting on the "You're invited" page's Join tap. */
+    val invite: PendingJoin? = null,
+    /** True when the invite is for another server than the one this phone uses now. */
+    val inviteSwitch: Boolean = false,
+    /** True when the link that opened the app was not a valid invite. */
+    val inviteBad: Boolean = false,
 ) {
     val checking: Boolean get() = status is JoinStatus.Checking
     val canJoin: Boolean get() = !checking && cooldownSeconds == 0 && address.isNotBlank() && code.isNotBlank()
@@ -66,9 +72,19 @@ data class PendingJoin(
 )
 
 internal const val MAX_CODE_CHARS = 64
+
+/**
+ * The address as the field keeps it: no spaces, and no "/" at the end of a host (the invite shows the address
+ * without one). A lone "https://" is left alone, so it can still be typed.
+ */
+internal fun cleanAddress(value: String): String {
+    val text = value.trim()
+    val afterScheme = if ("://" in text) text.substringAfter("://") else text
+    return if (afterScheme.isEmpty()) text else text.trimEnd('/')
+}
+
 internal const val COOLDOWN_SECONDS = 300
 private const val SLOW_MS = 4_000L
-private const val SUCCESS_MS = 1_200L
 private const val SECOND_MS = 1_000L
 
 /** Joining with an invite code (#132): the server address and the code are typed, or come from a QR code. */
@@ -82,7 +98,6 @@ class ConnectViewModel
     ) : ViewModel() {
         private val _state = MutableStateFlow(ConnectUiState())
         val state: StateFlow<ConnectUiState> = _state.asStateFlow()
-        private var finishJob: Job? = null
 
         /** True when the server refused this phone's token: the page then explains that the learner was signed out. */
         val signedOutNotice: StateFlow<Boolean> = authState.signedOutNotice
@@ -96,7 +111,7 @@ class ConnectViewModel
         }
 
         fun onAddressChange(value: String) {
-            _state.update { it.copy(address = value, addressInvalid = false, status = idleAfterEdit(it)) }
+            _state.update { it.copy(address = cleanAddress(value), addressInvalid = false, status = idleAfterEdit(it)) }
         }
 
         fun onCodeChange(value: String) {
@@ -119,6 +134,36 @@ class ConnectViewModel
                 )
             }
             requestJoin(fromScan = true)
+        }
+
+        /** An invite link opened the app. Nothing is sent: the page shows the server and waits for "Join". */
+        fun openInvite(incoming: IncomingInvite) {
+            val link = incoming.link
+            val url = link?.let { ServerUrl.normalizeForJoin(it.server) }
+            val host = url?.let(ServerUrl::displayHost)
+            if (link == null || url == null || host == null) {
+                _state.update { it.copy(inviteBad = true, invite = null) }
+                return
+            }
+            viewModelScope.launch {
+                val saved = settings.serverUrl()?.let(ServerUrl::displayHost)
+                _state.update {
+                    it.copy(
+                        invite = PendingJoin(host, url, link.code, fromScan = false),
+                        inviteSwitch = saved != null && saved != host,
+                        inviteBad = false,
+                        status = JoinStatus.Idle,
+                    )
+                }
+            }
+        }
+
+        /** "Join" on the "You're invited" page: that page is the confirmation, so no second sheet. */
+        fun joinInvite() {
+            val state = _state.value
+            val invite = state.invite ?: return
+            if (state.checking || state.cooldownSeconds > 0) return
+            start(invite.serverUrl, invite.code)
         }
 
         fun onCameraDenied() {
@@ -185,16 +230,10 @@ class ConnectViewModel
         private fun succeed(result: JoinResult.Joined) {
             authState.clearNotice()
             _state.update { it.copy(status = JoinStatus.Joined(result.displayName, result.tutorName), code = "") }
-            finishJob =
-                viewModelScope.launch {
-                    delay(SUCCESS_MS)
-                    onContinue()
-                }
         }
 
-        /** "Tap to continue" on the success screen, or the end of its 1.2 seconds. */
+        /** "Continue" on the "You're in" page. It never moves on by itself: nobody is hurried. */
         fun onContinue() {
-            finishJob?.cancel()
             _state.update { it.copy(done = true) }
         }
 

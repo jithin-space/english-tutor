@@ -300,8 +300,8 @@
     <string name="practice_topic_tutor">%1$s\'s choice</string>
     <string name="practice_new_topic">New topic: %1$s</string>
     <string name="join_eyebrow">JOIN YOUR TUTOR</string>
-    <string name="join_title">Scan your invite</string>
-    <string name="join_body">The person who runs your tutor gave you a QR code or a code. Either one works.</string>
+    <string name="join_title">Join with your invite</string>
+    <string name="join_body">Scan the QR code, or type the code you were given.</string>
     <string name="join_address">Server address</string>
     <string name="join_address_help">Starts with https://, from your invite</string>
     <string name="join_address_invalid">Use an address that starts with https://</string>
@@ -309,12 +309,13 @@
     <string name="join_code_help">The short code from your invite</string>
     <string name="join_button">Join</string>
     <string name="join_checking">Joining…</string>
-    <string name="join_have_token">I already have an access token</string>
     <string name="join_status_checking">Checking your invite…</string>
     <string name="join_still_checking">Still checking…</string>
     <string name="join_done">You\'re in.</string>
     <string name="join_done_name">You\'re in, %1$s.</string>
-    <string name="join_done_tutor">Your tutor is %1$s.</string>
+    <string name="join_done_tutor_line">%1$s is your tutor.</string>
+    <string name="join_done_next">A few quick questions, then you can talk.</string>
+    <string name="join_continue">Continue</string>
     <string name="join_error_code">That code is not right. Check it and try again, or ask for a new invite.</string>
     <string name="join_error_expired">This invite has expired. Ask the person who runs your tutor for a new one.</string>
     <string name="join_error_disabled">This account is switched off. Ask the person who runs your tutor.</string>
@@ -336,9 +337,22 @@
     <string name="join_signed_out">You were signed out. Your access may have ended. Join again with a new invite, or ask the person who runs your tutor.</string>
     <string name="join_error_save">You joined, but this phone could not keep the sign-in. Ask for a new invite and try again.</string>
     <string name="join_scan">Scan QR code</string>
-    <string name="join_or">or</string>
-    <string name="join_type_instead">Type it instead</string>
-    <string name="join_camera_off">Camera is off for this app. You can type your server address and code below.</string>
+    <string name="join_mode_scan">Scan</string>
+    <string name="join_mode_type">Type</string>
+    <string name="join_scan_frame">Point the camera at the QR code from your invite.</string>
+    <string name="join_version">Lilibo %1$s</string>
+    <string name="join_version_more">%1$d more taps</string>
+    <string name="invite_title">Practise English with %1$s</string>
+    <string name="invite_line">Your invite is ready. Nothing to type.</string>
+    <string name="invite_not_now">Not now</string>
+    <string name="invite_error_title">This invite can\'t be used</string>
+    <string name="invite_error_body">It has already been used, or it has expired. Ask the person who invited you for a new link.</string>
+    <string name="invite_type_instead">Type a code instead</string>
+    <string name="join_sheet_title">Join this tutor?</string>
+    <string name="join_sheet_server">SERVER</string>
+    <string name="join_sheet_body">Your voice and your words go to this server. Join only if you know and trust who runs it.</string>
+    <string name="switch_sheet_body">Your practice here stays on the old server. Your voice and your words go to the new one, so switch only if you know and trust who runs it.</string>
+    <string name="join_camera_off">Camera is off for this app. Type your server address and code instead.</string>
     <string name="join_open_app_settings">Open app settings</string>
     <string name="scan_title">Scan the QR code</string>
     <string name="scan_hint">Hold the phone so the whole code is in the square.</string>
@@ -347,20 +361,26 @@
     <string name="scan_close">Close</string>
     <string name="scan_torch_on">Torch on</string>
     <string name="scan_torch_off">Torch off</string>
-    <string name="join_confirm_title">Join as a learner at %1$s?</string>
-    <string name="join_confirm_body">Your voice and your words will be sent to this server. Only join one that you know and trust.</string>
-    <!-- Consent page (#114). Draft wording until the legal check. -->
-    <string name="consent_eyebrow">Before we start</string>
+    <!-- Consent page (#114, #266): a short line for each point, the approved full sentence opens under it. -->
+    <string name="consent_eyebrow">Before we start · %1$d of %2$d</string>
+    <string name="consent_eyebrow_alone">Before we start</string>
     <string name="consent_title">How Lilibo uses your data</string>
+    <string name="consent_voice_short">We turn your voice into text, then delete the recording.</string>
     <string name="consent_voice">We record your voice to turn it into text. The recording is deleted right after.</string>
+    <string name="consent_ai_short">Your words and profile go to Claude to write Lily\'s replies.</string>
     <string name="consent_ai">The text of what you say, and your profile answers, including your age group, is sent to Anthropic\'s Claude to write Lily\'s replies.</string>
+    <string name="consent_keep_short">We keep your sessions to coach you.</string>
     <string name="consent_keep">We keep your sessions, corrections and answers on our server, to coach you and show your progress.</string>
+    <string name="consent_operator_short">The owner sees your numbers, mistake types and feedback.</string>
     <string name="consent_operator">The person who runs Lilibo can see your practice numbers, the types of mistakes you repeat, and any feedback you send. Their admin page doesn\'t show what you say in your sessions.</string>
+    <string name="consent_erase_short">Export or erase everything, any time.</string>
     <string name="consent_erase">Export or erase everything any time in Settings. Erased data leaves our backups within 14 days.</string>
+    <string name="consent_row_closed">Collapsed. Double-tap to read more.</string>
+    <string name="consent_row_open">Expanded. Double-tap to close.</string>
     <string name="consent_adult">I am 18 or older</string>
     <string name="consent_agree">I agree to this</string>
     <string name="consent_continue">Continue</string>
-    <string name="consent_draft">Draft wording until the legal check.</string>
+    <string name="consent_choose_both">Choose both to continue</string>
     <string name="consent_failed">Could not save your choice. Check your connection and try again.</string>
     <string name="error_consent_required">Please read and agree to how Lilibo uses your data first. Then try again.</string>
     <string name="session_time_left_spoken">%1$d minutes %2$d seconds left</string>
@@ -371,9 +391,8 @@
     <string name="welcome_skip">Skip</string>
     <string name="welcome_start">Start my first session</string>
     <string name="welcome_failed">Could not save your answers. Check your connection and try again.</string>
-    <string name="welcome_eyebrow_first">Welcome to Lilibo</string>
     <string name="welcome_eyebrow_ready">You are ready</string>
-    <string name="welcome_eyebrow_step">Step %1$d of %2$d</string>
+    <string name="welcome_eyebrow_step">About you · %1$d of %2$d</string>
     <string name="welcome_name_title">What should we call you?</string>
     <string name="welcome_name_help">Only your name is needed. Everything after this is optional.</string>
     <string name="welcome_name_label">Your name</string>
@@ -455,7 +474,6 @@
     <string name="switch_title">Scan a new code</string>
     <string name="switch_body">Point the camera at the invite code for the other server.</string>
     <string name="switch_confirm_title">Switch to a new server?</string>
-    <string name="switch_confirm_body">Your practice here stays on the old server. New server: %1$s. Your voice and your words will be sent to it, so only switch to one you know and trust.</string>
     <string name="switch_confirm_button">Switch</string>
     <!-- Practice: the conversation list (#167) -->
 </resources>
