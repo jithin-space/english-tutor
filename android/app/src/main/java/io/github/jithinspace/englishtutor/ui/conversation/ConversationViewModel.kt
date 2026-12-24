@@ -63,6 +63,7 @@ class ConversationViewModel
         private var nextMessageId = 0L
         private var requestedTopic: String? = null
         private var requestedSuggestion: String? = null
+        private var requestedContinue: String? = null
 
         init {
             viewModelScope.launch {
@@ -77,6 +78,7 @@ class ConversationViewModel
         fun startSession(
             topic: String? = null,
             suggestionId: String? = null,
+            continueSessionId: String? = null,
         ) {
             val phase = _state.value.phase
             if (phase != Phase.Idle && phase != Phase.Ended) return
@@ -84,13 +86,15 @@ class ConversationViewModel
             textJob?.cancel()
             requestedTopic = topic
             requestedSuggestion = suggestionId
+            requestedContinue = continueSessionId
             _state.value = ConversationUiState(isConfigured = _state.value.isConfigured, phase = Phase.Starting)
-            launchStart(topic, suggestionId)
+            launchStart(topic, suggestionId, continueSessionId)
         }
 
         private fun launchStart(
             topic: String?,
             suggestionId: String?,
+            continueSessionId: String?,
         ) {
             startJob?.cancel()
             startJob =
@@ -100,7 +104,13 @@ class ConversationViewModel
                             delay(START_SLOW_MILLIS)
                             _state.update { if (it.phase == Phase.Starting) it.copy(startSlow = true) else it }
                         }
-                    val result = repository.startSession(topic, sessionLength.current(), suggestionId)
+                    val result =
+                        repository.startSession(
+                            topic,
+                            sessionLength.current(),
+                            suggestionId,
+                            continueSessionId,
+                        )
                     slow.cancel()
                     when (result) {
                         is Outcome.Success -> started(result.value)
@@ -143,7 +153,7 @@ class ConversationViewModel
         fun retryStart() {
             if (_state.value.phase != Phase.Starting) return
             _state.update { it.copy(startSlow = false) }
-            launchStart(requestedTopic, requestedSuggestion)
+            launchStart(requestedTopic, requestedSuggestion, requestedContinue)
         }
 
         /** "Another topic": the transcript stays, a divider marks the change, and the tutor asks about it. */
@@ -278,7 +288,7 @@ class ConversationViewModel
 
         fun retry() {
             when (_state.value.retryAction) {
-                RetryAction.StartSession -> startSession(requestedTopic, requestedSuggestion)
+                RetryAction.StartSession -> startSession(requestedTopic, requestedSuggestion, requestedContinue)
                 RetryAction.SendTurn ->
                     pendingRecording?.let { recording ->
                         turnJob = viewModelScope.launch { sendTurn(recording) }

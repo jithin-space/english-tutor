@@ -57,6 +57,8 @@ data class SessionRequestDto(
     val minutes: Int? = null,
     /** The id of the suggestion the learner tapped; an unknown or stale id starts a normal session. */
     @SerialName("suggestion_id") val suggestionId: String? = null,
+    /** Continue the topic of this earlier conversation (a new session starts; the old one is kept). */
+    @SerialName("continue_session_id") val continueSessionId: String? = null,
 )
 
 @Serializable

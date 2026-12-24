@@ -71,6 +71,9 @@ class FakeTutorRepository : TutorRepository {
     /** The suggestion id sent in each [startSession] call, in order (null: none). */
     val startSuggestionIds = mutableListOf<String?>()
 
+    /** The earlier conversation continued in each [startSession] call, in order (null: none). */
+    val startContinueIds = mutableListOf<String?>()
+
     /** When set, [startSession] waits for it: a slow start. */
     var startGate: CompletableDeferred<Unit>? = null
 
@@ -134,7 +137,9 @@ class FakeTutorRepository : TutorRepository {
         topic: String?,
         minutes: Int?,
         suggestionId: String?,
+        continueSessionId: String?,
     ): Outcome<SessionStart> {
+        startContinueIds += continueSessionId
         startTopics += topic
         startMinutes += minutes
         startSuggestionIds += suggestionId

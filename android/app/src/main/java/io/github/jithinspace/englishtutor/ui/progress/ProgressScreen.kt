@@ -18,13 +18,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -53,6 +56,7 @@ import java.util.Locale
 @Composable
 fun ProgressScreen(
     onOpenSettings: () -> Unit,
+    onOpenPast: () -> Unit = {},
     viewModel: ProgressViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -86,7 +90,11 @@ fun ProgressScreen(
             stats == null && !state.loaded -> Unit
             stats == null -> LoadFailed(onRetry = viewModel::refresh)
             state.isFirstDay -> Message(R.string.progress_first_day)
-            else -> ProgressBody(stats)
+            else -> {
+                ProgressBody(stats)
+                Spacer(Modifier.height(Spacing.l))
+                PastConversationsRow(onOpenPast)
+            }
         }
         Spacer(Modifier.height(Spacing.xl))
     }
@@ -284,4 +292,25 @@ private fun TrendRow(
         Text(stringResource(text), style = RowTitleStyle, color = color)
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+}
+
+/** The way to Past conversations (#304) from Progress: one quiet row. */
+@Composable
+private fun PastConversationsRow(onClick: () -> Unit) {
+    OutlinedCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.m),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.past_title), style = RowTitleStyle)
+                Text(
+                    stringResource(R.string.progress_past_hint),
+                    style = SecondaryStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(painterResource(R.drawable.ic_caret_right), contentDescription = null, modifier = Modifier.size(20.dp))
+        }
+    }
 }
