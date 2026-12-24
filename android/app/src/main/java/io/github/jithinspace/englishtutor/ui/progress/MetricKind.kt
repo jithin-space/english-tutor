@@ -11,6 +11,8 @@ internal enum class MetricKind(
     val meaning: Int,
     val how: Int,
     val maya: Int,
+    /** A share changes in percentage points, the others in plain amounts. */
+    val inPoints: Boolean = false,
 ) {
     TalkingShare(
         R.string.metric_share,
@@ -18,6 +20,7 @@ internal enum class MetricKind(
         R.string.metric_share_meaning,
         R.string.metric_share_how,
         R.string.metric_share_maya,
+        inPoints = true,
     ),
     WordsPerAnswer(
         R.string.metric_length,
