@@ -170,7 +170,7 @@ def test_changing_topic_needs_consent_when_consent_is_required(tmp_path, fakes):
         sid = app.state.store.for_user(uid).create_session(tutor_name="Lily", topic=None)
         refused = c.post(f"/sessions/{sid}/topic", json={"topic": "x"})
         assert refused.status_code == 403 and refused.json()["code"] == "consent_required"
-        c.post("/me/consent", json={"version": 2, "adult_confirmed": True})
+        c.post("/me/consent", json={"version": 3, "adult_confirmed": True})
         assert c.post(f"/sessions/{sid}/topic", json={"topic": "x"}).status_code == 200
 
 

@@ -95,7 +95,7 @@ class Settings(BaseSettings):
     # Ending a session is always allowed, so the summary is never lost. 0 = no limit.
     user_daily_session_limit: int = Field(default=50, ge=0)
     require_consent: bool = True
-    consent_version: int = Field(default=2, ge=1)
+    consent_version: int = Field(default=3, ge=1)
     keep_audio_days: int = Field(default=0, ge=0, le=365)
     # Keep a recording until its session ends, then delete it (what the v0.2 pronunciation
     # check needs). Sessions that are never ended lose their recordings after 24 hours.

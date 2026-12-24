@@ -729,6 +729,26 @@ class ConversationDetailOut(ConversationOut):
     messages: list[ConversationMessageOut]
 
 
+class KeepOut(BaseModel):
+    id: str
+    icon: str = Field(description="mic, chat, bars, pencil, clock, plan, person, bulb, star, gear")
+    title: str = Field(description="{tutor} stands for the tutor's own name")
+    text: str
+    sees: Literal["you", "operator"]
+
+
+class WhoSeesOut(BaseModel):
+    title: str
+    text: str
+
+
+class KeepsOut(BaseModel):
+    version: int = Field(description="The notice version these words belong to")
+    items: list[KeepOut]
+    who_sees: list[WhoSeesOut]
+    always: str
+
+
 class SituationOut(BaseModel):
     id: str
     title: str
