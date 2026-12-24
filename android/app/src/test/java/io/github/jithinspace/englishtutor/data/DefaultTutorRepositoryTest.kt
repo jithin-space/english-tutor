@@ -530,14 +530,24 @@ class DefaultTutorRepositoryTest {
         }
 
     @Test
-    fun `drops the first sound without throwing when the server keeps failing`() =
+    fun `keeps trying the first sound while the turn is not saved, then drops it without throwing`() =
         runTest {
-            server.enqueue(json("""{"detail":"no turn","code":"turn_not_found"}""", 404))
-            server.enqueue(json("""{"detail":"no turn","code":"turn_not_found"}""", 404))
+            repeat(5) { server.enqueue(json("""{"detail":"no turn","code":"turn_not_found"}""", 404)) }
 
             repository.reportFirstSound("abc", 4, 2400)
 
-            assertEquals(2, server.requestCount)
+            assertEquals(5, server.requestCount)
+        }
+
+    @Test
+    fun `the first sound is saved on a late retry`() =
+        runTest {
+            repeat(3) { server.enqueue(json("""{"detail":"no turn","code":"turn_not_found"}""", 404)) }
+            server.enqueue(MockResponse().setResponseCode(204))
+
+            repository.reportFirstSound("abc", 4, 2400)
+
+            assertEquals(4, server.requestCount)
         }
 
     @Test

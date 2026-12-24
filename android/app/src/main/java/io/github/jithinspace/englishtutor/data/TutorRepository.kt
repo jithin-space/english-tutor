@@ -153,11 +153,14 @@ class DefaultTutorRepository
             millis: Long,
         ) {
             val body = FirstSoundDto(millis)
-            val first = call { api -> api.firstSound(sessionId, turnId, body) }
-            // A streamed turn's metric is saved when its stream ends, so the first try can come too early.
-            if (first is Outcome.Failure && first.error == TutorError.SessionGone) {
-                delay(FIRST_SOUND_RETRY_MS)
-                call { api -> api.firstSound(sessionId, turnId, body) }
+            var result = call { api -> api.firstSound(sessionId, turnId, body) }
+            // A streamed turn's metric is saved when its stream ends, which can be several seconds after the first
+            // sound: try again a few times, waiting longer each time.
+            for (attempt in 0 until FIRST_SOUND_RETRIES) {
+                val failure = result as? Outcome.Failure
+                if (failure?.error != TutorError.SessionGone) break
+                delay(FIRST_SOUND_RETRY_MS shl attempt)
+                result = call { api -> api.firstSound(sessionId, turnId, body) }
             }
         }
 
@@ -357,6 +360,9 @@ private fun StatsDto.toModel() =
     )
 
 private const val FIRST_SOUND_RETRY_MS = 1_000L
+
+// Waits of 1, 2, 4 and 8 seconds.
+private const val FIRST_SOUND_RETRIES = 4
 
 private fun sessionRequest(
     topic: String?,
