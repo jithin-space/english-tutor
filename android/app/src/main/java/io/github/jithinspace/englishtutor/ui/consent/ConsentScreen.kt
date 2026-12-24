@@ -81,6 +81,7 @@ fun ConsentScreen(
                 R.string.consent_voice,
                 R.string.consent_ai,
                 R.string.consent_keep,
+                R.string.consent_operator,
                 R.string.consent_erase,
             ).forEach { Point(stringResource(it)) }
         }
