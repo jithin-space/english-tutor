@@ -9,6 +9,7 @@ import hashlib
 from pathlib import Path
 
 CONSENT_MAX_CHARS = 1500
+MAX_CLIPS = 300  # files kept in data/guide; the oldest go first
 CONSENT_TRIES_PER_DAY = 10  # new consent texts one address may ask for; a cached one is free
 
 NAME_ERROR = "Please use letters only. Numbers and symbols cannot be spoken."
@@ -58,3 +59,13 @@ def cache_path(directory: Path, text: str, audio_format: str, voice: str) -> Pat
     """One file per words and voice: a new voice or speed makes new files by itself."""
     digest = hashlib.sha256(f"{voice}\n{audio_format}\n{text}".encode()).hexdigest()[:40]
     return directory / f"{digest}.{audio_format}"
+
+
+def trim(directory: Path, keep: int = MAX_CLIPS) -> int:
+    """Deletes the oldest clips above `keep`, so the folder cannot fill the disk. Returns how
+    many were removed."""
+    files = sorted(directory.glob("*.*"), key=lambda p: p.stat().st_mtime)
+    surplus = files[: max(len(files) - keep, 0)]
+    for path in surplus:
+        path.unlink(missing_ok=True)
+    return len(surplus)
