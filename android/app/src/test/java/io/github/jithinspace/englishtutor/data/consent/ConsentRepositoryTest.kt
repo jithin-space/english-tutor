@@ -67,18 +67,18 @@ class ConsentRepositoryTest {
         }
 
     @Test
-    fun `accepting posts the notice version and the 18 or older tick`() =
+    fun `accepting posts the version that was shown and the 18 or older tick`() =
         runTest {
             server.enqueue(MockResponse().setResponseCode(204))
 
-            val result = repository.accept()
+            val result = repository.accept(3)
 
             assertEquals(Outcome.Success(Unit), result)
             val request = server.takeRequest()
             assertEquals("POST", request.method)
             assertEquals("/api/me/consent", request.path)
             assertEquals("Bearer test-token", request.getHeader("Authorization"))
-            assertEquals("""{"version":$NOTICE_VERSION,"adult_confirmed":true}""", request.body.readUtf8())
+            assertEquals("""{"version":3,"adult_confirmed":true}""", request.body.readUtf8())
         }
 
     @Test
@@ -86,9 +86,43 @@ class ConsentRepositoryTest {
         runTest {
             server.enqueue(MockResponse().setResponseCode(500))
 
-            val result = repository.accept() as Outcome.Failure
+            val result = repository.accept(3) as Outcome.Failure
 
             assertEquals(TutorError.Server(500, null), result.error)
+        }
+
+    @Test
+    fun `keeps reads the server's words and the version they belong to`() =
+        runTest {
+            server.enqueue(
+                MockResponse()
+                    .setHeader("Content-Type", "application/json")
+                    .setBody(
+                        """{"version":3,"items":[""" +
+                            """{"id":"voice","icon":"mic","title":"Your voice","text":"Deleted.","sees":"you"},""" +
+                            """{"id":"practice","icon":"clock","title":"Your practice","text":"Days.",""" +
+                            """"sees":"operator"}],"who_sees":[{"title":"Only you","text":"Voice."}],""" +
+                            """"always":"Export or erase."}""",
+                    ),
+            )
+
+            val keeps = (repository.keeps() as Outcome.Success).value
+
+            assertEquals(3, keeps.version)
+            assertEquals(listOf(false, true), keeps.items.map { it.operatorSees })
+            assertEquals("Only you", keeps.whoSees.single().title)
+            assertEquals("Export or erase.", keeps.always)
+            assertEquals("/api/me/keeps", server.takeRequest().path)
+        }
+
+    @Test
+    fun `an older server without the page answers 404 as a failure the page can tell apart`() =
+        runTest {
+            server.enqueue(MockResponse().setResponseCode(404))
+
+            val result = repository.keeps() as Outcome.Failure
+
+            assertEquals(TutorError.Server(404, null), result.error)
         }
 
     private fun profile(
