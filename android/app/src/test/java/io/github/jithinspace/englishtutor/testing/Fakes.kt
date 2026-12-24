@@ -299,6 +299,14 @@ class FakeLilySpeaks(
     override suspend fun setEnabled(value: Boolean) {
         this.value.value = value
     }
+
+    var hintShown = false
+
+    override suspend fun muteHintShown(): Boolean = hintShown
+
+    override suspend fun markMuteHintShown() {
+        hintShown = true
+    }
 }
 
 class FakeEarlyReplies(
