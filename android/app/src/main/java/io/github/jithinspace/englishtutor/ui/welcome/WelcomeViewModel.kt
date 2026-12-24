@@ -7,8 +7,11 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.jithinspace.englishtutor.data.Outcome
 import io.github.jithinspace.englishtutor.data.profile.AgeGroup
 import io.github.jithinspace.englishtutor.data.profile.Level
+import io.github.jithinspace.englishtutor.data.profile.NameVoice
 import io.github.jithinspace.englishtutor.data.profile.Profile
 import io.github.jithinspace.englishtutor.data.profile.ProfileRepository
+import io.github.jithinspace.englishtutor.ui.profile.NameHearing
+import io.github.jithinspace.englishtutor.ui.profile.soundIsAcceptable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,6 +23,8 @@ import javax.inject.Inject
 data class WelcomeUiState(
     val step: WelcomeStep = WelcomeStep.Name,
     val name: String = "",
+    /** English letters for how the name sounds (#278); empty: said as written. */
+    val nameSound: String = "",
     val goals: List<Goal> = emptyList(),
     /** What the learner typed for "Other" in the why step. */
     val otherGoal: String = "",
@@ -54,7 +59,7 @@ data class WelcomeUiState(
     val canContinue: Boolean
         get() =
             when (step) {
-                WelcomeStep.Name -> isValidName(name)
+                WelcomeStep.Name -> isValidName(name) && soundIsAcceptable(nameSound)
                 WelcomeStep.Tutor -> !tutorElse || tutorNameProblem(tutor) == null
                 WelcomeStep.Why -> goals.isNotEmpty() && (Goal.Other !in goals || otherGoal.isNotBlank())
                 WelcomeStep.Work -> work.isNotBlank()
@@ -75,9 +80,13 @@ class WelcomeViewModel
     constructor(
         private val repository: ProfileRepository,
         private val handle: SavedStateHandle,
+        voice: NameVoice,
     ) : ViewModel() {
         private val _state = MutableStateFlow(restore())
         val state: StateFlow<WelcomeUiState> = _state.asStateFlow()
+
+        /** "Hear it" on the name step. */
+        val hearing = NameHearing(voice, viewModelScope)
 
         /** True once the learner typed in the name field, so a late answer from the profile never replaces it. */
         private var nameEdited = false
@@ -86,16 +95,29 @@ class WelcomeViewModel
             // Someone who already has a name (an existing install seeing the flow once) does not type it again.
             if (_state.value.name.isEmpty()) {
                 viewModelScope.launch {
-                    val known = (repository.load() as? Outcome.Success)?.value?.displayName.orEmpty()
+                    val profile = (repository.load() as? Outcome.Success)?.value
+                    val known = profile?.displayName.orEmpty()
                     if (known.isNotBlank() && !nameEdited && _state.value.name.isEmpty()) {
-                        change { it.copy(name = known.take(MAX_NAME_LENGTH + 1)) }
+                        change {
+                            it.copy(
+                                name = known.take(MAX_NAME_LENGTH + 1),
+                                nameSound = profile?.nameSound.orEmpty(),
+                            )
+                        }
                     }
                 }
             }
         }
 
+        fun onNameSoundChange(value: String) {
+            nameEdited = true
+            hearing.reset()
+            change { it.copy(nameSound = value.take(MAX_NAME_LENGTH + 1), failed = false) }
+        }
+
         fun onNameChange(value: String) {
             nameEdited = true
+            hearing.reset()
             change { it.copy(name = value.take(MAX_NAME_LENGTH + 1), failed = false) }
         }
 
@@ -212,6 +234,7 @@ class WelcomeViewModel
         private fun save(state: WelcomeUiState) {
             handle[KEY_STEP] = state.step.ordinal
             handle[KEY_NAME] = state.name
+            handle[KEY_NAME_SOUND] = state.nameSound
             handle[KEY_GOALS] = ArrayList(state.goals.map { it.name })
             handle[KEY_OTHER] = state.otherGoal
             handle[KEY_WORK] = state.work
@@ -227,6 +250,7 @@ class WelcomeViewModel
             WelcomeUiState(
                 step = WelcomeStep.entries.getOrElse(handle[KEY_STEP] ?: 0) { WelcomeStep.Name },
                 name = handle[KEY_NAME] ?: "",
+                nameSound = handle[KEY_NAME_SOUND] ?: "",
                 goals =
                     handle.get<ArrayList<String>>(KEY_GOALS).orEmpty().mapNotNull { n ->
                         Goal.entries.find {
@@ -255,6 +279,7 @@ class WelcomeViewModel
             const val MAX_OTHER = 40
             const val KEY_STEP = "step"
             const val KEY_NAME = "name"
+            const val KEY_NAME_SOUND = "name_sound"
             const val KEY_GOALS = "goals"
             const val KEY_WORK = "work"
             const val KEY_WORK_ELSE = "work_else"
@@ -273,6 +298,7 @@ internal fun mergeInto(
     answers: WelcomeUiState,
 ) = profile.copy(
     displayName = answers.name.trim(),
+    nameSound = answers.nameSound.trim(),
     tutorName = answers.tutor.trim().ifEmpty { profile.tutorName },
     goals = if (answers.goals.isEmpty()) profile.goals else topics(answers).joinToString(", "),
     jobDomain = answers.work.trim().ifEmpty { profile.jobDomain },

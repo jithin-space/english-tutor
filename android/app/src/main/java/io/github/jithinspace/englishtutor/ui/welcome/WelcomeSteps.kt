@@ -17,6 +17,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,12 +30,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.ui.components.ChoiceTile
 import io.github.jithinspace.englishtutor.ui.components.Chooser
 import io.github.jithinspace.englishtutor.ui.components.ChooserHelper
 import io.github.jithinspace.englishtutor.ui.components.LevelBars
 import io.github.jithinspace.englishtutor.ui.components.ONBOARDING_STEPS
+import io.github.jithinspace.englishtutor.ui.profile.NameSoundField
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 import io.github.jithinspace.englishtutor.ui.theme.tutorName
 
@@ -89,6 +92,15 @@ private fun NameStep(
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
         shape = MaterialTheme.shapes.medium,
         modifier = Modifier.fillMaxWidth(),
+    )
+    Spacer(Modifier.height(Spacing.m))
+    val hearing by viewModel.hearing.state.collectAsStateWithLifecycle()
+    NameSoundField(
+        name = state.name,
+        sound = state.nameSound,
+        hearing = hearing,
+        onSoundChange = viewModel::onNameSoundChange,
+        onHear = viewModel.hearing::hear,
     )
 }
 
