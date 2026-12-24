@@ -1,5 +1,6 @@
 package io.github.jithinspace.englishtutor.journey
 
+import android.Manifest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.hasText
@@ -14,6 +15,10 @@ import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
+import org.junit.rules.ExternalResource
+import org.junit.rules.TestRule
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import java.util.concurrent.TimeUnit
 
 /**
@@ -26,6 +31,15 @@ abstract class JourneyTest {
 
     @get:Rule(order = 0)
     val hilt = HiltAndroidRule(this)
+
+    /** The microphone is allowed before the app opens, so no journey stops at the system's question. */
+    @get:Rule(order = 0)
+    val microphone: TestRule =
+        object : ExternalResource() {
+            override fun before() {
+                shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.RECORD_AUDIO)
+            }
+        }
 
     @get:Rule(order = 1)
     val compose = createAndroidComposeRule<MainActivity>()

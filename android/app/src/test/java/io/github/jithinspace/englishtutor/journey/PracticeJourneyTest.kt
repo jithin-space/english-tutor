@@ -118,6 +118,7 @@ class PracticeJourneyTest : JourneyTest() {
         tapExact("I am 18 or older")
         tapExact("I agree")
 
+        step("version 3 saved") { agreed.get() }
         val consent = requests().single { it.method == "POST" && it.path == "/me/consent" }
         assertEquals("""{"version":3,"adult_confirmed":true}""", consent.body.readUtf8())
     }
