@@ -273,16 +273,16 @@ private fun LilyShortcut(
     if (showingPlan) PlanSheet(onDismiss = { showingPlan = false })
 }
 
-/**
- * The body scrolls between the fixed top bar and the fixed orb zone (200% text). In a session it sits at the bottom,
- * close to the talk button, and follows new text; the start and summary screens start at the top.
- */
 /** In a session the newest line is at the bottom; the Summary (and the start page) always open at the top. */
 internal fun scrollTarget(
     inSession: Boolean,
     maxValue: Int,
 ): Int = if (inSession) maxValue else 0
 
+/**
+ * The body scrolls between the fixed top bar and the fixed orb zone (200% text). In a session it sits at the bottom,
+ * close to the talk button, and follows new text; the start and summary screens start at the top.
+ */
 @Composable
 private fun ConversationScroll(
     inSession: Boolean,
