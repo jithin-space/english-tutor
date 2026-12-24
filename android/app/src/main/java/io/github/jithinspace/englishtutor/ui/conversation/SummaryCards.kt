@@ -35,6 +35,7 @@ import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.PracticeDay
 import io.github.jithinspace.englishtutor.data.SessionSummary
 import io.github.jithinspace.englishtutor.ui.components.LilyFace
+import io.github.jithinspace.englishtutor.ui.guide.PageVoicePill
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
@@ -58,6 +59,7 @@ private const val MIN_WEIGHT = 0.001f
 internal fun SummaryHeader(
     text: String,
     modifier: Modifier = Modifier,
+    voiceLine: String? = null,
 ) {
     val (first, rest) = firstSentence(text)
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.m), modifier = modifier.fillMaxWidth()) {
@@ -82,6 +84,8 @@ internal fun SummaryHeader(
                 )
             }
         }
+        // Lily's speaker (#300): the page reads its own lines; the pill shows it and mutes or reads again on a tap.
+        if (voiceLine != null) PageVoicePill("summary", voiceLine, ownsReading = true)
     }
 }
 

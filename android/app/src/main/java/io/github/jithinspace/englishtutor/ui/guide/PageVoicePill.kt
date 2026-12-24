@@ -28,7 +28,8 @@ private val TouchHeight = 48.dp
  * Lily's speaker on Home, Summary, Progress and Settings (#300): one sentence for the [page], read once when it opens
  * while her voice is on (the one "Lily speaks" setting). Tapping while she speaks stops her; tapping otherwise mutes
  * (remembered everywhere) or turns her on and reads. [text] null means nothing to say yet; [autoRead] false (Settings)
- * reads only on a tap. She stops when the page is left or the app goes to the background.
+ * reads only on a tap. She stops when the page is left or the app goes to the background. [ownsReading]: the page reads
+ * by itself (the Summary's two lines), so the pill only shows the state and answers a tap.
  */
 @Composable
 fun PageVoicePill(
@@ -36,10 +37,12 @@ fun PageVoicePill(
     text: String?,
     modifier: Modifier = Modifier,
     autoRead: Boolean = true,
+    ownsReading: Boolean = false,
     model: PageVoiceViewModel = hiltViewModel(),
 ) {
     val state by model.state.collectAsStateWithLifecycle()
     LaunchedEffect(page, text, autoRead) {
+        if (ownsReading) return@LaunchedEffect
         if (text != null && autoRead) model.pageOpened(page, text) else model.stop()
     }
     DisposableEffect(Unit) { onDispose { model.stop() } }

@@ -66,7 +66,13 @@ internal fun SummaryPanel(
         verticalArrangement = Arrangement.spacedBy(Spacing.l),
     ) {
         if (summary.hasSpeech) {
-            SpokenPart(SummaryPart.HowItWent, spoken) { SummaryHeader(summary.summary, Modifier.entrance(0)) }
+            SpokenPart(SummaryPart.HowItWent, spoken) {
+                SummaryHeader(
+                    summary.summary,
+                    Modifier.entrance(0),
+                    summary.spoken.joinToString(" ") { it.text }.takeIf { it.isNotBlank() },
+                )
+            }
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.l), modifier = Modifier.entrance(1)) {
                 TalkingCard(summary, minutes)
                 if (week.isNotEmpty()) WeekCard(week, summary.currentStreakDays, summary.practisedToday)
