@@ -37,6 +37,8 @@ import io.github.jithinspace.englishtutor.data.feedback.DataStoreFeedbackReposit
 import io.github.jithinspace.englishtutor.data.feedback.FeedbackRepository
 import io.github.jithinspace.englishtutor.data.focus.DataStoreFocusRepository
 import io.github.jithinspace.englishtutor.data.focus.FocusRepository
+import io.github.jithinspace.englishtutor.data.guide.GuideAudio
+import io.github.jithinspace.englishtutor.data.guide.ServerGuideAudio
 import io.github.jithinspace.englishtutor.data.profile.DefaultProfileRepository
 import io.github.jithinspace.englishtutor.data.profile.ProfileRepository
 import io.github.jithinspace.englishtutor.data.settings.DataStoreEarlyReplies
@@ -149,6 +151,9 @@ abstract class BindingsModule {
 
     @Binds
     abstract fun recorder(impl: AudioRecordRecorder): Recorder
+
+    @Binds
+    abstract fun guideAudio(impl: ServerGuideAudio): GuideAudio
 
     @Binds
     abstract fun player(impl: MediaPlayerPlayer): Player

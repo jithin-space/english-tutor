@@ -1,9 +1,8 @@
 package io.github.jithinspace.englishtutor.ui.welcome
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,10 +32,13 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
+import io.github.jithinspace.englishtutor.data.guide.GuideClip
 import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.components.ONBOARDING_STEPS
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.StepProgress
+import io.github.jithinspace.englishtutor.ui.guide.GuidePill
+import io.github.jithinspace.englishtutor.ui.guide.GuideViewModel
 import io.github.jithinspace.englishtutor.ui.theme.DisplayStyle
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
@@ -53,7 +55,16 @@ fun WelcomeScreen(
     viewModel: WelcomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    LaunchedEffect(state.done) { if (state.done) onDone(state.firstTopic) }
+    val guide: GuideViewModel = hiltViewModel()
+    LaunchedEffect(state.done) {
+        if (state.done) {
+            guide.finish()
+            onDone(state.firstTopic)
+        }
+    }
+    // A typed name with a number or symbol: the tutor says why, when the spoken guide is On (spec 11).
+    val badLetters = state.step == WelcomeStep.Name && state.nameProblem == NameProblem.NotLetters
+    LaunchedEffect(badLetters) { if (badLetters) guide.pageOpened(GuideClip("error_name_letters"), autoRead = true) }
     BackHandler { if (!viewModel.back()) onLeave() }
     Column(
         modifier =
@@ -70,6 +81,7 @@ fun WelcomeScreen(
         TopRow(
             showBack = state.step != WelcomeStep.Name,
             showSkip = state.step != WelcomeStep.Name && state.step != WelcomeStep.Guide,
+            guide = GuideClip(state.step.guideKey),
             onBack = { if (!viewModel.back()) onLeave() },
             onSkip = viewModel::skip,
         )
@@ -80,21 +92,21 @@ fun WelcomeScreen(
     }
 }
 
-/** Back on the left margin and Skip on the right margin share one 48 dp row (join-flow spec 8 and 4c). */
+/**
+ * Back on the left margin and Skip on the right margin share one 48 dp row (join-flow spec 8 and 4c). The speaker pill
+ * sits between them in a fixed place (its right edge 68 dp from the screen edge), so Skip keeps its place (spec 11).
+ */
 @Composable
 private fun TopRow(
     showBack: Boolean,
     showSkip: Boolean,
+    guide: GuideClip,
     onBack: () -> Unit,
     onSkip: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
+    Box(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
         if (showBack) {
-            EdgeTextButton(onClick = onBack) {
+            EdgeTextButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterStart)) {
                 Icon(
                     painterResource(R.drawable.ic_arrow_left),
                     contentDescription = null,
@@ -102,16 +114,17 @@ private fun TopRow(
                 )
                 Text(stringResource(R.string.welcome_back), style = SecondaryStyle)
             }
-        } else {
-            Spacer(Modifier)
         }
+        GuidePill(guide, modifier = Modifier.align(Alignment.CenterEnd).padding(end = GUIDE_PILL_END))
         if (showSkip) {
-            EdgeTextButton(onClick = onSkip, atRight = true) {
+            EdgeTextButton(onClick = onSkip, atRight = true, modifier = Modifier.align(Alignment.CenterEnd)) {
                 Text(stringResource(R.string.welcome_skip), style = SecondaryStyle)
             }
         }
     }
 }
+
+private val GUIDE_PILL_END = 68.dp
 
 @Composable
 internal fun StepHeader(
