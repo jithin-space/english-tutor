@@ -18,7 +18,7 @@ from .metrics import TurnRecorder, ms_since
 from .replystream import ReplyEnd
 from .schemas import TutorTurn
 from .store import Store
-from .tts import Speaker
+from .tts import Speaker, WordTime
 from .turns import TurnResult
 from .tutor import TutorRefused, TutorUnavailable
 
@@ -57,6 +57,12 @@ def _ms_or_none(value: float | None) -> str:
     return "none" if value is None else f"{value:.0f}"
 
 
+def words_field(words: "list[WordTime] | None") -> dict[str, Any]:
+    """The optional `words` of an audio line: when each word is said, in ms from the start of
+    this sentence's audio. Absent when the voice gave no times (old apps ignore it either way)."""
+    return {"words": [w.as_json() for w in words]} if words else {}
+
+
 def ndjson(event: dict[str, Any]) -> bytes:
     return (json.dumps(event, ensure_ascii=False) + "\n").encode()
 
@@ -93,7 +99,7 @@ async def stream_turn(
     first_audio_ms: float | None = None
     try:
         for index, sentence in enumerate(split_sentences(result.reply)):
-            audio = await speaker.speak(sentence)
+            spoken = await speaker.speak_timed(sentence)
             if first_audio_ms is None:
                 first_audio_ms = (time.monotonic() - started) * 1000
             yield ndjson(
@@ -101,7 +107,8 @@ async def stream_turn(
                     "type": "audio",
                     "index": index,
                     "format": speaker.audio_format,
-                    "audio_base64": base64.b64encode(audio).decode(),
+                    "audio_base64": base64.b64encode(spoken.audio).decode(),
+                    **words_field(spoken.words),
                 }
             )
     except Exception:  # a cancelled stream raises CancelledError, which passes through
@@ -279,7 +286,7 @@ async def stream_turn_early(
                 if speaking:
                     try:
                         speak_began = time.monotonic()
-                        audio = await speaker.speak(item.text)
+                        spoken = await speaker.speak_timed(item.text)
                     except Exception:  # a cancelled stream raises CancelledError: passes through
                         log.exception("Text-to-speech failed while streaming")
                         if recorder:
@@ -299,7 +306,8 @@ async def stream_turn_early(
                                 "index": index,
                                 "text": item.text,
                                 "format": speaker.audio_format,
-                                "audio_base64": base64.b64encode(audio).decode(),
+                                "audio_base64": base64.b64encode(spoken.audio).decode(),
+                                **words_field(spoken.words),
                             }
                         )
                         index += 1

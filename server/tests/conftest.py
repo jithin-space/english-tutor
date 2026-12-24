@@ -20,6 +20,7 @@ from app.schemas import (
     TutorTurn,
 )
 from app.stt import UnreadableAudio
+from app.tts import Spoken, WordTime
 from app.tutor import TutorUnavailable
 
 TOKEN = "test-token-0123456789-abcdefghijklmnop"
@@ -166,6 +167,7 @@ class FakeSpeaker:
 
     def __init__(self) -> None:
         self.fail = False
+        self.no_times = False
         self.spoken: list[str] = []
         self.log: list[str] | None = None  # shared with the tutor's events, to check order
 
@@ -176,6 +178,15 @@ class FakeSpeaker:
         if self.fail:
             raise RuntimeError("TTS down")
         return b"ID3fake-mp3"
+
+    async def speak_timed(self, text: str) -> Spoken:
+        """The same audio, with 100 ms per word unless `no_times` is set."""
+        audio = await self.speak(text)
+        if self.no_times:
+            return Spoken(audio)
+        return Spoken(
+            audio, [WordTime(w, i * 100, i * 100 + 90) for i, w in enumerate(text.split())]
+        )
 
 
 @pytest.fixture(autouse=True)
