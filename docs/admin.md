@@ -64,6 +64,14 @@ turns (now with the count by stage) and cost per session already had their secti
 cost is in the table. The counters live in the `lily_events` table (a kind and a time, no text,
 kept `METRICS_RETENTION_DAYS` days, migration 0032).
 
+## Weekly totals and return rate (`/admin/weeks`)
+
+New people and active people per week (six weeks of seven days that end today), the share that
+came back in the first, second and third week after joining, and a cohort table. A person counts
+for a week only once that week is over. The team's own admin accounts are left out. **Download
+CSV (numbers only)** gives one row per week: the week's start date and numbers, never a name.
+Alerts for cost or failed-turn spikes are not built: only if Jithin asks at the beta.
+
 ## How sign-in works
 
 - The token goes in the login form, never in a URL, and is compared in constant time.

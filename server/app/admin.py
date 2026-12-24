@@ -30,6 +30,7 @@ from .config import Settings
 from .metrics import percentile
 from .stats import local_day
 from .store import Store
+from .weeks import Weeks, build_weeks, csv_text
 
 log = logging.getLogger("english_tutor")
 
@@ -525,6 +526,64 @@ def build_router(settings: Settings, clock: Callable[[], datetime]) -> APIRouter
             days=days,
             notice=NOTICES.get(done),
             error_notice=done == "badlimit",
+        )
+
+    def weeks_data(request: Request) -> Weeks:
+        store: Store = request.app.state.store
+        today = clock().astimezone(settings.timezone).date()
+        return build_weeks(
+            store.admin_people_accounts(),
+            store.admin_people_sessions(settings.practice_min_turns),
+            today,
+            settings.timezone,
+        )
+
+    @router.get("/weeks")
+    async def weeks(request: Request) -> Response:
+        if not signed_in(request):
+            return go("/admin/login")
+        try:
+            data = weeks_data(request)
+        except Exception:
+            log.exception("Admin weeks page failed")
+            return page("weeks", request=request, data=None)
+        top_new = max((r.new_people for r in data.rows), default=0)
+        top_active = max((r.active_people for r in data.rows), default=0)
+        rows = [
+            {
+                "start": f"{r.start.day} {r.start:%b}",
+                "new": r.new_people,
+                "new_h": round(r.new_people / top_new * 100) if top_new else 0,
+                "active": r.active_people,
+                "active_h": round(r.active_people / top_active * 100) if top_active else 0,
+                "back": ["–" if v is None else f"{v}%" for v in r.returned],
+                "people": r.new_people,
+            }
+            for r in data.rows
+        ]
+        return page(
+            "weeks",
+            request=request,
+            data={
+                "rows": rows,
+                "back": "–" if data.back_after_7 is None else f"{data.back_after_7}%",
+                "eligible": data.eligible,
+            },
+        )
+
+    @router.get("/weeks.csv")
+    async def weeks_csv(request: Request) -> Response:
+        if not signed_in(request):
+            return go("/admin/login")
+        return reply(
+            Response(
+                csv_text(weeks_data(request)),
+                media_type="text/csv",
+                headers={
+                    "Content-Disposition": 'attachment; filename="lilibo-weeks.csv"',
+                    "X-Content-Type-Options": "nosniff",
+                },
+            )
         )
 
     return router

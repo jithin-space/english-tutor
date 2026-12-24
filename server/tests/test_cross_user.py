@@ -305,6 +305,18 @@ def _(w):
     assert page.status_code == 303 and SECRET not in page.text
 
 
+@case("GET", "/admin/weeks")
+def _(w):  # a person's token does not open the weekly totals
+    page = w.b.get("/admin/weeks", follow_redirects=False)
+    assert page.status_code == 303 and SECRET not in page.text
+
+
+@case("GET", "/admin/weeks.csv")
+def _(w):
+    page = w.b.get("/admin/weeks.csv", follow_redirects=False)
+    assert page.status_code == 303 and SECRET not in page.text
+
+
 @case("GET", "/admin/login")
 def _(w):
     assert SECRET not in w.b.get("/admin/login").text
@@ -337,6 +349,8 @@ PUBLIC = {
     ("GET", "/admin"),
     ("GET", "/admin/people"),
     ("GET", "/admin/people/{user_id}"),
+    ("GET", "/admin/weeks"),
+    ("GET", "/admin/weeks.csv"),
     ("GET", "/admin/login"),
     ("POST", "/admin/login"),
     ("POST", "/admin/logout"),
