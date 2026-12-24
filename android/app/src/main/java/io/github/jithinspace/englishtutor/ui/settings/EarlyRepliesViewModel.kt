@@ -17,7 +17,7 @@ class EarlyRepliesViewModel
     constructor(
         private val earlyReplies: EarlyReplies,
     ) : ViewModel() {
-        val enabled: StateFlow<Boolean> = earlyReplies.enabled.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+        val enabled: StateFlow<Boolean> = earlyReplies.enabled.stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
         fun set(value: Boolean) {
             viewModelScope.launch { earlyReplies.setEnabled(value) }
