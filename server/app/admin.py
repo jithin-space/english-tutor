@@ -25,6 +25,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from . import cost
 from .admin_pages import render
+from .admin_people import RANGES, people_context, person_context
 from .config import Settings
 from .metrics import percentile
 from .stats import local_day
@@ -372,6 +373,49 @@ def build_router(settings: Settings, clock: Callable[[], datetime]) -> APIRouter
             costs=safe("cost", lambda: cost_section(store, settings, today, days)),
             feedback=safe("feedback", lambda: feedback_section(store, settings, more == "1")),
         )
+
+    def people_days(range: str) -> int:
+        return 30 if range == "30" else RANGES[0]
+
+    @router.get("/people")
+    async def people(
+        request: Request, range: str = "14", show: str = "all", sort: str = "look"
+    ) -> Response:
+        if not signed_in(request):
+            return go("/admin/login")
+        days = people_days(range)
+        now = clock()
+        shown = "look" if show == "look" else "all"
+        order = sort if sort in ("look", "last", "cost") else "look"
+        data = safe(
+            "people",
+            lambda: people_context(request.app.state.store, settings, now, days, shown, order),
+        )
+        return page(
+            "people",
+            days=days,
+            show=shown,
+            sort=order,
+            data=data,
+            updated=now.astimezone(settings.timezone).strftime("%H:%M"),
+        )
+
+    @router.get("/people/{user_id}")
+    async def person(request: Request, user_id: str, range: str = "14") -> Response:
+        if not signed_in(request):
+            return go("/admin/login")
+        days = people_days(range)
+        now = clock()
+        if not user_id.isdigit():
+            return page("notfound", 404)
+        try:
+            data = person_context(request.app.state.store, settings, now, days, int(user_id))
+        except Exception:
+            log.exception("Admin person page failed")
+            return page("person", status_code=200, data=None, days=days)
+        if data is None:
+            return page("notfound", 404)
+        return page("person", data=data, days=days)
 
     return router
 
