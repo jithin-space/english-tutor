@@ -35,11 +35,14 @@ data class WelcomeUiState(
     val done: Boolean = false,
     val firstTopic: String? = null,
 ) {
+    /** What is wrong with the typed name, shown once something is typed; null when it is fine. */
+    val nameProblem: NameProblem? get() = nameProblem(name)
+
     /** Whether Continue can be pressed on the current step. */
     val canContinue: Boolean
         get() =
             when (step) {
-                WelcomeStep.Name -> name.isNotBlank()
+                WelcomeStep.Name -> isValidName(name)
                 WelcomeStep.Why -> goals.isNotEmpty() && (Goal.Other !in goals || otherGoal.isNotBlank())
                 WelcomeStep.Work -> work.isNotBlank()
                 WelcomeStep.Level -> level != null
@@ -73,7 +76,7 @@ class WelcomeViewModel
                 viewModelScope.launch {
                     val known = (repository.load() as? Outcome.Success)?.value?.displayName.orEmpty()
                     if (known.isNotBlank() && !nameEdited && _state.value.name.isEmpty()) {
-                        change { it.copy(name = known.take(MAX_NAME)) }
+                        change { it.copy(name = known.take(MAX_NAME_LENGTH + 1)) }
                     }
                 }
             }
@@ -81,7 +84,7 @@ class WelcomeViewModel
 
         fun onNameChange(value: String) {
             nameEdited = true
-            change { it.copy(name = value.take(MAX_NAME), failed = false) }
+            change { it.copy(name = value.take(MAX_NAME_LENGTH + 1), failed = false) }
         }
 
         fun toggleGoal(goal: Goal) =
@@ -234,7 +237,6 @@ class WelcomeViewModel
             )
 
         private companion object {
-            const val MAX_NAME = 50
             const val MAX_GOALS = 3
             const val MAX_WORK = 60
             const val MAX_OTHER = 60
