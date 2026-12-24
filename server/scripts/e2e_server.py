@@ -47,7 +47,8 @@ def make_invite(data_dir: Path) -> str:
 async def serve(args: argparse.Namespace, data_dir: Path) -> None:
     transcriber = FakeTranscriber()
     transcriber.text = random.Random(args.seed).choice(SENTENCES)
-    settings = Settings(api_token=secrets.token_urlsafe(32)  # per run, never printed, data_dir=data_dir)
+    # The owner token is made per run and never printed: the journey uses only the invite code.
+    settings = Settings(api_token=secrets.token_urlsafe(32), data_dir=data_dir)
     app = create_app(settings, transcriber=transcriber, tutor=FakeTutor(), speaker=FakeSpeaker())
     config = uvicorn.Config(app, host=args.host, port=args.port, log_level="warning")
     server = uvicorn.Server(config)
