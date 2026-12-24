@@ -146,9 +146,6 @@ abstract class BindingsModule {
     abstract fun consentRepository(impl: DefaultConsentRepository): ConsentRepository
 
     @Binds
-    abstract fun tokenCipher(impl: KeystoreTokenCipher): TokenCipher
-
-    @Binds
     abstract fun requestInfo(impl: AndroidRequestInfo): RequestInfo
 
     @Binds
@@ -165,6 +162,14 @@ abstract class BindingsModule {
 
     @Binds
     abstract fun guideAudio(impl: ServerGuideAudio): GuideAudio
+}
+
+/** The token's encryption, in a module of its own: the phone's key store does not exist in a journey test. */
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class SecurityBindingsModule {
+    @Binds
+    abstract fun tokenCipher(impl: KeystoreTokenCipher): TokenCipher
 }
 
 /** The microphone and the speaker, in a module of their own so a journey test can swap just these two. */
