@@ -100,7 +100,14 @@ WHO_SEES: tuple[tuple[str, str], ...] = (
     ),
 )
 
-ALWAYS = "Export or erase everything in Settings; erased data leaves backups within 14 days."
+
+def always(backup_days: int) -> str:
+    """The closing line. The number is BACKUP_KEEP_DAYS, so it cannot drift from the setting."""
+    return (
+        "Export or erase everything in Settings; erased data leaves backups within "
+        f"{backup_days} days."
+    )
+
 
 # Every table, and the kind of data it holds. "internal" holds nothing a learner said, did or
 # was: only account plumbing or the operator's own record.

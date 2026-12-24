@@ -21,7 +21,7 @@ def test_there_are_ten_things_each_with_plain_words_and_who_sees():
         assert k.title and k.text and k.sees in ("you", "operator")
         assert "." in k.text or k.text.endswith(")"), k.id
     assert "Anthropic's Claude" in " ".join(k.text for k in keeps.KEEPS)
-    assert len(keeps.WHO_SEES) == 3 and "14 days" in keeps.ALWAYS
+    assert len(keeps.WHO_SEES) == 3 and "14 days" in keeps.always(14)
 
 
 def test_every_stored_table_is_classified_so_new_data_cannot_hide():
@@ -66,7 +66,20 @@ def test_the_list_is_served_to_signed_in_learners_with_the_notice_version(tmp_pa
         assert body["version"] == 3 and [i["id"] for i in body["items"]] == [
             k.id for k in keeps.KEEPS
         ]
-        assert len(body["who_sees"]) == 3 and "backups" in body["always"]
+        assert len(body["who_sees"]) == 3 and "within 14 days" in body["always"]
         assert TestClient(app).get("/me/keeps").status_code == 401
         placeholders = set(re.findall(r"\{(\w+)\}", str(body)))
         assert placeholders == {"tutor"}  # the app fills in the tutor's name
+
+
+def test_the_backup_days_in_the_notice_follow_the_setting(tmp_path, fakes):
+    transcriber, tutor, speaker = fakes
+    app = create_app(
+        Settings(api_token=TOKEN, data_dir=tmp_path, backup_keep_days=30),
+        transcriber=transcriber,
+        tutor=tutor,
+        speaker=speaker,
+    )
+    with TestClient(app):
+        _, client, _ = signed_in(app, "Asha")
+        assert "within 30 days" in client.get("/me/keeps").json()["always"]

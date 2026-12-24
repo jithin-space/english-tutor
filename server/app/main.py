@@ -848,7 +848,7 @@ def create_app(
             version=settings.consent_version,
             items=[KeepOut(**asdict(k)) for k in keeps.KEEPS],
             who_sees=[WhoSeesOut(title=t, text=x) for t, x in keeps.WHO_SEES],
-            always=keeps.ALWAYS,
+            always=keeps.always(settings.backup_keep_days),
         )
 
     @app.get("/situations", dependencies=[Depends(require_user)], response_model=SituationListOut)

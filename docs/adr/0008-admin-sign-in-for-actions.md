@@ -20,7 +20,7 @@ open, protection against forged forms from other sites, and a record of what was
 - **CSRF token on every form.** It is an HMAC of the signed-in session id with the admin key,
   put in a hidden `csrf` field; a POST without the token of its own session gets 403. The
   cookie is also `SameSite=Lax`, the Content Security Policy has `form-action 'self'`, and
-  there is no JavaScript on the pages.
+  there is no JavaScript on the pages, except `/admin/copy.js` (Copy buttons) on the invite page.
 - **Audit log** (`admin_audit`): when, actor (`admin`), kind of action and the user id it
   touched. Never a name, token, code, email or any text. `user_id` is a plain column, so the
   line stays after a person is erased. Sign-in, sign-out and failed sign-ins

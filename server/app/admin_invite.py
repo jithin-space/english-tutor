@@ -55,9 +55,17 @@ COPY_JS = """document.addEventListener("click", function (event) {
   var text = source.value !== undefined ? source.value : source.textContent;
   var done = function () { button.textContent = button.getAttribute("data-done"); };
   if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(done, function () { source.select(); });
-  } else { source.select(); }
+    navigator.clipboard.writeText(text).then(done, function () { pick(source); });
+  } else { pick(source); }
 });
+function pick(source) {  // no clipboard on plain http: select the text so it can be copied by hand
+  if (source.select) { source.select(); return; }
+  var range = document.createRange();
+  range.selectNodeContents(source);
+  var selection = window.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
 """
 
 INVITE_CSP = (

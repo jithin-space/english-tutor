@@ -9,7 +9,6 @@ import io.github.jithinspace.englishtutor.data.Idea
 import io.github.jithinspace.englishtutor.data.Outcome
 import io.github.jithinspace.englishtutor.data.PracticeStats
 import io.github.jithinspace.englishtutor.data.Situation
-import io.github.jithinspace.englishtutor.data.Suggestion
 import io.github.jithinspace.englishtutor.data.TutorRepository
 import io.github.jithinspace.englishtutor.data.feedback.FeedbackRepository
 import io.github.jithinspace.englishtutor.data.focus.FocusRepository
@@ -40,8 +39,6 @@ data class HomeUiState(
     val selectedMinutes: Int = SessionLength.DEFAULT_MINUTES,
     /** Today's topic when the learner changed it; null: the tutor picks. */
     val topic: String? = null,
-    /** Lily's suggestion from GET /opening; null: show today's Start button. */
-    val suggestion: Suggestion? = null,
     /** A plan change in one sentence, told once. */
     val openingNote: String? = null,
     /** Up to three ideas from GET /opening; empty: show today's Start card. */
@@ -81,7 +78,6 @@ class HomeViewModel
         private val profile: ProfileRepository,
         private val sessionLength: SessionLength,
     ) : ViewModel() {
-        private var dismissedSuggestion: String? = null
         private var toldNote: String? = null
         private val _state = MutableStateFlow(HomeUiState())
         val state: StateFlow<HomeUiState> = _state.asStateFlow()
@@ -139,24 +135,16 @@ class HomeViewModel
             val result = withTimeoutOrNull(OPENING_TIMEOUT_MS) { repository.opening() }
             val opening = (result as? Outcome.Success)?.value
             // A reload that fails or is slow keeps the card that is shown, instead of flicking back to Start.
-            if (opening == null && _state.value.suggestion != null) return
-            val suggestion = opening?.suggestion?.takeIf { it.id != dismissedSuggestion }
-            val note = opening?.note?.takeIf { suggestion != null && it != toldNote }
-            val ideas = opening?.ideas.orEmpty().filter { it.id != dismissedSuggestion }
-            _state.update { it.copy(suggestion = suggestion, openingNote = note, ideas = ideas, mainIdea = 0) }
+            if (opening == null && _state.value.ideas.isNotEmpty()) return
+            val ideas = opening?.ideas.orEmpty()
+            val note = opening?.note?.takeIf { ideas.isNotEmpty() && it != toldNote }
+            _state.update { it.copy(openingNote = note, ideas = ideas, mainIdea = 0) }
         }
 
         /** A tap on a card under "More ideas": it swaps with the main card, nothing starts. */
         fun swapIdea(id: String) {
             val index = _state.value.ideas.indexOfFirst { it.id == id }
             if (index >= 0) _state.update { it.copy(mainIdea = index) }
-        }
-
-        /** "Not now": today's Start button comes back, and this suggestion stays away until Lily offers another. */
-        fun dismissSuggestion() {
-            dismissedSuggestion = _state.value.suggestion?.id
-            noteTold()
-            _state.update { it.copy(suggestion = null, openingNote = null, ideas = emptyList(), mainIdea = 0) }
         }
 
         /** The learner acted on the suggestion (or its note): the note has been told and is not shown again. */
