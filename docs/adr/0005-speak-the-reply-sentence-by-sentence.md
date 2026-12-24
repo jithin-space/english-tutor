@@ -186,8 +186,8 @@ queued sentences.
 
 First phone test on Google (13 turns): speech-to-text 2.3 s, then Claude's first sentence 1.6 s
 and Kokoro 0.85 s, so first audio came at a median of 5.2 s. Only the "Faster replies" path is
-affected. With `EARLY_ACK=true` the server makes six short clips at start ("Mm-hm.", "Okay.",
-"I see.", "Alright.", "Hmm, okay.", "Let me think.") with the tutor's voice and sends one the
+affected. With `EARLY_ACK=true` the server makes two short clips at start ("Mm-hm.", "Okay.";
+24 Dec: the other four, such as "Let me think.", were dropped as awkward) with the tutor's voice and sends one the
 moment speech-to-text has finished. None judges the answer, because Claude has not read it yet.
 
 - The clip is the first `audio` line: `index` 0, `"ack": true`, no `text`. The real sentences
@@ -202,3 +202,9 @@ moment speech-to-text has finished. None judges the answer, because Claude has n
   `turn_timing` log line. The app's own first-sound report will now measure the clip.
 - Known gap: the app's Replay plays the downloaded audio lines, so it will start with the clip.
   Fix with Kiran if the clip is kept (skip lines with `"ack": true` when saving for replay).
+
+24 Dec decision (#312): leave `EARLY_ACK` off. On the Google server (19 spoken turns) the clip is
+ready after 1.6 s (median), but the first real sentence comes at 3.2 s (median, 6.4 s slowest), so
+a gap of 1 to 3 s remains after the clip. The app's thinking look covers the wait. The switch and
+code stay for a later test once the wait is short. A server `.env` override that sets
+`EARLY_ACK=true` must be removed.

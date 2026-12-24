@@ -15,7 +15,10 @@ from .tts import Speaker
 
 log = logging.getLogger(__name__)
 
-PHRASES = ("Mm-hm.", "Okay.", "I see.", "Alright.", "Hmm, okay.", "Let me think.")
+# Only two neutral clips. "Let me think." and the like sounded awkward after simple answers, and
+# the real words come 1 to 3 s after the clip ends (Srinath's numbers, 24 Dec), so the switch is
+# off by default and the app's thinking look covers the wait (#312).
+PHRASES = ("Mm-hm.", "Okay.")
 MIN_WORDS = 3  # "Yes." or "Hello" gets no acknowledgement: it would sound odd
 _RETRY_SECONDS = 5.0
 _ATTEMPTS = 12  # the speech server may still be starting
