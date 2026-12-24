@@ -7,6 +7,7 @@ import io.github.jithinspace.englishtutor.testing.FakePlayer
 import io.github.jithinspace.englishtutor.testing.FakeRecorder
 import io.github.jithinspace.englishtutor.testing.FakeSessionLength
 import io.github.jithinspace.englishtutor.testing.FakeSettingsRepository
+import io.github.jithinspace.englishtutor.testing.FakeSummarySource
 import io.github.jithinspace.englishtutor.testing.FakeTutorRepository
 import io.github.jithinspace.englishtutor.testing.MainDispatcherRule
 import org.junit.Assert.assertEquals
@@ -31,6 +32,7 @@ class ContinueStartTest {
             FakePlayer(),
             FakeSettingsRepository("https://tutor.example.org/", "test-token"),
             FakeSessionLength(),
+            FakeSummarySource(repository),
         )
 
     @Test

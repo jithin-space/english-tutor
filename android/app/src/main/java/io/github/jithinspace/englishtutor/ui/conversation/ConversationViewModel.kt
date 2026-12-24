@@ -11,6 +11,7 @@ import io.github.jithinspace.englishtutor.data.LilyAction
 import io.github.jithinspace.englishtutor.data.Outcome
 import io.github.jithinspace.englishtutor.data.ReplyAudio
 import io.github.jithinspace.englishtutor.data.SessionStart
+import io.github.jithinspace.englishtutor.data.SummaryStatus
 import io.github.jithinspace.englishtutor.data.TurnResult
 import io.github.jithinspace.englishtutor.data.TutorError
 import io.github.jithinspace.englishtutor.data.TutorRepository
@@ -18,6 +19,7 @@ import io.github.jithinspace.englishtutor.data.isRetryable
 import io.github.jithinspace.englishtutor.data.joined
 import io.github.jithinspace.englishtutor.data.settings.SessionLength
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
+import io.github.jithinspace.englishtutor.data.summary.SummarySource
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -43,6 +45,7 @@ class ConversationViewModel
         private val player: Player,
         settings: SettingsRepository,
         private val sessionLength: SessionLength,
+        private val summarySource: SummarySource,
     ) : ViewModel() {
         private val _state = MutableStateFlow(ConversationUiState())
         val state: StateFlow<ConversationUiState> = _state.asStateFlow()
@@ -58,6 +61,7 @@ class ConversationViewModel
         private var pendingKey = UUID.randomUUID().toString()
         private var playJob: Job? = null
         private var turnJob: Job? = null
+        private var summaryJob: Job? = null
         private var textJob: Job? = null
         private var startJob: Job? = null
         private var nextMessageId = 0L
@@ -256,17 +260,65 @@ class ConversationViewModel
                     frozenElapsedMillis = it.timerStartMillis?.let { start -> monotonicMillis() - start },
                 )
             }
-            viewModelScope.launch {
-                when (val result = repository.endSession(id)) {
-                    is Outcome.Success -> {
-                        _state.update {
-                            it.copy(phase = Phase.Ended, summary = result.value, summarySessionId = id)
-                        }
-                        loadWeek()
+            summaryJob =
+                viewModelScope.launch {
+                    when (val ended = summarySource.endInBackground(id)) {
+                        is Outcome.Success -> waitForSummary(id)
+                        is Outcome.Failure -> fail(ended.error, RetryAction.EndSession, Phase.Active)
                     }
-                    is Outcome.Failure -> fail(result.error, RetryAction.EndSession, Phase.Active)
                 }
+        }
+
+        /**
+         * The talk is closed and the summary is being prepared (#291): ask every [SUMMARY_POLL_MILLIS]. After
+         * [SUMMARY_SLOW_MILLIS] the page says it takes longer than usual (it keeps asking); a failed preparation, or
+         * several answers in a row that did not come, shows "Try again".
+         */
+        private suspend fun waitForSummary(id: String) {
+            val started = monotonicMillis()
+            var misses = 0
+            while (true) {
+                when (val answer = summarySource.status(id)) {
+                    is Outcome.Success ->
+                        when (val status = answer.value) {
+                            is SummaryStatus.Ready -> {
+                                _state.update {
+                                    it.copy(phase = Phase.Ended, summary = status.summary, summarySessionId = id)
+                                }
+                                loadWeek()
+                                return
+                            }
+                            SummaryStatus.Failed -> {
+                                _state.update { it.copy(summaryFailed = true) }
+                                return
+                            }
+                            SummaryStatus.Pending -> misses = 0
+                        }
+                    is Outcome.Failure -> {
+                        misses++
+                        if (misses >= SUMMARY_MAX_MISSES) {
+                            _state.update { it.copy(summaryFailed = true) }
+                            return
+                        }
+                    }
+                }
+                if (monotonicMillis() - started >= SUMMARY_SLOW_MILLIS) _state.update { it.copy(summarySlow = true) }
+                delay(SUMMARY_POLL_MILLIS)
             }
+        }
+
+        /** "Try again" on the preparing page: asks the server to prepare it once more, then waits as before. */
+        fun retrySummary() {
+            val id = sessionId ?: return
+            _state.update { it.copy(summaryFailed = false, summarySlow = false) }
+            summaryJob?.cancel()
+            summaryJob =
+                viewModelScope.launch {
+                    when (summarySource.retry(id)) {
+                        is Outcome.Success -> waitForSummary(id)
+                        is Outcome.Failure -> _state.update { it.copy(summaryFailed = true) }
+                    }
+                }
         }
 
         /** The week card on the Summary: a failure just leaves it out. */
@@ -649,3 +701,6 @@ internal fun timeIsUp(
 }
 
 private const val MILLIS_PER_MINUTE = 60_000L
+private const val SUMMARY_POLL_MILLIS = 2_000L
+private const val SUMMARY_SLOW_MILLIS = 20_000L
+private const val SUMMARY_MAX_MISSES = 5

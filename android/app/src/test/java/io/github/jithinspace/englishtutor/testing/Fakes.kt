@@ -20,6 +20,7 @@ import io.github.jithinspace.englishtutor.data.RequestInfo
 import io.github.jithinspace.englishtutor.data.SessionStart
 import io.github.jithinspace.englishtutor.data.SessionSummary
 import io.github.jithinspace.englishtutor.data.Situation
+import io.github.jithinspace.englishtutor.data.SummaryStatus
 import io.github.jithinspace.englishtutor.data.TopicChange
 import io.github.jithinspace.englishtutor.data.TurnResult
 import io.github.jithinspace.englishtutor.data.TutorError
@@ -43,6 +44,7 @@ import io.github.jithinspace.englishtutor.data.settings.ServerSettings
 import io.github.jithinspace.englishtutor.data.settings.SessionLength
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
 import io.github.jithinspace.englishtutor.data.settings.TokenCipher
+import io.github.jithinspace.englishtutor.data.summary.SummarySource
 import io.github.jithinspace.englishtutor.data.topic.MAX_RECENT_TOPICS
 import io.github.jithinspace.englishtutor.data.topic.RecentTopics
 import io.github.jithinspace.englishtutor.data.topic.cleanTopic
@@ -498,4 +500,33 @@ object FixedRequestInfo : RequestInfo {
     override fun appVersion() = "1.2.3"
 
     override fun networkType() = "wifi"
+}
+
+/**
+ * Ending a talk in the background for the view model tests: the talk's end result is taken from the repository's
+ * `endResults` as before, then handed over through [statuses] (extra scripted answers first) like the real server.
+ */
+class FakeSummarySource(
+    private val repository: FakeTutorRepository,
+) : SummarySource {
+    var ready: SessionSummary? = null
+    val statuses = ArrayDeque<Outcome<SummaryStatus>>()
+    var retried = 0
+
+    override suspend fun endInBackground(sessionId: String): Outcome<Unit> =
+        when (val result = repository.endResults.removeFirst()) {
+            is Outcome.Success -> {
+                ready = result.value
+                Outcome.Success(Unit)
+            }
+            is Outcome.Failure -> Outcome.Failure(result.error)
+        }
+
+    override suspend fun status(sessionId: String): Outcome<SummaryStatus> =
+        statuses.removeFirstOrNull() ?: Outcome.Success(SummaryStatus.Ready(checkNotNull(ready)))
+
+    override suspend fun retry(sessionId: String): Outcome<Unit> {
+        retried++
+        return Outcome.Success(Unit)
+    }
 }
