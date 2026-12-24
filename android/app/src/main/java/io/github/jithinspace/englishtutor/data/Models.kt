@@ -218,6 +218,16 @@ data class ErrorNote(
     val fix: String,
 )
 
+/** One gentle tip about polite wording for the Summary (#265): words only, never a score. */
+data class ToneTip(
+    val kind: String,
+    val title: String,
+    val why: String,
+    val insteadOf: String,
+    val example: String,
+    val note: String,
+)
+
 data class SessionSummary(
     val summary: String,
     val strengths: List<String>,
@@ -231,6 +241,7 @@ data class SessionSummary(
     val learnerWordShare: Float = 0f,
     val currentStreakDays: Int = 0,
     val practisedToday: Boolean = false,
+    val toneTip: ToneTip? = null,
 ) {
     val hasSpeech: Boolean get() = learnerWords + tutorWords > 0
 }

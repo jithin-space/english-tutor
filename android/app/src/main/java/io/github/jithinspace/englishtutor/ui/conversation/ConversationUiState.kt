@@ -36,6 +36,9 @@ enum class ActionChip { Progress, Plan }
 /** Short hints that are not server errors. */
 enum class Notice { TooShort, MicPermissionDenied, MicUnavailable, Cancelled, TooLong }
 
+/** What the learner did with the wording tip on the Summary. */
+enum class TipAnswer { Dismissed, Practising }
+
 /** What "Retry" does after a failure. */
 enum class RetryAction { StartSession, SendTurn, EndSession, ExtendSession }
 
@@ -86,6 +89,10 @@ data class ConversationUiState(
     val endsAfterReply: Boolean = false,
     /** A shortcut Lily's last reply offered ("Show my progress", "See my plan"); the learner decides to tap it. */
     val actionChip: ActionChip? = null,
+    /** The answer to the wording tip, once given; the card then goes (Not for me) or says it is in the plan. */
+    val tipAnswer: TipAnswer? = null,
+    /** The last answer to the tip did not reach the server: the card stays and says so. */
+    val tipProblem: Boolean = false,
     /** True when a start has taken more than 20 seconds: the page offers "Try again". */
     val startSlow: Boolean = false,
 ) {

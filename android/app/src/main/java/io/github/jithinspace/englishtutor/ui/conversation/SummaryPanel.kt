@@ -54,6 +54,7 @@ internal fun SummaryPanel(
     week: List<PracticeDay>,
     sessionId: String?,
     feedback: FeedbackViewModel,
+    tip: TipActions,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = Spacing.l),
@@ -67,6 +68,7 @@ internal fun SummaryPanel(
                 WentWellSection(summary.strengths)
                 if (summary.errors.isEmpty()) NothingToFixCard() else FixSection(summary.errors)
                 NextTimeSection(summary, max = 1, withTip = true)
+                summary.toneTip?.let { ToneTipSection(it, tip) }
             }
         } else {
             Text(
