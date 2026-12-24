@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -154,6 +156,16 @@ internal fun Reaction(text: String?) {
     }
 }
 
+private const val COMPACT_BELOW_DP = 600
+private const val LARGE_TEXT = 1.3f
+
+@Composable
+private fun SkipButton(onSkip: () -> Unit) {
+    TextButton(onClick = onSkip, modifier = Modifier.heightIn(min = 48.dp)) {
+        Text(stringResource(R.string.welcome_skip), style = SecondaryStyle)
+    }
+}
+
 @Composable
 private fun Footer(
     state: WelcomeUiState,
@@ -168,21 +180,29 @@ private fun Footer(
                 modifier = Modifier.padding(bottom = Spacing.s).semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
-        PrimaryButton(
-            text =
-                stringResource(
-                    if (state.step == WelcomeStep.Guide) R.string.welcome_start else R.string.welcome_continue,
-                ),
-            onClick = viewModel::onContinue,
-            enabled = state.canContinue,
-        )
+        val continueText =
+            stringResource(if (state.step == WelcomeStep.Guide) R.string.welcome_start else R.string.welcome_continue)
         val canSkip = state.step != WelcomeStep.Name && state.step != WelcomeStep.Guide
-        if (canSkip) {
-            TextButton(onClick = viewModel::skip, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.welcome_skip), style = SecondaryStyle)
+        val configuration = LocalConfiguration.current
+        if (configuration.screenHeightDp < COMPACT_BELOW_DP || configuration.fontScale > LARGE_TEXT) {
+            // A short phone or large text: one row, Skip at the left and Continue taking the rest, under a line.
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+                modifier = Modifier.padding(top = Spacing.s),
+            ) {
+                if (canSkip) SkipButton(viewModel::skip)
+                PrimaryButton(
+                    text = continueText,
+                    onClick = viewModel::onContinue,
+                    enabled = state.canContinue,
+                    modifier = Modifier.weight(1f),
+                )
             }
         } else {
-            Spacer(Modifier.height(48.dp))
+            PrimaryButton(text = continueText, onClick = viewModel::onContinue, enabled = state.canContinue)
+            if (canSkip) SkipButton(viewModel::skip) else Spacer(Modifier.height(48.dp))
         }
     }
 }
