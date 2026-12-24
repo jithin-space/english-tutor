@@ -13,7 +13,7 @@ import java.net.SocketTimeoutException
 import javax.inject.Inject
 
 /** The version of the data notice this app shows. The server asks again when its own version moves past it. */
-const val NOTICE_VERSION = 1
+const val NOTICE_VERSION = 2
 
 /** What a learner still has to do before practising: agree to the data notice, and see the welcome flow. */
 data class OnboardingStatus(
