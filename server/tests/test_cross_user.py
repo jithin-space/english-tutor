@@ -396,6 +396,11 @@ def test_a_full_session_leaves_no_text_or_token_in_the_logs(world, caplog):
     assert all(t not in caplog.text for t in tokens)
 
 
+@case("GET", "/focus")
+def _(w):
+    assert w.b.get("/focus").json() == {"focus": None}  # B has no talks: nothing of A's shows
+
+
 @case("GET", "/words/today")
 def _(w):
     store_a = w.app.state.store.for_user(1)
