@@ -53,6 +53,7 @@ import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.components.LilyFace
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
+import io.github.jithinspace.englishtutor.ui.guide.PageVoicePill
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.NoteShape
 import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
@@ -123,18 +124,7 @@ fun SettingsScreen(
             )
             Spacer(Modifier.height(Spacing.s))
         }
-        Text(
-            stringResource(
-                when {
-                    firstRun -> R.string.connect_title
-                    advanced -> R.string.settings_advanced_title
-                    else -> R.string.settings_title
-                },
-            ),
-            style = MaterialTheme.typography.headlineLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.semantics { heading() }.entrance(0),
-        )
+        SettingsTitleRow(firstRun, advanced)
         if (showFields) {
             Spacer(Modifier.height(Spacing.s))
             Text(
@@ -206,6 +196,34 @@ private fun ConnectionFields(
             EdgeTextButton(onClick = viewModel::testOnly, enabled = !testing) {
                 Text(stringResource(R.string.settings_test_only))
             }
+        }
+    }
+}
+
+/** The page title, with Lily's speaker beside it on the main Settings page. */
+@Composable
+private fun SettingsTitleRow(
+    firstRun: Boolean,
+    advanced: Boolean,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text(
+            stringResource(
+                when {
+                    firstRun -> R.string.connect_title
+                    advanced -> R.string.settings_advanced_title
+                    else -> R.string.settings_title
+                },
+            ),
+            style = MaterialTheme.typography.headlineLarge,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.weight(1f).semantics { heading() }.entrance(0),
+        )
+        // Settings is read only on a tap (#300): a page you work in should not talk by itself.
+        if (!firstRun &&
+            !advanced
+        ) {
+            PageVoicePill("settings", stringResource(R.string.voice_settings), autoRead = false)
         }
     }
 }
