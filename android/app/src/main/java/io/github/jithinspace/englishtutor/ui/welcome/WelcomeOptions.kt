@@ -75,6 +75,19 @@ enum class AgeChoice(
     PreferNot(AgeGroup.PreferNotToSay, R.string.welcome_age_none),
 }
 
+/** The key of this step's spoken line on the server (`GET /guide/{key}`, join-flow spec 11). */
+val WelcomeStep.guideKey: String
+    get() =
+        when (this) {
+            WelcomeStep.Name -> "name"
+            WelcomeStep.Tutor -> "tutor"
+            WelcomeStep.Why -> "why"
+            WelcomeStep.Work -> "work"
+            WelcomeStep.Level -> "level"
+            WelcomeStep.Age -> "age"
+            WelcomeStep.Guide -> "guide"
+        }
+
 /** The tutor names offered on the tutor step; the learner may type their own instead. */
 val TUTOR_NAMES = listOf("Lily", "Asha", "Maya", "Leela")
 

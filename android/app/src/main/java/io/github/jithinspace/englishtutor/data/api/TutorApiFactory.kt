@@ -1,6 +1,7 @@
 package io.github.jithinspace.englishtutor.data.api
 
 import io.github.jithinspace.englishtutor.data.RequestInfo
+import io.github.jithinspace.englishtutor.data.guide.GuideApi
 import io.github.jithinspace.englishtutor.data.settings.ServerSettings
 import kotlinx.serialization.json.Json
 import okhttp3.Interceptor
@@ -19,6 +20,9 @@ interface TutorApiFactory {
 
     /** An API without a token, for calls made before the phone has one (joining with an invite code). */
     fun createAnonymous(baseUrl: String): AuthApi
+
+    /** The public spoken-guide calls (onboarding pages), which need no token. */
+    fun createGuide(baseUrl: String): GuideApi
 }
 
 @Singleton
@@ -41,6 +45,8 @@ class RetrofitTutorApiFactory
 
         override fun createAnonymous(baseUrl: String): AuthApi =
             build(baseUrl, token = null).create(AuthApi::class.java)
+
+        override fun createGuide(baseUrl: String): GuideApi = build(baseUrl, token = null).create(GuideApi::class.java)
 
         private fun build(
             baseUrl: String,
