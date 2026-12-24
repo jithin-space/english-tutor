@@ -9,12 +9,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -78,24 +76,12 @@ internal fun DataSection(
         )
     }
     if (confirming) {
-        AlertDialog(
-            onDismissRequest = { confirming = false },
-            title = { Text(stringResource(R.string.data_erase_title)) },
-            text = { Text(stringResource(R.string.data_erase_body)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirming = false
-                        viewModel.erase()
-                    },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text(stringResource(R.string.data_erase_confirm)) }
+        EraseSheet(
+            onErase = {
+                confirming = false
+                viewModel.erase()
             },
-            dismissButton = {
-                TextButton(onClick = { confirming = false }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.account_cancel))
-                }
-            },
+            onKeep = { confirming = false },
         )
     }
 }
