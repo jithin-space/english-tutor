@@ -9,8 +9,6 @@ import io.github.jithinspace.englishtutor.data.profile.AgeGroup
 import io.github.jithinspace.englishtutor.data.profile.Level
 import io.github.jithinspace.englishtutor.data.profile.Profile
 import io.github.jithinspace.englishtutor.data.profile.ProfileRepository
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -65,7 +63,6 @@ class WelcomeViewModel
     ) : ViewModel() {
         private val _state = MutableStateFlow(restore())
         val state: StateFlow<WelcomeUiState> = _state.asStateFlow()
-        private var advanceJob: Job? = null
 
         /** True once the learner typed in the name field, so a late answer from the profile never replaces it. */
         private var nameEdited = false
@@ -102,22 +99,10 @@ class WelcomeViewModel
 
         fun onWorkChange(value: String) = change { it.copy(work = value.take(MAX_WORK)) }
 
-        /** A tap on a level. With [autoAdvance] the next step follows after a pause; a tap elsewhere cancels it. */
-        fun pickLevel(
-            level: Level,
-            autoAdvance: Boolean,
-        ) {
-            change { it.copy(level = level) }
-            scheduleAdvance(WelcomeStep.Level, autoAdvance)
-        }
+        /** A tap only selects: the learner moves on with Continue (or Skip). */
+        fun pickLevel(level: Level) = change { it.copy(level = level) }
 
-        fun pickAge(
-            age: AgeGroup,
-            autoAdvance: Boolean,
-        ) {
-            change { it.copy(age = age) }
-            scheduleAdvance(WelcomeStep.Age, autoAdvance)
-        }
+        fun pickAge(age: AgeGroup) = change { it.copy(age = age) }
 
         fun onContinue() {
             val current = _state.value
@@ -144,7 +129,6 @@ class WelcomeViewModel
 
         /** One step back; false on the first step, where the screen leaves the flow instead. */
         fun back(): Boolean {
-            advanceJob?.cancel()
             val step = _state.value.step
             if (step == WelcomeStep.Name) return false
             change { it.copy(step = WelcomeStep.entries[step.ordinal - 1], failed = false) }
@@ -153,21 +137,7 @@ class WelcomeViewModel
 
         fun retry() = finish()
 
-        private fun scheduleAdvance(
-            from: WelcomeStep,
-            autoAdvance: Boolean,
-        ) {
-            advanceJob?.cancel()
-            if (!autoAdvance) return
-            advanceJob =
-                viewModelScope.launch {
-                    delay(ADVANCE_MILLIS)
-                    if (_state.value.step == from) advance()
-                }
-        }
-
         private fun advance() {
-            advanceJob?.cancel()
             val step = _state.value.step
             if (step == WelcomeStep.Guide) return
             change { it.copy(step = WelcomeStep.entries[step.ordinal + 1]) }
@@ -240,7 +210,6 @@ class WelcomeViewModel
             const val MAX_GOALS = 3
             const val MAX_WORK = 60
             const val MAX_OTHER = 60
-            const val ADVANCE_MILLIS = 600L
             const val KEY_STEP = "step"
             const val KEY_NAME = "name"
             const val KEY_GOALS = "goals"

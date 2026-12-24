@@ -1,18 +1,16 @@
 package io.github.jithinspace.englishtutor.ui.welcome
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -20,9 +18,6 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -31,15 +26,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import io.github.jithinspace.englishtutor.R
+import io.github.jithinspace.englishtutor.ui.components.ChoiceTile
+import io.github.jithinspace.englishtutor.ui.components.LevelBars
 import io.github.jithinspace.englishtutor.ui.components.ONBOARDING_STEPS
-import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.LearnerWordsStyle
 import io.github.jithinspace.englishtutor.ui.theme.PillShape
 import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
@@ -50,7 +45,6 @@ import io.github.jithinspace.englishtutor.ui.theme.Spacing
 internal fun StepContent(
     state: WelcomeUiState,
     viewModel: WelcomeViewModel,
-    autoAdvance: Boolean,
 ) {
     // Consent is step 1 of the flow, so the first question is step 2.
     val number = state.step.ordinal + 2
@@ -63,8 +57,8 @@ internal fun StepContent(
         WelcomeStep.Name -> NameStep(eyebrow, state, viewModel)
         WelcomeStep.Why -> WhyStep(eyebrow, state, viewModel)
         WelcomeStep.Work -> WorkStep(eyebrow, state, viewModel)
-        WelcomeStep.Level -> LevelStep(eyebrow, state, viewModel, autoAdvance)
-        WelcomeStep.Age -> AgeStep(eyebrow, state, viewModel, autoAdvance)
+        WelcomeStep.Level -> LevelStep(eyebrow, state, viewModel)
+        WelcomeStep.Age -> AgeStep(eyebrow, state, viewModel)
         WelcomeStep.Guide -> GuideStep(eyebrow)
     }
 }
@@ -237,21 +231,20 @@ private fun LevelStep(
     eyebrow: String,
     state: WelcomeUiState,
     viewModel: WelcomeViewModel,
-    autoAdvance: Boolean,
 ) {
     StepHeader(eyebrow, stringResource(R.string.welcome_level_title), stringResource(R.string.welcome_level_help))
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-        LevelChoice.entries.forEach { choice ->
-            ChoiceRow(
+        LevelChoice.entries.forEachIndexed { index, choice ->
+            ChoiceTile(
                 selected = state.level == choice.level,
-                title = stringResource(choice.title),
+                label = stringResource(choice.title),
                 text = stringResource(choice.text),
-                onPick = { viewModel.pickLevel(choice.level, autoAdvance) },
+                onClick = { viewModel.pickLevel(choice.level) },
+                modifier = Modifier.defaultMinSize(minHeight = 84.dp),
+                leading = { LevelBars(lit = index + 1) },
             )
         }
     }
-    val picked = LevelChoice.entries.find { it.level == state.level }
-    Reaction(picked?.let { stringResource(R.string.welcome_level_reaction, stringResource(it.title)) })
 }
 
 @Composable
@@ -259,58 +252,14 @@ private fun AgeStep(
     eyebrow: String,
     state: WelcomeUiState,
     viewModel: WelcomeViewModel,
-    autoAdvance: Boolean,
 ) {
     StepHeader(eyebrow, stringResource(R.string.welcome_age_title), stringResource(R.string.welcome_age_help))
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
         AgeChoice.entries.forEach { choice ->
-            ChoiceRow(
+            ChoiceTile(
                 selected = state.age == choice.group,
-                title = stringResource(choice.label),
-                text = null,
-                onPick = { viewModel.pickAge(choice.group, autoAdvance) },
-            )
-        }
-    }
-    val picked = AgeChoice.entries.find { it.group == state.age }
-    Reaction(picked?.let { stringResource(R.string.welcome_age_reaction, stringResource(it.label)) })
-}
-
-/** One option of a single-choice step: the whole row is the control, with a radio mark on the right. */
-@Composable
-private fun ChoiceRow(
-    selected: Boolean,
-    title: String,
-    text: String?,
-    onPick: () -> Unit,
-) {
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.background,
-        border =
-            BorderStroke(
-                if (selected) 2.dp else 1.dp,
-                if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
-            ),
-        modifier =
-            Modifier.fillMaxWidth().selectable(
-                selected = selected,
-                role = Role.RadioButton,
-                onClick = onPick,
-            ),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s).heightIn(min = 56.dp),
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = RowTitleStyle, color = MaterialTheme.colorScheme.onBackground)
-                if (text != null) Text(text, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            RadioButton(
-                selected = selected,
-                onClick = null,
-                colors = RadioButtonDefaults.colors(selectedColor = MaterialTheme.colorScheme.onSurface),
+                label = stringResource(choice.label),
+                onClick = { viewModel.pickAge(choice.group) },
             )
         }
     }

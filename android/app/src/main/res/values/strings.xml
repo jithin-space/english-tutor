@@ -441,7 +441,6 @@
     <string name="welcome_level_getting_text">I can chat about work and life, with some mistakes.</string>
     <string name="welcome_level_nearly">Nearly fluent</string>
     <string name="welcome_level_nearly_text">I speak freely, but I want to sound sharper.</string>
-    <string name="welcome_level_reaction">%1$s, got it. Next in a moment.</string>
     <string name="welcome_age_title">Your age group</string>
     <string name="welcome_age_help">Helps Lily pick examples and pace. We keep only the range.</string>
     <string name="welcome_age_18">18 to 24</string>
@@ -449,7 +448,6 @@
     <string name="welcome_age_35">35 to 44</string>
     <string name="welcome_age_45">45 or older</string>
     <string name="welcome_age_none">Prefer not to say</string>
-    <string name="welcome_age_reaction">%1$s, got it.</string>
     <string name="welcome_guide_title">Talking is the whole app.</string>
     <string name="welcome_guide_1">Hold the button and speak.</string>
     <string name="welcome_guide_2">Let go to send.</string>

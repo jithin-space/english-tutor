@@ -92,38 +92,23 @@ class WelcomeViewModelTest {
     }
 
     @Test
-    fun `a level moves on by itself after 600 ms, but not with TalkBack`() =
+    fun `a tap on a level or an age only selects, Continue moves on`() =
         runTest {
             toGuide()
             viewModel.back()
             viewModel.back()
             assertEquals(WelcomeStep.Level, step)
 
-            viewModel.pickLevel(Level.Intermediate, autoAdvance = true)
+            viewModel.pickLevel(Level.Intermediate)
+            advanceTimeBy(5_000)
             assertEquals(WelcomeStep.Level, step)
-            advanceTimeBy(599)
-            assertEquals(WelcomeStep.Level, step)
-            advanceTimeBy(2)
-            assertEquals(WelcomeStep.Age, step)
+            assertTrue(viewModel.state.value.canContinue)
 
-            viewModel.pickAge(AgeGroup.From25To34, autoAdvance = false)
+            viewModel.onContinue()
+            viewModel.pickAge(AgeGroup.From25To34)
             advanceTimeBy(5_000)
             assertEquals(WelcomeStep.Age, step)
             assertTrue(viewModel.state.value.canContinue)
-        }
-
-    @Test
-    fun `going back cancels the automatic move`() =
-        runTest {
-            toGuide()
-            viewModel.back()
-            viewModel.back()
-            viewModel.pickLevel(Level.Advanced, autoAdvance = true)
-
-            assertTrue(viewModel.back())
-            advanceTimeBy(1_000)
-
-            assertEquals(WelcomeStep.Work, step)
         }
 
     @Test
@@ -189,7 +174,7 @@ class WelcomeViewModelTest {
         viewModel.onContinue()
         viewModel.onWorkChange("Software")
         viewModel.onContinue()
-        viewModel.pickLevel(Level.Intermediate, autoAdvance = false)
+        viewModel.pickLevel(Level.Intermediate)
         viewModel.onContinue()
         viewModel.skip()
         viewModel.onContinue()
