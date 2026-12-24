@@ -103,7 +103,14 @@ class ReplayClipTest {
                 .id,
         )
 
-        assertEquals(listOf(sentence, sentence), player.played)
+        assertEquals(
+            listOf<Byte>(2),
+            player.played
+                .last()
+                .bytes
+                .toList(),
+        )
+        assertEquals(2, player.played.size)
         assertEquals(1, repository.firstSounds.size)
     }
 }
