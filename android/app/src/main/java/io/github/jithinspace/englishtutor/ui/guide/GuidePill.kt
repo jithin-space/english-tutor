@@ -44,7 +44,6 @@ import io.github.jithinspace.englishtutor.ui.components.LilyFace
 private val PillShape = RoundedCornerShape(percent = 50)
 private val PillHeight = 40.dp
 private val TouchHeight = 48.dp
-private const val ON_TINT = 0.14f
 private const val RING_ALPHA = 0.3f
 
 /**
@@ -88,17 +87,17 @@ fun GuidePill(
 
 @Composable
 private fun PillBody(state: GuideState) {
-    val rose = MaterialTheme.colorScheme.primary
+    val ink0 = MaterialTheme.colorScheme.onSurface
     val speaking = state.speaking
     val shape = PillShape
     val base =
         Modifier
             .height(PillHeight)
-            .let { if (speaking) it.border(3.dp, rose.copy(alpha = RING_ALPHA), shape).padding(3.dp) else it }
+            .let { if (speaking) it.border(3.dp, ink0.copy(alpha = RING_ALPHA), shape).padding(3.dp) else it }
     val (fill, edge, ink) =
         when {
-            speaking -> Triple(rose, rose, MaterialTheme.colorScheme.onPrimary)
-            state.on -> Triple(rose.copy(alpha = ON_TINT), rose, rose)
+            speaking -> Triple(Color.Transparent, ink0, ink0)
+            state.on -> Triple(Color.Transparent, ink0, ink0)
             else ->
                 Triple(
                     Color.Transparent,
