@@ -112,7 +112,7 @@ private fun MetricCard(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.m),
-            modifier = Modifier.padding(Spacing.m),
+            modifier = Modifier.padding(Spacing.l),
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(label, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
