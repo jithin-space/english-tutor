@@ -41,6 +41,15 @@ def age(store: Store, minutes: int) -> None:
             row.updated_at = utcnow() - timedelta(minutes=minutes)
 
 
+def leave(store: Store, sid: str) -> None:
+    """The app was closed without End session: the activity is settled as unfinished."""
+    with store._db() as db, db.begin():
+        for row in db.query(ActivityRow).filter_by(session_id=sid, state="open"):
+            Store._settle_activity(db, row, finished=False)
+        db.flush()
+        store._keep_newest_unfinished(db)
+
+
 def store_for(tmp_path, user_id: int = 1) -> Store:
     return Store.for_data_dir(tmp_path).for_user(user_id)
 
@@ -53,11 +62,11 @@ def test_a_session_without_a_topic_makes_no_activity(tmp_path):
     assert store.unfinished_activity(CUTOFF) is None
 
 
-def test_leaving_before_the_goodbye_is_unfinished_with_a_recap_line(tmp_path):
+def test_a_cut_off_session_is_unfinished_with_a_recap_line(tmp_path):
     store = store_for(tmp_path)
     sid = store.create_session(topic="Client call", kind="roleplay")
     talk(store, sid, 3, line="And what is your price?")
-    store.end_session(sid, review())  # the learner tapped End, no goodbye
+    leave(store, sid)  # the app was closed: no End session, no goodbye
     found = store.unfinished_activity(CUTOFF)
     assert found is not None
     assert (found.kind, found.name, found.state, found.turn_count) == (
@@ -87,7 +96,7 @@ def test_the_goodbye_makes_it_finished_and_it_is_not_offered_to_resume(tmp_path)
     assert [(a.name, a.state) for a in today] == [("Football", "finished")]
 
 
-def test_a_goodbye_the_learner_took_back_is_not_finished(tmp_path):
+def test_a_goodbye_the_learner_took_back_and_then_left_is_not_finished(tmp_path):
     store = store_for(tmp_path)
     sid = store.create_session(topic="Football")
     talk(store, sid, 2)
@@ -100,7 +109,7 @@ def test_a_goodbye_the_learner_took_back_is_not_finished(tmp_path):
         end_session=True,
     )
     talk(store, sid, 2, line="Where were we?")  # "Keep practising", then went on
-    store.end_session(sid, review())
+    leave(store, sid)
     found = store.unfinished_activity(CUTOFF)
     assert found is not None and found.state == "unfinished"
     assert found.last_tutor_line == "Where were we?"
@@ -111,7 +120,7 @@ def test_only_the_newest_unfinished_activity_is_kept(tmp_path):
     for name in ("One", "Two", "Three"):
         sid = store.create_session(topic=name)
         talk(store, sid, 3)
-        store.end_session(sid, review())
+        leave(store, sid)
     with store._db() as db:
         rows = [(a.name, a.state) for a in db.query(ActivityRow).all()]
     assert rows == [("Three", "unfinished")]
@@ -147,14 +156,14 @@ def test_resuming_an_activity_replaces_its_unfinished_row(tmp_path):
     store = store_for(tmp_path)
     first = store.create_session(topic="Client call")
     talk(store, first, 3)
-    store.end_session(first, review())
+    leave(store, first)
     second = store.create_session(topic="Football")
     talk(store, second, 2)
-    store.end_session(second, review())
+    leave(store, second)
     assert store.unfinished_activity(CUTOFF).name == "Football"  # type: ignore[union-attr]
     resumed = store.create_session(topic="Client call")  # the learner said yes to "Client call"
     talk(store, resumed, 2)
-    store.end_session(resumed, review())
+    leave(store, resumed)
     names = []
     with store._db() as db:
         names = sorted((a.name, a.state) for a in db.query(ActivityRow).all())
@@ -167,8 +176,13 @@ def test_changing_the_topic_settles_the_old_activity(tmp_path):
     sid = store.create_session(topic="Client call")
     talk(store, sid, 3)
     assert store.set_topic(sid, "Football", max_changes=3)
-    found = store.unfinished_activity(CUTOFF)
-    assert found is not None and found.name == "Client call"
+    # The learner chose another topic: that is not "stopped halfway".
+    assert store.unfinished_activity(CUTOFF) is None
+    with store._db() as db:
+        assert {a.name: a.state for a in db.query(ActivityRow).all()} == {
+            "Client call": "finished",
+            "Football": "open",
+        }
     talk(store, sid, 1)  # counts for the new topic, not the old one
     with store._db() as db:
         counts = {a.name: a.turn_count for a in db.query(ActivityRow).all()}
@@ -179,7 +193,7 @@ def test_a_declined_activity_is_kept_for_the_day_and_old_ones_are_removed(tmp_pa
     store = store_for(tmp_path)
     sid = store.create_session(topic="Interview")
     talk(store, sid, 3)
-    store.end_session(sid, review())
+    leave(store, sid)
     activity = store.unfinished_activity(CUTOFF)
     assert activity is not None and store.set_activity_state(activity.id, "declined")
     assert store.unfinished_activity(CUTOFF) is None
@@ -203,7 +217,7 @@ def test_another_user_is_not_affected_and_cannot_decline_it(tmp_path):
     b = b.for_user(2)
     sid = a.create_session(topic="Client call")
     talk(a, sid, 3)
-    a.end_session(sid, review())
+    leave(a, sid)
     mine = a.unfinished_activity(CUTOFF)
     assert mine is not None
     assert b.unfinished_activity(CUTOFF) is None
@@ -234,4 +248,23 @@ def test_export_has_the_activity_with_only_the_last_tutor_line(tmp_path, fakes):
         assert b.get("/me/export").json()["activities"] == []
         assert a.post(f"/sessions/{sid}/end").status_code == 200
         state = a.get("/me/export").json()["activities"][0]["state"]
-        assert state == "unfinished"
+        assert state == "finished"  # the learner ended it on purpose
+
+
+def test_ending_the_session_on_purpose_is_finished_with_or_without_a_goodbye(tmp_path):
+    store = store_for(tmp_path)
+    sid = store.create_session(topic="Client call")
+    talk(store, sid, 3, line="And what is your price?")
+    store.end_session(sid, review())  # the learner tapped End session: no goodbye from Lily
+    assert store.unfinished_activity(CUTOFF) is None
+    today = store.activities_since(utcnow() - timedelta(hours=1))
+    assert [(a.name, a.state) for a in today] == [("Client call", "finished")]
+
+
+def test_a_topic_left_with_too_few_turns_is_dropped_not_finished(tmp_path):
+    store = store_for(tmp_path)
+    sid = store.create_session(topic="Client call")
+    talk(store, sid, 1)
+    assert store.set_topic(sid, "Football", max_changes=3)
+    with store._db() as db:
+        assert [a.name for a in db.query(ActivityRow).all()] == ["Football"]

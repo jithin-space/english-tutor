@@ -4,7 +4,7 @@ from datetime import timedelta
 
 from fastapi.testclient import TestClient
 
-from app.db import SessionRow, utcnow
+from app.db import ActivityRow, SessionRow, utcnow
 from app.plan import MAX_SKIPS, MAX_STEPS, Plan, PlanInputs, build_plan, load_steps
 from app.profile import Profile
 from app.schemas import ErrorPattern, SessionReview
@@ -96,9 +96,14 @@ def test_three_skips_drop_a_step_and_it_stays_out(tmp_path):
 def test_the_plan_updates_when_a_session_ends_and_uses_the_unfinished_activity(tmp_path):
     store = Store.for_data_dir(tmp_path).for_user(1)
     store.save_profile(Profile(display_name="Asha", goals="interviews"))
-    sid = store.create_session(topic="Client call", kind="roleplay")
+    cut = store.create_session(topic="Client call", kind="roleplay")
+    talk(store, cut, 3)
+    with store._db() as db, db.begin():  # the app was closed: no End session
+        for row in db.query(ActivityRow).filter_by(session_id=cut, state="open"):
+            store._settle_activity(db, row, finished=False)
+    sid = store.create_session()
     talk(store, sid, 3)
-    store.end_session(sid, review("articles"))  # left before the goodbye
+    store.end_session(sid, review("articles"))
     plan, updated = store.get_plan()
     assert updated is not None
     assert titles(plan) == ["Client call", "Articles", "Past tense"]
