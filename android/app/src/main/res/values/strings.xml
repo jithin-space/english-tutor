@@ -517,4 +517,28 @@
     <string name="switch_confirm_title">Switch to a new server?</string>
     <string name="switch_confirm_button">Switch</string>
     <!-- Practice: the conversation list (#167) -->
+    <!-- Past conversations (#304) -->
+    <string name="progress_past_hint">Read or continue an earlier talk</string>
+    <string name="past_title">Past conversations</string>
+    <string name="past_back">Back</string>
+    <string name="past_group_today">Today</string>
+    <string name="past_group_week">This week</string>
+    <string name="past_group_earlier">Earlier</string>
+    <string name="past_today">Today</string>
+    <string name="past_yesterday">Yesterday</string>
+    <plurals name="past_minutes">
+        <item quantity="one">%d min</item>
+        <item quantity="other">%d min</item>
+    </plurals>
+    <string name="past_stopped">stopped halfway</string>
+    <string name="past_you_share">You %d%%</string>
+    <string name="past_continue">Continue</string>
+    <string name="past_empty_title">No conversations yet</string>
+    <string name="past_empty_body">After your first talk with %1$s, it will be listed here.</string>
+    <string name="past_start">Start talking</string>
+    <string name="past_load_failed">Could not load your conversations.</string>
+    <string name="past_delete_failed">Could not delete that conversation. It is back in the list.</string>
+    <string name="past_retry">Try again</string>
+    <string name="past_deleted">Conversation deleted</string>
+    <string name="past_undo">Undo</string>
 </resources>

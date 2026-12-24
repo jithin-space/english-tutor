@@ -73,6 +73,7 @@ interface TutorRepository :
         topic: String? = null,
         minutes: Int? = null,
         suggestionId: String? = null,
+        continueSessionId: String? = null,
     ): Outcome<SessionStart>
 
     /** What Lily suggests now. Read only: no session starts and no turn is counted. */
@@ -141,9 +142,10 @@ class DefaultTutorRepository
             topic: String?,
             minutes: Int?,
             suggestionId: String?,
+            continueSessionId: String?,
         ): Outcome<SessionStart> =
             call { api ->
-                val dto = api.startSession(sessionRequest(topic, minutes, suggestionId))
+                val dto = api.startSession(sessionRequest(topic, minutes, suggestionId, continueSessionId))
                 val audio = decodeAudio(dto.audioBase64, dto.audioFormat)
                 SessionStart(
                     dto.sessionId,
@@ -423,10 +425,22 @@ private fun sessionRequest(
     topic: String?,
     minutes: Int?,
     suggestionId: String?,
+    continueSessionId: String?,
 ) = if (topic.isNullOrBlank()) {
-    SessionRequestDto(topicMode = "tutor_pick", minutes = minutes, suggestionId = suggestionId)
+    SessionRequestDto(
+        topicMode = "tutor_pick",
+        minutes = minutes,
+        suggestionId = suggestionId,
+        continueSessionId = continueSessionId,
+    )
 } else {
-    SessionRequestDto(topicMode = "free", topic = topic, minutes = minutes, suggestionId = suggestionId)
+    SessionRequestDto(
+        topicMode = "free",
+        topic = topic,
+        minutes = minutes,
+        suggestionId = suggestionId,
+        continueSessionId = continueSessionId,
+    )
 }
 
 /** A suggestion with no title says nothing to the learner, so it is dropped and Home keeps its Start button. */

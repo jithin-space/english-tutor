@@ -45,6 +45,7 @@ import io.github.jithinspace.englishtutor.ui.consent.ConsentScreen
 import io.github.jithinspace.englishtutor.ui.conversation.ConversationScreen
 import io.github.jithinspace.englishtutor.ui.feedback.FeedbackScreen
 import io.github.jithinspace.englishtutor.ui.home.HomeScreen
+import io.github.jithinspace.englishtutor.ui.past.PastConversationsScreen
 import io.github.jithinspace.englishtutor.ui.profile.ProfileScreen
 import io.github.jithinspace.englishtutor.ui.progress.ProgressScreen
 import io.github.jithinspace.englishtutor.ui.settings.DisplayPrefsViewModel
@@ -109,7 +110,10 @@ class MainActivity : ComponentActivity() {
 private const val ROUTE_PRACTICE = "practice"
 private const val ARG_TOPIC = "topic"
 private const val ARG_SUGGESTION = "suggestion"
-private const val ROUTE_PRACTICE_PATTERN = "$ROUTE_PRACTICE?$ARG_TOPIC={$ARG_TOPIC}&$ARG_SUGGESTION={$ARG_SUGGESTION}"
+private const val ROUTE_PRACTICE_PATTERN =
+    "$ROUTE_PRACTICE?$ARG_TOPIC={$ARG_TOPIC}&$ARG_SUGGESTION={$ARG_SUGGESTION}&$ARG_CONTINUE={$ARG_CONTINUE}"
+private const val ROUTE_PAST = "past"
+private const val ARG_CONTINUE = "continue"
 private const val ROUTE_CONNECT = "connect"
 private const val ROUTE_TOKEN = "token"
 private const val ROUTE_FEEDBACK = "feedback"
@@ -204,7 +208,19 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
                     onOpenSettings = { navController.openSettings() },
                 )
             }
-            composable(Tab.Progress.route) { ProgressScreen(onOpenSettings = { navController.openSettings() }) }
+            composable(Tab.Progress.route) {
+                ProgressScreen(
+                    onOpenSettings = { navController.openSettings() },
+                    onOpenPast = { navController.navigate(ROUTE_PAST) },
+                )
+            }
+            composable(ROUTE_PAST) {
+                PastConversationsScreen(
+                    onBack = { navController.popBackStack() },
+                    onContinue = { navController.navigate(practiceRoute(null, continueId = it.id)) },
+                    onStart = { navController.navigate(practiceRoute(null)) },
+                )
+            }
             composable(ROUTE_SETTINGS) {
                 SettingsScreen(
                     onBack = { navController.popBackStack() },
@@ -301,11 +317,16 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
                             type = NavType.StringType
                             nullable = true
                         },
+                        navArgument(ARG_CONTINUE) {
+                            type = NavType.StringType
+                            nullable = true
+                        },
                     ),
             ) { entry ->
                 ConversationScreen(
                     topic = entry.arguments?.getString(ARG_TOPIC),
                     suggestionId = entry.arguments?.getString(ARG_SUGGESTION),
+                    continueSessionId = entry.arguments?.getString(ARG_CONTINUE),
                     onOpenSettings = { navController.openSettings() },
                     onHome = { navController.openTab(Tab.Home) },
                     onOpenProgress = { navController.openTab(Tab.Progress) },
@@ -323,11 +344,13 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
 private fun practiceRoute(
     topic: String?,
     suggestionId: String? = null,
+    continueId: String? = null,
 ): String {
     val args =
         listOfNotNull(
             topic?.let { "$ARG_TOPIC=${Uri.encode(it)}" },
             suggestionId?.let { "$ARG_SUGGESTION=${Uri.encode(it)}" },
+            continueId?.let { "$ARG_CONTINUE=${Uri.encode(it)}" },
         )
     return if (args.isEmpty()) ROUTE_PRACTICE else "$ROUTE_PRACTICE?${args.joinToString("&")}"
 }
