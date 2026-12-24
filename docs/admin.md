@@ -35,6 +35,17 @@ form makes nothing. Set `PUBLIC_URL` for the link and QR code; without it only t
 The one small script on that page (`/admin/copy.js`, same origin, for the copy buttons) is the
 only script the admin pages use. The action is written to the audit log with the user id.
 
+## Actions on one person (needs `ADMIN_TOKEN`)
+
+The person page has **New invite code**, **Turn off** (or **Turn on**), **Change daily limit** and
+**Sign out their phone**. Every action first opens a window that names the person and says what
+will happen ("Sign out Maya's phone?"); only its button does it, once (a reload or a second tap
+does nothing). A new invite code ends the person's older unused codes and is shown once like in
+Add person. Signing out ends every phone of that person at once (the owner's `API_TOKEN` is not
+touched); they need a new invite code. The daily limit is a number, `0` for no limit, or empty
+for the usual limit. Each action is written to the audit log: `invite`, `limit:<n>` or
+`limit:default`, `disable`, `enable`, `signout`, with the user id and the time.
+
 ## How sign-in works
 
 - The token goes in the login form, never in a URL, and is compared in constant time.

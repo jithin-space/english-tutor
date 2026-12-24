@@ -23,7 +23,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
-from . import admin_invite, cost
+from . import admin_actions, admin_invite, cost
 from .admin_pages import render
 from .admin_people import RANGES, people_context, person_context
 from .config import Settings
@@ -55,6 +55,10 @@ SECURITY_HEADERS = {
 }
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 KINDS = {"bug": "Bug", "idea": "Idea", "tutor": "Tutor reply", "other": "Other"}
+NOTICES = {
+    **admin_actions.DONE,
+    "badlimit": "The daily limit is a number from 0 to 10000, or empty.",
+}
 STAGES = {"upload": "network", "stt": "speech to text", "tutor": "Claude", "tts": "voice"}
 
 
@@ -391,6 +395,15 @@ def build_router(settings: Settings, clock: Callable[[], datetime]) -> APIRouter
             csrf_failed=csrf_failed,
             clock=clock,
         )
+        admin_actions.register(
+            router,
+            settings,
+            page=page,
+            go=go,
+            signed_in=signed_in,
+            csrf_failed=csrf_failed,
+            clock=clock,
+        )
 
     @router.get("")
     async def dashboard(request: Request, range: str = "7", more: str = "") -> Response:
@@ -444,7 +457,7 @@ def build_router(settings: Settings, clock: Callable[[], datetime]) -> APIRouter
         )
 
     @router.get("/people/{user_id}")
-    async def person(request: Request, user_id: str, range: str = "14") -> Response:
+    async def person(request: Request, user_id: str, range: str = "14", done: str = "") -> Response:
         if not signed_in(request):
             return go("/admin/login")
         days = people_days(range)
@@ -458,7 +471,14 @@ def build_router(settings: Settings, clock: Callable[[], datetime]) -> APIRouter
             return page("person", request=request, data=None, days=days)
         if data is None:
             return page("notfound", 404)
-        return page("person", request=request, data=data, days=days)
+        return page(
+            "person",
+            request=request,
+            data=data,
+            days=days,
+            notice=NOTICES.get(done),
+            error_notice=done == "badlimit",
+        )
 
     return router
 
