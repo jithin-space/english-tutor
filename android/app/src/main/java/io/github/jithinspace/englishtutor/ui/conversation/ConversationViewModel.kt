@@ -10,6 +10,7 @@ import io.github.jithinspace.englishtutor.data.Correction
 import io.github.jithinspace.englishtutor.data.LilyAction
 import io.github.jithinspace.englishtutor.data.Outcome
 import io.github.jithinspace.englishtutor.data.ReplyAudio
+import io.github.jithinspace.englishtutor.data.SessionStart
 import io.github.jithinspace.englishtutor.data.TurnResult
 import io.github.jithinspace.englishtutor.data.TutorError
 import io.github.jithinspace.englishtutor.data.TutorRepository
@@ -32,6 +33,7 @@ import kotlinx.coroutines.launch
 import java.util.UUID
 import javax.inject.Inject
 
+@Suppress("TooManyFunctions") // One function per thing the learner can do; splitting them would hide the list.
 @HiltViewModel
 class ConversationViewModel
     @Inject
@@ -57,6 +59,7 @@ class ConversationViewModel
         private var playJob: Job? = null
         private var turnJob: Job? = null
         private var textJob: Job? = null
+        private var startJob: Job? = null
         private var nextMessageId = 0L
         private var requestedTopic: String? = null
         private var requestedSuggestion: String? = null
@@ -82,26 +85,65 @@ class ConversationViewModel
             requestedTopic = topic
             requestedSuggestion = suggestionId
             _state.value = ConversationUiState(isConfigured = _state.value.isConfigured, phase = Phase.Starting)
-            viewModelScope.launch {
-                when (val result = repository.startSession(topic, sessionLength.current(), suggestionId)) {
-                    is Outcome.Success -> {
-                        sessionId = result.value.sessionId
-                        val greeting = ChatMessage.Tutor(nextMessageId++, result.value.greeting, result.value.audio)
-                        _state.update {
-                            it.copy(
-                                phase = Phase.Active,
-                                messages = listOf(greeting),
-                                timerStartMillis = monotonicMillis(),
-                                topic = result.value.topic,
-                                tutorName = result.value.tutorName,
-                                minutes = result.value.minutes,
-                            )
+            launchStart(topic, suggestionId)
+        }
+
+        private fun launchStart(
+            topic: String?,
+            suggestionId: String?,
+        ) {
+            startJob?.cancel()
+            startJob =
+                viewModelScope.launch {
+                    val slow =
+                        launch {
+                            delay(START_SLOW_MILLIS)
+                            _state.update { if (it.phase == Phase.Starting) it.copy(startSlow = true) else it }
                         }
-                        play(greeting)
+                    val result = repository.startSession(topic, sessionLength.current(), suggestionId)
+                    slow.cancel()
+                    when (result) {
+                        is Outcome.Success -> started(result.value)
+                        is Outcome.Failure -> fail(result.error, RetryAction.StartSession, Phase.Idle)
                     }
-                    is Outcome.Failure -> fail(result.error, RetryAction.StartSession, Phase.Idle)
                 }
+        }
+
+        private fun started(session: SessionStart) {
+            sessionId = session.sessionId
+            val greeting = ChatMessage.Tutor(nextMessageId++, session.greeting, session.audio)
+            _state.update {
+                it.copy(
+                    phase = Phase.Active,
+                    messages = listOf(greeting),
+                    timerStartMillis = monotonicMillis(),
+                    topic = session.topic,
+                    tutorName = session.tutorName,
+                    minutes = session.minutes,
+                    startSlow = false,
+                )
             }
+            play(greeting)
+        }
+
+        /**
+         * "Cancel" while the session is starting: works at once and starts nothing. A start that already answered
+         * cannot be cancelled this way (the learner then ends the session as usual). Returns true when it was.
+         */
+        fun cancelStart(): Boolean {
+            if (_state.value.phase != Phase.Starting) return false
+            startJob?.cancel()
+            startJob = null
+            sessionId = null
+            _state.value = ConversationUiState(isConfigured = _state.value.isConfigured)
+            return true
+        }
+
+        /** "Try again" after a slow start: the same start call once more. */
+        fun retryStart() {
+            if (_state.value.phase != Phase.Starting) return
+            _state.update { it.copy(startSlow = false) }
+            launchStart(requestedTopic, requestedSuggestion)
         }
 
         /** "Another topic": the transcript stays, a divider marks the change, and the tutor asks about it. */
@@ -330,6 +372,16 @@ class ConversationViewModel
             sentAtMillis: Long,
         ) {
             val tutorId = nextMessageId++
+            // The learner's words arrive before any sound: show them at once, not under the old question later.
+            val heard =
+                turn.heard?.takeIf { it.isNotBlank() }?.let {
+                    ChatMessage.Learner(
+                        nextMessageId++,
+                        it,
+                        emptyList(),
+                    )
+                }
+            if (heard != null) _state.update { it.copy(messages = it.messages + heard) }
             val timing = EarlyFirstSound(viewModelScope, repository, sessionId, sentAtMillis)
             play(ChatMessage.Tutor(tutorId, "", null), turn.chunks, timing::soundStarted, turn.release)
             textJob =
@@ -338,13 +390,14 @@ class ConversationViewModel
                         is Outcome.Success -> {
                             discardPending()
                             val shown = text.value
-                            val learner = ChatMessage.Learner(nextMessageId++, shown.transcript, shown.corrections)
+                            val learner =
+                                ChatMessage.Learner(heard?.id ?: nextMessageId++, shown.transcript, shown.corrections)
                             val tutor = ChatMessage.Tutor(tutorId, shown.reply, null)
                             _state.update {
                                 it
                                     .copy(
                                         sendingSinceMillis = null,
-                                        messages = it.messages + learner + tutor,
+                                        messages = it.messages.filterNot { m -> m.id == heard?.id } + learner + tutor,
                                         liveText = if (it.playingMessageId != null) it.liveText else null,
                                         endsAfterReply = shown.endSession,
                                     ).withAction(shown)
@@ -353,6 +406,19 @@ class ConversationViewModel
                         }
                         is Outcome.Failure -> {
                             stopPlayback()
+                            // Nothing was saved: take the provisional words back, the retry sends the recording again.
+                            if (heard !=
+                                null
+                            ) {
+                                _state.update {
+                                    it.copy(
+                                        messages =
+                                            it.messages.filterNot { m ->
+                                                m.id == heard.id
+                                            },
+                                    )
+                                }
+                            }
                             fail(text.error, RetryAction.SendTurn, turnFailurePhase(text.error))
                         }
                     }
@@ -446,6 +512,7 @@ class ConversationViewModel
 
             const val MIN_TURN_MILLIS = 400L
             const val SLOW_HINT_MILLIS = 8_000L
+            const val START_SLOW_MILLIS = 20_000L
         }
     }
 

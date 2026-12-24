@@ -20,7 +20,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,6 +45,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.Suggestion
+import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.components.LilyFace
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
@@ -94,7 +94,10 @@ fun HomeScreen(
             // Lily's face fills the free space on a tall screen at normal text size.
             if (!pinStart && configuration.screenHeightDp >= LILY_MIN_SCREEN_DP) {
                 Box(Modifier.fillMaxWidth().padding(bottom = Spacing.l), contentAlignment = Alignment.Center) {
-                    LilyFace(if (configuration.screenWidthDp <= NARROW_DP) LILY_SIZE_NARROW else LILY_SIZE)
+                    LilyFace(
+                        if (configuration.screenWidthDp <= NARROW_DP) LILY_SIZE_NARROW else LILY_SIZE,
+                        animate = false,
+                    )
                 }
             }
             NextStep(
@@ -223,7 +226,7 @@ private fun TopicLine(
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
-        TextButton(onClick = onChange, modifier = Modifier.heightIn(min = 48.dp)) {
+        EdgeTextButton(onClick = onChange, atRight = true) {
             Text(
                 stringResource(R.string.home_topic_change),
                 fontWeight = FontWeight.ExtraBold,

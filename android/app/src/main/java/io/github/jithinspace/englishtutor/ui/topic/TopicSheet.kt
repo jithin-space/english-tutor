@@ -17,7 +17,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,11 +38,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.topic.MAX_TOPIC_CHARS
 import io.github.jithinspace.englishtutor.data.topic.cleanTopic
+import io.github.jithinspace.englishtutor.ui.components.AppSheet
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.feedback.DictationButton
 import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
-import io.github.jithinspace.englishtutor.ui.theme.SheetShape
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 import io.github.jithinspace.englishtutor.ui.theme.tutorName
 
@@ -65,7 +64,7 @@ fun TopicSheet(
 ) {
     val recent by viewModel.recent.collectAsStateWithLifecycle()
     var typing by remember { mutableStateOf(ownOnly) }
-    ModalBottomSheet(onDismissRequest = onDismiss, shape = SheetShape) {
+    AppSheet(onDismiss) {
         Column(
             modifier =
                 Modifier

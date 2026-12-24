@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,11 +31,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.Correction
+import io.github.jithinspace.englishtutor.ui.components.AppSheet
 import io.github.jithinspace.englishtutor.ui.components.LilyMark
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.ReplyLeadStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
-import io.github.jithinspace.englishtutor.ui.theme.SheetShape
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 import io.github.jithinspace.englishtutor.ui.theme.tutorName
 
@@ -61,7 +60,7 @@ internal fun EarlierSheet(
     val turns = earlierTurns(messages)
     val listState = rememberLazyListState()
     LaunchedEffect(turns.size) { if (turns.isNotEmpty()) listState.scrollToItem(turns.lastIndex) }
-    ModalBottomSheet(onDismissRequest = onDismiss, shape = SheetShape) {
+    AppSheet(onDismiss) {
         Column(
             verticalArrangement = Arrangement.spacedBy(Spacing.m),
             modifier = Modifier.fillMaxHeight(SHEET_HEIGHT).navigationBarsPadding().padding(horizontal = Spacing.page),

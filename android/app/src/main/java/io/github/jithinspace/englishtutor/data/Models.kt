@@ -65,6 +65,8 @@ data class TurnResult(
     val action: LilyAction = LilyAction.None,
     /** The topic now in use, set only when a spoken start or resume was accepted just now. */
     val topic: String? = null,
+    /** The learner's words as the server heard them, sent before any sound (early stream with `X-Stream-Heard`). */
+    val heard: String? = null,
 )
 
 /** What Lily's reply can ask the app to do. The app obeys only this list; a word it does not know is [None]. */

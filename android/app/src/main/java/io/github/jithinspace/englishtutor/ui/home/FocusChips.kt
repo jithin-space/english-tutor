@@ -22,7 +22,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -41,9 +40,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.FocusArea
+import io.github.jithinspace.englishtutor.ui.components.AppSheet
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
-import io.github.jithinspace.englishtutor.ui.theme.SheetShape
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 
 private val ChipShape = RoundedCornerShape(percent = 50)
@@ -140,7 +139,7 @@ private fun FocusSheet(
 ) {
     var expanded by remember(area) { mutableStateOf(false) }
     var overflows by remember(area) { mutableStateOf(false) }
-    ModalBottomSheet(onDismissRequest = onDismiss, shape = SheetShape) {
+    AppSheet(onDismiss) {
         // The content scrolls, so "Close" is reachable at 200% text with a long tip.
         Column(
             verticalArrangement = Arrangement.spacedBy(Spacing.m),

@@ -45,7 +45,7 @@
 
     <string name="not_configured">Add your tutor server in settings to start practising.</string>
     <string name="start_hint">Ready for some speaking practice?</string>
-    <string name="start_session">Start a session</string>
+    <string name="start_session">Start talking</string>
     <string name="end_session">End session</string>
     <string name="session_time">%1$d:%2$02d</string>
     <string name="session_time_spoken">Session time %1$d minutes %2$d seconds</string>
@@ -65,7 +65,7 @@
 
     <string name="summary_title">Session summary</string>
     <string name="summary_default_focus">Good session.</string>
-    <string name="practise_again">Practise again</string>
+    <string name="practise_again">Talk again</string>
     <string name="back_to_home">Back to Home</string>
     <string name="summary_strengths">What went well</string>
     <string name="summary_focus">Next time</string>
@@ -157,7 +157,18 @@
     <string name="transcript_tutor_said">%1$s said: %2$s</string>
     <string name="transcript_you_said">You said: %1$s</string>
     <string name="transcript_you_said_correction">You said: %1$s. Correction: %2$s, not %3$s</string>
-    <string name="practice_getting_ready">%1$s is getting ready…</string>
+    <string name="start_slow_title">Taking longer than usual</string>
+    <string name="start_slow_hint">Check your connection, or try again.</string>
+    <string name="start_try_again">Try again</string>
+    <string name="start_cancel">Cancel</string>
+    <string name="talk_almost_ready">Almost ready</string>
+    <string name="talk_not_ready">Not ready yet</string>
+    <string name="wait_eyebrow">WHILE YOU WAIT</string>
+    <string name="wait_tip_short">One or two sentences are enough. You do not need a long answer.</string>
+    <string name="wait_tip_words">If you cannot find a word, say it another way. %1$s will help.</string>
+    <string name="wait_tip_mistake">A mistake is fine. It shows what to practise next.</string>
+    <string name="wait_tip_pace">Take your time. You can speak slowly.</string>
+    <string name="practice_getting_ready">%1$s is getting ready</string>
     <string name="correction_label">Correction</string>
     <string name="say_it_again">Say it again</string>
     <string name="correction_quiet">%1$s, not %2$s</string>
@@ -389,12 +400,15 @@
     <string name="welcome_back">Back</string>
     <string name="welcome_continue">Continue</string>
     <string name="welcome_skip">Skip</string>
-    <string name="welcome_start">Start my first session</string>
+    <string name="welcome_start">Let\'s start talking</string>
     <string name="welcome_failed">Could not save your answers. Check your connection and try again.</string>
     <string name="welcome_eyebrow_ready">You are ready</string>
     <string name="welcome_eyebrow_step">About you · %1$d of %2$d</string>
     <string name="welcome_name_title">What should we call you?</string>
     <string name="welcome_name_help">Only your name is needed. Everything after this is optional.</string>
+    <string name="welcome_name_rule">Letters, spaces and dashes. Up to 40 characters.</string>
+    <string name="welcome_name_letters_only">Please use letters only. Numbers and symbols cannot be spoken.</string>
+    <string name="welcome_name_too_long">Please use 40 characters or fewer.</string>
     <string name="welcome_name_label">Your name</string>
     <string name="welcome_why_title">Why do you want better English?</string>
     <string name="welcome_why_help">Choose up to three.</string>
@@ -456,9 +470,9 @@
     <string name="home_topic_pick">%1$s picks the topic</string>
     <string name="home_topic_change">Change</string>
     <string name="home_minutes_short">%1$d min</string>
-    <string name="home_start_minutes">Start a %1$d-minute session</string>
-    <string name="home_start_first">Start your first session</string>
-    <string name="home_suggestion_start">Start: %1$s</string>
+    <string name="home_start_minutes">Talk for %1$d minutes</string>
+    <string name="home_start_first">Let\'s start talking</string>
+    <string name="home_suggestion_start">Let\'s try: %1$s</string>
     <string name="home_suggestion_continue">Continue: %1$s</string>
     <string name="home_suggestion_recap">%1$s said last: “%2$s”</string>
     <string name="home_suggestion_not_now">Not now</string>

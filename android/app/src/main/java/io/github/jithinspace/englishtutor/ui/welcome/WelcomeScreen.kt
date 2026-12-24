@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
+import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.components.ONBOARDING_STEPS
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.StepProgress
@@ -95,7 +96,7 @@ private fun BackRow(
 ) {
     Row(modifier = Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         if (show) {
-            TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) {
+            EdgeTextButton(onClick = onBack) {
                 Icon(
                     painterResource(R.drawable.ic_arrow_left),
                     contentDescription = null,

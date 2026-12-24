@@ -27,7 +27,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -44,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.profile.Level
 import io.github.jithinspace.englishtutor.data.profile.Strictness
+import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
@@ -98,7 +98,7 @@ private fun LoadFailed(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s), modifier = modifier.padding(Spacing.page)) {
         Text(stringResource(problemText(problem)), style = SecondaryStyle)
-        TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) {
+        EdgeTextButton(onClick = onRetry) {
             Text(stringResource(R.string.profile_retry))
         }
     }

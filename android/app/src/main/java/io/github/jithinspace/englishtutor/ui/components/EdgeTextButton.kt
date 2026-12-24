@@ -19,10 +19,12 @@ fun EdgeTextButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     atRight: Boolean = false,
+    enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit,
 ) {
     TextButton(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier.offset(x = if (atRight) InnerPadding else -InnerPadding).heightIn(min = 48.dp),
         content = content,
     )

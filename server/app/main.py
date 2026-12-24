@@ -19,7 +19,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from . import admin, auth, backup, cost, join, metrics, situations, streaming, turns
+from . import admin, auth, backup, cost, join, metrics, situations, streaming, suggest, turns
 from .ack import Acknowledger
 from .config import Settings, get_settings
 from .db import OWNER_ID
@@ -31,6 +31,7 @@ from .opening import (
     accepted_context,
     compute_opening,
     default_question,
+    find_step_offer,
     greeting_context,
 )
 from .profile import Profile
@@ -44,6 +45,7 @@ from .schemas import (
     FeedbackOut,
     FeedbackSessionStats,
     FirstSoundIn,
+    IdeaOut,
     MarkReadIn,
     MarkReadOut,
     OpeningOut,
@@ -484,10 +486,19 @@ def create_app(
     async def get_opening(request: Request) -> OpeningOut:
         """Where Lily would start: resume first, else the next plan step, else a free chat.
         Read only: no Claude call, no session, no turn counted."""
-        opening = safe_opening(request, request.state.store)
+        store: Store = request.state.store
+        opening = safe_opening(request, store)
+        try:
+            ideas = suggest.compute_suggestions(
+                store, opening, situations.current(), start_of_today(learner_tz(request))
+            )
+        except Exception:  # Home still works with the one suggestion
+            log.exception("Could not compute the suggestions")
+            ideas = []
         return OpeningOut(
             kind=opening.kind,
             suggestion=suggestion_out(opening.offer) if opening.offer else None,
+            suggestions=[IdeaOut(**asdict(i)) for i in ideas],
             note=opening.note,
             actions=list(ACTIONS),
         )
@@ -776,12 +787,25 @@ def create_app(
         opening = safe_opening(request, store)
         offer: Offer | None = None
         accepted: bool | None = None
-        if body and body.suggestion_id:
-            accepted = (
-                not topic and opening.offer is not None and opening.offer.ref == body.suggestion_id
+        picked = body.suggestion_id if body else None
+        if picked and card is None and picked.startswith(suggest.CARD_PREFIX):
+            # A situation card from the suggestions. A card that is gone starts a plain session.
+            card = situations.find(situations.current(), picked[len(suggest.CARD_PREFIX) :])
+            accepted = card is not None
+            topic = card.title if card else None
+        elif picked == suggest.GOAL_ID and not topic:
+            goal = store.get_profile().goals
+            accepted = bool(goal)
+            topic = " ".join(goal.split())[:100] if goal else None
+        elif body and body.suggestion_id:
+            match = (
+                opening.offer
+                if opening.offer is not None and opening.offer.ref == body.suggestion_id
+                else find_step_offer(store, body.suggestion_id)  # any step of this plan
             )
+            accepted = not topic and match is not None
             if accepted:
-                offer = opening.offer
+                offer = match
         elif not topic:
             offer = opening.offer  # a plain tap on Talk: Lily makes the offer in her greeting
         if minutes is not None and minutes not in settings.session_length_options:

@@ -26,7 +26,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -60,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.Correction
 import io.github.jithinspace.englishtutor.data.settings.TalkMode
+import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.components.OrbState
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.TalkButton
@@ -114,11 +114,12 @@ internal fun PracticeBody(
     onReplay: (Long) -> Unit,
     topicActions: TopicActions,
     onShowEarlier: () -> Unit,
+    onTryAgainStart: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.l), modifier = Modifier.padding(top = Spacing.m)) {
         if (state.phase == Phase.Active) TopicBar(state, topicActions)
         if (state.earlier.isNotEmpty()) {
-            TextButton(onClick = onShowEarlier, modifier = Modifier.heightIn(min = 48.dp)) {
+            EdgeTextButton(onClick = onShowEarlier) {
                 Text(
                     stringResource(R.string.earlier_show),
                     fontWeight = FontWeight.ExtraBold,
@@ -134,7 +135,7 @@ internal fun PracticeBody(
             words != null && question != null && state.messages.indexOf(words) < state.messages.indexOf(question)
         val waiting = state.isSending && state.playingMessageId == null
         if (wordsFirst && words != null) YourWords(words, state)
-        TutorQuestion(state, waiting, onReplay)
+        TutorQuestion(state, waiting, onReplay, onTryAgainStart)
         if (waiting) ThinkingMark()
         if (!wordsFirst && words != null) YourWords(words, state)
         Spacer(Modifier.size(Spacing.m))
@@ -146,31 +147,21 @@ private fun TutorQuestion(
     state: ConversationUiState,
     waiting: Boolean,
     onReplay: (Long) -> Unit,
+    onTryAgainStart: () -> Unit,
 ) {
     val question = state.question
     // A streamed reply shows its words sentence by sentence as they are spoken; never ahead of the voice.
     val questionText = state.liveText ?: question?.text
     if (questionText == null) {
         // First turn: the tutor is getting ready.
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(Spacing.m),
-            modifier = Modifier.fillMaxWidth().entrance(0),
-        ) {
-            Text(
-                stringResource(R.string.practice_getting_ready, tutorName()),
-                style = GettingReadyStyle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        StartWaiting(slow = state.startSlow, onTryAgain = onTryAgainStart)
     } else {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s), modifier = Modifier.entrance(0)) {
             ReplyText(questionText, final = state.liveText == null && !waiting, waiting = waiting)
             if (question?.audio != null && state.liveText == null) {
-                TextButton(
+                EdgeTextButton(
                     onClick = { onReplay(question.id) },
                     enabled = state.playingMessageId != question.id,
-                    modifier = Modifier.heightIn(min = 48.dp),
                 ) {
                     val playing = state.playingMessageId == question.id
                     Text(stringResource(if (playing) R.string.playing else R.string.replay))
@@ -336,7 +327,7 @@ internal fun OrbZone(
         }
         val label = talkLabel(orbState, state.tapMode, talkMode)
         Text(
-            text = stringResource(label.text),
+            text = stringResource(talkLabelText(state, label.text)),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(top = Spacing.s).clearAndSetSemantics {},
@@ -352,6 +343,17 @@ internal fun OrbZone(
     }
 }
 
+/** While a session starts the talk button says why it is off; afterwards it keeps its usual label. */
+private fun talkLabelText(
+    state: ConversationUiState,
+    usual: Int,
+): Int =
+    when {
+        state.phase != Phase.Starting -> usual
+        state.startSlow -> R.string.talk_not_ready
+        else -> R.string.talk_almost_ready
+    }
+
 @Composable
 private fun StatusLine(
     orbState: OrbState,
@@ -366,6 +368,8 @@ private fun StatusLine(
         }
     }
     val tutor = tutorName()
+    // While a session starts, the one status line is in the page above.
+    if (state.phase == Phase.Starting) return
     val text =
         when (orbState) {
             OrbState.Listening -> stringResource(R.string.status_listening)

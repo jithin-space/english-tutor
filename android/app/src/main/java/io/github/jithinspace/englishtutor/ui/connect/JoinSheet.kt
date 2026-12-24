@@ -7,10 +7,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -24,13 +22,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.jithinspace.englishtutor.R
+import io.github.jithinspace.englishtutor.ui.components.AppSheet
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.theme.DisplayStyle
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 
-private val SheetShape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
 private const val HOST_SIZE = 19
 
 /**
@@ -46,11 +44,7 @@ internal fun JoinSheet(
     onJoin: () -> Unit,
     onCancel: () -> Unit,
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onCancel,
-        shape = SheetShape,
-        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-    ) {
+    AppSheet(onDismiss = onCancel, containerColor = MaterialTheme.colorScheme.surfaceVariant) {
         Column(modifier = Modifier.padding(horizontal = Spacing.page).navigationBarsPadding()) {
             Text(
                 stringResource(if (switching) R.string.switch_confirm_title else R.string.join_sheet_title),

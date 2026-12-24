@@ -76,10 +76,23 @@ private fun NameStep(
     viewModel: WelcomeViewModel,
 ) {
     StepHeader(eyebrow, stringResource(R.string.welcome_name_title), stringResource(R.string.welcome_name_help))
+    val problem = state.nameProblem
     OutlinedTextField(
         value = state.name,
         onValueChange = viewModel::onNameChange,
         label = { Text(stringResource(R.string.welcome_name_label)) },
+        supportingText = {
+            Text(
+                stringResource(
+                    when (problem) {
+                        NameProblem.NotLetters -> R.string.welcome_name_letters_only
+                        NameProblem.TooLong -> R.string.welcome_name_too_long
+                        null -> R.string.welcome_name_rule
+                    },
+                ),
+            )
+        },
+        isError = problem != null,
         singleLine = true,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
         shape = MaterialTheme.shapes.medium,
