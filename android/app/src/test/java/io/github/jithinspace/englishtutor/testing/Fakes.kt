@@ -83,6 +83,17 @@ class FakeTutorRepository : TutorRepository {
 
     override suspend fun plan(): Outcome<LearnerPlan> = planResult
 
+    var exportResult: Outcome<String> = Outcome.Failure(TutorError.Network)
+    var eraseResult: Outcome<Unit> = Outcome.Failure(TutorError.Network)
+    var erased = false
+
+    override suspend fun exportData(): Outcome<String> = exportResult
+
+    override suspend fun eraseAccount(): Outcome<Unit> {
+        if (eraseResult is Outcome.Success) erased = true
+        return eraseResult
+    }
+
     override suspend fun startSession(
         topic: String?,
         minutes: Int?,

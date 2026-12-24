@@ -169,6 +169,7 @@ fun SettingsScreen(
                 onOpenAdvanced = onOpenAdvanced,
                 onScanNewCode = onScanNewCode,
             )
+            DataSection(onErased = onSignedOut)
             AccountSection(AccountPart.SignOut, onSignedOut)
         }
         Spacer(Modifier.height(Spacing.xl))

@@ -345,6 +345,17 @@
     <string name="account_remove_title">Remove the token?</string>
     <string name="account_remove_body">You will need your access token or an invite code to connect again.</string>
     <string name="account_cancel">Cancel</string>
+    <string name="data_export">Export my data</string>
+    <string name="data_erase">Erase everything</string>
+    <string name="data_export_saved">Saved. The file has your profile, sessions and notes.</string>
+    <string name="data_export_not_saved">The file was not saved.</string>
+    <string name="data_export_failed">Could not get your data. Check the connection and try again.</string>
+    <string name="data_erase_title">Erase everything?</string>
+    <string name="data_erase_body">This deletes your account, your sessions, your notes and your recordings from the server, and signs you out here. It cannot be undone.</string>
+    <string name="data_erase_confirm">Erase everything</string>
+    <string name="data_erase_offline">Could not reach the server. Nothing was erased.</string>
+    <string name="data_erase_owner">This is the owner account. It cannot be erased here.</string>
+    <string name="data_erase_failed">Something went wrong. Nothing was erased.</string>
     <string name="join_signed_out">You were signed out. Your access may have ended. Join again with a new invite, or ask the person who runs your tutor.</string>
     <string name="join_error_save">You joined, but this phone could not keep the sign-in. Ask for a new invite and try again.</string>
     <string name="join_scan">Scan QR code</string>
