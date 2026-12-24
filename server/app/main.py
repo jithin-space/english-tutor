@@ -34,6 +34,7 @@ from . import (
     suggest,
     tone,
     turns,
+    words,
 )
 from .ack import Acknowledger
 from .config import Settings, get_settings
@@ -100,6 +101,8 @@ from .schemas import (
     TurnOut,
     WelcomeIn,
     WhoSeesOut,
+    WordOut,
+    WordsOut,
     validate_person_name,
 )
 from .stats import compute_stats
@@ -842,6 +845,32 @@ def create_app(
         audio_format, audio_b64 = await speak(request, text)
         return NameSpeakOut(spoken=text, audio_format=audio_format, audio_base64=audio_b64)
 
+    words.configure(settings.words_enabled, settings.timezone)
+
+    def words_out(store: Store) -> WordsOut:
+        """Today's words, or an empty answer: the screens just leave the card out."""
+        try:
+            given = store.todays_words()
+            week_said, week_total = store.words_week()
+        except Exception:
+            log.exception("Could not read today's words")
+            return WordsOut()
+        return WordsOut(
+            words=[
+                WordOut(word=w.word, meaning=w.meaning, example=w.example, said=said)
+                for w, said in given
+            ],
+            said=sum(said for _, said in given),
+            total=len(given),
+            week_said=week_said,
+            week_total=week_total,
+        )
+
+    @app.get("/words/today", dependencies=[Depends(require_user)], response_model=WordsOut)
+    async def words_today(request: Request) -> WordsOut:
+        """The three words for today and which the learner has said. No Claude call."""
+        return words_out(request.state.store)
+
     speak_lines = names.DailyCap(SPEAK_LINES_PER_DAY)
 
     @app.post(
@@ -1474,6 +1503,7 @@ def create_app(
             end_session=result.end_session,
             action=result.action,
             topic=result.topic,
+            words_said=result.words_said,
             audio_format=audio_format,
             audio_base64=audio_b64,
         )
@@ -1677,6 +1707,7 @@ def create_app(
             store.delete_session_audio(session_id, settings.data_dir)
         log_session_cost(store, session_id)
         tip = wording_tip_after(store, session_id, review)
+        todays = words_out(store)
         learner_words, tutor_words = store.word_counts(session_id)
         # The session is already saved: a stats failure must not turn the summary into
         # a 500 (a retry would get 409), so fall back to "no streak shown".
@@ -1694,6 +1725,8 @@ def create_app(
             tutor_words=tutor_words,
             learner_word_share=round(learner_words / max(learner_words + tutor_words, 1), 2),
             tone_tip=tip,
+            words=todays if todays.total else None,
+            words_said=store.words_said_in(session_id),
             **review.model_dump(exclude={"profile_updates", "tone_notes"}),
         )
 

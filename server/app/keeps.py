@@ -126,6 +126,7 @@ TABLE_KINDS: dict[str, str] = {
     "turn_metrics": "app_runs",
     "claude_calls": "app_runs",
     "feedback": "feedback",
+    "daily_words": "practice",
     "tone_notes": "wording",
     "tone_tips": "wording",
     "admin_audit": "internal",

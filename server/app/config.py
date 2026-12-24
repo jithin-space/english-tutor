@@ -94,6 +94,8 @@ class Settings(BaseSettings):
     # Most sessions a person may start in a day (each makes a Claude call for the greeting).
     # Ending a session is always allowed, so the summary is never lost. 0 = no limit.
     user_daily_session_limit: int = Field(default=50, ge=0)
+    # Three words for today (issue 198): off to switch the feature off without a deploy of code.
+    words_enabled: bool = True
     require_consent: bool = True
     consent_version: int = Field(default=3, ge=1)
     keep_audio_days: int = Field(default=0, ge=0, le=365)

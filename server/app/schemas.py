@@ -326,8 +326,29 @@ class TurnOut(BaseModel):
     end_session: bool = False  # the reply is a goodbye: play it, then end the session
     action: str = "none"  # see GET /opening; unknown values must be ignored
     topic: str | None = None  # the new topic, only when start/resume was just accepted
+    words_said: list[str] = Field(
+        default_factory=list, description="Today's words this answer ticked (see GET /words/today)"
+    )
     audio_format: str | None = None
     audio_base64: str | None = None
+
+
+class WordOut(BaseModel):
+    word: str
+    meaning: str
+    example: str
+    said: bool = Field(description="The learner said it today; Lily saying it does not count")
+
+
+class WordsOut(BaseModel):
+    """Today's three words (issue 198). Empty `words` means show nothing: a new learner, the
+    feature is off, or it failed."""
+
+    words: list[WordOut] = Field(default_factory=list)
+    said: int = 0
+    total: int = 0
+    week_said: int = Field(default=0, description="Words said in the last 7 days")
+    week_total: int = Field(default=0, description="Words given in the last 7 days")
 
 
 class ExtendOut(BaseModel):
@@ -355,6 +376,13 @@ class SessionEndOut(SessionSummary):
     )
     current_streak_days: int = Field(description="Practice days in a row, as in GET /stats")
     practised_today: bool
+    words: WordsOut | None = Field(
+        default=None,
+        description="Today's words after this talk, with `words_said` listing those it ticked",
+    )
+    words_said: list[str] = Field(
+        default_factory=list, description="Today's words this talk ticked, for the Summary"
+    )
     tone_tip: ToneTipOut | None = Field(
         default=None,
         description="A wording tip for the Summary card, or null: then the app shows nothing",
