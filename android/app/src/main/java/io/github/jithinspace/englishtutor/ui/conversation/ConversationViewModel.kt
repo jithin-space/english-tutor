@@ -48,6 +48,9 @@ class ConversationViewModel
         /** Microphone loudness for the orb. */
         val micLevel: StateFlow<Float> get() = recorder.level
 
+        /** Loudness of Lily's own audio for her face. */
+        val replyLevel: StateFlow<Float> get() = player.level
+
         private var sessionId: String? = null
         private var pendingRecording: Recording? = null
         private var pendingKey = UUID.randomUUID().toString()
