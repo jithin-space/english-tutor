@@ -212,8 +212,6 @@
     <string name="talk_tap_send">Tap to send</string>
     <string name="talk_slide_hint">Slide away to cancel</string>
     <string name="talk_cancel">Cancel</string>
-    <string name="end_session_ending">Ending the session…</string>
-    <string name="end_session_undo">Undo</string>
     <string name="end_session_now">End now</string>
     <string name="end_session_slow">Taking longer than usual. You can wait here.</string>
     <string name="end_session_failed">Couldn\'t prepare your summary.</string>
@@ -711,4 +709,7 @@
     <string name="summary_focus_example">Try: %1$s</string>
     <string name="voice_settings">Here you can change how I sound, and what I give you tips on.</string>
     <string name="guide_mute_hint">Tap to mute</string>
+    <string name="end_question_title">End this session?</string>
+    <string name="end_question_end">End and see summary</string>
+    <string name="end_question_keep">Keep talking</string>
 </resources>

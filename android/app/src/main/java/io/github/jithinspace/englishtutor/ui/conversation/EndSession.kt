@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -51,12 +52,12 @@ internal const val END_UNDO_MILLIS = 5_000L
 
 private val StopSquare = 14.dp
 
-/** Why the session is about to end: the learner pressed End session, or Lily said goodbye. */
-internal enum class EndReason { Asked, Goodbye }
+/** Why the session is about to end by itself: Lily said goodbye (End session asks a question instead). */
+internal enum class EndReason { Goodbye, }
 
 /**
- * One short wait before a session ends by itself, with a way to take it back: the same 5 s for "End session" and
- * for Lily's goodbye, because a wrong goodbye flag must never end a session the learner wants to go on with.
+ * One short wait before a session ends by itself after Lily's goodbye, with a way to take it back, because a wrong
+ * goodbye flag must never end a session the learner wants to go on with.
  */
 @Stable
 internal class PendingEnd {
@@ -161,10 +162,56 @@ internal fun EndSessionCaption(
     caption?.let { Text(it, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
-/** "Ending the session" with Undo and End now, shown for [END_UNDO_MILLIS] after the learner taps End session. */
+/** One question when the learner taps End session (#293): nothing ends before the answer, and there is no Undo. */
+@Composable
+internal fun EndQuestion(
+    onEnd: () -> Unit,
+    onKeepTalking: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onKeepTalking,
+        title = { Text(stringResource(R.string.end_question_title)) },
+        confirmButton = {
+            TextButton(onClick = onEnd, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.end_question_end), fontWeight = FontWeight.ExtraBold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onKeepTalking, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.end_question_keep), fontWeight = FontWeight.ExtraBold)
+            }
+        },
+    )
+}
+
+/**
+ * Shows "End this session?" once the returned function is called, after running [onAsk] (Lily stops at once; nothing
+ * ends before the answer). [onEnd] runs on "End and see summary".
+ */
+@Composable
+internal fun rememberEndAsk(
+    onEnd: () -> Unit,
+    onAsk: () -> Unit,
+): () -> Unit {
+    var asking by remember { mutableStateOf(false) }
+    if (asking) {
+        EndQuestion(
+            onEnd = {
+                asking = false
+                onEnd()
+            },
+            onKeepTalking = { asking = false },
+        )
+    }
+    return {
+        onAsk()
+        asking = true
+    }
+}
+
+/** "Lily is saying goodbye" with Keep practising and End now, shown for [END_UNDO_MILLIS] after her goodbye. */
 @Composable
 internal fun EndUndoBar(
-    reason: EndReason,
     onUndo: () -> Unit,
     onEndNow: () -> Unit,
 ) {
@@ -175,17 +222,8 @@ internal fun EndUndoBar(
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .semantics { liveRegion = LiveRegionMode.Polite }
-    val goodbye = reason == EndReason.Goodbye
-    val message =
-        if (goodbye) {
-            stringResource(
-                R.string.end_session_goodbye,
-                tutorName(),
-            )
-        } else {
-            stringResource(R.string.end_session_ending)
-        }
-    val undoLabel = stringResource(if (goodbye) R.string.keep_practising else R.string.end_session_undo)
+    val message = stringResource(R.string.end_session_goodbye, tutorName())
+    val undoLabel = stringResource(R.string.keep_practising)
     // Two lines at every size: the words on top, the buttons under them on the right.
     Column(modifier = modifier.padding(start = Spacing.m)) {
         UndoMessage(message, Modifier.padding(top = Spacing.s, end = Spacing.m))
@@ -264,7 +302,6 @@ internal fun EndBar(
     when {
         reason != null ->
             EndUndoBar(
-                reason,
                 onUndo = {
                     pendingEnd.undo()
                     onKeepPractising()

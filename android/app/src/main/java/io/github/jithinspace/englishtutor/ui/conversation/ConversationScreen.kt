@@ -126,6 +126,7 @@ private fun SessionTop(
     state: ConversationUiState,
     endStuck: Boolean,
     pendingEnd: PendingEnd,
+    onAskEnd: () -> Unit,
     onCancelStart: () -> Unit,
     onKeepPractising: () -> Unit,
     onEndNow: () -> Unit,
@@ -137,7 +138,7 @@ private fun SessionTop(
             TopRightButton(
                 state = state,
                 endEnabled = endEnabled(state, endStuck) && pendingEnd.reason == null,
-                onEnd = { pendingEnd.start(EndReason.Asked) },
+                onEnd = onAskEnd,
                 onCancelStart = onCancelStart,
             )
         },
@@ -235,9 +236,10 @@ private fun ConversationBody(
     Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
         val inSession = state.phase == Phase.Active || state.phase == Phase.Starting || state.phase == Phase.Ending
         val endStuck = rememberEndStuck(state)
-        // One tap asks to end; the session really ends after a 5 s "Undo" window.
+        // One tap asks "End this session?"; only the answer ends it.
         val endNow = { if (state.isSending) viewModel.cancelTurnAndEnd() else viewModel.endSession() }
         val pendingEnd = rememberPendingEnd(endNow)
+        val askEnd = rememberEndAsk(onEnd = endNow, onAsk = viewModel::stopSpeaking)
         UndoOnTalk(state, pendingEnd)
         GoodbyeEffect(state, pendingEnd)
         if (inSession) {
@@ -245,6 +247,7 @@ private fun ConversationBody(
                 state = state,
                 endStuck = endStuck,
                 pendingEnd = pendingEnd,
+                onAskEnd = askEnd,
                 onCancelStart = { if (viewModel.cancelStart()) onHome() },
                 onKeepPractising = viewModel::keepPractising,
                 onEndNow = endNow,
