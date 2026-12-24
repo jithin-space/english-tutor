@@ -50,7 +50,6 @@ import io.github.jithinspace.englishtutor.data.TutorError
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.feedback.FeedbackViewModel
 import io.github.jithinspace.englishtutor.ui.guide.PageVoiceViewModel
-import io.github.jithinspace.englishtutor.ui.guide.SilenceWhileScrolling
 import io.github.jithinspace.englishtutor.ui.plan.PlanSheet
 import io.github.jithinspace.englishtutor.ui.settings.DisplayPrefsViewModel
 import io.github.jithinspace.englishtutor.ui.theme.LocalTutorName
@@ -400,8 +399,8 @@ private fun ConversationScroll(
             ),
     ) {
         val scroll = rememberScrollState()
-        // On the Summary a scroll or a touch silences Lily at once (#299); in a talk this changes nothing.
-        SilenceWhileScrolling(scroll)
+        // A finger on the page silences Lily at once (#299). Not "any scroll": she scrolls the page herself to the part
+        // she is talking about, and that must not cut her off.
         val voice: PageVoiceViewModel = hiltViewModel()
         LaunchedEffect(scroll.maxValue, inSession) { scroll.scrollTo(scrollTarget(inSession, scroll.maxValue)) }
         val spacing = Spacing.m
