@@ -3,12 +3,16 @@
 import base64
 import logging
 import re
+import time
 from dataclasses import dataclass
 from typing import Any, Protocol
 
 import httpx
 
 log = logging.getLogger("english_tutor")
+
+TIMED_MAX_FAILURES = 3  # server errors or timeouts in a row before the timed route rests
+TIMED_REST_SECONDS = 300
 
 
 @dataclass(frozen=True)
@@ -71,6 +75,11 @@ class KokoroSpeaker:
         self._voice = voice
         self._speed = speed
         self._timed_route = True  # off for good if this Kokoro has no such route
+        # Failures in a row (a 5xx or a timeout) on the timed route; after TIMED_MAX_FAILURES the
+        # route rests for TIMED_REST_SECONDS, so a slow or sick route stops costing every
+        # sentence a second request. Plain speech does not wait for it.
+        self._timed_failures = 0
+        self._timed_rest_until = 0.0
 
     def _payload(self, text: str) -> dict[str, Any]:
         return {
@@ -87,7 +96,7 @@ class KokoroSpeaker:
         return response.content
 
     async def speak_timed(self, text: str) -> Spoken:
-        if self._timed_route:
+        if self._timed_route and time.monotonic() >= self._timed_rest_until:
             try:
                 response = await self._client.post(
                     "/dev/captioned_speech", json={**self._payload(text), "stream": False}
@@ -99,10 +108,27 @@ class KokoroSpeaker:
                     response.raise_for_status()
                     body = response.json()
                     audio = base64.b64decode(body["audio"])
+                    self._timed_failures = 0
                     return Spoken(audio, words_from_timestamps(text, body["timestamps"]))
             except Exception as exc:  # speech must never fail because of the times
                 log.warning("Word times failed, using plain speech: %s", type(exc).__name__)
+                self._timed_failure(exc)
         return Spoken(await self.speak(text))
+
+    def _timed_failure(self, exc: Exception) -> None:
+        """Counts a server error or a timeout of the timed route; a few in a row rest it."""
+        server_error = isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code >= 500
+        if not (server_error or isinstance(exc, httpx.TimeoutException | httpx.TransportError)):
+            return  # a bad body or odd times is not the route being sick
+        self._timed_failures += 1
+        if self._timed_failures >= TIMED_MAX_FAILURES:
+            self._timed_failures = 0
+            self._timed_rest_until = time.monotonic() + TIMED_REST_SECONDS
+            log.warning(
+                "Kokoro's timed route failed %d times in a row; plain speech for %d s",
+                TIMED_MAX_FAILURES,
+                TIMED_REST_SECONDS,
+            )
 
     async def aclose(self) -> None:
         await self._client.aclose()

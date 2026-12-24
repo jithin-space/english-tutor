@@ -43,7 +43,7 @@ internal fun SessionWords(
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
             today.words.forEach { word ->
-                WordPill(word, said = word.said || word.word.lowercase() in said, onClick = {})
+                WordPill(word, said = word.said || word.word.lowercase() in said)
             }
         }
     }

@@ -195,6 +195,7 @@ private fun ProgressBody(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             WeekBars(stats.last7Days)
+            WordsWeekLine()
         }
         Column(modifier = Modifier.entrance(2)) {
             Eyebrow(stringResource(R.string.progress_numbers))
