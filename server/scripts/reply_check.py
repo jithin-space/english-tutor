@@ -6,6 +6,10 @@ holds ANTHROPIC_API_KEY and API_TOKEN (the settings need both to load):
 
     python scripts/reply_check.py [model]
 
+On the server, where the settings come from the container, the file goes in on stdin:
+
+    docker compose exec -T api python - < scripts/reply_check.py
+
 Each turn is sent with a one-message history, so it shows reply length and tone but not how
 a reply follows earlier turns. Compare runs with the same model and effort, and run the
 baseline twice: timing on ten turns is noisy.
@@ -23,6 +27,7 @@ import time
 
 from app.config import get_settings
 from app.schemas import Message
+from app.streaming import split_sentences
 from app.tutor import ClaudeTutor
 
 LEARNER_TURNS = [
@@ -43,20 +48,24 @@ async def main(model: str) -> None:
     settings = get_settings()
     tutor = ClaudeTutor(model, turn_effort=settings.claude_turn_effort)
     words: list[int] = []
+    first_words: list[int] = []
     seconds: list[float] = []
     for number, text in enumerate(LEARNER_TURNS, start=1):
         history = [Message(role="learner", text=text)]
         started = time.monotonic()
-        turn = await tutor.respond(history, "", "", session_id="reply-check")
+        turn = await tutor.respond(history, "", "", session_id="reply-check", tutor_name="Lily")
         elapsed = time.monotonic() - started
         count = len(turn.reply.split())
+        first = len(split_sentences(turn.reply)[0].split())
         words.append(count)
+        first_words.append(first)
         seconds.append(elapsed)
-        print(f"{number:2}. [{count} words, {elapsed:.1f}s] {turn.reply}")
+        print(f"{number:2}. [{count} words, first sentence {first}, {elapsed:.1f}s] {turn.reply}")
         for c in turn.corrections:
             print(f"      - {c.original!r} -> {c.corrected!r} ({c.pattern})")
     print(
         f"\n{model}: mean {statistics.mean(words):.0f} words (max {max(words)}), "
+        f"first sentence mean {statistics.mean(first_words):.1f} words (max {max(first_words)}), "
         f"mean {statistics.mean(seconds):.1f}s per turn"
     )
 
