@@ -183,6 +183,8 @@ class ErrorLogRow(Base):
     last_seen: Mapped[datetime]
     last_example: Mapped[str] = mapped_column(Text)
     last_fix: Mapped[str] = mapped_column(Text)
+    # Set when a pattern marked fixed shows up again; cleared when it is fixed again.
+    returned_at: Mapped[datetime | None]
 
 
 class AdminAuditRow(Base):

@@ -49,6 +49,7 @@ from .opening import (
     greeting_context,
 )
 from .profile import Profile
+from .progress import compute_progress
 from .schemas import (
     AppFeedbackIn,
     ConsentIn,
@@ -463,7 +464,21 @@ def create_app(
     @app.get("/stats", dependencies=[Depends(require_user)], response_model=StatsOut)
     async def stats(request: Request) -> StatsOut:
         """Daily practice streak and speaking stats, from sessions already stored."""
-        return practice_stats(request.state.store)
+        store: Store = request.state.store
+        tz = settings.timezone
+        today = now().astimezone(tz).date()
+        result = practice_stats(store)
+        since = datetime(today.year, today.month, today.day, tzinfo=tz).astimezone(UTC) - timedelta(
+            days=13
+        )
+        progress = compute_progress(
+            store.practice_sessions(settings.practice_min_turns),
+            store.progress_turns(since, settings.practice_min_turns),
+            store.mistake_rows(),
+            today,
+            tz,
+        )
+        return result.model_copy(update={"progress": progress})
 
     @app.get(
         "/metrics/performance", dependencies=[Depends(require_admin)], response_model=PerformanceOut
@@ -533,11 +548,27 @@ def create_app(
     @app.get("/plan", dependencies=[Depends(require_user)], response_model=PlanOut)
     async def get_plan(request: Request) -> PlanOut:
         """Lily's plan: this week's focus and up to 3 next steps. Read only, no Claude call."""
-        plan, updated_at = request.state.store.get_plan()
+        store: Store = request.state.store
+        plan, updated_at = store.get_plan()
+        finished = [
+            a.name.lower()
+            for a in store.activities_since(start_of_today())
+            if a.state == "finished"
+        ]
         return PlanOut(
             focus_skill=plan.focus_skill,
-            steps=[PlanStepOut(id=s.id, kind=s.kind, title=s.title, why=s.why) for s in plan.steps],
+            steps=[
+                PlanStepOut(
+                    id=s.id,
+                    kind=s.kind,
+                    title=s.title,
+                    why=s.why[:120],
+                    done_today=s.title.lower() in finished,
+                )
+                for s in plan.steps
+            ],
             change_note=plan.change_note,
+            done_today=len(finished),
             updated_at=updated_at,
         )
 

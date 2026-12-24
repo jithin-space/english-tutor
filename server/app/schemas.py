@@ -324,6 +324,57 @@ class DayStats(SpeakingRates):
     )
 
 
+class Metric(BaseModel):
+    """One Progress measure. `value` is null while `need` says what is still missing."""
+
+    value: float | None
+    previous: float | None = Field(description="Last week, only when both weeks have enough words")
+    delta: float | None = Field(description="value minus previous; null when not comparable")
+    series: list[float | None] = Field(description="The last 7 days, oldest first; null = no data")
+    need: str | None = Field(description="What is still missing for a value, e.g. '5 answers'")
+
+
+class FillersDirection(BaseModel):
+    """Only a direction, never a number."""
+
+    direction: Literal["down", "steady", "up"] | None
+    need: str | None
+
+
+class StartingPoint(BaseModel):
+    since: dt.date = Field(description="The first day of practice")
+    talks: int = Field(description="Talks in the starting window (at most 3)")
+    words: int = Field(description="Words the learner said in them")
+
+
+class Unlock(BaseModel):
+    id: Literal["trends", "fillers", "mistakes"]
+    unlocked: bool
+    need: str | None
+
+
+class MistakeProgress(BaseModel):
+    pattern: str
+    label: str
+    example: str = Field(description="The learner's own last sentence with this mistake")
+    fix: str
+    state: Literal["working", "came_back", "fixed"]
+    talks: int = Field(description="In how many talks it showed up")
+
+
+class ProgressOut(BaseModel):
+    starting_point: StartingPoint | None
+    talking_share: Metric = Field(
+        description="Percent of the words in talks that were the learner's"
+    )
+    words_per_answer: Metric
+    different_words: Metric = Field(description="Different words said in the week")
+    practice_minutes: Metric
+    fillers: FillersDirection
+    unlocks: list[Unlock]
+    mistakes: list[MistakeProgress] = Field(description="Empty until 3 talks")
+
+
 class StatsOut(BaseModel):
     current_streak_days: int = Field(
         description="Practice days in a row up to today, or up to yesterday if not yet today"
@@ -340,6 +391,9 @@ class StatsOut(BaseModel):
     last_7_days: list[DayStats] = Field(description="Oldest first, ending today")
     rates_last_7_days: SpeakingRates
     rates_previous_7_days: SpeakingRates = Field(description="The 7 days before those")
+    progress: ProgressOut | None = Field(
+        default=None, description="The Progress page; the server fills it in for GET /stats"
+    )
 
 
 class Spread(BaseModel):
@@ -710,7 +764,10 @@ class PlanStepOut(BaseModel):
         "show an unknown kind generically"
     )
     title: str
-    why: str
+    why: str = Field(description="One short line (120 characters at most) on why Lily suggests it")
+    done_today: bool = Field(
+        default=False, description="The learner finished a talk with this title today"
+    )
 
 
 class PlanOut(BaseModel):
@@ -719,6 +776,7 @@ class PlanOut(BaseModel):
     change_note: str | None = Field(
         default=None, description="One light sentence on what Lily changed after the last session"
     )
+    done_today: int = Field(default=0, description="Talks finished today, for the Done today tick")
     updated_at: datetime | None = None
 
 
