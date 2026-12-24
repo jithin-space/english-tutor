@@ -1,6 +1,7 @@
 package io.github.jithinspace.englishtutor.ui.past
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,9 +67,19 @@ fun PastConversationsScreen(
     onBack: () -> Unit,
     onContinue: (Conversation) -> Unit,
     onStart: () -> Unit,
+    onOpen: (Conversation) -> Unit,
+    deleteRequest: String?,
+    onDeleteHandled: () -> Unit,
     viewModel: PastConversationsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // A delete asked for on a conversation's own page arrives here, where Undo is.
+    LaunchedEffect(deleteRequest, state.loading) {
+        if (deleteRequest != null && !state.loading) {
+            viewModel.deleteById(deleteRequest)
+            onDeleteHandled()
+        }
+    }
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
             PastTopBar(onBack)
@@ -77,7 +88,7 @@ fun PastConversationsScreen(
                 state.isEmpty -> EmptyPast(onStart)
                 state.items.isEmpty() && state.problem == PastProblem.LoadFailed ->
                     PastProblemLine(PastProblem.LoadFailed, onRetry = viewModel::load)
-                else -> PastList(state, onContinue, viewModel::loadMore, viewModel::load)
+                else -> PastList(state, onContinue, onOpen, viewModel::loadMore, viewModel::load)
             }
         }
         UndoBar(
@@ -106,6 +117,7 @@ private fun PastTopBar(onBack: () -> Unit) {
 private fun PastList(
     state: PastUiState,
     onContinue: (Conversation) -> Unit,
+    onOpen: (Conversation) -> Unit,
     onEnd: () -> Unit,
     onRetry: () -> Unit,
 ) {
@@ -118,7 +130,7 @@ private fun PastList(
     ) {
         groups.forEach { (group, rows) ->
             item(key = "head-$group") { GroupHeading(group) }
-            items(rows, key = { it.id }) { row -> PastRow(row, clock, onContinue) }
+            items(rows, key = { it.id }) { row -> PastRow(row, clock, onContinue, onOpen) }
         }
         item(key = "end") {
             if (state.problem != null) PastProblemLine(state.problem, onRetry)
@@ -166,6 +178,7 @@ private fun PastRow(
     row: Conversation,
     clock: PastClock,
     onContinue: (Conversation) -> Unit,
+    onOpen: (Conversation) -> Unit,
 ) {
     val today = stringResource(R.string.past_today)
     val day = dayLabel(row.startedAt, clock, today, stringResource(R.string.past_yesterday))
@@ -176,7 +189,9 @@ private fun PastRow(
         horizontalArrangement = Arrangement.spacedBy(Spacing.m),
         modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.s),
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier.weight(1f).clickable(onClickLabel = stringResource(R.string.past_read)) { onOpen(row) },
+        ) {
             Text(row.title, style = RowTitleStyle)
             Text(
                 meta.joinToString(" · "),
