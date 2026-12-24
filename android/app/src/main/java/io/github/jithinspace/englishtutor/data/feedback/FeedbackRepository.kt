@@ -3,11 +3,11 @@ package io.github.jithinspace.englishtutor.data.feedback
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.stringPreferencesKey
 import io.github.jithinspace.englishtutor.data.RequestInfo
 import io.github.jithinspace.englishtutor.data.api.FeedbackDto
 import io.github.jithinspace.englishtutor.data.api.TutorApiFactory
 import io.github.jithinspace.englishtutor.data.settings.SettingsRepository
+import io.github.jithinspace.englishtutor.data.settings.UserData
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -185,7 +185,7 @@ class DataStoreFeedbackRepository
             }
 
         private companion object {
-            val KEY = stringPreferencesKey("feedback_queue")
+            val KEY = UserData.FEEDBACK_QUEUE
             const val MAX_TEXT = 1000
             const val MAX_QUEUE = 20
             const val HTTP_UNAUTHORIZED = 401
