@@ -56,6 +56,9 @@ class ConversationViewModel
         /** Loudness of Lily's own audio for her face. */
         val replyLevel: StateFlow<Float> get() = player.level
 
+        /** Where Lily's sound is (ms into the sentence), for the word that is tinted. */
+        val replyPosition: StateFlow<Int> get() = player.position
+
         private var sessionId: String? = null
         private var pendingRecording: Recording? = null
         private var pendingKey = UUID.randomUUID().toString()
@@ -620,10 +623,12 @@ class ConversationViewModel
                                     _state.update {
                                         it.copy(
                                             liveText = listOfNotNull(it.liveText, words).joinToString(" "),
+                                            saying = SayingSentence(words, sentence.words),
                                         )
                                     }
                                 }
                             }
+                            _state.update { it.copy(saying = null) }
                         }
                     } finally {
                         // Also when playback was cut short: "replay" then plays the sentences that were downloaded.
@@ -667,6 +672,7 @@ private fun ConversationUiState.afterPlayback(
     val textStillMissing = (current ?: message).text.isBlank()
     return copy(
         liveText = liveText.takeIf { textStillMissing },
+        saying = null,
         playingMessageId = playingMessageId.takeIf { it != message.id },
         messages =
             if (current != null && current.audio == null && whole != null) {

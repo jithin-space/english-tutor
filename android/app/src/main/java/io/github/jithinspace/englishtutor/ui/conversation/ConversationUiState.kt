@@ -54,6 +54,8 @@ data class ConversationUiState(
      * ahead of the voice. Null when nothing is being revealed (then the whole message shows).
      */
     val liveText: String? = null,
+    /** The sentence being said now, whose last words of [liveText] it is; null between sentences and when idle. */
+    val saying: SayingSentence? = null,
     /** When the learner's turn started waiting for a reply (monotonic ms), or null when nothing is pending. */
     val sendingSinceMillis: Long? = null,
     val playingMessageId: Long? = null,

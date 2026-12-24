@@ -11,6 +11,15 @@ class ReplyAudio(
     val text: String? = null,
     /** True for the short "Mm-hm" clip that plays while the tutor thinks. It is not part of the reply text. */
     val ack: Boolean = false,
+    /** When each word of [text] is said (ms from the start of this clip); empty when the voice sent no times. */
+    val words: List<WordTime> = emptyList(),
+)
+
+/** One word of a spoken sentence and when it is said, in ms from the start of that sentence's sound. */
+data class WordTime(
+    val word: String,
+    val startMs: Int,
+    val endMs: Int,
 )
 
 data class SessionStart(
