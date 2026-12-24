@@ -23,7 +23,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
-from . import cost
+from . import admin_invite, cost
 from .admin_pages import render
 from .admin_people import RANGES, people_context, person_context
 from .config import Settings
@@ -324,6 +324,7 @@ def build_router(settings: Settings, clock: Callable[[], datetime]) -> APIRouter
         name: str, status_code: int = 200, request: Request | None = None, **context: object
     ) -> Response:
         csrf = sessions.csrf(request.cookies.get(COOKIE)) if request else ""
+        context = {"actions": settings.admin_token is not None, **context}
         return reply(HTMLResponse(render(name, csrf=csrf, **context), status_code=status_code))
 
     def go(path: str) -> Response:
@@ -379,6 +380,17 @@ def build_router(settings: Settings, clock: Callable[[], datetime]) -> APIRouter
         response = go("/admin/login")
         response.delete_cookie(COOKIE, path="/admin")
         return response
+
+    if settings.admin_token:  # pages that change things need their own sign-in (ADR 0008)
+        admin_invite.register(
+            router,
+            settings,
+            page=page,
+            go=go,
+            signed_in=signed_in,
+            csrf_failed=csrf_failed,
+            clock=clock,
+        )
 
     @router.get("")
     async def dashboard(request: Request, range: str = "7", more: str = "") -> Response:

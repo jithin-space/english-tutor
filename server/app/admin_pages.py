@@ -124,6 +124,23 @@ padding:12px 0;border-bottom:1px solid var(--line)}
 .fb{padding:12px 0;border-bottom:1px solid var(--line)}
 .fb .text{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px}
 .back{color:var(--accent);font-weight:600;text-decoration:none}
+.formpage{max-width:520px}
+.formpage label{display:block;font-weight:600;margin:18px 0 6px}
+.formpage input[type=text]{width:100%;min-height:48px;padding:8px 12px;font:inherit;
+color:var(--text);background:var(--bg);border:1px solid var(--outline);border-radius:12px}
+.formpage .error{color:var(--bad);font-weight:600;margin-top:12px}
+button.primary,a.primary{display:inline-flex;align-items:center;justify-content:center;
+min-height:48px;padding:0 22px;background:var(--accent);color:var(--bg);border:0;
+border-radius:999px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}
+button.ghost{min-height:48px;padding:0 22px;background:none;color:var(--accent);
+border:2px solid var(--accent);border-radius:999px;font:inherit;font-weight:600;cursor:pointer}
+.actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:20px}
+.addrow{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.qr{display:block;width:240px;height:240px;margin:16px 0;background:#fff;border-radius:12px;
+padding:8px}
+.codebig{font-size:28px;letter-spacing:.12em;font-weight:700;overflow-wrap:anywhere}
+.copybox{width:100%;min-height:90px;padding:10px;font:14px/1.4 ui-monospace,monospace;
+color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:12px}
 .login{max-width:360px;margin:15vh auto;padding:0 16px}
 .login input[type=password],.login input[type=text]{width:100%;min-height:44px;padding:8px;
 font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line)}
@@ -249,7 +266,8 @@ PEOPLE = """{% extends "base" %}{% block title %}People · Lilibo admin{% endblo
 <header><a class="back" href="/admin">Lilibo admin</a><div class="right"><span>Updated {{ updated }}</span>
 <form class="inline" method="post" action="/admin/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link" type="submit">
 Sign out</button></form></div></header>
-<h1 class="title">People</h1>
+<div class="addrow"><h1 class="title">People</h1>{% if actions %}<a class="primary"
+href="/admin/people/new">+ Add person</a>{% endif %}</div>
 <p class="sub">{% for d in (14, 30) %}{% if d == days %}Last {{ d }} days{% else %}<a
 href="/admin/people?range={{ d }}&amp;show={{ show }}&amp;sort={{ sort }}">{{ d }} days</a>{% endif %}
 {% if not loop.last %} · {% endif %}{% endfor %}</p>
@@ -342,6 +360,65 @@ NOTFOUND = """{% extends "base" %}{% block title %}Not found{% endblock %}{% blo
 <main><header><a class="back" href="/admin/people">&#8249; People</a></header>
 <h1 class="title">Not found</h1><p class="empty">There is no such person.</p></main>{% endblock %}"""
 
+NEWPERSON = """{% extends "base" %}{% block title %}Add person · Lilibo admin{% endblock %}
+{% block body %}<main class="formpage"><header><a class="back" href="/admin/people">&#8249; People</a></header>
+<h1 class="title">Add person</h1>
+<p class="sub">You get a link and a QR code to send them. Nothing is sent from here.</p>
+<form method="post" action="/admin/people/new"><input type="hidden" name="csrf" value="{{ csrf }}">
+<label for="name">Name</label>
+<input type="text" id="name" name="name" value="{{ person }}" maxlength="80" autocomplete="off"
+required>
+<label for="limit">Daily limit (optional)</label>
+<input type="text" id="limit" name="limit" value="{{ limit }}" inputmode="numeric"
+placeholder="usual limit" autocomplete="off">
+<p class="hint">Turns a day. Leave it empty to use the usual limit.</p>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<div class="actions"><button class="primary" type="submit">Make invite</button>
+<a href="/admin/people">Cancel</a></div></form></main>{% endblock %}"""
+
+CONFIRMPERSON = """{% extends "base" %}{% block title %}Confirm · Lilibo admin{% endblock %}
+{% block body %}<main class="formpage"><header><a class="back" href="/admin/people/new">&#8249; Back</a></header>
+<h1 class="title">Make an invite for {{ person }}?</h1>
+<p class="sub">This adds {{ person }} as a new person{% if limit %} with a limit of {{ limit }}
+turns a day{% endif %}. The invite works once and stops after {{ days }} days. The code is shown
+once, on the next page.</p>
+<form method="post" action="/admin/people/new/confirm">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="name"
+value="{{ person }}"><input type="hidden" name="limit" value="{{ limit or '' }}">
+<input type="hidden" name="token" value="{{ once }}">
+<div class="actions"><button class="primary" type="submit">Make invite for {{ person }}</button>
+<a href="/admin/people">Cancel</a></div></form></main>{% endblock %}"""
+
+INVITE = """{% extends "base" %}{% block title %}Invite · Lilibo admin{% endblock %}
+{% block body %}<main class="formpage"><header><a class="back" href="/admin/people">&#8249; People</a></header>
+<h1 class="title">Invite for {{ person }}</h1>
+<p class="sub">Shown once. Works once, for {{ days }} days.</p>
+{% if qr %}<img class="qr" src="{{ qr }}" alt="QR code for the invite">{% endif %}
+<p class="codebig" id="code">{{ code }}</p>
+{% if link %}<textarea class="copybox" id="link" readonly rows="2">{{ link }}</textarea>
+<div class="actions"><button class="ghost" type="button" data-copy="link" data-done="Link copied">
+Copy link</button>
+<button class="ghost" type="button" data-copy="email" data-done="Email text copied">
+Copy email text</button>
+<button class="ghost" type="button" data-copy="code" data-done="Code copied">Copy code</button></div>
+<h2 class="sec">Email text</h2>
+<textarea class="copybox" id="email" readonly rows="16">{{ email }}</textarea>
+<p class="hint">Paste it into your own mail app. This page does not send mail.</p>
+{% else %}<p class="error">PUBLIC_URL is not set, so there is no link or QR code. Send the code
+above and the server address by hand, or set PUBLIC_URL and make a new invite.</p>
+<div class="actions"><button class="ghost" type="button" data-copy="code" data-done="Code copied">
+Copy code</button></div>{% endif %}
+<p class="note">When you leave this page the code is gone.</p>
+<div class="actions"><a class="primary" href="/admin/people">Done</a></div>
+<script src="/admin/copy.js"></script></main>{% endblock %}"""
+
+INVITEGONE = """{% extends "base" %}{% block title %}Invite · Lilibo admin{% endblock %}
+{% block body %}<main class="formpage"><header><a class="back" href="/admin/people">&#8249; People</a></header>
+<h1 class="title">That invite was already made</h1>
+<p class="sub">A code is shown only once, so it cannot be shown again. Add the person again if
+you lost it.</p><div class="actions"><a class="primary" href="/admin/people/new">Add person</a>
+</div></main>{% endblock %}"""
+
 FORBIDDEN = """{% extends "base" %}{% block title %}Please reload{% endblock %}{% block body %}
 <main><header><a class="back" href="/admin">&#8249; Dashboard</a></header>
 <h1 class="title">That did not work</h1>
@@ -359,6 +436,10 @@ env = Environment(
             "person": PERSON,
             "notfound": NOTFOUND,
             "forbidden": FORBIDDEN,
+            "newperson": NEWPERSON,
+            "confirmperson": CONFIRMPERSON,
+            "invite": INVITE,
+            "invitegone": INVITEGONE,
         }
     ),
     autoescape=True,
