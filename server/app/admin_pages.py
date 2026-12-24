@@ -134,6 +134,7 @@ min-height:48px;padding:0 22px;background:var(--accent);color:var(--bg);border:0
 border-radius:999px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}
 button.ghost{min-height:48px;padding:0 22px;background:none;color:var(--accent);
 border:2px solid var(--accent);border-radius:999px;font:inherit;font-weight:600;cursor:pointer}
+.kv small{display:block;color:var(--muted);font-size:13px;font-weight:400}
 .act label{display:block;font-weight:600;margin:18px 0 6px}
 .act input[type=text]{width:100%;max-width:320px;min-height:48px;padding:8px 12px;font:inherit;
 color:var(--text);background:var(--bg);border:1px solid var(--outline);border-radius:12px}
@@ -337,6 +338,15 @@ Sign out</button></form></div></header>
 <div class="chips">{% for c in data.chips %}{{ chip(c) }}{% else %}<span class="chip ok">
 <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor"
 stroke-width="2" d="M3 8.5l3.2 3L13 4.5"/></svg>Nothing to flag</span>{% endfor %}</div>
+<h2 class="sec">What {{ data.name }} plans</h2>
+<div class="kv"><span>Focus area<small>one of: words, grammar, situations</small></span><b>{{ data.plan.area }}</b></div>
+{% if data.plan.area_chosen %}<div class="kv"><span>Set by talking</span><b>chosen by the learner</b></div>{% endif %}
+{% for step in data.plan.steps %}<div class="kv"><span>Step {{ loop.index }}{% if step.chosen %}<small>chosen by the learner</small>{% endif %}</span><b>{{ step.kind }}</b></div>
+{% else %}<div class="kv"><span>Steps</span><b>No plan yet</b></div>{% endfor %}
+{% if data.plan.reason %}<div class="kv"><span>Why</span><b>{{ data.plan.reason }}</b></div>{% endif %}
+<div class="kv"><span>Changed</span><b>{{ data.plan.changed }}</b></div>
+<div class="kv"><span>Days since last talk</span><b>{{ "–" if data.plan.days_since is none else data.plan.days_since }}</b></div>
+<p class="hint">Kinds and rule reasons only. Nothing the learner said or chose is shown.</p>
 <div class="two"><div>
 <h2 class="sec">Practice, 30 days</h2>
 <div class="pbars" aria-hidden="true">{% for b in data.bars %}<i

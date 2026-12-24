@@ -46,6 +46,14 @@ touched); they need a new invite code. The daily limit is a number, `0` for no l
 for the usual limit. Each action is written to the audit log: `invite`, `limit:<n>` or
 `limit:default`, `disable`, `enable`, `signout`, with the user id and the time.
 
+## What Lily plans for a person
+
+The person page has a "What <name> plans" block: the focus area (words, grammar or situations,
+from the priority rules), the kind of each next step (topic, role-play, fix a mistake, three words,
+free talk, wording tip), the rule's own sentence for why, when the plan last changed and the days
+since the last talk. A step or focus the learner added by talking shows only "chosen by the
+learner": titles, topics and focus text can hold what they said, so they are never printed.
+
 ## How sign-in works
 
 - The token goes in the login form, never in a URL, and is compared in constant time.

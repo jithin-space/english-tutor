@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from app import admin
 from app import admin_people as people_view
 from app.config import Settings
-from app.db import UserRow
+from app.db import LearningPlanRow, UserRow
 from app.main import create_app
 from app.schemas import Correction, ErrorPattern, SessionReview
 
@@ -177,3 +177,37 @@ def test_the_dashboard_links_to_people(browser):
 def test_labels_and_dates():
     assert people_view.label("question_word_order") == "Question word order"
     assert people_view.label("some_new_thing") == "Some new thing"
+
+
+# --- #262: what Lily plans, kinds and rule reasons only ---
+
+
+def test_the_person_page_shows_the_plan_by_kind_and_never_the_learner_words(app, browser):
+    add_people(app)
+    ben = app.state.store.for_user(2)
+    assert ben.change_plan("add_step", "PINNED-TOPIC-ZANZIBAR")
+    assert ben.change_plan("set_focus", "PINNED-FOCUS-QUASAR")
+    html = browser.get("/admin/people/2").text
+    assert "plans</h2>" in html and "chosen by the learner" in html
+    assert "Topic" in html and "Days since last talk" in html and "Changed" in html
+    for secret in ("PINNED-TOPIC-ZANZIBAR", "PINNED-FOCUS-QUASAR", "You asked for it"):
+        assert secret not in html, secret
+
+
+def test_the_plan_shows_the_server_reason_and_the_area(app, browser):
+    add_people(app)
+    store = app.state.store
+    with store._db() as db, db.begin():
+        row = db.get(LearningPlanRow, 2)
+        if row is None:
+            row = LearningPlanRow(user_id=2)
+            db.add(row)
+        row.priority_json = '{"area": "words", "reason": "I\'m putting new words first this week."}'
+    html = browser.get("/admin/people/2").text
+    assert "Words" in html and "putting new words first" in html.replace("&#39;", "'")
+
+
+def test_a_person_with_no_plan_yet_still_has_a_page(app, browser):
+    add_people(app)
+    html = browser.get("/admin/people/3").text
+    assert "No plan yet" in html and "Not decided yet" in html
