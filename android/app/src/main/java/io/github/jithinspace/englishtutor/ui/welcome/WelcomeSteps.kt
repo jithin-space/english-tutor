@@ -35,9 +35,6 @@ import io.github.jithinspace.englishtutor.ui.components.Chooser
 import io.github.jithinspace.englishtutor.ui.components.ChooserHelper
 import io.github.jithinspace.englishtutor.ui.components.LevelBars
 import io.github.jithinspace.englishtutor.ui.components.ONBOARDING_STEPS
-import io.github.jithinspace.englishtutor.ui.theme.LearnerWordsStyle
-import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
-import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 import io.github.jithinspace.englishtutor.ui.theme.tutorName
 
@@ -298,32 +295,4 @@ private fun AgeStep(
             )
         }
     }
-}
-
-@Composable
-private fun GuideStep(eyebrow: String) {
-    StepHeader(eyebrow, stringResource(R.string.welcome_guide_title), null)
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
-        listOf(R.string.welcome_guide_1, R.string.welcome_guide_2, R.string.welcome_guide_3).forEachIndexed { i, line ->
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.m), verticalAlignment = Alignment.Top) {
-                Text(
-                    "${i + 1}",
-                    style = RowTitleStyle,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.width(24.dp),
-                )
-                Text(
-                    stringResource(line, tutorName()),
-                    style = LearnerWordsStyle,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-            }
-        }
-    }
-    Spacer(Modifier.size(Spacing.l))
-    Text(
-        stringResource(R.string.welcome_guide_later),
-        style = SecondaryStyle,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
 }

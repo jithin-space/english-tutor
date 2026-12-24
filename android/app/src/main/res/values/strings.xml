@@ -466,10 +466,10 @@
     <string name="welcome_age_45">45 or older</string>
     <string name="welcome_age_none">Prefer not to say</string>
     <string name="welcome_guide_title">Talking is the whole app.</string>
-    <string name="welcome_guide_1">Hold the button and speak.</string>
-    <string name="welcome_guide_2">Let go to send.</string>
-    <string name="welcome_guide_3">%1$s answers and fixes one or two things, gently.</string>
-    <string name="welcome_guide_later">Change any answer later in Profile.</string>
+    <string name="welcome_guide_1">Tap or hold the button and speak.</string>
+    <string name="welcome_guide_2">Tap again, or let go, to send.</string>
+    <string name="welcome_guide_3">%1$s answers and gently fixes one or two things.</string>
+    <string name="welcome_guide_later">You can change any answer later in Profile.</string>
     <!-- Home (#168) -->
     <string name="home_eyebrow">LILIBO</string>
     <string name="home_greeting_morning_named">Good morning, %1$s</string>
