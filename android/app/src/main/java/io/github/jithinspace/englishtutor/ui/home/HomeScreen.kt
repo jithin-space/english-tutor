@@ -46,6 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.Conversation
 import io.github.jithinspace.englishtutor.data.Idea
+import io.github.jithinspace.englishtutor.data.KeepWorking
 import io.github.jithinspace.englishtutor.data.TodayWords
 import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.components.LilyFace
@@ -73,15 +74,18 @@ fun HomeScreen(
     onOpenPast: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
     wordsModel: TodayWordsViewModel = hiltViewModel(),
+    keepModel: KeepWorkingViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val words by wordsModel.words.collectAsStateWithLifecycle()
+    val keep by keepModel.focus.collectAsStateWithLifecycle()
     var choosingTopic by remember { mutableStateOf(false) }
     var showingDetails by remember { mutableStateOf(false) }
     // Home stays on the back stack during a session, so reload the streak when we come back to it.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.refresh()
         wordsModel.refresh()
+        keepModel.refresh()
     }
     // The body scrolls (large text); the tab bar below it stays fixed.
     val configuration = LocalConfiguration.current
@@ -113,6 +117,8 @@ fun HomeScreen(
             NextStep(
                 state = state,
                 words = words,
+                keep = keep,
+                onPractiseKeep = { title -> onStartSession(title, null) },
                 onChange = { choosingTopic = true },
                 onSelectMinutes = viewModel::selectMinutes,
                 showStart = showStart && !pinStart,
@@ -252,6 +258,8 @@ private fun homeLine(state: HomeUiState): String? {
 private fun NextStep(
     state: HomeUiState,
     words: TodayWords?,
+    keep: KeepWorking?,
+    onPractiseKeep: (String) -> Unit,
     onChange: () -> Unit,
     onSelectMinutes: (Int) -> Unit,
     showStart: Boolean,
@@ -288,6 +296,7 @@ private fun NextStep(
             TopicLine(state.topic, onChange)
         }
         if (words != null && state.situation == null) WordsCard(words)
+        if (keep != null && resume == null && state.situation == null) KeepWorkingCard(keep, onPractiseKeep)
         if (state.lastTalk != null) PastLink(past.onOpenPast)
         LengthPicker(state.lengths, state.selectedMinutes, onSelectMinutes)
         if (showStart) PrimaryButton(text = startText, onClick = onStart)
