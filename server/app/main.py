@@ -31,6 +31,7 @@ from .opening import (
     accepted_context,
     compute_opening,
     default_question,
+    find_step_offer,
     greeting_context,
 )
 from .profile import Profile
@@ -797,11 +798,14 @@ def create_app(
             accepted = bool(goal)
             topic = " ".join(goal.split())[:100] if goal else None
         elif body and body.suggestion_id:
-            accepted = (
-                not topic and opening.offer is not None and opening.offer.ref == body.suggestion_id
+            match = (
+                opening.offer
+                if opening.offer is not None and opening.offer.ref == body.suggestion_id
+                else find_step_offer(store, body.suggestion_id)  # any step of this plan
             )
+            accepted = not topic and match is not None
             if accepted:
-                offer = opening.offer
+                offer = match
         elif not topic:
             offer = opening.offer  # a plain tap on Talk: Lily makes the offer in her greeting
         if minutes is not None and minutes not in settings.session_length_options:

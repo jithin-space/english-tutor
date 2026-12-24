@@ -147,3 +147,35 @@ def test_the_route_needs_a_sign_in(world):
     app, _ = world
     anon = TestClient(app)
     assert anon.get("/opening").status_code == 401
+
+
+def finish_session(client, topic):
+    sid = client.post("/sessions", json={"topic": topic, "topic_mode": "free"}).json()["session_id"]
+    talk(client, sid)
+    client.post(f"/sessions/{sid}/end")
+
+
+def test_every_plan_step_in_the_list_can_be_started_not_only_the_first(world):
+    app, tutor = world
+    client = person(app, "Asha")
+    finish_session(client, "Client call")  # the first session makes the plan
+    plan_ids = {s["title"]: f"s{s['id']}" for s in client.get("/plan").json()["steps"]}
+    assert len(plan_ids) >= 2
+    got = [i for i in ideas(client) if i["kind"] == "step"]
+    assert len(got) >= 2
+    for idea in got:
+        started = client.post("/sessions", json={"suggestion_id": idea["id"]}).json()
+        assert started["suggestion_accepted"] is True, idea
+        if idea["id"].startswith("s") and started["topic"] is None:
+            continue  # a free-chat step has no topic
+        assert started["topic"], idea
+
+
+def test_another_learners_step_id_starts_a_plain_session(world):
+    app, _ = world
+    asha = person(app, "Asha")
+    finish_session(asha, "Client call")
+    asha_step = next(i for i in ideas(asha) if i["kind"] == "step")
+    ben = person(app, "Ben")
+    started = ben.post("/sessions", json={"suggestion_id": asha_step["id"]}).json()
+    assert started["suggestion_accepted"] is False and started["topic"] is None
