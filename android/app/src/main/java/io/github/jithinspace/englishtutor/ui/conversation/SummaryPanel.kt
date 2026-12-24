@@ -18,6 +18,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -26,11 +27,14 @@ import androidx.compose.ui.unit.dp
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.PracticeDay
 import io.github.jithinspace.englishtutor.data.SessionSummary
+import io.github.jithinspace.englishtutor.data.SummaryAction
+import io.github.jithinspace.englishtutor.data.SummaryPart
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
 import io.github.jithinspace.englishtutor.ui.feedback.FeedbackBlock
 import io.github.jithinspace.englishtutor.ui.feedback.FeedbackViewModel
 import io.github.jithinspace.englishtutor.ui.theme.DisplayStyle
+import io.github.jithinspace.englishtutor.ui.theme.PillShape
 import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
@@ -55,19 +59,22 @@ internal fun SummaryPanel(
     sessionId: String?,
     feedback: FeedbackViewModel,
     tip: TipActions,
+    spoken: SpokenNow = SpokenNow(),
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = Spacing.l),
         verticalArrangement = Arrangement.spacedBy(Spacing.l),
     ) {
         if (summary.hasSpeech) {
-            SummaryHeader(summary.summary, Modifier.entrance(0))
+            SpokenPart(SummaryPart.HowItWent, spoken) { SummaryHeader(summary.summary, Modifier.entrance(0)) }
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.l), modifier = Modifier.entrance(1)) {
                 TalkingCard(summary, minutes)
                 if (week.isNotEmpty()) WeekCard(week, summary.currentStreakDays, summary.practisedToday)
-                WentWellSection(summary.strengths)
-                if (summary.errors.isEmpty()) NothingToFixCard() else FixSection(summary.errors)
-                NextTimeSection(summary, max = 1, withTip = true)
+                SpokenPart(SummaryPart.WentWell, spoken) { WentWellSection(summary.strengths) }
+                SpokenPart(SummaryPart.WorthFixing, spoken) {
+                    if (summary.errors.isEmpty()) NothingToFixCard() else FixSection(summary.errors)
+                }
+                SpokenPart(SummaryPart.NextStep, spoken) { NextTimeSection(summary, max = 1, withTip = true) }
                 summary.toneTip?.let { ToneTipSection(it, tip) }
             }
         } else {
@@ -123,6 +130,7 @@ private fun NothingToFixCard() {
 @Composable
 internal fun SummaryButtons(
     practise: String?,
+    lit: SummaryAction? = null,
     onPractise: (String) -> Unit,
     onTalkAgain: () -> Unit,
     onHome: () -> Unit,
@@ -136,9 +144,20 @@ internal fun SummaryButtons(
             PrimaryButton(
                 text = stringResource(if (practise != null) R.string.summary_practise_now else R.string.practise_again),
                 onClick = { if (practise != null) onPractise(practise) else onTalkAgain() },
+                modifier =
+                    if (lit == SummaryAction.PractiseNext) {
+                        Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, PillShape)
+                    } else {
+                        Modifier
+                    },
             )
             TextButton(onClick = onHome, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.back_to_home), style = MaterialTheme.typography.labelLarge)
+                Text(
+                    stringResource(R.string.back_to_home),
+                    style = MaterialTheme.typography.labelLarge,
+                    color =
+                        if (lit == SummaryAction.GoHome) MaterialTheme.colorScheme.primary else Color.Unspecified,
+                )
             }
         }
     }

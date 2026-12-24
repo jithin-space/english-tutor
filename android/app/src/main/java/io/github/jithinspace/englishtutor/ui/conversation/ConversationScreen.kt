@@ -167,6 +167,7 @@ private fun PhaseBody(
     viewModel: ConversationViewModel,
     feedback: FeedbackViewModel,
     actions: PhaseActions,
+    spoken: SpokenNow,
 ) {
     when (state.phase) {
         Phase.Idle -> StartPanel(state.isConfigured, actions.onChooseTopic, actions.onOpenSettings)
@@ -186,6 +187,7 @@ private fun PhaseBody(
                     week = state.week,
                     sessionId = state.summarySessionId,
                     feedback = feedback,
+                    spoken = spoken,
                     tip =
                         TipActions(
                             answer = state.tipAnswer,
@@ -260,6 +262,7 @@ private fun ConversationBody(
             )
         }
         val summaryShown = state.phase == Phase.Ended && state.summary != null
+        val spoken = rememberSpokenSummary(state.summary.takeIf { summaryShown }, state.summarySessionId)
         if (inSession) {
             LilyStrip(
                 speaking = state.playingMessageId != null,
@@ -272,6 +275,7 @@ private fun ConversationBody(
                 state = state,
                 viewModel = viewModel,
                 feedback = feedback,
+                spoken = spoken,
                 actions =
                     PhaseActions(
                         onChooseTopic = { choosingTopic = true },
@@ -285,6 +289,7 @@ private fun ConversationBody(
         if (summaryShown) {
             SummaryButtons(
                 practise = state.summary?.let(::firstFocusTitle),
+                lit = spoken.action,
                 onPractise = {
                     feedback.onLeave()
                     viewModel.startSession(it)
