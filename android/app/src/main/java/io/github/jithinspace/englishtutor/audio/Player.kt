@@ -87,7 +87,8 @@ class MediaPlayerPlayer
         /** Reports where [player] is every [POSITION_MILLIS] while it plays, for the word-by-word tint. */
         private suspend fun followPosition(player: MediaPlayer) {
             while (true) {
-                _position.value = player.currentPosition
+                // A player that just went to its error state throws here: keep the last position.
+                runCatching { player.currentPosition }.onSuccess { _position.value = it }
                 delay(POSITION_MILLIS)
             }
         }

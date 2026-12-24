@@ -20,7 +20,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -32,7 +31,7 @@ private const val TINT_ALPHA = 0.2f
 
 /**
  * Lily's reply while she is saying it (#292). With the server's word times the word being said has a rose tint and an
- * underline, the words already said are in full contrast and the coming ones are grey. Without times, or with reduce
+ * underline (not bold: that changes the width and re-wraps the line), the words already said are in full contrast and the coming ones are grey. Without times, or with reduce
  * motion on, the sentence being said is tinted and has a rose bar on its left. Colour is never the only sign.
  * [liveText] ends with the sentence being said; everything before it is already said.
  */
@@ -72,11 +71,7 @@ private fun WordByWord(
                     when {
                         index < current -> SpanStyle()
                         index == current ->
-                            SpanStyle(
-                                background = tint,
-                                textDecoration = TextDecoration.Underline,
-                                fontWeight = FontWeight.Bold,
-                            )
+                            SpanStyle(background = tint, textDecoration = TextDecoration.Underline)
                         else -> SpanStyle(color = grey)
                     }
                 withStyle(style) { append(word) }
