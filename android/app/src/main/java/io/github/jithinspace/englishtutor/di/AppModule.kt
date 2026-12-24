@@ -114,6 +114,9 @@ abstract class BindingsModule {
     abstract fun earlyReplies(impl: DataStoreEarlyReplies): EarlyReplies
 
     @Binds
+    abstract fun lilySpeaks(impl: DataStoreLilySpeaks): LilySpeaks
+
+    @Binds
     abstract fun themePreference(impl: DataStoreThemePreference): ThemePreference
 
     @Binds
