@@ -100,7 +100,7 @@ private fun Header(withWelcome: Boolean) {
             stringResource(R.string.consent_eyebrow_alone)
         },
         style = EyebrowStyle,
-        color = MaterialTheme.colorScheme.primary,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Spacer(Modifier.height(Spacing.s))
     Text(
@@ -200,7 +200,7 @@ private fun PointRow(
                 Icon(
                     painterResource(point.icon),
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.size(20.dp),
                 )
             }

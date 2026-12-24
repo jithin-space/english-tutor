@@ -35,6 +35,12 @@ class TutorStepTest {
     }
 
     @Test
+    fun `the tutor step is number 3 of 7 for the eyebrow`() {
+        assertEquals(3, WelcomeStep.Tutor.ordinal + 2)
+        assertEquals(7, ONBOARDING_STEPS)
+    }
+
+    @Test
     fun `Continue is on at once and keeps the name the tutor already has`() {
         toTutor()
 

@@ -458,7 +458,7 @@
     <string name="welcome_level_getting_text">I can chat about work and life, with some mistakes.</string>
     <string name="welcome_level_nearly">Nearly fluent</string>
     <string name="welcome_level_nearly_text">I speak freely, but I want to sound sharper.</string>
-    <string name="welcome_age_title">Your age group</string>
+    <string name="welcome_age_title">Which age group are you in?</string>
     <string name="welcome_age_help">Helps %1$s pick examples and pace. We keep only the range.</string>
     <string name="welcome_age_18">18 to 24</string>
     <string name="welcome_age_25">25 to 34</string>

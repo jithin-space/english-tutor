@@ -119,20 +119,25 @@ internal fun StepHeader(
     title: String,
     help: String?,
 ) {
-    Text(eyebrow, style = EyebrowStyle, color = MaterialTheme.colorScheme.primary)
-    Spacer(Modifier.height(Spacing.s))
-    Text(
-        title,
-        style = DisplayStyle,
-        color = MaterialTheme.colorScheme.onBackground,
-        modifier = Modifier.semantics { heading() },
-    )
-    if (help != null) {
+    // One block of a fixed height on every step, so the content starts at the same place (join-flow spec 10).
+    Column(modifier = Modifier.fillMaxWidth().heightIn(min = HEADER_BLOCK_DP.dp)) {
+        Text(eyebrow, style = EyebrowStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(Spacing.s))
-        Text(help, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            title,
+            style = DisplayStyle,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.semantics { heading() },
+        )
+        if (help != null) {
+            Spacer(Modifier.height(Spacing.s))
+            Text(help, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
-    Spacer(Modifier.height(Spacing.l))
+    Spacer(Modifier.height(Spacing.m))
 }
+
+private const val HEADER_BLOCK_DP = 130
 
 @Composable
 private fun Footer(
