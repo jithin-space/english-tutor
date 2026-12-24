@@ -1,0 +1,5 @@
+{
+  "code": "unauthorized",
+  "detail": "Invalid or missing token",
+  "status": 401
+}

@@ -1,0 +1,5 @@
+{
+  "code": "tutor_unavailable",
+  "detail": "The tutor is unavailable. Try again.",
+  "status": 503
+}

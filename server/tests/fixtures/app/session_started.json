@@ -1,0 +1,12 @@
+{
+  "audio_base64": "SUQzZmFrZS1tcDM=",
+  "audio_format": "mp3",
+  "greeting": "Hi Asha, I'm Lily! It's good to hear from you. What's been happening in your day so far?",
+  "minutes": 5,
+  "session_id": "<id>",
+  "situation_id": null,
+  "suggestion": null,
+  "suggestion_accepted": null,
+  "topic": null,
+  "tutor_name": "Lily"
+}

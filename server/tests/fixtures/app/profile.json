@@ -1,0 +1,25 @@
+{
+  "adult_confirmed_at": "<time>",
+  "age_group": null,
+  "consent_at": "<time>",
+  "consent_version": 3,
+  "daily_target_minutes": null,
+  "default_tutor_name": "Lily",
+  "display_name": "Asha",
+  "goals": null,
+  "interests": [],
+  "job_domain": null,
+  "level": null,
+  "name_sound": null,
+  "native_language": null,
+  "session_minutes": [
+    5,
+    10,
+    15
+  ],
+  "strictness": null,
+  "tutor_name": null,
+  "user_id": 2,
+  "welcomed_at": null,
+  "wording_tips": true
+}
