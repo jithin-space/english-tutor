@@ -38,7 +38,15 @@ data class WelcomeUiState(
     /** Set when everything is saved: the first session opens on [firstTopic] (null: Lily's own greeting). */
     val done: Boolean = false,
     val firstTopic: String? = null,
+    /** Continue was pressed with the required answer missing: the step shows what to choose (not saved). */
+    val tried: Boolean = false,
 ) {
+    /** Continue looks pressable on every step but the name; with an answer missing it explains instead of moving on. */
+    val canPress: Boolean get() = canContinue || step != WelcomeStep.Name
+
+    /** The red group border and "Choose one to continue": only after Continue was pressed without an answer. */
+    val showError: Boolean get() = tried && !canContinue && step != WelcomeStep.Name
+
     /** What is wrong with the typed name, shown once something is typed; null when it is fine. */
     val nameProblem: NameProblem? get() = nameProblem(name)
 
@@ -127,7 +135,10 @@ class WelcomeViewModel
 
         fun onContinue() {
             val current = _state.value
-            if (!current.canContinue) return
+            if (!current.canContinue) {
+                if (current.canPress) change { it.copy(tried = true) }
+                return
+            }
             if (current.step == WelcomeStep.Guide) finish() else advance()
         }
 
@@ -190,7 +201,11 @@ class WelcomeViewModel
         }
 
         private fun change(block: (WelcomeUiState) -> WelcomeUiState) {
-            _state.update(block)
+            // The error belongs to one step and goes as soon as the answer is complete or the step changes.
+            _state.update { old ->
+                val next = block(old)
+                next.copy(tried = next.tried && next.step == old.step && !next.canContinue)
+            }
             save(_state.value)
         }
 
