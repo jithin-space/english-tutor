@@ -11,7 +11,6 @@ import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
 import io.github.jithinspace.englishtutor.MainActivity
-import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Before
@@ -34,8 +33,14 @@ class JoinJourneyTest {
 
     private lateinit var server: MockWebServer
 
+    private val savedHandler = Thread.getDefaultUncaughtExceptionHandler()
+
     @Before
     fun startServer() {
+        // Makes a stray failure on another thread visible in the CI log, with its thread's name.
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            System.err.println("UNCAUGHT in ${thread.name}: ${error.stackTraceToString()}")
+        }
         server = FakeServer.start()
         hilt.inject()
     }
@@ -43,6 +48,7 @@ class JoinJourneyTest {
     @After
     fun stopServer() {
         server.shutdown()
+        Thread.setDefaultUncaughtExceptionHandler(savedHandler)
     }
 
     @Test
@@ -61,10 +67,8 @@ class JoinJourneyTest {
 
     @Test
     fun `a wrong code says so in plain words`() {
-        // The server's wrong-code answer: HTTP 403 with the stable code "invite_invalid".
-        server.enqueue(
-            MockResponse().setResponseCode(403).setBody("""{"code":"invite_invalid","detail":"Invalid invite"}"""),
-        )
+        // The real answer for a code that does not work (the server answers 404, code "invite_invalid").
+        server.enqueue(FakeServer.answer("join_used_again.json", status = 404))
         typeInvite(code = "WRONG")
         step("the Join button asks to confirm the server") { compose.shows("Join this tutor?") }
         pressJoinInSheet()
