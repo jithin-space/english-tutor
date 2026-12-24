@@ -34,15 +34,17 @@ object FakeServer {
         }
 
     /**
-     * Answers by "METHOD /path" instead of in order, for journeys where the app asks several things. Anything not
-     * listed gets a quick 404, so a stray request can never hang a test (and shows up in [MockWebServer.takeRequest]).
+     * Answers by "METHOD /path" instead of in order, for journeys where the app asks several things. A `*` in a
+     * path stands for one part of it (an id). Anything not listed gets a quick 404, so a stray request can never
+     * hang a test (and shows up in [MockWebServer.takeRequest]).
      */
     fun routes(vararg routes: Pair<String, () -> MockResponse>): Dispatcher {
-        val table = routes.toMap()
+        val table = routes.map { (route, answer) -> Regex(route.replace("*", "[^/]+")) to answer }
         return object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val key = request.method + " " + request.path?.substringBefore('?')
-                return table[key]?.invoke() ?: MockResponse().setResponseCode(NOT_FOUND)
+                return table.firstOrNull { it.first.matches(key) }?.second?.invoke()
+                    ?: MockResponse().setResponseCode(NOT_FOUND)
             }
         }
     }

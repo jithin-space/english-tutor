@@ -1,5 +1,7 @@
 package io.github.jithinspace.englishtutor.journey
 
+import android.Manifest
+import android.provider.Settings
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.hasText
@@ -10,9 +12,15 @@ import androidx.compose.ui.test.performTextInput
 import dagger.hilt.android.testing.HiltAndroidRule
 import io.github.jithinspace.englishtutor.MainActivity
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
+import org.junit.rules.ExternalResource
+import org.junit.rules.TestRule
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import java.util.concurrent.TimeUnit
 
 /**
  * What every journey test shares (design: docs/e2e.md): the real app under Hilt, a fake HTTPS server, steps that say
@@ -24,6 +32,20 @@ abstract class JourneyTest {
 
     @get:Rule(order = 0)
     val hilt = HiltAndroidRule(this)
+
+    /**
+     * The phone before the app opens: the microphone is allowed (no journey stops at the system's question) and
+     * animations are off (the "reduce motion" setting), so endless animations do not keep the test clock busy.
+     */
+    @get:Rule(order = 0)
+    val microphone: TestRule =
+        object : ExternalResource() {
+            override fun before() {
+                val app = RuntimeEnvironment.getApplication()
+                shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
+                Settings.Global.putFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+            }
+        }
 
     @get:Rule(order = 1)
     val compose = createAndroidComposeRule<MainActivity>()
@@ -47,6 +69,10 @@ abstract class JourneyTest {
         server.shutdown()
         Thread.setDefaultUncaughtExceptionHandler(savedHandler)
     }
+
+    /** Every request the app made so far, in order (takes them off the server's list). */
+    protected fun requests(): List<RecordedRequest> =
+        generateSequence { server.takeRequest(QUIET_MILLIS, TimeUnit.MILLISECONDS) }.toList()
 
     /** Waits for [what] to be on screen. A failed step names itself and prints what the learner saw instead. */
     protected fun step(
@@ -109,3 +135,4 @@ abstract class JourneyTest {
 }
 
 private const val WAIT_MILLIS = 10_000L
+private const val QUIET_MILLIS = 200L

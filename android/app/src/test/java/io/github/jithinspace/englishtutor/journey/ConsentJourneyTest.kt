@@ -3,14 +3,12 @@ package io.github.jithinspace.englishtutor.journey
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
 import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.RecordedRequest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.util.concurrent.TimeUnit
 
 /**
  * The consent page (notice 3, #421) in the whole app: join, then agree. The words come from the real `keeps.json`
@@ -40,10 +38,6 @@ class ConsentJourneyTest : JourneyTest() {
                 "POST /me/consent" to { MockResponse().setResponseCode(NO_CONTENT) },
             )
     }
-
-    /** Every request the app made so far, in order. */
-    private fun requests(): List<RecordedRequest> =
-        generateSequence { server.takeRequest(QUIET_MILLIS, TimeUnit.MILLISECONDS) }.toList()
 
     @Test
     fun `agreeing to notice 3 saves version 3 and moves on to the welcome questions`() {
@@ -92,4 +86,3 @@ class ConsentJourneyTest : JourneyTest() {
 private const val NO_CONTENT = 204
 private const val NOT_FOUND = 404
 private const val SERVER_ERROR = 500
-private const val QUIET_MILLIS = 200L
