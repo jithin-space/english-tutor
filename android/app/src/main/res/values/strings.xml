@@ -9,7 +9,9 @@
     <string name="plan_empty">%1$s will make a plan after your first sessions.</string>
     <string name="plan_focus">This week: %1$s</string>
     <string name="plan_close">Close</string>
-    <string name="settings_plan">%1$s’s plan</string>
+    <string name="settings_group_practice">Practice</string>
+    <string name="settings_group_look">Look and sound</string>
+    <string name="settings_group_help">Feedback and help</string>
     <string name="chip_show_progress">Show my progress</string>
     <string name="chip_show_plan">See my plan</string>
     <string name="dismiss">Dismiss</string>
@@ -234,10 +236,10 @@
     <string name="metric_share_unit">%</string>
     <string name="metric_share_meaning">How much of the talk was you. The more you speak, the more you practise.</string>
     <string name="metric_share_how">Your words divided by all words in your talks of the last 7 days.</string>
-    <string name="metric_share_maya">%1$s listens most of the time. Her aim is that you do most of the talking.</string>
+    <string name="metric_share_maya">%1$s listens most of the time. The aim is that you do most of the talking.</string>
     <string name="metric_length">Words per answer</string>
     <string name="metric_length_unit">words</string>
-    <string name="metric_length_meaning">How long your answers are. Longer answers are a sign of confidence.</string>
+    <string name="metric_length_meaning">How long your answers are. Longer answers can be a sign of confidence.</string>
     <string name="metric_length_how">Your words divided by your answers in the last 7 days.</string>
     <string name="metric_length_maya">%1$s does not want long answers for their own sake. A few full sentences are enough.</string>
     <string name="metric_variety">Different words</string>
@@ -258,6 +260,8 @@
     <string name="metric_not_enough_words">Not enough words yet to compare with last week</string>
     <string name="metric_trend_same">About the same as last week</string>
     <string name="metric_trend_up">Up %1$d from last week</string>
+    <string name="metric_trend_up_points">Up %1$d points from last week</string>
+    <string name="metric_trend_down_points">Down %1$d points from last week</string>
     <string name="metric_trend_down">Down %1$d from last week</string>
     <string name="progress_noticed">What %1$s noticed</string>
     <string name="mistake_working">Still working on it</string>
@@ -333,6 +337,8 @@
     <string name="settings_wording_tips">Wording tips</string>
     <string name="settings_wording_tips_hint">%1$s may suggest a gentler way to say something. Only you see them.</string>
     <string name="settings_wording_tips_failed">Could not save. Try again in a minute.</string>
+    <string name="settings_lily_speaks">%1$s speaks</string>
+    <string name="settings_lily_speaks_hint">On Home, Summary, Progress and Settings. Not in a talk, and never over a call or other sound.</string>
     <string name="settings_early_replies">Faster replies</string>
     <string name="settings_early_replies_hint">%1$s answers sooner.</string>
     <string name="settings_early_replies_help">%1$s starts speaking while she is still writing her answer, so you wait less. Turn this off to hear her only after she has finished writing it.</string>
