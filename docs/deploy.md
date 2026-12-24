@@ -338,6 +338,9 @@ By default a recording is deleted right after it is turned into text. Two settin
 that, and **each one must be written in the consent notice before anyone but the owner uses
 the server** (ADR 0007, "what the consent notice must say"):
 
+Notice 3 says the voice is "deleted right away". Turning either setting on makes that false:
+change the "Your voice" item in `server/app/keeps.py` and raise `CONSENT_VERSION` in the same PR.
+
 - `KEEP_AUDIO_UNTIL_END=true`: recordings stay while a session is open and are deleted when
   it ends, or after at most **24 hours** if it is never ended. Turn it on only with the v0.2
   pronunciation check.
