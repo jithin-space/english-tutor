@@ -219,9 +219,22 @@ the `API_TOKEN` (read it once on your own screen with `grep ^API_TOKEN ~/english
    under 4 s, p95 under 8 s. Note the phone's network: Tailscale may relay and add delay.
 4. `docker stats --no-stream` during a turn: write down api and kokoro memory.
 
-**Load test (Jimmy):** after step 7.3 Srinath makes a non-owner test invite
-(`docker compose exec api python -m app.admin invite "load test" --server <address>`), and Jimmy
-runs three parallel sessions with it and reports medians and CPU use.
+**Load test (issue 115):** `server/scripts/load_check.py` runs one short talk alone, then three talks
+at once with about ten spoken answers each (the server's own voice, as WAV), and prints the
+median and slowest time to the learner's words, to the first sound and for the whole turn,
+plus the errors by code. It stops at 36 paid Claude calls (about $0.25 to $0.35) and never prints
+a token, a code, a transcript or a reply. Run it only while nobody else is in a talk. From
+`~/english-tutor/server`:
+
+```sh
+docker compose exec -T api python -m app.admin invite "load test"        # prints a code
+docker compose exec -T -e LOAD_INVITE_CODE=<the code> api python - < scripts/load_check.py
+docker compose exec api python -m app.admin disable <id of "load test">  # when done
+```
+
+Compare the three-at-once medians with the baseline. A median first sound that grows a lot, or any
+error, means the server needs more room before more people join. Settings (talks, turns, the
+paid-call limit, the pause between answers) are in the script's header.
 
 ## 8. Backups kept off the server, and the scratch restore test (before any real data moves)
 
