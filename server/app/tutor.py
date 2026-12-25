@@ -351,9 +351,11 @@ class ClaudeTutor:
         except pydantic.ValidationError as exc:
             # The reply did not match the schema (e.g. a constraint the API could
             # not enforce): treat it like a declined answer, not a crash.
+            # `from None`: the validation error quotes the invalid reply, which holds the
+            # learner's words, and a logged traceback would print that chain.
             raise TutorRefused(
                 f"Claude's reply did not match the schema: {exc.error_count()} errors"
-            ) from exc
+            ) from None
         # response.model, not self._model: a refusal fallback may have answered.
         _log_usage(call, session_id, response.model, response.usage, time.monotonic() - started)
         parsed = response.parsed_output
@@ -501,9 +503,11 @@ class ClaudeTutor:
                 f"Claude API error: {type(exc).__name__}", _unavailable_code(exc)
             ) from exc
         except pydantic.ValidationError as exc:
+            # `from None`: the validation error quotes the invalid reply, which holds the
+            # learner's words, and a logged traceback would print that chain.
             raise TutorRefused(
                 f"Claude's reply did not match the schema: {exc.error_count()} errors"
-            ) from exc
+            ) from None
         _log_usage("turn", session_id, response.model, response.usage, time.monotonic() - started)
         # Where Claude's time went before the learner could hear anything. Numbers only.
         log.info(
