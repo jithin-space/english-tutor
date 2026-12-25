@@ -29,65 +29,89 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.PracticeDay
 import io.github.jithinspace.englishtutor.data.SessionSummary
 import io.github.jithinspace.englishtutor.ui.components.LilyFace
-import io.github.jithinspace.englishtutor.ui.guide.PageVoicePill
+import io.github.jithinspace.englishtutor.ui.guide.SoundButton
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
+import io.github.jithinspace.englishtutor.ui.theme.SchibstedGrotesk
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 import io.github.jithinspace.englishtutor.ui.theme.TutorTheme
 import io.github.jithinspace.englishtutor.ui.theme.tutorName
 import java.time.format.TextStyle
 import java.util.Locale
+import androidx.compose.ui.text.TextStyle as ComposeTextStyle
 
-private val FACE = 72.dp
+private val FACE = 56.dp
 private val BAR_HEIGHT = 16.dp
 private val DAY_DOT = 32.dp
 private const val LARGE_TEXT = 1.3f
 private const val MIN_WEIGHT = 0.001f
 
 /**
- * The top of the Summary (spec v4): the tutor's face, "SESSION DONE", and what the tutor says about the talk, the
- * first sentence in bold and the rest softer. At large text the face is dropped so the words keep their room.
+ * The top of the Summary: one row with the tutor's face, "SESSION DONE" and the Sound button, then what the tutor says
+ * about the talk across the full width, the first sentence in bold and the rest softer. At large text the face is
+ * dropped so the words keep their room.
  */
 @Composable
 internal fun SummaryHeader(
     text: String,
     modifier: Modifier = Modifier,
-    voiceLine: String? = null,
+    voiceLines: List<String> = emptyList(),
 ) {
     val (first, rest) = firstSentence(text)
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.m), modifier = modifier.fillMaxWidth()) {
-        if (LocalConfiguration.current.fontScale <= LARGE_TEXT) LilyFace(FACE, animate = false)
-        Column(modifier = Modifier.weight(1f)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s), modifier = modifier.fillMaxWidth()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            if (LocalConfiguration.current.fontScale <= LARGE_TEXT) LilyFace(FACE, animate = false)
             Text(
                 stringResource(R.string.summary_done_eyebrow).uppercase(),
                 style = EyebrowStyle,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.semantics { heading() },
+                modifier = Modifier.weight(1f).semantics { heading() },
             )
-            Text(
-                text = first,
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            if (rest.isNotEmpty()) {
-                Text(
-                    text = rest,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            // The page reads its own lines; the button shows the state and switches it on a tap.
+            SoundButton("summary", voiceLines, ownsReading = true)
         }
-        // Lily's speaker (#300): the page reads its own lines; the pill shows it and mutes or reads again on a tap.
-        if (voiceLine != null) PageVoicePill("summary", voiceLine, ownsReading = true)
+        Text(
+            text = first,
+            style = FirstSentenceStyle,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        if (rest.isNotEmpty()) {
+            Text(
+                text = rest,
+                style = RestSentenceStyle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
+
+private val FirstSentenceStyle =
+    ComposeTextStyle(
+        fontFamily = SchibstedGrotesk,
+        fontWeight = FontWeight.ExtraBold,
+        fontSize = 22.sp,
+        lineHeight = 30.sp,
+    )
+private val RestSentenceStyle =
+    ComposeTextStyle(
+        fontFamily = SchibstedGrotesk,
+        fontWeight = FontWeight.Normal,
+        fontSize = 18.sp,
+        lineHeight = 26.sp,
+    )
 
 /** Splits "Nice work. You spoke clearly." into the first sentence and the rest (empty when there is one sentence). */
 internal fun firstSentence(text: String): Pair<String, String> {

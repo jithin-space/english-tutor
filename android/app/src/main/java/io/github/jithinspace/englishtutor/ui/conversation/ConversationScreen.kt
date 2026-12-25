@@ -426,7 +426,7 @@ private fun ConversationScroll(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .stopsLilyOnTouch(voice::stop)
+                    .stopsLilyOnTouch { voice.stop("touch") }
                     .verticalScroll(scroll)
                     .heightIn(min = maxHeight)
                     .padding(start = Spacing.page, end = Spacing.page, bottom = Spacing.l),

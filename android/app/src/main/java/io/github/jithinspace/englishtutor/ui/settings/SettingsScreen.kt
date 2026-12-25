@@ -52,7 +52,7 @@ import io.github.jithinspace.englishtutor.data.ConnectionResult
 import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
-import io.github.jithinspace.englishtutor.ui.guide.PageVoicePill
+import io.github.jithinspace.englishtutor.ui.guide.SoundButton
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.NoteShape
 import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
@@ -192,7 +192,7 @@ private fun SettingsTitleRow(
         if (!firstRun &&
             !advanced
         ) {
-            PageVoicePill("settings", stringResource(R.string.voice_settings), autoRead = false)
+            SoundButton("settings", listOf(stringResource(R.string.voice_settings)), autoRead = false)
         }
     }
 }

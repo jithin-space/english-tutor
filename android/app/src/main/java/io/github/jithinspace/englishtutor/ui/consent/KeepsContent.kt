@@ -119,7 +119,7 @@ private fun alwaysLine(text: String) =
     buildAnnotatedString {
         withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(stringResource(R.string.keeps_always)) }
         append(" ")
-        append(text.replaceFirstChar { it.lowercase() })
+        append(text)
     }
 
 /** Space under the title, before the first paragraph. */

@@ -6,6 +6,7 @@ import io.github.jithinspace.englishtutor.data.guide.SpokenLine
 import io.github.jithinspace.englishtutor.testing.FakeLilySpeaks
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Assert.assertEquals
@@ -53,8 +54,17 @@ class PageVoiceTest {
     private val speaks = FakeLilySpeaks()
     private val politeness = FakePoliteness()
     private var clock = 0L
+    private val stops = mutableListOf<String>()
     private val voice =
-        PageVoice(audio, player, speaks, politeness, TestScope(UnconfinedTestDispatcher()), now = { clock })
+        PageVoice(
+            audio,
+            player,
+            speaks,
+            politeness,
+            TestScope(UnconfinedTestDispatcher()),
+            now = { clock },
+            onStop = { stops += it },
+        )
 
     @Test
     fun `a page is read when it opens, because her voice is on by default`() {
@@ -88,23 +98,50 @@ class PageVoiceTest {
         assertEquals(0, player.plays)
 
         politeness.silent = false
-        voice.toggle("home", "Line one.") // speaking would stop; she is not speaking, so this mutes
+        voice.toggle("home", listOf("Line one.")) // a tap on the button switches the setting off
         voice.pageOpened("progress", "Line two.")
         assertFalse(voice.state.value.enabled)
         assertEquals(0, player.plays)
     }
 
     @Test
-    fun `tapping while she speaks stops her, and leaving a page stops her`() {
+    fun `the button always switches the setting, even while she speaks, and leaving a page stops her`() {
         voice.pageOpened("home", "Line one.")
-        voice.toggle("home", "Line one.")
+        voice.toggle("home", listOf("Line one."))
         assertFalse(voice.state.value.speaking)
+        assertFalse(voice.state.value.enabled)
+        assertFalse(runBlocking { speaks.isEnabled() })
+        voice.toggle("home", listOf("Line one."))
+        assertTrue(voice.state.value.enabled)
+        assertTrue(voice.state.value.speaking)
+        voice.stop("touch")
         assertTrue(voice.state.value.enabled)
 
         voice.pageOpened("progress", "Line two.")
         assertTrue(voice.state.value.speaking)
-        voice.stop()
+        voice.stop("test")
         assertFalse(voice.state.value.speaking)
+    }
+
+    @Test
+    fun `turning sound on on a silent phone still says on and plays nothing`() {
+        voice.toggle("home", listOf("Line one.")) // off
+        politeness.silent = true
+
+        voice.toggle("home", listOf("Line one.")) // on again
+
+        assertTrue(voice.state.value.enabled)
+        assertTrue(runBlocking { speaks.isEnabled() })
+        assertEquals(0, player.plays)
+    }
+
+    @Test
+    fun `a stop is logged with its reason, only while she speaks`() {
+        voice.stop("early")
+        voice.pageOpened("home", "Line one.")
+        voice.stop("touch")
+
+        assertEquals(listOf("touch"), stops)
     }
 
     @Test

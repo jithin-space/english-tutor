@@ -45,8 +45,8 @@ import io.github.jithinspace.englishtutor.data.PracticeStats
 import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
-import io.github.jithinspace.englishtutor.ui.guide.PageVoicePill
 import io.github.jithinspace.englishtutor.ui.guide.SilenceWhileScrolling
+import io.github.jithinspace.englishtutor.ui.guide.SoundButton
 import io.github.jithinspace.englishtutor.ui.plan.PlanUiState
 import io.github.jithinspace.englishtutor.ui.plan.PlanViewModel
 import io.github.jithinspace.englishtutor.ui.tabs.AvatarButton
@@ -103,7 +103,7 @@ fun ProgressScreen(
                     color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.weight(1f).semantics { heading() }.entrance(0),
                 )
-                PageVoicePill("progress", progressLine(state.stats))
+                SoundButton("progress", listOfNotNull(progressLine(state.stats)))
                 AvatarButton(onClick = onOpenSettings)
             }
             Spacer(Modifier.height(Spacing.l))

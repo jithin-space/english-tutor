@@ -42,17 +42,24 @@ class ServerPageAudio
 
         @Volatile private var failedAt = 0L
 
+        @Volatile private var failures = 0
+
         override suspend fun load(text: String): SpokenLine? {
             val kept = synchronized(cache) { cache[text] }
             if (kept != null) return kept
-            // A failed call (voice down, daily limit, no connection) is not repeated at every page open.
+            // One failed line must not silence the rest of a page: only a run of failures (voice down, daily limit, no
+            // connection) rests the voice, so it is not asked again at every page open.
             val now = System.currentTimeMillis()
-            val resting = now - failedAt < RETRY_AFTER_MILLIS
+            val resting = failures >= MAX_FAILURES && now - failedAt < RETRY_AFTER_MILLIS
             val line = if (resting) null else fetch(text)
             if (line == null) {
-                if (!resting) failedAt = now
+                if (!resting) {
+                    failures++
+                    failedAt = now
+                }
                 return null
             }
+            failures = 0
             synchronized(cache) {
                 cache[text] = line
                 if (cache.size > CACHE_LINES) cache.remove(cache.keys.first())
@@ -78,6 +85,7 @@ class ServerPageAudio
         private companion object {
             const val CACHE_LINES = 20
             const val RETRY_AFTER_MILLIS = 60_000L
+            const val MAX_FAILURES = 3
         }
     }
 
