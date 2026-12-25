@@ -29,6 +29,7 @@ class SettingsJourneyTest : JourneyTest() {
             FakeServer.routes(
                 "POST /auth/redeem" to { FakeServer.answer("join.json") },
                 "GET /me" to { welcomedLearner(consent = 3) },
+                "GET /me/keeps" to { FakeServer.answer("keeps.json") },
             )
         joinAndContinue()
         see("Start talking")
@@ -67,5 +68,21 @@ class SettingsJourneyTest : JourneyTest() {
         see("Theme")
         tapExact("Back")
         see("Sign out")
+    }
+
+    @Test
+    fun `What Lilibo keeps is plain text with Export and Erase links at the end`() {
+        openSettings()
+
+        tap("Rate · Privacy · About")
+        tapExact("What Lilibo keeps")
+        see("1. Your voice")
+        see("Who sees it")
+        check(!compose.shows("See details") && !compose.shows("I agree")) { "no consent buttons in Settings" }
+        see("Export everything")
+        tapExact("Erase everything")
+        see("Type ERASE to confirm")
+        tapExact("Keep my data")
+        assertTrue("nothing was erased", requests().none { it.method == "DELETE" && it.path == "/me" })
     }
 }

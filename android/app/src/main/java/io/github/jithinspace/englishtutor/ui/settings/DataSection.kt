@@ -41,11 +41,22 @@ import java.io.IOException
 
 private const val EXPORT_NAME = "lilibo-export.json"
 
-/** "Your data": save everything kept about me as a file, or erase it all. [onErased] goes to the Connect page. */
+/** What "Export" and "Erase" do, for any screen that offers them: one file picker, one typed ERASE sheet. */
+internal class DataActions(
+    val busy: Boolean,
+    val export: () -> Unit,
+    val erase: () -> Unit,
+)
+
+/**
+ * Gives [content] the two data actions and shows what they need after it: the result line and the Erase sheet.
+ * [onErased] goes to the Connect page.
+ */
 @Composable
-internal fun DataSection(
+internal fun DataHost(
     onErased: () -> Unit,
     viewModel: DataViewModel = hiltViewModel(),
+    content: @Composable (DataActions) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -65,8 +76,7 @@ internal fun DataSection(
                 }
             }
         }
-    DataRow(R.drawable.ic_download, R.string.data_export, enabled = !state.busy) { picker.launch(EXPORT_NAME) }
-    DataRow(R.drawable.ic_x, R.string.data_erase, enabled = !state.busy) { confirming = true }
+    content(DataActions(state.busy, export = { picker.launch(EXPORT_NAME) }, erase = { confirming = true }))
     state.message?.let { message ->
         Text(
             stringResource(messageRes(message)),
@@ -83,6 +93,18 @@ internal fun DataSection(
             },
             onKeep = { confirming = false },
         )
+    }
+}
+
+/** "Your data": save everything kept about me as a file, or erase it all. [onErased] goes to the Connect page. */
+@Composable
+internal fun DataSection(
+    onErased: () -> Unit,
+    viewModel: DataViewModel = hiltViewModel(),
+) {
+    DataHost(onErased, viewModel) { actions ->
+        DataRow(R.drawable.ic_download, R.string.data_export, enabled = !actions.busy, onClick = actions.export)
+        DataRow(R.drawable.ic_x, R.string.data_erase, enabled = !actions.busy, onClick = actions.erase)
     }
 }
 

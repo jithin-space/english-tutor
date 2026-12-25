@@ -306,7 +306,9 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
                 )
             }
             composable(ROUTE_PROFILE) { ProfileScreen(onBack = { navController.popBackStack() }) }
-            composable(ROUTE_KEEPS) { KeepsScreen(onBack = { navController.popBackStack() }) }
+            composable(ROUTE_KEEPS) {
+                KeepsScreen(onBack = { navController.popBackStack() }, onErased = { navController.signedOut() })
+            }
             composable(ROUTE_FEEDBACK) { FeedbackScreen(onBack = { navController.popBackStack() }) }
             composable(ROUTE_CONSENT) {
                 // First time (from Connect or the first start) the welcome questions follow; a later ask is alone.

@@ -45,7 +45,9 @@ class ConsentJourneyTest : JourneyTest() {
         joinAndContinue()
 
         see("What Lilibo keeps")
-        see("Your voice")
+        see("1. Your voice")
+        see("Who sees it")
+        check(!compose.shows("See details")) { "the page is plain text: nothing to open" }
         see("Keep reading")
         check(!compose.shows("I agree to") && compose.shows("appears at the end")) { "I agree came before the end" }
         tap("Keep reading")
