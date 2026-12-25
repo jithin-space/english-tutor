@@ -223,7 +223,8 @@ the `API_TOKEN` (read it once on your own screen with `grep ^API_TOKEN ~/english
 at once with about ten spoken answers each (the server's own voice, as WAV), and prints the
 median and slowest time to the learner's words, to the first sound and for the whole turn,
 plus the errors by code. It stops at 36 paid Claude calls (about $0.25 to $0.35) and never prints
-a token, a code, a transcript or a reply. Run it only while nobody else is in a talk. From
+a token, a code, a transcript or a reply. It spends real money, so it needs the owner's own yes
+in the server thread first, and it runs only while nobody else is in a talk. From
 `~/english-tutor/server`:
 
 ```sh
@@ -231,6 +232,11 @@ docker compose exec -T api python -m app.admin invite "load test"        # print
 docker compose exec -T -e LOAD_INVITE_CODE=<the code> api python - < scripts/load_check.py
 docker compose exec api python -m app.admin disable <id of "load test">  # when done
 ```
+
+Notes: the invite code is on the command line (single use; delete the history line afterwards).
+The script accepts the notice with version 3; if the server still asks for another version, set
+`-e LOAD_CONSENT_VERSION=<that number>`. A test person can hit the daily session cap
+(`USER_DAILY_SESSION_LIMIT`, 50), which the errors line would show.
 
 Compare the three-at-once medians with the baseline. A median first sound that grows a lot, or any
 error, means the server needs more room before more people join. Settings (talks, turns, the
