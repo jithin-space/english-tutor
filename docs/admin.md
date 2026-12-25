@@ -13,6 +13,24 @@ Open `https://<your server>/admin` and sign in with `ADMIN_TOKEN` (see below). W
 laptop use `http://localhost:8000/admin` (the cookie is not `Secure` there); over plain
 http on another address set `ADMIN_COOKIE_SECURE=false`.
 
+## Keep /admin inside the tailnet while the learner routes are public
+
+With Tailscale Funnel on, anything the app serves is public, `/admin` included. Set
+`ADMIN_REQUIRE_TAILSCALE=true` and restart. `/admin` then answers 404 unless the request carries
+the `Tailscale-User-Login` header. `tailscale serve` adds that header to requests from a
+signed-in device on your tailnet, removes any copy a caller sends, and does not add it to Funnel
+requests ([Tailscale Serve docs](https://tailscale.com/kb/1312/serve)). So you open
+`https://<machine>.<tailnet>.ts.net/admin` from a device that is on your tailnet, and the
+internet gets 404. The same address from outside gives 404 for `/admin`, while `/health`
+and the app work. The header is the only check, so it can be trusted only if the API is reachable **only through
+`tailscale serve`**. Keep `API_BIND` at its default `127.0.0.1`: with `0.0.0.0`, or when another
+device on the LAN or a company VPN (NetBird) can reach port 8000, that device can send the header
+itself and open `/admin`. Do not put a reverse proxy in front that forwards the header from
+outside. Serve leaves the header out for tagged devices (a server signed in with a tag), so open
+the admin page from a device signed in as the owner, not from a tagged server. Check it once after Funnel is on (from a phone off Wi-Fi and
+Tailscale, `/admin/login` must give 404). The server logs a warning at start if `ADMIN_ENABLED`
+is on and this switch is off.
+
 ## ADMIN_TOKEN, CSRF and the audit log (ADR 0008)
 
 Set `ADMIN_TOKEN` (at least 32 random characters, different from `API_TOKEN`:

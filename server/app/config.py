@@ -78,6 +78,11 @@ class Settings(BaseSettings):
     # opens it, as before. ADR 0008.
     admin_token: str | None = None
     admin_cookie_secure: bool | None = None
+    # Answer /admin only to requests that carry Tailscale's `Tailscale-User-Login` header, which
+    # `tailscale serve` adds for a signed-in tailnet device and never for Funnel. Set it to true
+    # on a server whose learner routes are public (Funnel): the admin page then stays inside the
+    # tailnet. Leave it false for a laptop or a server that is not public.
+    admin_require_tailscale: bool = False
     # How long a new invite code works, and the address printed in its QR code (the CLI can
     # also be given --server).
     invite_days: int = Field(default=7, ge=1, le=60)

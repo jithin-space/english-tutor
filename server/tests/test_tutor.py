@@ -406,3 +406,27 @@ def test_respond_stream_maps_failures_like_respond():
     tutor, _ = make_streaming_tutor([], refused)
     with pytest.raises(TutorRefused):
         asyncio.run(collect(tutor))
+
+
+def test_a_schema_failure_keeps_the_learners_words_out_of_the_traceback():
+    """A failed turn is logged with its traceback. The validation error quotes the reply it could
+    not read, so it must not be chained behind TutorRefused."""
+    import traceback
+
+    secret = "private sister"
+
+    class BadReply(FakeMessages):
+        async def parse(self, **kwargs):
+            TutorTurn.model_validate_json('{"' + secret + '": "x", "wrong": ')
+
+    tutor = ClaudeTutor(
+        "claude-opus-5-5", client=SimpleNamespace(beta=SimpleNamespace(messages=BadReply(None)))
+    )
+    with pytest.raises(TutorRefused) as caught:
+        asyncio.run(
+            tutor.respond(
+                [Message(role="learner", text="hi")], "", "", session_id="s1", tutor_name="Lily"
+            )
+        )
+    shown = "".join(traceback.format_exception(caught.value))
+    assert secret not in shown

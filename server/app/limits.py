@@ -9,6 +9,12 @@ or at our own size check, so a stranger could fill the disk. This middleware run
   while it streams in if it is not (or if it lies), so the temporary file is never larger
   than the limit.
 
+- the admin pages can be kept to people on the owner's tailnet (`ADMIN_REQUIRE_TAILSCALE`): a
+  request without the `Tailscale-User-Login` header gets 404. Tailscale Serve adds that header
+  to requests from a signed-in tailnet device, removes any copy the caller sent, and does not
+  add it to Funnel (public) requests, so with Funnel on the learner routes stay public and
+  /admin answers only inside the tailnet.
+
 It also holds `client_ip`, which says which address the redeem limiter should count.
 """
 
@@ -85,11 +91,24 @@ class RequestGuard:
             return 401, "user_disabled", "This account is off"
         return None
 
+    @staticmethod
+    def _admin_hidden(scope: Scope, path: str) -> bool:
+        """True for an admin page asked for from outside the tailnet while that is required."""
+        if path != "/admin" and not path.startswith("/admin/"):
+            return False
+        settings = getattr(scope["app"].state, "settings", None)
+        if settings is not None and not settings.admin_require_tailscale:
+            return False
+        return b"tailscale-user-login" not in dict(scope["headers"])
+
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
         method, path = scope["method"], scope["path"]
+        if self._admin_hidden(scope, path):
+            await self._send_all(send, _reply(404, "not_found", "Not Found"))
+            return
         limit, needs_token, too_large = self._limit(method, path)
         headers = dict(scope["headers"])
         has_body = (
