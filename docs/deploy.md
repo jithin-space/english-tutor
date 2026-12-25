@@ -297,6 +297,11 @@ The server makes one backup every night and keeps the last 14 days. Each is SQLi
 backup of `tutor.db` (safe while the server runs, checked with `PRAGMA integrity_check`),
 encrypted with your key before it is written, so the files hold nothing readable.
 
+The privacy notice tells people that erased data leaves **all** backups within a number of days: it is
+`BACKUP_KEEP_DAYS` plus 21, which covers the host's disk snapshots (Google Cloud keeps them 14 days,
+plus up to 3 more in the Recycle Bin), so 35 days with the default 14. If you change the snapshot
+retention, change `HOST_SNAPSHOT_EXTRA_DAYS` in `server/app/keeps.py` too.
+
 1. Make a key and put it in `.env` as `BACKUP_KEY`:
    `docker compose run --rm api python -m app.backup keygen`
 2. **Keep a copy of the key somewhere else** (a password manager). Without it a backup cannot
