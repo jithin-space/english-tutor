@@ -527,9 +527,9 @@
     <string name="name_hear_offline">No internet connection. Try again.</string>
     <string name="name_hear_failed">Could not play it. Try again in a moment.</string>
     <string name="keeps_title">What Lilibo keeps</string>
-    <string name="keeps_subtitle">%1$d things, in plain words.</string>
-    <string name="keeps_see_details">See details</string>
-    <string name="keeps_hide_details">Hide details</string>
+    <string name="keeps_who_sees">Who sees it</string>
+    <string name="keeps_export">Export everything</string>
+    <string name="keeps_erase">Erase everything</string>
     <string name="keeps_keep_reading">Keep reading</string>
     <string name="keeps_agree_appears">\"I agree\" appears at the end of the page</string>
     <string name="keeps_agree">I agree</string>

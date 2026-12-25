@@ -121,15 +121,6 @@ class ConsentViewModelTest {
     }
 
     @Test
-    fun `see details turns the full sentences on and off`() {
-        assertFalse(viewModel.state.value.details)
-        viewModel.onToggleDetails()
-        assertTrue(viewModel.state.value.details)
-        viewModel.onToggleDetails()
-        assertFalse(viewModel.state.value.details)
-    }
-
-    @Test
     fun `on the old page one point is open at a time and reading ticks nothing`() {
         repository.keepsResult = Outcome.Failure(TutorError.Server(404, null))
         viewModel.onTogglePoint(ConsentPoint.Voice)

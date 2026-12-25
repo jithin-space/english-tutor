@@ -1,141 +1,116 @@
 package io.github.jithinspace.englishtutor.ui.consent
 
-import androidx.annotation.DrawableRes
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.consent.KeepItem
 import io.github.jithinspace.englishtutor.data.consent.Keeps
 import io.github.jithinspace.englishtutor.data.consent.WhoSees
 import io.github.jithinspace.englishtutor.data.consent.withTutor
-import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
-import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
+import io.github.jithinspace.englishtutor.ui.theme.DisplayStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
-import io.github.jithinspace.englishtutor.ui.theme.TutorTheme
 import io.github.jithinspace.englishtutor.ui.theme.tutorName
 
-/** The picture for the server's icon name; a name this app does not know gets a plain "i". */
-@DrawableRes
-internal fun keepIcon(name: String): Int =
-    when (name) {
-        "mic" -> R.drawable.ic_microphone
-        "chat" -> R.drawable.ic_chat_text
-        "bars" -> R.drawable.ic_chart_bar
-        "pencil" -> R.drawable.ic_pencil_simple
-        "clock" -> R.drawable.ic_clock
-        "plan" -> R.drawable.ic_calendar_check
-        "person" -> R.drawable.ic_user
-        "bulb" -> R.drawable.ic_lightbulb
-        "star" -> R.drawable.ic_star
-        "gear" -> R.drawable.ic_gear_six
-        else -> R.drawable.ic_info
-    }
+private val ItemGap = 14.dp
+private val SectionGap = 26.dp
+private val AlwaysGap = 22.dp
 
-/** The ten rows, one icon and short title each; with [details] the full sentence shows under the title. */
+/** The page title, 30 sp: a consent page is plain text, not a designed screen. */
 @Composable
-internal fun KeepsList(
-    keeps: Keeps,
-    details: Boolean,
-) {
+internal fun KeepsTitle() {
+    Text(
+        stringResource(R.string.keeps_title),
+        style = DisplayStyle.copy(fontSize = 30.sp, lineHeight = 34.sp),
+        color = MaterialTheme.colorScheme.onBackground,
+        modifier = Modifier.semantics { heading() },
+    )
+}
+
+/** The notice as plain text (#261): the ten things as numbered paragraphs, "Who sees it", then the "Always" line. */
+@Composable
+internal fun KeepsText(keeps: Keeps) {
     val tutor = tutorName()
-    Column {
-        keeps.items.forEach { KeepRow(it, tutor, details) }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(ItemGap)) {
+            keeps.items.forEachIndexed { index, item -> KeepParagraph(index + 1, item, tutor) }
+        }
+        Text(
+            stringResource(R.string.keeps_who_sees),
+            style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.padding(top = SectionGap, bottom = ItemGap).semantics { heading() },
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(ItemGap)) {
+            keeps.whoSees.forEach { WhoSeesParagraph(it, tutor) }
+        }
+        Text(
+            alwaysLine(keeps.always.withTutor(tutor)),
+            style = paragraphStyle(),
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.padding(top = AlwaysGap),
+        )
     }
 }
 
 @Composable
-private fun KeepRow(
+private fun paragraphStyle(): TextStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 24.sp)
+
+@Composable
+private fun KeepParagraph(
+    number: Int,
     item: KeepItem,
     tutor: String,
-    details: Boolean,
 ) {
-    // One spoken line per row: the title, the sentence when it shows, and who else sees it.
+    // One spoken line per item: the number and title, the sentence, and who else sees it.
     val sees =
         stringResource(if (item.operatorSees) R.string.keeps_row_operator else R.string.keeps_row_only_you)
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(Spacing.m),
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .padding(vertical = Spacing.s)
-                .semantics(mergeDescendants = true) { stateDescription = sees },
-    ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.size(40.dp).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
-        ) {
-            Icon(
-                painterResource(keepIcon(item.icon)),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.size(20.dp),
-            )
-        }
-        Column(modifier = Modifier.weight(1f).padding(top = 8.dp)) {
-            Text(
-                item.title.withTutor(tutor),
-                style = RowTitleStyle,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            if (details) {
-                Text(
-                    item.text.withTutor(tutor),
-                    style = SecondaryStyle,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
-        }
+    Column(modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { stateDescription = sees }) {
+        Text(
+            "$number. ${item.title.withTutor(tutor)}",
+            style = paragraphStyle().copy(fontWeight = FontWeight.Bold, lineHeight = 22.sp),
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        Text(
+            item.text.withTutor(tutor),
+            style = paragraphStyle(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
-/** "Who sees it": the server's boxes, always on the page itself, then the "Always" line with a tick. */
 @Composable
-internal fun WhoSeesAndAlways(keeps: Keeps) {
-    val tutor = tutorName()
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-        keeps.whoSees.forEach { WhoSeesBox(it, tutor) }
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s), modifier = Modifier.padding(top = Spacing.s)) {
-            Icon(
-                painterResource(R.drawable.ic_check),
-                contentDescription = null,
-                tint = TutorTheme.colors.success,
-                modifier = Modifier.size(20.dp),
-            )
-            Text(
-                alwaysLine(keeps.always.withTutor(tutor)),
-                style = SecondaryStyle,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
+private fun WhoSeesParagraph(
+    box: WhoSees,
+    tutor: String,
+) {
+    Column(modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+        Text(
+            box.title.withTutor(tutor),
+            style = paragraphStyle().copy(fontWeight = FontWeight.Bold, lineHeight = 22.sp),
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        Text(
+            box.text.withTutor(tutor),
+            style = paragraphStyle(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -147,25 +122,5 @@ private fun alwaysLine(text: String) =
         append(text.replaceFirstChar { it.lowercase() })
     }
 
-@Composable
-private fun WhoSeesBox(
-    box: WhoSees,
-    tutor: String,
-) {
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.background,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(modifier = Modifier.padding(Spacing.m)) {
-            Text(box.title.withTutor(tutor), style = RowTitleStyle, color = MaterialTheme.colorScheme.onBackground)
-            Spacer(Modifier.height(Spacing.s / 2))
-            Text(
-                box.text.withTutor(tutor),
-                style = SecondaryStyle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
+/** Space under the title, before the first paragraph. */
+internal val TitleGap = Spacing.m

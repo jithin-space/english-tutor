@@ -2,9 +2,7 @@ package io.github.jithinspace.englishtutor.ui.consent
 
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,7 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -41,11 +38,8 @@ import io.github.jithinspace.englishtutor.data.consent.Keeps
 import io.github.jithinspace.englishtutor.data.consent.withTutor
 import io.github.jithinspace.englishtutor.data.guide.GuideClip
 import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
-import io.github.jithinspace.englishtutor.ui.components.ONBOARDING_STEPS
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.StepProgress
-import io.github.jithinspace.englishtutor.ui.theme.DisplayStyle
-import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 import io.github.jithinspace.englishtutor.ui.theme.tutorName
@@ -84,58 +78,16 @@ internal fun KeepsConsentPage(
         val spoken = (listOf(stringResource(R.string.keeps_title)) + keeps.items.map { it.title.withTutor(tutor) })
         ConsentTopRow(GuideClip("consent", spoken.joinToString("\n")))
         Column(modifier = Modifier.weight(1f).verticalScroll(scroll)) {
-            KeepsHeader(keeps, withWelcome, state.details, viewModel::onToggleDetails)
-            KeepsList(keeps, state.details)
             Spacer(Modifier.height(Spacing.m))
-            WhoSeesAndAlways(keeps)
-            Spacer(Modifier.height(Spacing.m))
+            KeepsTitle()
+            Spacer(Modifier.height(TitleGap))
+            KeepsText(keeps)
+            Spacer(Modifier.height(Spacing.xl))
             ChoiceRow(stringResource(R.string.consent_adult), state.adult, !state.saving, viewModel::onAdultChange)
             Spacer(Modifier.height(Spacing.m))
         }
         KeepsFooter(state, reachedEnd, viewModel, scroll)
     }
-}
-
-@Composable
-private fun KeepsHeader(
-    keeps: Keeps,
-    withWelcome: Boolean,
-    details: Boolean,
-    onToggleDetails: () -> Unit,
-) {
-    Spacer(Modifier.height(Spacing.s))
-    Text(
-        if (withWelcome) {
-            stringResource(R.string.consent_eyebrow, 1, ONBOARDING_STEPS)
-        } else {
-            stringResource(R.string.consent_eyebrow_alone)
-        },
-        style = EyebrowStyle,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    Spacer(Modifier.height(Spacing.s))
-    Text(
-        stringResource(R.string.keeps_title),
-        style = DisplayStyle,
-        color = MaterialTheme.colorScheme.onBackground,
-        modifier = Modifier.semantics { heading() },
-    )
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(
-            stringResource(R.string.keeps_subtitle, keeps.items.size),
-            style = SecondaryStyle,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
-        EdgeTextButton(onClick = onToggleDetails) {
-            Text(
-                stringResource(if (details) R.string.keeps_hide_details else R.string.keeps_see_details),
-                style = SecondaryStyle,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
-    }
-    Spacer(Modifier.height(Spacing.s))
 }
 
 /** "Keep reading" (grey, not a choice) until the page is at its end; then "I agree" and "Not now". */
@@ -148,7 +100,7 @@ private fun KeepsFooter(
 ) {
     val scope = rememberCoroutineScope()
     val back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-    Column(modifier = Modifier.padding(bottom = Spacing.s), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier = Modifier.padding(bottom = Spacing.footer), horizontalAlignment = Alignment.CenterHorizontally) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Spacer(Modifier.height(Spacing.s))
         if (!atEnd) {

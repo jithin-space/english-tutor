@@ -40,8 +40,6 @@ data class ConsentUiState(
     val done: Boolean = false,
     /** The point whose full sentence is showing (old page); only one at a time. */
     val open: ConsentPoint? = null,
-    /** "See details": every row shows its full sentence (current page). */
-    val details: Boolean = false,
 ) {
     /**
      * The 18+ tick is needed, and on the old page also "I agree". On the current page tapping "I agree" is the
@@ -86,8 +84,6 @@ class ConsentViewModel
                 _state.update { it.copy(notice = notice) }
             }
         }
-
-        fun onToggleDetails() = _state.update { it.copy(details = !it.details) }
 
         fun onAdultChange(value: Boolean) = _state.update { it.copy(adult = value, error = null) }
 
