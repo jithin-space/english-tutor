@@ -294,6 +294,11 @@ def create_app(
     app.include_router(join.build_router())
     if settings.admin_enabled:
         app.include_router(admin.build_router(settings, now))
+        if not settings.admin_require_tailscale:
+            log.warning(
+                "ADMIN_ENABLED is on and ADMIN_REQUIRE_TAILSCALE is off: /admin answers anyone "
+                "who can reach the server. Set ADMIN_REQUIRE_TAILSCALE=true before it is public."
+            )
     bearer = HTTPBearer(auto_error=False)
 
     last_used = auth.LastUsed()

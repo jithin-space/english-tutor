@@ -127,3 +127,28 @@ def test_a_blank_admin_token_means_view_only_and_the_server_still_starts(tmp_pat
         b = browser(app)
         assert b.post("/admin/login", data={"token": TOKEN}).status_code == 303
         assert "Add person" not in b.get("/admin/people").text
+
+
+def test_admin_is_hidden_from_requests_without_the_tailscale_header(tmp_path, fakes):
+    app = make(tmp_path, fakes, admin_token=ADMIN, admin_require_tailscale=True)
+    with TestClient(app):
+        outside = browser(app)
+        for method, path in (
+            ("GET", "/admin"),
+            ("GET", "/admin/login"),
+            ("POST", "/admin/login"),
+            ("GET", "/admin/people"),
+        ):
+            response = outside.request(method, path, data={"token": ADMIN})
+            assert response.status_code == 404, (method, path)
+        assert outside.get("/health").status_code == 200  # the learner routes stay open
+        inside = browser(app)
+        inside.headers["Tailscale-User-Login"] = "owner@example.com"
+        assert inside.post("/admin/login", data={"token": ADMIN}).status_code == 303
+        assert inside.get("/admin").status_code == 200
+
+
+def test_admin_answers_anyone_when_the_tailscale_switch_is_off(tmp_path, fakes):
+    app = make(tmp_path, fakes)
+    with TestClient(app):
+        assert browser(app).get("/admin/login").status_code == 200
