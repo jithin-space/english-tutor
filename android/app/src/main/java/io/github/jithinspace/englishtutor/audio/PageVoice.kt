@@ -1,5 +1,6 @@
 package io.github.jithinspace.englishtutor.audio
 
+import android.util.Log
 import io.github.jithinspace.englishtutor.data.guide.PageAudio
 import io.github.jithinspace.englishtutor.data.guide.SpokenLine
 import io.github.jithinspace.englishtutor.data.settings.LilySpeaks
@@ -7,7 +8,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,16 +26,16 @@ data class PageVoiceState(
     val line: SpokenLine? = null,
     /** Which of a page's several lines is being spoken (the Summary has two); null for a one-line page. */
     val index: Int? = null,
-    /** The first time she speaks: a small "Tap to mute" bubble by the speaker, for [HINT_MILLIS]. */
-    val showMuteHint: Boolean = false,
 )
 
 /**
- * Lily's voice outside a session (#300). One sentence per page, spoken once when the page opens (again after
- * [AGAIN_AFTER_MILLIS] away, or when the words change: a new suggestion), and stopped by any touch, scroll or leaving.
- * It follows the one "Lily speaks" setting, which is on by default. No voice (no connection, 503, daily limit) or
- * [Politeness] means silence; the page still works. Onboarding keeps its own [GuideVoice].
+ * The tutor's voice outside a session (#300). A page reads what it shows, line by line, once when it opens (again after
+ * [AGAIN_AFTER_MILLIS] away, or when the words change), and any touch, scroll or leaving stops it (every stop is
+ * logged with its reason). A line that cannot be loaded is tried once more, then skipped: the next line still plays.
+ * It follows the one "speaks" setting, on by default; the Sound button always switches it. No voice (no connection,
+ * 503, daily limit) or [Politeness] means silence, and the page still works. Onboarding keeps its own [GuideVoice].
  */
+@Suppress("LongParameterList")
 @Singleton
 class PageVoice(
     private val audio: PageAudio,
@@ -44,6 +44,7 @@ class PageVoice(
     private val politeness: Politeness,
     private val scope: CoroutineScope,
     private val now: () -> Long,
+    private val onStop: (String) -> Unit = {},
 ) {
     @Inject
     constructor(
@@ -58,6 +59,7 @@ class PageVoice(
         politeness,
         CoroutineScope(SupervisorJob() + Dispatchers.Main),
         System::currentTimeMillis,
+        { reason -> Log.d(TAG, "stopped: $reason") },
     )
 
     private val _state = MutableStateFlow(PageVoiceState())
@@ -65,7 +67,6 @@ class PageVoice(
     private var job: Job? = null
     private var turn = 0
     private val spoken = HashMap<String, Pair<String, Long>>()
-    private var hintStarted = false
 
     init {
         speaks.enabled.onEach { on -> _state.update { it.copy(enabled = on) } }.launchIn(scope)
@@ -75,37 +76,72 @@ class PageVoice(
     fun pageOpened(
         page: String,
         text: String,
-    ) {
-        stop()
-        val before = spoken[page]
-        val heardJustNow = before != null && before.first == text && now() - before.second < AGAIN_AFTER_MILLIS
-        if (!_state.value.enabled || heardJustNow || politeness.mustStaySilent()) return
-        speak(page, text)
-    }
+    ) = linesOpened(page, listOf(text))
 
     /**
-     * A page with several lines in order (the Summary, #299): each is loaded and played after the one before. The
-     * [PageVoiceState.index] says which one is playing. Heard once, like [pageOpened], and the same rules of silence.
+     * A page with several lines in order (the Summary): each is loaded and played after the one before. The
+     * [PageVoiceState.index] says which one is playing. Heard once and the same rules of silence as any page.
      */
     fun linesOpened(
         page: String,
         texts: List<String>,
     ) {
-        stop()
+        stop("page opened")
         val key = texts.joinToString("\n")
         val before = spoken[page]
         val heardJustNow = before != null && before.first == key && now() - before.second < AGAIN_AFTER_MILLIS
         if (texts.isEmpty() || heardJustNow || !canSpeak()) return
+        read(page, texts)
+    }
+
+    private fun canSpeak() = _state.value.enabled && !politeness.mustStaySilent()
+
+    /**
+     * The Sound button was tapped: it ALWAYS switches the setting (remembered everywhere). Turning it off silences her;
+     * turning it on reads the page again, unless the phone must stay silent (the button still says on).
+     */
+    fun toggle(
+        page: String,
+        texts: List<String>,
+    ) {
+        if (_state.value.enabled) {
+            _state.update { it.copy(enabled = false) }
+            scope.launch { speaks.setEnabled(false) }
+            stop("sound turned off")
+        } else {
+            _state.update { it.copy(enabled = true) }
+            scope.launch { speaks.setEnabled(true) }
+            if (texts.isNotEmpty() && !politeness.mustStaySilent()) {
+                stop("sound turned on")
+                read(page, texts)
+            }
+        }
+    }
+
+    /** Any touch, scroll or leaving the page: she stops at once. [reason] is logged, so a stop can be explained. */
+    fun stop(reason: String = "unknown") {
+        if (_state.value.speaking) onStop(reason)
+        turn++
+        job?.cancel()
+        job = null
+        _state.update { it.copy(speaking = false, line = null, index = null) }
+    }
+
+    private fun read(
+        page: String,
+        texts: List<String>,
+    ) {
+        val key = texts.joinToString("\n")
         val mine = ++turn
         job =
             scope.launch {
                 try {
                     for ((index, text) in texts.withIndex()) {
-                        val line = audio.load(text) ?: return@launch
+                        // A line that fails is tried once more, then skipped: the next line still plays.
+                        val line = audio.load(text) ?: audio.load(text) ?: continue
                         if (turn != mine) return@launch
                         spoken[page] = key to now()
                         _state.update { it.copy(speaking = true, line = line, index = index) }
-                        muteHintOnce()
                         player.play(line.audio)
                         if (turn != mine) return@launch
                     }
@@ -115,72 +151,10 @@ class PageVoice(
             }
     }
 
-    /** The very first time she speaks, once in the life of the app, the speaker says what a tap does. */
-    private fun muteHintOnce() {
-        if (hintStarted) return
-        hintStarted = true
-        scope.launch {
-            if (speaks.muteHintShown()) return@launch
-            speaks.markMuteHintShown()
-            _state.update { it.copy(showMuteHint = true) }
-            delay(HINT_MILLIS)
-            _state.update { it.copy(showMuteHint = false) }
-        }
-    }
-
-    private fun canSpeak() = _state.value.enabled && !politeness.mustStaySilent()
-
-    /** The speaker was tapped: while it speaks it stops; On mutes everywhere (remembered); Off turns on and reads. */
-    fun toggle(
-        page: String,
-        text: String,
-    ) {
-        val current = _state.value
-        _state.update { it.copy(showMuteHint = false) }
-        when {
-            current.speaking -> stop()
-            current.enabled -> scope.launch { speaks.setEnabled(false) }
-            else -> {
-                scope.launch { speaks.setEnabled(true) }
-                _state.update { it.copy(enabled = true) }
-                speak(page, text)
-            }
-        }
-    }
-
-    /** Any touch, scroll or leaving the page: she stops at once. */
-    fun stop() {
-        turn++
-        job?.cancel()
-        job = null
-        _state.update { it.copy(speaking = false, line = null, index = null) }
-    }
-
-    private fun speak(
-        page: String,
-        text: String,
-    ) {
-        val mine = ++turn
-        job =
-            scope.launch {
-                val line = audio.load(text) ?: return@launch
-                if (turn != mine) return@launch
-                spoken[page] = text to now()
-                _state.update { it.copy(speaking = true, line = line) }
-                muteHintOnce()
-                try {
-                    player.play(line.audio)
-                } finally {
-                    if (turn == mine) _state.update { it.copy(speaking = false, line = null) }
-                }
-            }
-    }
-
     companion object {
         /** A page read once is read again only after this long away: four hours. */
         const val AGAIN_AFTER_MILLIS = 4L * 60 * 60 * 1000
 
-        /** The "Tap to mute" bubble stays this long. */
-        const val HINT_MILLIS = 5_000L
+        private const val TAG = "PageVoice"
     }
 }

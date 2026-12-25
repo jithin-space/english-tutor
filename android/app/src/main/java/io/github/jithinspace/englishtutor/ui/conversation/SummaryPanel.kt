@@ -70,7 +70,7 @@ internal fun SummaryPanel(
                 SummaryHeader(
                     summary.summary,
                     Modifier.entrance(0),
-                    summary.spoken.joinToString(" ") { it.text }.takeIf { it.isNotBlank() },
+                    summary.spoken.map { it.text }.filter { it.isNotBlank() },
                 )
             }
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.l), modifier = Modifier.entrance(1)) {

@@ -52,8 +52,8 @@ import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.components.LilyFace
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
-import io.github.jithinspace.englishtutor.ui.guide.PageVoicePill
 import io.github.jithinspace.englishtutor.ui.guide.SilenceWhileScrolling
+import io.github.jithinspace.englishtutor.ui.guide.SoundButton
 import io.github.jithinspace.englishtutor.ui.tabs.AvatarButton
 import io.github.jithinspace.englishtutor.ui.theme.DisplayStyle
 import io.github.jithinspace.englishtutor.ui.theme.PillShape
@@ -236,7 +236,7 @@ private fun HomeTopRow(
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.weight(1f).entrance(0),
         )
-        PageVoicePill("home", line)
+        SoundButton("home", listOfNotNull(line))
         AvatarButton(onClick = onOpenSettings)
     }
 }

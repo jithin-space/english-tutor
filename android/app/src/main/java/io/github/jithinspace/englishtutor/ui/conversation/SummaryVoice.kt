@@ -46,8 +46,8 @@ internal fun rememberSpokenSummary(
     LaunchedEffect(sessionId, texts) {
         if (texts.isNotEmpty()) model.linesOpened("summary:$sessionId", texts)
     }
-    DisposableEffect(Unit) { onDispose { model.stop() } }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { model.stop() }
+    DisposableEffect(Unit) { onDispose { model.stop("page left") } }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { model.stop("app in background") }
     val line = if (say.speaking) say.index?.let { summary?.spoken?.getOrNull(it) } else null
     // The button stays lit after her line is over, until the learner leaves.
     var lit by remember(sessionId) { mutableStateOf<SummaryAction?>(null) }

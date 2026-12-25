@@ -20,11 +20,6 @@ interface LilySpeaks {
     suspend fun isEnabled(): Boolean
 
     suspend fun setEnabled(value: Boolean)
-
-    /** The "Tap to mute" bubble is shown once, the first time she speaks. */
-    suspend fun muteHintShown(): Boolean
-
-    suspend fun markMuteHintShown()
 }
 
 class DataStoreLilySpeaks
@@ -40,15 +35,8 @@ class DataStoreLilySpeaks
             dataStore.edit { it[KEY] = value }
         }
 
-        override suspend fun muteHintShown(): Boolean = dataStore.data.first()[HINT_KEY] ?: false
-
-        override suspend fun markMuteHintShown() {
-            dataStore.edit { it[HINT_KEY] = true }
-        }
-
         private companion object {
             val KEY = booleanPreferencesKey("lily_speaks")
-            val HINT_KEY = booleanPreferencesKey("lily_mute_hint_shown")
             const val DEFAULT_ENABLED = true
         }
     }
