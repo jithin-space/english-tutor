@@ -183,3 +183,19 @@ def test_only_one_run_saves_a_summary(client):
     assert client.get(f"/sessions/{sid}/summary").json()["status"] == "pending"
     store.fail_summary(sid)  # a run that dies while saving is reported as failed
     assert client.get(f"/sessions/{sid}/summary").json()["status"] == "failed"
+
+
+def test_the_reason_and_example_belong_to_the_focus_that_is_read():
+    lines = spoken.build(
+        SessionSummary(
+            summary="Fine.",
+            strengths=[],
+            errors=[],
+            focus_next=["  ", "Practise articles"],
+            focus_why=["Wrong reason.", "Right reason."],
+            focus_example=["Wrong example.", "Right example."],
+        )
+    )
+    assert (
+        lines[-1].text == "Next time: Practise articles. Right reason. For example: Right example."
+    )
