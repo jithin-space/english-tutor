@@ -31,6 +31,16 @@
         "text": "Good session."
       },
       {
+        "action": null,
+        "tag": "summary.went_well",
+        "text": "What went well. Clear ideas."
+      },
+      {
+        "action": null,
+        "tag": "summary.worth_fixing",
+        "text": "Practise this. You said: I go to office. Better: I went to the office."
+      },
+      {
         "action": "practise_next",
         "tag": "summary.next_step",
         "text": "Next time: Past tense in stories."

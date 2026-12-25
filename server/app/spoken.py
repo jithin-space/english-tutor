@@ -1,4 +1,4 @@
-"""What Lily says aloud on the Summary (issues 299, 301): one or two short sentences.
+"""What Lily says aloud on the Summary (issues 299, 301): all the text the page shows.
 
 Built from the summary the server already has, with fixed rules and no extra Claude call, so a
 talk with no mistakes still gets a kind, useful line. Each line carries a tag naming the part of
@@ -7,9 +7,13 @@ lights that part while the line plays, and never starts anything by itself. The 
 lines aloud with POST /speak; no audio is kept."""
 
 import re
+from typing import Literal
 
 from .schemas import SessionSummary, SpokenLine
 
+Tag = Literal[
+    "summary.how_it_went", "summary.went_well", "summary.worth_fixing", "summary.next_step"
+]
 TAGS: tuple[str, ...] = (
     "summary.how_it_went",
     "summary.went_well",
@@ -17,47 +21,90 @@ TAGS: tuple[str, ...] = (
     "summary.next_step",
 )
 ACTIONS: tuple[str, ...] = ("practise_next", "go_home")
-LINE_MAX = 160
+LINE_MAX = 600  # POST /speak takes 700 characters; a line stays well inside it
+ERRORS_READ = 3  # the page shows three rows to practise
+NO_MISTAKES = "No mistakes to fix this time."
 
 
-def _sentence(text: str) -> str:
-    """The first sentence of `text`, tidied and cut to LINE_MAX, ending in a full stop."""
-    flat = " ".join(text.split())
-    first = re.split(r"(?<=[.!?])\s", flat, maxsplit=1)[0]
-    if len(first) > LINE_MAX:
-        first = first[: LINE_MAX - 1].rsplit(" ", 1)[0].rstrip(",;:") + "…"
-    return first if first[-1:] in ".!?…" else first + "."
+def _tidy(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _ended(text: str) -> str:
+    return text if text[-1:] in ".!?…" else text + "."
+
+
+def _chunks(sentences: list[str]) -> list[str]:
+    """Whole sentences packed into lines of at most LINE_MAX characters. A sentence that is
+    longer than that on its own is cut at a word, never in the middle of one."""
+    lines: list[str] = []
+    current = ""
+    for sentence in sentences:
+        while len(sentence) > LINE_MAX:
+            cut = sentence[:LINE_MAX].rsplit(" ", 1)[0]
+            cut = cut if cut else sentence[:LINE_MAX]
+            if current:
+                lines.append(current)
+                current = ""
+            lines.append(cut.rstrip(",;:") + "…")
+            sentence = sentence[len(cut) :].strip()
+        if current and len(current) + 1 + len(sentence) > LINE_MAX:
+            lines.append(current)
+            current = ""
+        current = f"{current} {sentence}".strip()
+    if current:
+        lines.append(current)
+    return lines
+
+
+def _sentences(text: str) -> list[str]:
+    flat = _tidy(text)
+    if not flat:
+        return []
+    return [_ended(part) for part in re.split(r"(?<=[.!?])\s+", flat) if part]
 
 
 def build(summary: SessionSummary) -> list[SpokenLine]:
-    """Two lines at most: how it went (or, with no mistakes, a kind note and what was good),
-    then the next step. Never empty."""
+    """All the text the Summary shows, in the order it is shown, as lines of whole sentences:
+    how it went (the whole paragraph), what went well (every strength), what to practise (up to
+    three rows, or "No mistakes"), and the next step. Never empty. The tags and actions are the
+    same as before, so an older app reads the longer list without any change."""
+    if not (
+        _tidy(summary.summary)
+        or any(_tidy(x) for x in summary.strengths)
+        or summary.errors
+        or any(x.strip() for x in summary.focus_next)
+    ):
+        return [SpokenLine(text="Well done today.", tag="summary.how_it_went", action="go_home")]
     lines: list[SpokenLine] = []
-    opener = _sentence(summary.summary) if summary.summary.strip() else ""
+
+    def add(texts: list[str], tag: Tag) -> None:
+        for text in texts:
+            lines.append(SpokenLine(text=text, tag=tag))
+
+    add(_chunks(_sentences(summary.summary)), "summary.how_it_went")
+    strengths = [_ended(_tidy(x)) for x in summary.strengths if _tidy(x)]
+    if strengths:
+        add(_chunks(["What went well."] + strengths), "summary.went_well")
     if summary.errors:
-        if opener:
-            lines.append(SpokenLine(text=opener, tag="summary.how_it_went"))
+        rows = [
+            f"Practise this. You said: {_ended(_tidy(e.example))} Better: {_ended(_tidy(e.fix))}"
+            for e in summary.errors[:ERRORS_READ]
+        ]
+        add(_chunks(rows), "summary.worth_fixing")
     else:
-        good = _sentence(summary.strengths[0]) if summary.strengths else opener
-        lead = "No mistakes to fix this time."
-        lines.append(
-            SpokenLine(
-                text=f"{lead} {good}".strip() if good else f"{lead} Well done.",
-                tag="summary.went_well",
-            )
-        )
-    if summary.focus_next and summary.focus_next[0].strip():
-        lines.append(
-            SpokenLine(
-                text=f"Next time: {_sentence(summary.focus_next[0])}",
-                tag="summary.next_step",
-                action="practise_next",
-            )
-        )
-    elif lines:
+        add([NO_MISTAKES], "summary.worth_fixing")
+    focus = [x for x in summary.focus_next if x.strip()]
+    if focus:
+        parts = [f"Next time: {_ended(_tidy(focus[0]))}"]
+        why = next(iter(summary.focus_why), "").strip()
+        example = next(iter(summary.focus_example), "").strip()
+        if why:
+            parts.append(_ended(_tidy(why)))
+        if example:
+            parts.append(f"For example: {_ended(_tidy(example))}")
+        add(_chunks(parts), "summary.next_step")
+        lines[-1] = lines[-1].model_copy(update={"action": "practise_next"})
+    else:
         lines[-1] = lines[-1].model_copy(update={"action": "go_home"})
-    if not lines:
-        lines.append(
-            SpokenLine(text="Well done today.", tag="summary.how_it_went", action="go_home")
-        )
     return lines

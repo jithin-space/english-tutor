@@ -79,29 +79,74 @@ def test_unknown_open_and_foreign_sessions(client):
     assert client.post("/sessions/nope/summary/retry").status_code == 404
 
 
-def summary(errors=True, focus=True, strengths=("You spoke clearly",)):
+def summary(errors=True, focus=True, strengths=("You spoke clearly",), **more):
     return SessionSummary(
         summary="You told a clear story about your week. You used longer sentences too.",
         strengths=list(strengths),
         errors=[ErrorPattern(pattern="articles", example="a", fix="the")] if errors else [],
         focus_next=["Practise the past tense in stories"] if focus else [],
         focus_titles=["Past tense in stories"] if focus else [],
+        **more,
     )
 
 
-def test_spoken_lines_with_mistakes_are_how_it_went_then_the_next_step():
-    lines = spoken.build(summary())
-    assert [x.tag for x in lines] == ["summary.how_it_went", "summary.next_step"]
-    assert lines[0].text == "You told a clear story about your week."
-    assert lines[1].text == "Next time: Practise the past tense in stories."
-    assert lines[1].action == "practise_next" and lines[0].action is None
+def test_the_spoken_lines_cover_all_the_page_in_the_order_it_is_shown():
+    lines = spoken.build(
+        summary(
+            strengths=("You spoke clearly", "Good question words", "Long answers"),
+            focus_why=["Stories need the past tense."],
+            focus_example=["Yesterday I went to the office."],
+        )
+    )
+    assert [x.tag for x in lines] == [
+        "summary.how_it_went",
+        "summary.went_well",
+        "summary.worth_fixing",
+        "summary.next_step",
+    ]
+    text = [x.text for x in lines]
+    # The whole paragraph, not only its first sentence.
+    assert text[0] == "You told a clear story about your week. You used longer sentences too."
+    assert text[1] == "What went well. You spoke clearly. Good question words. Long answers."
+    assert text[2] == "Practise this. You said: a. Better: the."
+    assert text[3] == (
+        "Next time: Practise the past tense in stories. Stories need the past tense. "
+        "For example: Yesterday I went to the office."
+    )
+    assert [x.action for x in lines] == [None, None, None, "practise_next"]
 
 
-def test_with_no_mistakes_the_line_says_so_kindly_and_still_gives_a_next_step():
+def test_with_no_mistakes_the_page_says_so_and_still_gives_a_next_step():
     lines = spoken.build(summary(errors=False))
-    assert lines[0].tag == "summary.went_well"
-    assert lines[0].text.startswith("No mistakes to fix this time. You spoke clearly")
-    assert lines[1].action == "practise_next"
+    assert [x.text for x in lines if x.tag == "summary.worth_fixing"] == [
+        "No mistakes to fix this time."
+    ]
+    assert lines[-1].tag == "summary.next_step" and lines[-1].action == "practise_next"
+
+
+def test_only_the_three_rows_the_page_shows_are_read():
+    errors = [ErrorPattern(pattern="articles", example=f"a{n}", fix=f"b{n}") for n in range(5)]
+    lines = spoken.build(summary().model_copy(update={"errors": errors}))
+    fix = " ".join(x.text for x in lines if x.tag == "summary.worth_fixing")
+    assert "a2" in fix and "a3" not in fix
+
+
+def test_long_text_is_cut_at_sentence_ends_inside_the_limit_of_speak():
+    long_summary = " ".join(f"This is sentence number {n} of a long story." for n in range(60))
+    lines = spoken.build(summary().model_copy(update={"summary": long_summary}))
+    told = [x for x in lines if x.tag == "summary.how_it_went"]
+    assert len(told) >= 2
+    assert all(len(x.text) <= spoken.LINE_MAX < 700 for x in lines)
+    assert all(x.text.endswith(".") for x in told)  # whole sentences
+    assert " ".join(x.text for x in told) == long_summary  # nothing lost, same order
+    one_long = "word " * 400
+    cut = spoken.build(summary().model_copy(update={"summary": one_long}))
+    assert all(len(x.text) <= spoken.LINE_MAX for x in cut)
+    assert all(
+        set(x.text.rstrip("\u2026. ").split()) == {"word"}
+        for x in cut
+        if x.tag == "summary.how_it_went"
+    )  # never mid-word
 
 
 def test_without_a_focus_the_last_line_points_home_and_never_empty():
@@ -114,8 +159,19 @@ def test_without_a_focus_the_last_line_points_home_and_never_empty():
 def test_every_line_has_a_tag_and_action_from_the_fixed_list():
     for case in (summary(), summary(errors=False), summary(focus=False), summary(strengths=())):
         for line in spoken.build(case):
-            assert line.tag in spoken.TAGS and line.text and len(line.text) <= 200
+            assert line.tag in spoken.TAGS and line.text and len(line.text) <= spoken.LINE_MAX
             assert line.action is None or line.action in spoken.ACTIONS
+
+
+def test_a_summary_stays_within_a_fair_share_of_the_daily_reading_limit():
+    from app.main import SPEAK_LINES_PER_DAY
+
+    worst = summary(
+        strengths=("a",) * 8,
+        focus_why=["Why."],
+        focus_example=["Example."],
+    ).model_copy(update={"errors": [ErrorPattern(pattern="articles", example="a", fix="b")] * 3})
+    assert len(spoken.build(worst)) * 10 <= SPEAK_LINES_PER_DAY  # ten summaries a day fit
 
 
 def test_only_one_run_saves_a_summary(client):
