@@ -38,6 +38,7 @@ import io.github.jithinspace.englishtutor.data.PracticeDay
 import io.github.jithinspace.englishtutor.data.SessionSummary
 import io.github.jithinspace.englishtutor.ui.components.LilyFace
 import io.github.jithinspace.englishtutor.ui.guide.SoundButton
+import io.github.jithinspace.englishtutor.ui.guide.soundBelowTitle
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
 import io.github.jithinspace.englishtutor.ui.theme.SchibstedGrotesk
@@ -67,6 +68,7 @@ internal fun SummaryHeader(
     voiceLines: List<String> = emptyList(),
 ) {
     val (first, rest) = firstSentence(text)
+    val below = soundBelowTitle()
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s), modifier = modifier.fillMaxWidth()) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -81,8 +83,9 @@ internal fun SummaryHeader(
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
             // The page reads its own lines; the button shows the state and switches it on a tap.
-            SoundButton("summary", voiceLines, ownsReading = true)
+            if (!below) SoundButton("summary", voiceLines, ownsReading = true)
         }
+        if (below) SoundButton("summary", voiceLines, ownsReading = true)
         Text(
             text = first,
             style = FirstSentenceStyle,

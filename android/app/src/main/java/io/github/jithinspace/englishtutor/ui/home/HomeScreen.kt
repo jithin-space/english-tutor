@@ -54,6 +54,7 @@ import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
 import io.github.jithinspace.englishtutor.ui.guide.SilenceWhileScrolling
 import io.github.jithinspace.englishtutor.ui.guide.SoundButton
+import io.github.jithinspace.englishtutor.ui.guide.soundBelowTitle
 import io.github.jithinspace.englishtutor.ui.tabs.AvatarButton
 import io.github.jithinspace.englishtutor.ui.theme.DisplayStyle
 import io.github.jithinspace.englishtutor.ui.theme.PillShape
@@ -216,28 +217,32 @@ private fun HomeTopRow(
     line: String?,
     onOpenSettings: () -> Unit,
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        // The avatar button adds 4 dp of air and a 4 dp offset: 4 dp here is 12 dp from the pill to the avatar.
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = Modifier.fillMaxWidth().padding(top = Spacing.s),
-    ) {
-        val who = name.trim()
-        Text(
-            text =
-                if (who.isEmpty()) {
-                    stringResource(
-                        R.string.home_hello,
-                    )
-                } else {
-                    stringResource(R.string.home_hi_named, who)
-                },
-            style = DisplayStyle,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.weight(1f).entrance(0),
-        )
-        SoundButton("home", listOfNotNull(line))
-        AvatarButton(onClick = onOpenSettings)
+    val below = soundBelowTitle()
+    Column {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            // The avatar button adds 4 dp of air and a 4 dp offset: 4 dp here is 12 dp from the pill to the avatar.
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = Spacing.s),
+        ) {
+            val who = name.trim()
+            Text(
+                text =
+                    if (who.isEmpty()) {
+                        stringResource(
+                            R.string.home_hello,
+                        )
+                    } else {
+                        stringResource(R.string.home_hi_named, who)
+                    },
+                style = DisplayStyle,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.weight(1f).entrance(0),
+            )
+            if (!below) SoundButton("home", listOfNotNull(line))
+            AvatarButton(onClick = onOpenSettings)
+        }
+        if (below) SoundButton("home", listOfNotNull(line))
     }
 }
 

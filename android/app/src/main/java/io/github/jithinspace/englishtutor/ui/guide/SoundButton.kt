@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -37,6 +38,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.ui.theme.TutorTheme
 
+/** At large text (200%) the button moves under the title, so the title keeps its width. */
+@Composable
+fun soundBelowTitle(): Boolean = LocalConfiguration.current.fontScale > LARGE_TEXT_SCALE
+
+private const val LARGE_TEXT_SCALE = 1.3f
 private val TouchHeight = 48.dp
 private val PillHeight = 40.dp
 private val IconSize = 20.dp
