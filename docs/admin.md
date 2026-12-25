@@ -22,8 +22,12 @@ signed-in device on your tailnet, removes any copy a caller sends, and does not 
 requests ([Tailscale Serve docs](https://tailscale.com/kb/1312/serve)). So you open
 `https://<machine>.<tailnet>.ts.net/admin` from a device that is on your tailnet, and the
 internet gets 404. The same address from outside gives 404 for `/admin`, while `/health`
-and the app work. The header is the only check: do not combine it with a reverse proxy that
-forwards the header from outside. Check it once after Funnel is on (from a phone off Wi-Fi and
+and the app work. The header is the only check, so it can be trusted only if the API is reachable **only through
+`tailscale serve`**. Keep `API_BIND` at its default `127.0.0.1`: with `0.0.0.0`, or when another
+device on the LAN or a company VPN (NetBird) can reach port 8000, that device can send the header
+itself and open `/admin`. Do not put a reverse proxy in front that forwards the header from
+outside. Serve leaves the header out for tagged devices (a server signed in with a tag), so open
+the admin page from a device signed in as the owner, not from a tagged server. Check it once after Funnel is on (from a phone off Wi-Fi and
 Tailscale, `/admin/login` must give 404). The server logs a warning at start if `ADMIN_ENABLED`
 is on and this switch is off.
 
