@@ -54,7 +54,7 @@
     <string name="settings_error_address">Can\'t find a server at that address. Check the address and that the server is running.</string>
     <string name="settings_error_token">The server refused the token. Check you copied all of it, with no spaces.</string>
     <string name="settings_error_network">No internet connection. Connect to Wi-Fi or data and try again.</string>
-    <string name="settings_error_timeout">The server did not answer in time. Is it running? If you use Tailscale, check it is on.</string>
+    <string name="settings_error_timeout">The server did not answer in time. Check your connection and try again.</string>
     <string name="settings_error_server">The server answered with an error. Try again in a minute.</string>
 
     <string name="not_configured">Add your tutor server in settings to start practising.</string>
@@ -135,7 +135,7 @@
     <string name="error_not_configured">Add the server URL and token in settings first.</string>
     <string name="error_unauthorized">The server did not accept the API token. Check it in settings.</string>
     <string name="error_timeout">The server took too long to answer.</string>
-    <string name="error_network">Could not reach the server. Check that your phone is online, that Tailscale is connected on the phone, and that the server is running on its computer.</string>
+    <string name="error_network">Could not reach the server. Check that your phone is online and try again. If it keeps failing, the server may be down.</string>
     <string name="error_session_gone">This session is no longer open on the server. Start a new one.</string>
     <string name="error_too_long">That recording was too long. Try a shorter turn.</string>
     <string name="error_invalid_audio">The server could not read the recording. Please try again.</string>
