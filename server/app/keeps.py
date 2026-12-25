@@ -102,11 +102,18 @@ WHO_SEES: tuple[tuple[str, str], ...] = (
 )
 
 
+# The server's own backups are also inside the disk snapshots of the host (Google Cloud keeps
+# them 14 days, and a deleted one can sit up to 3 days more in the Recycle Bin), so an erased
+# person's data can outlive our own backups by about this many days. Rounded up to 21.
+HOST_SNAPSHOT_EXTRA_DAYS = 21
+
+
 def always(backup_days: int) -> str:
-    """The closing line. The number is BACKUP_KEEP_DAYS, so it cannot drift from the setting."""
+    """The closing line. The number is BACKUP_KEEP_DAYS plus the host's snapshot time, so it
+    cannot drift from the setting and says when erased data is gone from every backup."""
     return (
-        "Export or erase everything in Settings; erased data leaves backups within "
-        f"{backup_days} days."
+        "Export or erase everything in Settings; erased data leaves all backups within "
+        f"{backup_days + HOST_SNAPSHOT_EXTRA_DAYS} days."
     )
 
 
