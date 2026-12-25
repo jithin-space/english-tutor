@@ -94,11 +94,14 @@ def build(summary: SessionSummary) -> list[SpokenLine]:
         add(_chunks(rows), "summary.worth_fixing")
     else:
         add([NO_MISTAKES], "summary.worth_fixing")
-    focus = [x for x in summary.focus_next if x.strip()]
-    if focus:
-        parts = [f"Next time: {_ended(_tidy(focus[0]))}"]
-        why = next(iter(summary.focus_why), "").strip()
-        example = next(iter(summary.focus_example), "").strip()
+    # The first focus area that has text; its reason and example are the ones at the same place.
+    first = next((i for i, x in enumerate(summary.focus_next) if x.strip()), None)
+    if first is not None:
+        parts = [f"Next time: {_ended(_tidy(summary.focus_next[first]))}"]
+        why = (summary.focus_why[first] if first < len(summary.focus_why) else "").strip()
+        example = (
+            summary.focus_example[first] if first < len(summary.focus_example) else ""
+        ).strip()
         if why:
             parts.append(_ended(_tidy(why)))
         if example:
