@@ -21,13 +21,11 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -41,9 +39,10 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.Direction
+import io.github.jithinspace.englishtutor.data.PlanStep
 import io.github.jithinspace.englishtutor.data.PracticeStats
+import io.github.jithinspace.englishtutor.ui.components.DetailsRow
 import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
-import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
 import io.github.jithinspace.englishtutor.ui.guide.SoundButton
 import io.github.jithinspace.englishtutor.ui.plan.PlanUiState
@@ -76,9 +75,7 @@ fun ProgressScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { lateViewModel.stop() }
     val late by lateViewModel.state.collectAsStateWithLifecycle()
     val scroll = rememberScrollState()
-    // The pinned button's real height (with its margins), so the last card clears it at any text size.
-    var barHeightPx by remember { mutableIntStateOf(0) }
-    val barHeight = with(LocalDensity.current) { barHeightPx.toDp() }
+    var details by rememberSaveable { mutableStateOf(false) }
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier =
@@ -120,34 +117,18 @@ fun ProgressScreen(
                 stats == null && !state.loaded -> Unit
                 stats == null -> LoadFailed(onRetry = viewModel::refresh)
                 state.isFirstDay -> Message(R.string.progress_first_day)
-                else -> {
-                    StreakCard(
-                        streak = stats.currentStreakDays,
-                        best = stats.longestStreakDays,
-                        practisedDays = stats.practiceDaysLast7,
-                        days = stats.last7Days,
-                        modifier = Modifier.entrance(1),
+                else ->
+                    ProgressContent(
+                        stats = stats,
+                        plan = plan,
+                        next = next,
+                        details = details,
+                        onToggleDetails = { details = !details },
+                        onPractise = onPractise,
+                        onOpenPast = onOpenPast,
                     )
-                    Spacer(Modifier.height(Spacing.xl))
-                    ProgressBody(stats, plan)
-                    Spacer(Modifier.height(Spacing.l))
-                    PastConversationsRow(onOpenPast)
-                }
             }
-            // Clear of the pinned button, so the last card is never hidden behind it.
-            Spacer(Modifier.height(if (next != null) barHeight + Spacing.l else Spacing.xl))
-        }
-        next?.let {
-            PrimaryButton(
-                stringResource(R.string.path_practise, it.title),
-                onClick = onPractise,
-                modifier =
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .onSizeChanged { size -> barHeightPx = size.height }
-                        .padding(start = Spacing.page, end = Spacing.page, top = Spacing.m, bottom = Spacing.footer),
-            )
+            Spacer(Modifier.height(Spacing.xl))
         }
     }
 }
@@ -195,6 +176,11 @@ private fun ProgressBody(
 ) {
     val progress = stats.progress
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xl)) {
+        Text(
+            pluralStringResource(R.plurals.progress_streak_best, stats.longestStreakDays, stats.longestStreakDays),
+            style = RowTitleStyle,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
         // An older server has no progress block: the page then keeps its simple look.
         if (progress != null) {
             progress.startingPoint?.takeIf { stats.totalSessions <= NEW_LEARNER_TALKS }?.let {
@@ -313,5 +299,33 @@ private fun PastConversationsRow(onClick: () -> Unit) {
             }
             Icon(painterResource(R.drawable.ic_caret_right), contentDescription = null, modifier = Modifier.size(20.dp))
         }
+    }
+}
+
+/** The first view (streak bars, three pictures, the next step) and, behind "See details", the rest. */
+@Composable
+private fun ProgressContent(
+    stats: PracticeStats,
+    plan: PlanUiState,
+    next: PlanStep?,
+    details: Boolean,
+    onToggleDetails: () -> Unit,
+    onPractise: () -> Unit,
+    onOpenPast: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        StreakBarsCard(stats, Modifier.entrance(1))
+        stats.progress?.let { progress ->
+            PictureTiles(progress.talkingShare, progress.wordsPerAnswer, progress.differentWords)
+            progress.startingPoint?.takeIf { progress.talkingShare.previous == null }?.let { FirstTalkLine(it.words) }
+        }
+        next?.let { NextStepCard(it, onPractise) }
+    }
+    DetailsRow(details, onToggleDetails)
+    if (details) {
+        Spacer(Modifier.height(Spacing.s))
+        ProgressBody(stats, plan)
+        Spacer(Modifier.height(Spacing.l))
+        PastConversationsRow(onOpenPast)
     }
 }

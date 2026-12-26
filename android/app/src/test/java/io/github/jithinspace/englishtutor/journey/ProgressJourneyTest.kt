@@ -73,8 +73,8 @@ class ProgressJourneyTest : JourneyTest() {
         serverWith(stats = ::statsAfterThreeTalks, plan = withNote)
         openProgress()
 
+        tap("See details")
         see("Lily changed your plan: articles moved up.")
-        see("days this week")
     }
 
     @Test
@@ -96,17 +96,17 @@ class ProgressJourneyTest : JourneyTest() {
         serverWith(stats = oneDay)
         openProgress()
 
-        see("days this week")
-        // The streak card reads its numbers from the stats (current 4, best 9).
+        // The streak card reads its numbers from the stats (current 4, best 9 behind "See details").
         see("4 days")
-        see("Best: 9 days")
-        step("a day described as 1 session") {
+        step("the streak is described in words") {
             compose
                 .onAllNodes(
-                    hasContentDescription(": 1 session", substring = true),
+                    hasContentDescription("Streak: 4 days in a row", substring = true),
                 ).fetchSemanticsNodes()
                 .isNotEmpty()
         }
+        tap("See details")
+        see("Best: 9 days")
     }
 
     @Test
