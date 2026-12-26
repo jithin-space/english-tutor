@@ -4,6 +4,7 @@ import io.github.jithinspace.englishtutor.data.ReplyAudio
 import io.github.jithinspace.englishtutor.data.guide.PageAudio
 import io.github.jithinspace.englishtutor.data.guide.SpokenLine
 import io.github.jithinspace.englishtutor.testing.FakeLilySpeaks
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
@@ -48,7 +49,7 @@ class PageVoiceReadyTest {
     private val lines = listOf("One.", "Two.")
 
     private fun voice(
-        scope: TestScope,
+        scope: CoroutineScope,
         audio: PageAudio,
         speaks: FakeLilySpeaks = FakeLilySpeaks(),
         player: Player = Instant(),
@@ -58,7 +59,7 @@ class PageVoiceReadyTest {
     fun `the page waits until the first line is loaded, and every line is asked for at once`() =
         runTest {
             val audio = Slow(millis = 1_500)
-            val voice = voice(this, audio)
+            val voice = voice(backgroundScope, audio)
 
             voice.makeReady(lines, timeoutMillis = 4_000)
 
@@ -70,12 +71,11 @@ class PageVoiceReadyTest {
     fun `a voice that is too slow is not waited for beyond the limit`() =
         runTest {
             val audio = Slow(millis = 10_000)
-            val voice = voice(this, audio)
+            val voice = voice(backgroundScope, audio)
 
             voice.makeReady(lines, timeoutMillis = 4_000)
 
             assertEquals(4_000L, currentTime)
-            voice.stop("test")
         }
 
     @Test
@@ -84,7 +84,7 @@ class PageVoiceReadyTest {
             val speaks = FakeLilySpeaks()
             speaks.setEnabled(false)
             val audio = Slow(millis = 1_500)
-            val voice = voice(this, audio, speaks)
+            val voice = voice(backgroundScope, audio, speaks)
             // Let the voice hear the setting before the page asks.
             runCurrent()
 
