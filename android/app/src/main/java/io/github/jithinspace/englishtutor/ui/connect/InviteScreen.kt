@@ -130,7 +130,14 @@ private fun Invited(
         }
         JoinBanner(state)
         PrimaryButton(
-            text = stringResource(if (state.checking) R.string.join_checking else R.string.join_button),
+            text =
+                stringResource(
+                    when {
+                        state.checking -> R.string.join_checking
+                        state.cooldownSeconds > 0 -> R.string.join_try_again
+                        else -> R.string.join_button
+                    },
+                ),
             onClick = onJoin,
             enabled = !state.checking && state.cooldownSeconds == 0,
         )
