@@ -25,6 +25,11 @@ class ProgressTilesTest : JourneyTest() {
         return MockResponse().setHeader("Content-Type", "application/json").setBody(stats.toString())
     }
 
+    private fun described(text: String) =
+        step("\"$text\" is spoken") {
+            compose.onAllNodes(hasContentDescription(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
+
     @Test
     fun `the share tile is spoken with its number and a first week says First talk`() {
         server.dispatcher =
@@ -38,14 +43,9 @@ class ProgressTilesTest : JourneyTest() {
         see("Start talking")
         tapExact("Progress")
 
-        step("the share tile has its number in words") {
-            compose
-                .onAllNodes(hasContentDescription("Your share of the talking: 42 percent.", substring = true))
-                .fetchSemanticsNodes()
-                .isNotEmpty()
-        }
+        described("Your share of the talking: 42 percent.")
+        described("words per answer: 12")
+        described("different words")
         see("First talk: 120 words. Compare next week.")
-        see("words per answer")
-        see("different words")
     }
 }
