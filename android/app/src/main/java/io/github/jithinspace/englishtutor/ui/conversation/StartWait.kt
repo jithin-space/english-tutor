@@ -1,13 +1,18 @@
 package io.github.jithinspace.englishtutor.ui.conversation
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -20,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -111,23 +117,30 @@ private fun WaitTip() {
     }
 }
 
-/** Top right while a session starts, in place of "End session": works at once and starts nothing. */
+/**
+ * Top right while a session starts, in place of "End session": a round 40 dp button with a cross (48 dp to touch). It
+ * works at once and starts nothing. No word "Cancel": TalkBack says "Leave".
+ */
 @Composable
 internal fun CancelStartButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    OutlinedButton(
-        onClick = onClick,
-        shape = CircleShape,
-        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
-        colors =
-            ButtonDefaults.outlinedButtonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-            ),
-        modifier = modifier.heightIn(min = 52.dp),
-    ) {
-        Text(stringResource(R.string.start_cancel), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+    val leave = stringResource(R.string.start_leave)
+    IconButton(onClick = onClick, modifier = modifier.size(48.dp)) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier =
+                Modifier
+                    .size(40.dp)
+                    .border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape),
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_x),
+                contentDescription = leave,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(20.dp),
+            )
+        }
     }
 }

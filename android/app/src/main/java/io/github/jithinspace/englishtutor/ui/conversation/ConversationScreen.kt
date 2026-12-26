@@ -402,8 +402,8 @@ internal fun scrollTarget(
 ): Int = if (inSession) maxValue else 0
 
 /**
- * The body scrolls between the fixed top bar and the fixed orb zone (200% text). In a session it sits at the bottom,
- * close to the talk button, and follows new text; the start and summary screens start at the top.
+ * The body scrolls between the fixed top bar and the fixed orb zone (200% text). It starts at the top under the face;
+ * in a session, once the text is taller than the area, it follows the newest line down to the talk button.
  */
 @Composable
 private fun ConversationScroll(
@@ -426,21 +426,19 @@ private fun ConversationScroll(
             ),
     ) {
         val scroll = rememberScrollState()
-        // A finger on the page silences Lily at once (#299). Not "any scroll": she scrolls the page herself to the part
-        // she is talking about, and that must not cut her off.
-        val voice: PageVoiceViewModel = hiltViewModel()
+        // A touch or a scroll by hand never stops Lily (Jithin: only the sound button, leaving the page or starting a
+        // practice does); she scrolls the page herself to the part she is talking about.
         LaunchedEffect(scroll.maxValue, inSession) { scroll.scrollTo(scrollTarget(inSession, scroll.maxValue)) }
         val spacing = Spacing.m
         Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .stopsLilyOnTouch { voice.stop("touch") }
                     .verticalScroll(scroll)
                     .heightIn(min = maxHeight)
                     .padding(start = Spacing.page, end = Spacing.page, bottom = Spacing.l),
             verticalArrangement =
-                if (inSession) Arrangement.spacedBy(spacing, Alignment.Bottom) else Arrangement.spacedBy(spacing),
+                Arrangement.spacedBy(spacing),
             content = content,
         )
     }

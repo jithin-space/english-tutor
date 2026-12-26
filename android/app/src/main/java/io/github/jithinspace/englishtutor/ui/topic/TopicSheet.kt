@@ -3,7 +3,6 @@ package io.github.jithinspace.englishtutor.ui.topic
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -17,7 +16,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,7 +39,6 @@ import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.feedback.DictationButton
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
-import io.github.jithinspace.englishtutor.ui.theme.tutorName
 
 private val BACK_ARROW_INSET = 12.dp
 
@@ -89,7 +86,6 @@ fun TopicSheet(
                         onChosen(topic)
                     },
                     onForget = viewModel::forget,
-                    onTutorPick = { onChosen(null) },
                 )
             } else {
                 ChooseWhat(
@@ -105,7 +101,6 @@ fun TopicSheet(
                                 onChosen(choice.topic)
                             }
                             TopicChoice.TutorPick -> onChosen(null)
-                            TopicChoice.Nothing -> onDismiss()
                             is TopicChoice.Card -> onSituation(choice.situation)
                         }
                     },
@@ -116,16 +111,16 @@ fun TopicSheet(
 }
 
 @Composable
-private fun OwnTopic(
+internal fun OwnTopic(
     title: String,
     ownOnly: Boolean,
     recent: List<String>,
     onBack: () -> Unit,
     onStart: (String) -> Unit,
     onForget: (String) -> Unit,
-    onTutorPick: () -> Unit,
+    initial: String = "",
 ) {
-    var text by remember { mutableStateOf("") }
+    var text by remember { mutableStateOf(initial) }
     val topic = cleanTopic(text)
     Row(verticalAlignment = Alignment.CenterVertically) {
         // The arrow itself sits on the page margin: the 48 dp touch box reaches 12 dp past it.
@@ -152,7 +147,7 @@ private fun OwnTopic(
     )
     RecentChips(recent, onPick = { text = it }, onForget = onForget)
     PrimaryButton(
-        text = stringResource(R.string.topic_start),
+        text = stringResource(if (ownOnly) R.string.topic_start else R.string.topic_use),
         onClick = { onStart(topic) },
         enabled = topic.isNotEmpty(),
         modifier = Modifier.padding(top = Spacing.m),
@@ -164,10 +159,5 @@ private fun OwnTopic(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = Spacing.s),
         )
-    }
-    if (!ownOnly) {
-        TextButton(onClick = onTutorPick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Text(stringResource(R.string.topic_skip, tutorName()))
-        }
     }
 }

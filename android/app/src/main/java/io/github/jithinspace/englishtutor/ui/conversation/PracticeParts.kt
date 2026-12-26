@@ -3,6 +3,7 @@ package io.github.jithinspace.englishtutor.ui.conversation
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,13 +17,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -38,7 +42,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -80,7 +87,11 @@ import kotlinx.coroutines.delay
 /** Above this system font scale, "Earlier in this session" moves into the overflow menu (token sheet). */
 private const val ORB_ZONE_MIN_DP = 200
 private const val MAX_TAP_MILLIS = 60_000L
-private const val CANCEL_SLOT_DP = 96
+private const val BIN_SLOT_DP = 48
+private const val BIN_DP = 48
+private const val BIN_GAP_DP = 44
+private const val TALK_ROW_DP = 72
+private const val BIN_LABEL_OFFSET_DP = 36
 private const val THINKING_ALPHA = 0.55f
 
 @Composable
@@ -321,10 +332,18 @@ internal fun OrbZone(
         }
         StatusLine(orbState, state)
         WaveStrip(listening = orbState == OrbState.Listening, level = level)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-            // Cancel sits left of the talk button in tap mode; an equal gap on the right keeps the button centred.
-            Box(Modifier.width(CANCEL_SLOT_DP.dp), contentAlignment = Alignment.CenterEnd) {
-                if (orbState == OrbState.Listening && state.tapMode) CancelRecordingButton(onCancel)
+        var fingerOnBin by remember { mutableStateOf(false) }
+        val overBin = fingerOnBin && orbState == OrbState.Listening
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(BIN_GAP_DP.dp),
+        ) {
+            // The bin sits left of the talk button while recording (centres 104 dp apart); an equal gap on the right
+            // keeps the button centred. Nothing is sent after a delete, and there is no undo.
+            Box(Modifier.width(BIN_SLOT_DP.dp).height(TALK_ROW_DP.dp), contentAlignment = Alignment.Center) {
+                if (orbState == OrbState.Listening) {
+                    DeleteBin(tapMode = state.tapMode, overBin = overBin, onDelete = onCancel)
+                }
             }
             TalkButton(
                 modifier = Modifier.alpha(if (orbState == OrbState.Thinking) THINKING_ALPHA else 1f),
@@ -337,8 +356,10 @@ internal fun OrbZone(
                 onRelease = onRelease,
                 onCancel = onCancel,
                 level = level,
+                overBin = overBin,
+                onOverBin = { fingerOnBin = it },
             )
-            Spacer(Modifier.width(CANCEL_SLOT_DP.dp))
+            Spacer(Modifier.width(BIN_SLOT_DP.dp))
         }
         val label = talkLabel(orbState, state.tapMode, talkMode)
         Text(
@@ -347,14 +368,6 @@ internal fun OrbZone(
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(top = Spacing.s).clearAndSetSemantics {},
         )
-        if (orbState == OrbState.Listening && !state.tapMode) {
-            Text(
-                text = stringResource(R.string.talk_slide_hint),
-                style = SecondaryStyle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.clearAndSetSemantics {},
-            )
-        }
     }
 }
 
@@ -426,17 +439,62 @@ private fun StatusLine(
     }
 }
 
+/**
+ * The bin left of the talk button while recording: a round 48 dp outline button (neutral, not red) with a small word
+ * under it. By tap it deletes at once. By hold it is only a target ("Slide here"); the finger sliding onto it fills it
+ * and the word becomes "Release to delete".
+ */
 @Composable
-private fun CancelRecordingButton(onCancel: () -> Unit) {
-    val description = stringResource(R.string.talk_cancel_semantics)
-    OutlinedButton(
-        onClick = onCancel,
-        shape = CircleShape,
-        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-        modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 96.dp).semantics { contentDescription = description },
-    ) {
-        Text(stringResource(R.string.talk_cancel), fontWeight = FontWeight.SemiBold)
+private fun DeleteBin(
+    tapMode: Boolean,
+    overBin: Boolean,
+    onDelete: () -> Unit,
+) {
+    val description = stringResource(R.string.talk_delete_semantics)
+    val ink = MaterialTheme.colorScheme.onSurface
+    val word =
+        when {
+            tapMode -> R.string.talk_delete
+            overBin -> R.string.talk_release_delete
+            else -> R.string.talk_slide_here
+        }
+    Box(contentAlignment = Alignment.Center) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier =
+                Modifier
+                    .size(BIN_DP.dp)
+                    .clip(CircleShape)
+                    .background(if (overBin) ink else Color.Transparent)
+                    .border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                    .then(
+                        if (tapMode) {
+                            Modifier.clickable(role = Role.Button, onClick = onDelete)
+                        } else {
+                            Modifier
+                        },
+                    ).semantics { contentDescription = description },
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_trash),
+                contentDescription = null,
+                tint = if (overBin) MaterialTheme.colorScheme.background else ink,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+        Text(
+            stringResource(word),
+            style = SecondaryStyle,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false,
+            modifier =
+                Modifier
+                    .wrapContentWidth(
+                        unbounded = true,
+                    ).offset(y = BIN_LABEL_OFFSET_DP.dp)
+                    .clearAndSetSemantics {},
+        )
     }
 }
 

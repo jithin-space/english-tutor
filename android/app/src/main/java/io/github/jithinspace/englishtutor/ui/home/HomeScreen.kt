@@ -53,7 +53,6 @@ import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.components.LilyFace
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
-import io.github.jithinspace.englishtutor.ui.guide.SilenceWhileScrolling
 import io.github.jithinspace.englishtutor.ui.guide.SoundButton
 import io.github.jithinspace.englishtutor.ui.tabs.AvatarButton
 import io.github.jithinspace.englishtutor.ui.theme.DisplayStyle
@@ -99,7 +98,6 @@ fun HomeScreen(
     val start = homeStart(state, viewModel, onStartSession, onContinue)
     val startText = startLabel(state)
     val scroll = rememberScrollState()
-    SilenceWhileScrolling(scroll)
     Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
         Column(
             modifier = Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = Spacing.page),
@@ -287,19 +285,28 @@ private fun NextStep(
         if (resume != null) {
             ContinueCard(resume, past.onDetails)
         } else if (state.situation != null) {
-            TopicLine(stringResource(R.string.home_situation, state.situation.title), onChange)
-            LengthLine(state.selectedMinutes, onLength)
+            ChosenCard(state.situation.title, state.situation.line, state.selectedMinutes, onChange, onLength)
         } else if (state.surprise) {
-            TopicLine(stringResource(R.string.home_topic_surprise, tutorName()), onChange)
-            LengthLine(state.selectedMinutes, onLength)
+            ChosenCard(
+                stringResource(R.string.topic_surprise),
+                stringResource(R.string.home_topic_surprise, tutorName()),
+                state.selectedMinutes,
+                onChange,
+                onLength,
+            )
         } else if (main != null) {
             state.openingNote?.let {
                 Text(it, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             MainIdeaCard(main, onChange, minutes = state.selectedMinutes, onLength = onLength)
         } else {
-            TopicLine(state.topic, onChange)
-            LengthLine(state.selectedMinutes, onLength)
+            ChosenCard(
+                state.topic ?: stringResource(R.string.home_topic_pick, tutorName()),
+                null,
+                state.selectedMinutes,
+                onChange,
+                onLength,
+            )
         }
         if (showStart) PrimaryButton(text = startText, onClick = onStart)
         HomeMore(state, words, keep, onOpenSheet, past.onOpenPast)
@@ -325,29 +332,6 @@ private fun PinnedStart(
 private const val LARGE_TEXT = 1.3f
 private const val PIN_START_BELOW_DP = 700
 private val LILY_SIZE = 72.dp
-
-/** "Today with Lily: Meetings at work  Change": what the session will be about, and a way to change it. */
-@Composable
-private fun TopicLine(
-    topic: String?,
-    onChange: () -> Unit,
-) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-        Text(
-            text = topic ?: stringResource(R.string.home_topic_pick, tutorName()),
-            style = RowTitleStyle,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f),
-        )
-        EdgeTextButton(onClick = onChange, atRight = true) {
-            Text(
-                stringResource(R.string.home_topic_change),
-                fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
-    }
-}
 
 /** 5, 10 or 15 minutes (the lengths the server offers): one is chosen, and the choice is kept. */
 @Composable

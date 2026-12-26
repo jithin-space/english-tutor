@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -51,7 +52,7 @@ private const val STUCK_AFTER_MILLIS = 20_000L
 /** How long the learner can take back "End session". */
 internal const val END_UNDO_MILLIS = 5_000L
 
-private val StopSquare = 14.dp
+private val StopSquare = 12.dp
 
 /** Why the session is about to end by itself: Lily said goodbye (End session asks a question instead). */
 internal enum class EndReason { Goodbye, }
@@ -113,7 +114,7 @@ internal fun endEnabled(
 ): Boolean = state.phase == Phase.Active && !state.isRecording && !(state.isSending && !stuck)
 
 /**
- * The "End session" button in the top bar: a clear pill with a stop square, strong contrast, one tap. It only asks
+ * The "End session" button in the top bar: a 40 dp outline pill with a stop square, no fill, one tap. It only asks
  * to end; the screen shows a 5 s "Undo" before the session really ends.
  */
 @Composable
@@ -128,12 +129,10 @@ internal fun EndSessionButton(
         enabled = enabled,
         shape = CircleShape,
         border = BorderStroke(1.5.dp, edge),
-        colors =
-            ButtonDefaults.outlinedButtonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-            ),
-        modifier = modifier.heightIn(min = 52.dp),
+        contentPadding = PaddingValues(horizontal = Spacing.m),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+        // 40 dp to look at, 48 dp to touch (Material adds the touch area).
+        modifier = modifier.heightIn(min = 40.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
             Row(
@@ -143,7 +142,7 @@ internal fun EndSessionButton(
                     .background(if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline)
                     .clearAndSetSemantics {},
             ) {}
-            Text(stringResource(R.string.end_session), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+            Text(stringResource(R.string.end_session), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
         }
     }
 }

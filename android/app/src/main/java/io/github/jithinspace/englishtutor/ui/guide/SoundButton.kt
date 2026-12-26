@@ -117,14 +117,3 @@ private fun SoundPill(on: Boolean) {
         )
     }
 }
-
-/** Any scroll silences her at once (spec: any touch, scroll or leaving stops her). */
-@Composable
-fun SilenceWhileScrolling(
-    scroll: ScrollState,
-    model: PageVoiceViewModel = hiltViewModel(),
-) {
-    LaunchedEffect(scroll.isScrollInProgress) {
-        if (scroll.isScrollInProgress) model.stop("scrolling")
-    }
-}
