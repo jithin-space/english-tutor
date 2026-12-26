@@ -1,66 +1,46 @@
 package io.github.jithinspace.englishtutor.ui.settings
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.settings.TalkMode
 import io.github.jithinspace.englishtutor.data.settings.ThemeChoice
-import io.github.jithinspace.englishtutor.ui.components.ChoiceSheetRow
-import io.github.jithinspace.englishtutor.ui.components.ChoiceSwitcher
-import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
-import io.github.jithinspace.englishtutor.ui.theme.Spacing
+import io.github.jithinspace.englishtutor.ui.components.PickSheet
 
-/** "Theme": Same as phone (default), Light or Dark. Applies at once. */
+/** "Theme": the value in use on the row; a tap opens Same as phone, Light, Dark. Applies at once. */
 @Composable
 internal fun ThemeRow(viewModel: DisplayPrefsViewModel = hiltViewModel()) {
     val current by viewModel.theme.collectAsStateWithLifecycle()
-    val options = listOf(ThemeChoice.System, ThemeChoice.Light, ThemeChoice.Dark)
-    Column(modifier = Modifier.padding(top = Spacing.m)) {
-        Text(stringResource(R.string.settings_theme), style = RowTitleStyle)
-        Spacer(Modifier.height(Spacing.s))
-        ChoiceSwitcher(
-            options =
-                listOf(
-                    stringResource(R.string.settings_theme_system),
-                    stringResource(R.string.settings_theme_light),
-                    stringResource(R.string.settings_theme_dark),
-                ),
-            selected = options.indexOf(current),
-            onSelect = { viewModel.setTheme(options[it]) },
+    var open by remember { mutableStateOf(false) }
+    val options =
+        listOf(
+            ThemeChoice.System to stringResource(R.string.settings_theme_system),
+            ThemeChoice.Light to stringResource(R.string.settings_theme_light),
+            ThemeChoice.Dark to stringResource(R.string.settings_theme_dark),
         )
-        Spacer(Modifier.height(Spacing.m))
-    }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    val title = stringResource(R.string.settings_theme)
+    ValueListRow(title, options.firstOrNull { it.first == current }?.second.orEmpty()) { open = true }
+    if (open) PickSheet(title, options, current, viewModel::setTheme) { open = false }
 }
 
-/** "Talk button": Tap or hold (default), Tap only, or Hold only. */
+/** "Talk button": the value in use on the row; a tap opens Tap or hold, Tap to start, Hold while you speak. */
 @Composable
 internal fun TalkModeRow(viewModel: DisplayPrefsViewModel = hiltViewModel()) {
     val current by viewModel.talkMode.collectAsStateWithLifecycle()
-    Column(modifier = Modifier.padding(top = Spacing.m)) {
-        ChoiceSheetRow(
-            label = stringResource(R.string.settings_talk_mode),
-            options =
-                listOf(
-                    TalkMode.Both to stringResource(R.string.settings_talk_both),
-                    TalkMode.Tap to stringResource(R.string.settings_talk_tap),
-                    TalkMode.Hold to stringResource(R.string.settings_talk_hold),
-                ),
-            selected = current,
-            onSelect = { choice -> choice?.let(viewModel::setTalkMode) },
+    var open by remember { mutableStateOf(false) }
+    val options =
+        listOf(
+            TalkMode.Both to stringResource(R.string.settings_talk_both),
+            TalkMode.Tap to stringResource(R.string.settings_talk_tap),
+            TalkMode.Hold to stringResource(R.string.settings_talk_hold),
         )
-        Spacer(Modifier.height(Spacing.m))
-    }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    val title = stringResource(R.string.settings_talk_mode)
+    ValueListRow(title, options.firstOrNull { it.first == current }?.second.orEmpty()) { open = true }
+    if (open) PickSheet(title, options, current, viewModel::setTalkMode) { open = false }
 }

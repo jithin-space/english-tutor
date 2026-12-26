@@ -264,6 +264,7 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
                     onBack = { navController.popBackStack() },
                     onSaved = { navController.openTab(Tab.Home) },
                     onOpenPage = { navController.navigate("$ROUTE_SETTINGS_PAGE/${it.name}") },
+                    onOpenFeedback = { navController.navigate(ROUTE_FEEDBACK) },
                     onOpenProfile = { navController.navigate(ROUTE_PROFILE) },
                     onSignedOut = { navController.signedOut() },
                 )
@@ -278,9 +279,7 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
                         page,
                         SettingsPageActions(
                             onBack = { navController.popBackStack() },
-                            onOpenFeedback = { navController.navigate(ROUTE_FEEDBACK) },
                             onOpenKeeps = { navController.navigate(ROUTE_KEEPS) },
-                            onSignedOut = { navController.signedOut() },
                             onOpenAdvanced = { navController.navigate(ROUTE_ADVANCED) },
                             onScanNewCode = { navController.navigate(ROUTE_SWITCH) },
                         ),

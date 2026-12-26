@@ -104,7 +104,7 @@ internal fun DataSection(
 ) {
     DataHost(onErased, viewModel) { actions ->
         DataRow(R.drawable.ic_download, R.string.data_export, enabled = !actions.busy, onClick = actions.export)
-        DataRow(R.drawable.ic_x, R.string.data_erase, enabled = !actions.busy, onClick = actions.erase)
+        DataRow(R.drawable.ic_trash, R.string.data_erase, enabled = !actions.busy, onClick = actions.erase)
     }
 }
 

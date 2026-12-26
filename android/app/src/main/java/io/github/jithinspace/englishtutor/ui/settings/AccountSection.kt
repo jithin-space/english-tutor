@@ -1,36 +1,22 @@
 package io.github.jithinspace.englishtutor.ui.settings
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.ui.components.DecisionSheet
 import io.github.jithinspace.englishtutor.ui.tabs.AvatarViewModel
-import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 
@@ -66,23 +52,13 @@ internal fun AccountSection(
         )
         return
     }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.m),
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .clickable(enabled = !state.signingOut, role = Role.Button) { confirming = true }
-                .padding(vertical = Spacing.s),
-    ) {
-        Icon(painterResource(R.drawable.ic_sign_out), contentDescription = null, modifier = Modifier.size(24.dp))
-        Text(
-            stringResource(if (named) R.string.account_sign_out else R.string.account_remove_token),
-            style = RowTitleStyle,
-        )
-    }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    LinkListRow(
+        label = stringResource(if (named) R.string.account_sign_out else R.string.account_remove_token),
+        onClick = { confirming = true },
+        chevron = false,
+        muted = true,
+        enabled = !state.signingOut,
+    )
     if (confirming) {
         ConfirmSignOut(
             named = named,

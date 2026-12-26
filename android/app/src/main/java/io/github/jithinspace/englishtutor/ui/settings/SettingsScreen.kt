@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -69,6 +70,7 @@ fun SettingsScreen(
     onSaved: () -> Unit,
     onBack: (() -> Unit)? = null,
     onOpenPage: (SettingsPage) -> Unit = {},
+    onOpenFeedback: () -> Unit = {},
     onOpenProfile: () -> Unit = {},
     onSignedOut: () -> Unit = {},
     firstRun: Boolean = false,
@@ -98,7 +100,9 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = Spacing.page),
     ) {
-        if (onBack != null && !firstRun) {
+        if (!showFields) {
+            HubHeader(onBack)
+        } else if (onBack != null && !firstRun) {
             EdgeTextButton(onClick = onBack, modifier = Modifier.padding(top = Spacing.s)) {
                 Icon(
                     painterResource(R.drawable.ic_arrow_left),
@@ -118,7 +122,7 @@ fun SettingsScreen(
             )
             Spacer(Modifier.height(Spacing.s))
         }
-        SettingsTitleRow(firstRun, advanced)
+        if (showFields) SettingsTitleRow(firstRun)
         if (showFields) {
             Spacer(Modifier.height(Spacing.s))
             Text(
@@ -129,10 +133,10 @@ fun SettingsScreen(
             )
             Spacer(Modifier.height(Spacing.l))
             ConnectionFields(state, viewModel, firstRun, testing)
-        } else {
-            Spacer(Modifier.height(Spacing.l))
         }
-        if (!showFields) SettingsHub(onOpenProfile, onOpenPage, onSignedOut)
+        if (!showFields) {
+            SettingsHub(onOpenProfile, onOpenFeedback, { onOpenPage(SettingsPage.About) }, onSignedOut)
+        }
         Spacer(Modifier.height(Spacing.xl))
     }
 }
@@ -169,31 +173,36 @@ private fun ConnectionFields(
     }
 }
 
-/** The page title, with Lily's speaker beside it on the main Settings page. */
+/** The title of the connection pages (first run and Advanced). */
 @Composable
-private fun SettingsTitleRow(
-    firstRun: Boolean,
-    advanced: Boolean,
-) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+private fun SettingsTitleRow(firstRun: Boolean) {
+    Text(
+        stringResource(if (firstRun) R.string.connect_title else R.string.settings_advanced_title),
+        style = MaterialTheme.typography.headlineLarge,
+        color = MaterialTheme.colorScheme.onBackground,
+        modifier = Modifier.fillMaxWidth().semantics { heading() }.entrance(0),
+    )
+}
+
+/** The header of the Settings list, as in Your profile: back arrow, title, and the icon-only sound button at right. */
+@Composable
+private fun HubHeader(onBack: (() -> Unit)?) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.s),
+    ) {
+        if (onBack != null) {
+            IconButton(onClick = onBack, modifier = Modifier.offset(x = -Spacing.backStart).size(48.dp)) {
+                Icon(painterResource(R.drawable.ic_arrow_left), stringResource(R.string.welcome_back))
+            }
+        }
         Text(
-            stringResource(
-                when {
-                    firstRun -> R.string.connect_title
-                    advanced -> R.string.settings_advanced_title
-                    else -> R.string.settings_title
-                },
-            ),
-            style = MaterialTheme.typography.headlineLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.weight(1f).semantics { heading() }.entrance(0),
+            stringResource(R.string.settings_title),
+            style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.weight(1f).semantics { heading() },
         )
         // Settings is read only on a tap (#300): a page you work in should not talk by itself.
-        if (!firstRun &&
-            !advanced
-        ) {
-            SoundButton("settings", listOf(stringResource(R.string.voice_settings)), autoRead = false)
-        }
+        SoundButton("settings", listOf(stringResource(R.string.voice_settings)), autoRead = false)
     }
 }
 

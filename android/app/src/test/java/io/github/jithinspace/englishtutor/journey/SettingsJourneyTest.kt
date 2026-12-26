@@ -16,10 +16,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/**
- * Settings as a hub (S11): the tutor, the profile and four tiles on one screen, each tile opening a short page with
- * the rows that belong to it, and Back returning to the hub.
- */
+/** Settings as one list: every setting one tap away; Your data and the pop-ups open in place. */
 @HiltAndroidTest
 @RunWith(RobolectricTestRunner::class)
 @Config(application = HiltTestApplication::class, sdk = [34])
@@ -44,37 +41,43 @@ class SettingsJourneyTest : JourneyTest() {
     }
 
     @Test
-    fun `the hub shows the four tiles and each opens its page and Back returns`() {
+    fun `the list has every setting one tap away and no Maya speaks switch`() {
         openSettings()
-        listOf("Practice", "Look & sound", "Your data", "Feedback").forEach { see(it) }
+        listOf("Faster replies", "Listen first", "Talk button", "Theme", "Your data", "Feedback", "Privacy and about")
+            .forEach { see(it) }
+        check(!compose.shows("Maya speaks") && !compose.shows("Lily speaks")) { "the sound button is the one switch" }
 
-        tap("Talk button · Faster replies")
-        see("Talk button")
-        see("Faster replies")
-        tapExact("Back")
-        see("Sign out")
+        tapExact("Theme")
+        see("Same as phone")
+        tapExact("Dark")
+        step("the pop-up closed and the row shows Dark") { !compose.shows("Same as phone") && compose.shows("Dark") }
 
-        tap("Download · Erase")
-        see("Export my data")
+        tapExact("Your data")
+        see("Download my data")
         tapExact("Erase everything")
         see("Type ERASE to confirm")
         // The sheet is the safety: the button is off until the word is typed, and Keep my data erases nothing.
         compose.onAllNodes(hasText("Erase everything") and hasClickAction()).onLast().assertIsNotEnabled()
         tapExact("Keep my data")
         assertTrue("nothing was erased", requests().none { it.method == "DELETE" && it.path == "/me" })
-        tapExact("Back")
+    }
 
-        tap("Theme · Voice")
-        see("Theme")
-        tapExact("Back")
-        see("Sign out")
+    @Test
+    fun `Sign out asks first, says what is needed to come back and Stay signed in signs out nothing`() {
+        openSettings()
+
+        tapExact("Sign out")
+        see("To sign in again, you will need a new code from the person who invited you.")
+        tapExact("Stay signed in")
+        step("the sheet is closed") { !compose.shows("Sign out?") }
+        see("Faster replies")
     }
 
     @Test
     fun `What Lilibo keeps is plain text with Export and Erase links at the end`() {
         openSettings()
 
-        tap("Rate · Privacy · About")
+        tapExact("Privacy and about")
         tapExact("What Lilibo keeps")
         see("1. Your voice")
         see("Who sees it")
