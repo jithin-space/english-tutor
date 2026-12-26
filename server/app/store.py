@@ -47,6 +47,7 @@ from .db import (
 )
 from .metrics import Sample, TokenUsage, TurnRecorder
 from .opening import OFFER_MAX_LEARNER_TURNS, Offer
+from .patterns import is_named
 from .plan import (
     MAX_STEPS,
     Plan,
@@ -54,6 +55,7 @@ from .plan import (
     Step,
     apply_change,
     build_plan,
+    clean_focus,
     dump_steps,
     load_steps,
     skip,
@@ -360,6 +362,20 @@ class Store:
         with self._db() as db:
             row = self._owned_or_none(db, session_id)
         return row.topic if row else None
+
+    def recent_topics(self, limit: int) -> list[str]:
+        """The topics of this person's latest sessions, newest first (no words of a talk)."""
+        with self._db() as db:
+            return [
+                t
+                for t in db.scalars(
+                    select(SessionRow.topic)
+                    .where(SessionRow.user_id == self._uid, SessionRow.topic.is_not(None))
+                    .order_by(SessionRow.started_at.desc())
+                    .limit(limit)
+                )
+                if t
+            ]
 
     def set_topic(self, session_id: str, topic: str, max_changes: int) -> bool:
         """Changes the topic of a running session. The history stays. False (and nothing
@@ -1183,7 +1199,7 @@ class Store:
         except ValueError:
             dropped = []
         return Plan(
-            focus_skill=row.focus_skill,
+            focus_skill=clean_focus(row.focus_skill),
             focus_pinned=row.focus_pinned,
             steps=load_steps(row.steps_json),
             change_note=row.change_note,
@@ -1217,15 +1233,19 @@ class Store:
             select(ErrorLogRow.pattern)
             .where(ErrorLogRow.user_id == uid, ErrorLogRow.status == "active")
             .order_by(ErrorLogRow.count.desc(), ErrorLogRow.last_seen.desc())
-            .limit(2)
+            .limit(10)
         ).all()
+        named = [p for p in patterns if is_named(p)]  # "other" is not a lesson
         lead = db.execute(
             select(ErrorLogRow.pattern, ErrorLogRow.count)
             .where(ErrorLogRow.user_id == uid, ErrorLogRow.status == "active")
             .order_by(ErrorLogRow.count.desc(), ErrorLogRow.last_seen.desc())
-            .limit(1)
-        ).first()
-        practice_pattern = lead[0] if lead and lead[1] >= practice.TRIGGER_COUNT else None
+            .limit(10)
+        ).all()
+        lead_named = next(((p, n) for p, n in lead if is_named(p)), None)
+        practice_pattern = (
+            lead_named[0] if lead_named and lead_named[1] >= practice.TRIGGER_COUNT else None
+        )
         unfinished = db.scalar(
             select(ActivityRow)
             .where(ActivityRow.user_id == uid, ActivityRow.state == "unfinished")
@@ -1248,7 +1268,7 @@ class Store:
         goal = " ".join((profile.goals or "").split()) if profile else ""
         data = PlanInputs(
             goal=goal or None,
-            top_mistakes=list(patterns),
+            top_mistakes=named[:2],
             practice_pattern=practice_pattern,
             last_focus_titles=list(summary.focus_titles),
             unfinished=(unfinished.kind, unfinished.name) if unfinished else None,

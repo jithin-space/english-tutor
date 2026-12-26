@@ -34,6 +34,7 @@ from . import (
     streaming,
     suggest,
     tone,
+    topics,
     turns,
     words,
 )
@@ -1148,6 +1149,15 @@ def create_app(
                     "That situation is not in the list.",
                 )
             topic = card.title  # the card wins over a topic the person typed
+        if (
+            body
+            and body.topic_mode == "random"
+            and not (body.suggestion_id or body.situation_id or body.continue_session_id)
+        ):
+            topic = topics.pick(
+                store.recent_topics(topics.RECENT_TOPICS),
+                [c.title for c in situations.current()],
+            )
         opening = safe_opening(request, store)
         offer: Offer | None = None
         accepted: bool | None = None

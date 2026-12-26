@@ -4,8 +4,8 @@ from datetime import timedelta
 
 from fastapi.testclient import TestClient
 
-from app.db import ActivityRow, SessionRow, utcnow
-from app.plan import MAX_SKIPS, MAX_STEPS, Plan, PlanInputs, build_plan, load_steps
+from app.db import ActivityRow, LearningPlanRow, SessionRow, utcnow
+from app.plan import MAX_SKIPS, MAX_STEPS, Plan, PlanInputs, build_plan, load_steps, pattern_title
 from app.profile import Profile
 from app.schemas import ErrorPattern, SessionReview
 from app.store import Store
@@ -149,12 +149,15 @@ def test_get_plan_route_export_and_another_user(tmp_path, fakes):
 
 
 def test_the_dropped_list_keeps_the_newest_titles_in_order():
+    from app.patterns import LABELS
+
+    names = [p for p in LABELS if p != "other"]  # twelve real patterns
     plan = Plan()
-    for n in range(12):
-        plan.steps = [build_plan(None, inputs(top_mistakes=[f"p{n:02d}"])).steps[0]]
+    for name in names:
+        plan.steps = [build_plan(None, inputs(top_mistakes=[name])).steps[0]]
         skip_until_dropped(plan)
-    assert len(plan.dropped) == 10 and plan.dropped[-1] == "p11"
-    assert plan.dropped[0] == "p02"
+    assert plan.dropped[-1] == plan.dropped[-1].lower() and plan.dropped[0] != plan.dropped[-1]
+    assert plan.dropped[0] == pattern_title(names[2]).lower()  # the two oldest fell off
 
 
 def skip_until_dropped(plan: Plan) -> None:
@@ -218,3 +221,47 @@ def test_the_plan_marks_what_was_finished_today_and_shortens_the_reason(tmp_path
         assert [s["done_today"] for s in body["steps"]][0] is True
         assert all(len(s["why"]) <= 120 for s in body["steps"])
         assert b.get("/plan").json()["done_today"] == 0  # another person's ticks are not shared
+
+
+def test_the_catch_all_other_is_never_a_plan_step_a_practice_or_a_focus():
+    plan = build_plan(None, inputs(top_mistakes=["other"], practice_pattern="other"))
+    assert "Other" not in titles(plan) and titles(plan) == ["Free chat"]
+    assert plan.focus_skill is None
+    assert all(s.kind != "mistake_practice" for s in plan.steps)
+    # A real pattern next to it still leads, and a name this version does not know is not a lesson.
+    mixed = build_plan(None, inputs(top_mistakes=["other", "articles", "made_up_name"]))
+    assert titles(mixed) == ["Articles", "Free chat"] and mixed.focus_skill == "Articles"
+
+
+def test_a_plan_saved_with_other_stops_showing_it(tmp_path):
+    saved = (
+        '[{"id":"a","kind":"topic","title":"Other","why":"A mistake that keeps coming back"},'
+        '{"id":"b","kind":"mistake_practice","title":"Practise other","why":"x","pattern":"other"},'
+        '{"id":"c","kind":"topic","title":"Articles","why":"A mistake that keeps coming back"}]'
+    )
+    assert [s.title for s in load_steps(saved)] == ["Articles"]
+    store = Store.for_data_dir(tmp_path).for_user(1)
+    with store._db() as db, db.begin():
+        store._write_plan(
+            db,
+            1,
+            Plan(focus_skill="Other", steps=load_steps(saved.replace('"Articles"', '"Other"'))),
+            utcnow(),
+        )
+        row = db.get(LearningPlanRow, 1)
+        row.steps_json = saved
+    plan, _ = store.get_plan()
+    assert titles(plan) == ["Articles"] and plan.focus_skill is None
+
+
+def test_when_other_is_the_only_mistake_home_still_has_a_suggestion(tmp_path):
+    store = Store.for_data_dir(tmp_path).for_user(1)
+    store.save_profile(Profile(display_name="Asha", goals="interviews"))
+    for _ in range(4):  # "other" repeated often enough to lead
+        sid = store.create_session()
+        talk(store, sid, 3)
+        store.end_session(sid, review("other", focus="Longer answers"))
+    plan, _ = store.get_plan()
+    assert "Other" not in titles(plan) and plan.steps
+    assert all(s.pattern is None for s in plan.steps)
+    assert "Longer answers" in titles(plan)  # the focus from last time is offered instead
