@@ -303,6 +303,7 @@ class ConversationViewModel
                             is SummaryStatus.Ready -> {
                                 // The page stays on "Preparing" until her first line is loaded (at most 4 s).
                                 summaryVoice.ready(status.summary.shownLines.map { it.text })
+
                                 _state.update {
                                     it.copy(phase = Phase.Ended, summary = status.summary, summarySessionId = id)
                                 }
