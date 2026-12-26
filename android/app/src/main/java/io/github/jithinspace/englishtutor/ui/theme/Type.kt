@@ -41,11 +41,11 @@ private fun grotesk(
 /** Home title and the summary focus line. */
 val DisplayStyle = grotesk(34, 36, FontWeight.ExtraBold, (-0.035).em)
 
-/** The tutor's question: fixed size, so streamed text never jumps. */
-val TutorQuestionStyle = grotesk(24, 30, FontWeight.ExtraBold, (-0.02).em)
-
 /** What Lily says before her last sentence, and the whole reply while it is still arriving or waiting. */
 val ReplyLeadStyle = grotesk(17, 26)
+
+/** The tutor's whole reply on Practice: one style from the first word to the question (no big or bold last line). */
+val MayaTextStyle = grotesk(16, 24)
 
 /** "Lily is getting ready". */
 val GettingReadyStyle = grotesk(21, 26)

@@ -1,47 +1,51 @@
 package io.github.jithinspace.englishtutor.ui.conversation
 
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Her reply never sits above the words it answers, before or after its message arrives. */
+/** Her reply has a place of its own: never above the words it answers, never old text under new words. */
 class ReplyOrderTest {
     private val oldQuestion = ChatMessage.Tutor(1, "Tell me about your stand-up.", null)
     private val words = ChatMessage.Learner(2, "I ask the AI tool to cross-check.", emptyList())
     private val reply = ChatMessage.Tutor(3, "Nice, that sounds smart.", null)
 
     @Test
-    fun `while the reply is being said its text is live and the words come first`() {
-        val state = ConversationUiState(messages = listOf(oldQuestion, words), liveText = "Nice, that sounds")
+    fun `nothing awaited shows her text`() {
+        val state = ConversationUiState(messages = listOf(oldQuestion, words, reply))
 
-        assertTrue(learnerWordsFirst(state, words, state.question))
+        assertEquals(MayaSlot.Text, mayaSlot(state))
     }
 
     @Test
-    fun `once the reply message has arrived the words are still first`() {
-        val state = ConversationUiState(messages = listOf(oldQuestion, words, reply), liveText = null)
+    fun `an early reply with new words holds her place and shows no old text`() {
+        // Her sound plays (id 3), her text is not here: the last tutor message is still the old question.
+        val state =
+            ConversationUiState(
+                messages = listOf(oldQuestion, words),
+                sendingSinceMillis = 1L,
+                playingMessageId = 3,
+            )
 
-        assertTrue(learnerWordsFirst(state, words, state.question))
+        assertEquals(MayaSlot.Held, mayaSlot(state))
     }
 
     @Test
-    fun `the same order in the middle of the reply, with the message and the live text`() {
-        val state = ConversationUiState(messages = listOf(oldQuestion, words, reply), liveText = "Nice, that")
+    fun `while her sentences are said the text shows`() {
+        val state =
+            ConversationUiState(
+                messages = listOf(oldQuestion, words),
+                sendingSinceMillis = 1L,
+                playingMessageId = 3,
+                liveText = "Nice, that",
+            )
 
-        assertTrue(learnerWordsFirst(state, words, state.question))
+        assertEquals(MayaSlot.Text, mayaSlot(state))
     }
 
     @Test
-    fun `words that come first in the list are first, without live text`() {
-        val state = ConversationUiState(messages = listOf(words, oldQuestion), liveText = null)
+    fun `a turn sent without new words yet keeps the old turn and holds her next place under it`() {
+        val state = ConversationUiState(messages = listOf(oldQuestion, words, reply), sendingSinceMillis = 1L)
 
-        assertTrue(learnerWordsFirst(state, words, state.question))
-    }
-
-    @Test
-    fun `words that come after the question in the list are not first, without live text`() {
-        val state = ConversationUiState(messages = listOf(oldQuestion, words), liveText = null)
-
-        assertFalse(learnerWordsFirst(state, words, oldQuestion))
+        assertEquals(MayaSlot.HeldBelow, mayaSlot(state))
     }
 }
