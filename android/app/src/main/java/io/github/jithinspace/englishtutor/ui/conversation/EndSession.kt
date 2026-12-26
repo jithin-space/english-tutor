@@ -158,7 +158,14 @@ internal fun EndSessionCaption(
             state.isSending -> stringResource(R.string.end_session_cancel_and_end)
             else -> null
         }
-    caption?.let { Text(it, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    caption?.let {
+        Text(
+            it,
+            style = SecondaryStyle,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(vertical = Spacing.s),
+        )
+    }
 }
 
 /**

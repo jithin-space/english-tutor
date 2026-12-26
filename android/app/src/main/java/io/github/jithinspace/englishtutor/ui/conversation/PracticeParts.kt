@@ -146,8 +146,7 @@ internal fun PracticeBody(
         // No "You" label above nothing: a turn that heard no words shows no learner block.
         val words = state.yourWords?.takeIf { it.transcript.isNotBlank() }
         val question = state.question
-        val wordsFirst =
-            words != null && question != null && state.messages.indexOf(words) < state.messages.indexOf(question)
+        val wordsFirst = words != null && learnerWordsFirst(state, words, question)
         val waiting = state.isSending && state.playingMessageId == null
         if (wordsFirst && words != null) YourWords(words, state)
         TutorQuestion(state, waiting, onReplay, onTryAgainStart, replyPosition, listenFirst)
@@ -514,3 +513,17 @@ private fun orbStateOf(state: ConversationUiState): OrbState =
             state.playingMessageId != null -> OrbState.Thinking
         else -> OrbState.Idle
     }
+
+/**
+ * Her new reply never sits above the words it answers. While it is still being said, its text is only in
+ * [ConversationUiState.liveText] (the message follows later), so [question] is still the older question: order by
+ * the live text, not by the message list, or the reply would jump from above to below when its message arrives.
+ */
+internal fun learnerWordsFirst(
+    state: ConversationUiState,
+    words: ChatMessage.Learner,
+    question: ChatMessage.Tutor?,
+): Boolean =
+    question == null ||
+        state.liveText != null ||
+        state.messages.indexOf(words) < state.messages.indexOf(question)
