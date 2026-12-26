@@ -49,7 +49,7 @@ internal fun KeepWorkingCard(
             }
             EdgeTextButton(onClick = { onPractise(focus.title) }) {
                 Text(
-                    stringResource(R.string.keep_practise, focus.title),
+                    stringResource(R.string.keep_practise),
                     fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.primary,
                 )

@@ -30,7 +30,13 @@ internal fun JoinBanner(state: ConnectUiState) {
             status is JoinStatus.Checking ->
                 stringResource(if (status.slow) R.string.join_still_checking else R.string.join_status_checking)
             status is JoinStatus.Failed && status.problem == JoinProblem.TooManyTries ->
-                stringResource(R.string.join_error_too_many) + " " + waitText(state.cooldownSeconds)
+                if (state.cooldownSeconds >
+                    0
+                ) {
+                    waitText(state.cooldownSeconds)
+                } else {
+                    stringResource(R.string.join_error_too_many)
+                }
             status is JoinStatus.Failed -> stringResource(messageRes(status.problem), codeOf(status.problem))
             else -> return
         }

@@ -60,7 +60,7 @@
     <string name="end_session">End session</string>
     <string name="session_time">%1$d:%2$02d</string>
     <string name="session_time_spoken">Session time %1$d minutes %2$d seconds</string>
-    <string name="end_session_wait">Wait for %1$s\'s reply</string>
+    <string name="end_session_wait">%1$s is replying</string>
     <string name="end_session_cancel_and_end">Cancel and end</string>
     <string name="keep_practising">Keep practising</string>
     <string name="you_label">You</string>
@@ -200,7 +200,7 @@
     <string name="start_leave">Leave</string>
     <string name="talk_almost_ready">Almost ready</string>
     <string name="talk_not_ready">Not ready yet</string>
-    <string name="talk_wait">One moment</string>
+    <string name="talk_wait">Please wait</string>
     <string name="talk_delete">Delete</string>
     <string name="talk_slide_here">Slide here</string>
     <string name="talk_release_delete">Release to delete</string>
@@ -503,7 +503,8 @@
     <string name="join_error_expired">This invite has expired. Ask the person who runs your tutor for a new one.</string>
     <string name="join_error_disabled">This account is switched off. Ask the person who runs your tutor.</string>
     <string name="join_error_too_many">Too many tries. Wait a few minutes, then try again.</string>
-    <string name="join_wait">Try again in %1$d:%2$02d</string>
+    <string name="join_wait">You can try again in %1$d:%2$02d</string>
+    <string name="join_try_again">Try again</string>
     <string name="join_error_offline">No internet connection. Connect to Wi-Fi or data and try again.</string>
     <string name="join_error_address">Can\'t reach a server at that address. Check it and that you are online.</string>
     <string name="join_error_timeout">The server did not answer in time. Try again in a moment. If you already tried once, ask for a new invite.</string>
@@ -773,7 +774,6 @@
     <string name="home_continue_eyebrow">Continue</string>
     <string name="home_continue_details">Details ›</string>
     <string name="home_continue_untitled">Your last talk</string>
-    <string name="home_continue_topic">Continue: %1$s</string>
     <string name="home_more_label">More</string>
     <string name="home_row_ideas">Other ideas</string>
     <string name="home_row_ideas_sub">Two more topics for today</string>
@@ -797,7 +797,7 @@
     <string name="words_example">For example: %1$s</string>
     <string name="keep_eyebrow_working">Keep working on</string>
     <string name="keep_eyebrow_came_back">Came back, keep working on</string>
-    <string name="keep_practise">Practise: %1$s</string>
+    <string name="keep_practise">Practise this now</string>
     <string name="words_summary_eyebrow">Today\'s words</string>
     <string name="words_summary_count">%1$d of %2$d said today</string>
     <string name="words_progress_week">Words this week: %1$d of %2$d</string>
