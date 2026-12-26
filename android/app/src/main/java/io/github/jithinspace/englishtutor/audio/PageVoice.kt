@@ -194,6 +194,33 @@ class PageVoice(
         _state.update { it.copy(speaking = false, line = null, index = null) }
     }
 
+    /**
+     * A play button on a correction: says [text] now, also with the sound off (the learner asked for this line), and
+     * stops what is playing. Silent when the phone must stay silent or the line cannot be loaded (no connection, the
+     * daily limit); the page still works. [page] is the page's key, so leaving the page stops it.
+     */
+    fun sayNow(
+        page: String,
+        text: String,
+    ) {
+        if (text.isBlank() || politeness.mustStaySilent()) return
+        stop("play button")
+        val mine = ++turn
+        reading = page
+        job =
+            scope.launch {
+                try {
+                    val line = loadAsync(text).await() ?: return@launch
+                    if (turn != mine) return@launch
+                    _state.update { it.copy(speaking = true, line = line, index = null) }
+                    player.play(line.audio)
+                } finally {
+                    loading.remove(text)
+                    if (turn == mine) _state.update { it.copy(speaking = false, line = null, index = null) }
+                }
+            }
+    }
+
     private fun read(
         page: String,
         texts: List<String>,

@@ -103,9 +103,10 @@ private fun SummaryDetails(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.l)) {
         ShareLine(summary)
+        if (summary.errors.isEmpty()) NothingToFixCard() else FixSection(summary.errors, "summary:$sessionId")
         WentWellSection(summary.strengths)
+        TryNextSection(summary)
         summary.words?.let { SummaryWords(it, summary.wordsSaid) }
-        if (summary.errors.isEmpty()) NothingToFixCard() else FixSection(summary.errors)
         summary.toneTip?.let { ToneTipSection(it, tip) }
         if (sessionId != null) FeedbackBlock(sessionId, feedback)
     }

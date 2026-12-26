@@ -18,6 +18,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -27,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.LearnerWordsStyle
+import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 
 private val CARD_RADIUS = 16.dp
 private val CARD_EDGE = 1.5.dp
@@ -34,18 +36,26 @@ private val CARD_ICON = 16.dp
 
 /**
  * "A BETTER WAY": the words the learner said with the wrong ones struck through in grey, then the right ones in
- * bold. One card for Practice and the Summary. [trailing] is room for a button at the right (the Summary's play
- * button). Read as one thing by TalkBack: "A better way: right, not wrong".
+ * bold. One card for Practice and the Summary. Practice shows the two fragments; the Summary passes a [body] with
+ * the whole sentence and a [footer] (the pattern name). [trailing] is room for a button at the right (play).
+ * Read as one thing by TalkBack: "A better way: right, not wrong".
  */
 @Composable
 fun BetterWayCard(
     said: String,
     better: String,
     modifier: Modifier = Modifier,
+    body: AnnotatedString? = null,
+    footer: String? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val grey = MaterialTheme.colorScheme.onSurfaceVariant
-    val spoken = stringResource(R.string.better_way_spoken, better, said)
+    val spoken =
+        if (footer == null) {
+            stringResource(R.string.better_way_spoken, better, said)
+        } else {
+            stringResource(R.string.better_way_spoken_named, better, said, footer)
+        }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -61,14 +71,16 @@ fun BetterWayCard(
                 Text(stringResource(R.string.better_way_label).uppercase(), style = EyebrowStyle, color = grey)
             }
             Text(
-                buildAnnotatedString {
-                    withStyle(SpanStyle(color = grey, textDecoration = TextDecoration.LineThrough)) { append(said) }
-                    append("  →  ")
-                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(better) }
-                },
+                body
+                    ?: buildAnnotatedString {
+                        withStyle(SpanStyle(color = grey, textDecoration = TextDecoration.LineThrough)) { append(said) }
+                        append("  →  ")
+                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(better) }
+                    },
                 style = LearnerWordsStyle,
                 color = MaterialTheme.colorScheme.onBackground,
             )
+            if (footer != null) Text(footer, style = SecondaryStyle, color = grey)
         }
         trailing?.invoke()
     }

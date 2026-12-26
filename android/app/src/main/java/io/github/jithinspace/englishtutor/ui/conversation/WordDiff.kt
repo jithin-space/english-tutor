@@ -48,3 +48,41 @@ fun wordDiff(
         better = b.mapIndexed { index, word -> DiffWord(word, !keptB[index]) },
     )
 }
+
+/** What a word of one merged sentence is: unchanged, a wrong word (struck through) or a right one (bold). */
+enum class InlineKind { Same, Wrong, Right }
+
+data class InlineWord(
+    val text: String,
+    val kind: InlineKind,
+)
+
+/**
+ * The learner's sentence and the better one in one line: shared words once, a changed word of the first sentence
+ * struck through, then the word that replaces it in bold ("I go went to the market").
+ */
+fun inlineDiff(diff: WordDiff): List<InlineWord> {
+    val result = mutableListOf<InlineWord>()
+    var i = 0
+    var j = 0
+    while (i < diff.said.size || j < diff.better.size) {
+        when {
+            i < diff.said.size && diff.said[i].changed ->
+                result += InlineWord(diff.said[i++].text, InlineKind.Wrong)
+            j < diff.better.size && diff.better[j].changed ->
+                result += InlineWord(diff.better[j++].text, InlineKind.Right)
+            i < diff.said.size -> {
+                result += InlineWord(diff.said[i++].text, InlineKind.Same)
+                j++
+            }
+            else -> result += InlineWord(diff.better[j++].text, InlineKind.Same)
+        }
+    }
+    return result
+}
+
+private const val FEW_WORDS = 4
+
+/** True when the two sentences differ in more than a few words: then both are shown, one under the other. */
+fun differsALot(diff: WordDiff): Boolean =
+    maxOf(diff.said.count { it.changed }, diff.better.count { it.changed }) > FEW_WORDS
