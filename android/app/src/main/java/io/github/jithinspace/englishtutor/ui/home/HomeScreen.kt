@@ -47,6 +47,7 @@ import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.Conversation
 import io.github.jithinspace.englishtutor.data.Idea
 import io.github.jithinspace.englishtutor.data.KeepWorking
+import io.github.jithinspace.englishtutor.data.SURPRISE_TOPIC
 import io.github.jithinspace.englishtutor.data.TodayWords
 import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.components.LilyFace
@@ -150,9 +151,12 @@ fun HomeScreen(
                 choosingTopic = false
                 viewModel.setSituation(card)
             },
+            currentSurprise = state.surprise,
+            // On Home's own suggestion nothing is ticked: the learner is not on the surprise topic.
+            undecided = state.main != null,
             onChosen = { topic ->
                 choosingTopic = false
-                viewModel.setTopic(topic)
+                if (topic == null) viewModel.setSurprise() else viewModel.setTopic(topic)
             },
             onDismiss = { choosingTopic = false },
         )
@@ -173,6 +177,7 @@ private fun homeStart(
         when {
             resume != null -> onContinue(resume)
             chosen != null -> onStartSession(null, chosen.suggestionId)
+            state.surprise -> onStartSession(null, SURPRISE_TOPIC)
             main != null -> startIdea(viewModel, main, onStartSession)
             else -> onStartSession(state.topic, null)
         }
@@ -283,6 +288,9 @@ private fun NextStep(
             ContinueCard(resume, past.onDetails)
         } else if (state.situation != null) {
             TopicLine(stringResource(R.string.home_situation, state.situation.title), onChange)
+            LengthLine(state.selectedMinutes, onLength)
+        } else if (state.surprise) {
+            TopicLine(stringResource(R.string.home_topic_surprise, tutorName()), onChange)
             LengthLine(state.selectedMinutes, onLength)
         } else if (main != null) {
             state.openingNote?.let {

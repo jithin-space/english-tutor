@@ -166,7 +166,14 @@ class DefaultTutorRepository
             continueSessionId: String?,
         ): Outcome<SessionStart> =
             call { api ->
-                val dto = api.startSession(sessionRequest(topic, minutes, suggestionId, continueSessionId))
+                val dto =
+                    try {
+                        api.startSession(sessionRequest(topic, minutes, suggestionId, continueSessionId))
+                    } catch (e: HttpException) {
+                        // A server that does not know topic_mode "random" refuses it: the tutor picks, as before.
+                        if (suggestionId != SURPRISE_TOPIC || e.code() != HttpErrors.HTTP_UNPROCESSABLE) throw e
+                        api.startSession(sessionRequest(null, minutes, null, null))
+                    }
                 val audio = decodeAudio(dto.audioBase64, dto.audioFormat)
                 SessionStart(
                     dto.sessionId,
@@ -435,12 +442,20 @@ private const val FIRST_SOUND_RETRY_MS = 1_000L
 // Waits of 1, 2, 4 and 8 seconds.
 private const val FIRST_SOUND_RETRIES = 4
 
+/**
+ * The "suggestion id" Home sends for a surprise topic: the server then picks one from its own list (topic_mode
+ * "random"), never a listed situation or a recent topic.
+ */
+const val SURPRISE_TOPIC = "mode:random"
+
 private fun sessionRequest(
     topic: String?,
     minutes: Int?,
     suggestionId: String?,
     continueSessionId: String?,
-) = if (topic.isNullOrBlank()) {
+) = if (suggestionId == SURPRISE_TOPIC) {
+    SessionRequestDto(topicMode = "random", minutes = minutes)
+} else if (topic.isNullOrBlank()) {
     SessionRequestDto(
         topicMode = "tutor_pick",
         minutes = minutes,

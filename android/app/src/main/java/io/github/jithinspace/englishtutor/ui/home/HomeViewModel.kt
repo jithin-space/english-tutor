@@ -50,6 +50,8 @@ data class HomeUiState(
     val situations: List<Situation> = emptyList(),
     /** The card chosen in the Change window for today's session, or null. */
     val situation: Situation? = null,
+    /** "Maya picks the topic" was chosen in the Change window: a surprise topic from the server's own list. */
+    val surprise: Boolean = false,
     /** The newest past conversation (GET /conversations), or null: none yet, or not loaded. */
     val lastTalk: Conversation? = null,
     /** True once the suggestions and the last talk have each answered (or failed): Lily may now speak the page. */
@@ -188,12 +190,41 @@ class HomeViewModel
         /** "Change": today's topic, or null to let the tutor pick again. */
         fun setTopic(topic: String?) {
             // Choosing in the Change list answers the suggestions: the topic line (or the tutor's pick) replaces them.
-            _state.update { it.copy(topic = topic, situation = null, ideas = emptyList(), mainIdea = 0) }
+            _state.update {
+                it.copy(
+                    topic = topic,
+                    situation = null,
+                    surprise = false,
+                    ideas = emptyList(),
+                    mainIdea = 0,
+                )
+            }
+        }
+
+        /** "Change" > "{Tutor} picks the topic": today's session is a surprise topic; Start sends topic_mode random. */
+        fun setSurprise() {
+            _state.update {
+                it.copy(
+                    topic = null,
+                    situation = null,
+                    surprise = true,
+                    ideas = emptyList(),
+                    mainIdea = 0,
+                )
+            }
         }
 
         /** "Change" > a situation card: today's session is that role-play; it starts as suggestion `c:<id>`. */
         fun setSituation(situation: Situation) {
-            _state.update { it.copy(situation = situation, topic = null, ideas = emptyList(), mainIdea = 0) }
+            _state.update {
+                it.copy(
+                    situation = situation,
+                    topic = null,
+                    surprise = false,
+                    ideas = emptyList(),
+                    mainIdea = 0,
+                )
+            }
         }
 
         fun closeArea() {
