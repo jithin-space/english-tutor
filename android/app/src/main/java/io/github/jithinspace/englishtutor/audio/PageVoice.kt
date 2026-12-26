@@ -34,7 +34,8 @@ data class PageVoiceState(
 /**
  * The tutor's voice outside a session (#300). A page reads what it shows, line by line, once when it opens (again after
  * [AGAIN_AFTER_MILLIS] away, or when the words change). Only the Sound button, leaving the page or starting a practice
- * stops it (a touch or a scroll does not); every stop is logged with its reason. A line that cannot be loaded is tried once more, then skipped: the next line still plays.
+ * stops it (a touch or a scroll does not); every stop is logged with its reason. A line that cannot be loaded is
+ * tried once more, then skipped: the next line still plays.
  * It follows the one "speaks" setting, on by default; the Sound button always switches it. No voice (no connection,
  * 503, daily limit) or [Politeness] means silence, and the page still works. Onboarding keeps its own [GuideVoice].
  */
