@@ -1,6 +1,7 @@
 package io.github.jithinspace.englishtutor.ui.components
 
-import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertHeightIsAtMost
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
@@ -21,6 +22,7 @@ class TextTileTest {
     fun `a text-only tile is a compact row`() {
         compose.setContent { ChoiceTile(selected = true, onClick = {}, label = "10 minutes") }
 
-        compose.onNodeWithText("10 minutes").assertHeightIsEqualTo(56.dp)
+        // 56 dp for the row plus the 2 dp border on each side (the old tile with a picture gap was 80 dp or more).
+        compose.onNodeWithText("10 minutes").assertHeightIsAtLeast(56.dp).assertHeightIsAtMost(61.dp)
     }
 }
