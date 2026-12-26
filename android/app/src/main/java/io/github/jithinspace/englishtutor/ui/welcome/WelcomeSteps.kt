@@ -179,6 +179,7 @@ internal fun OtherField(
     onChange: (String) -> Unit,
     label: String,
     max: Int,
+    modifier: Modifier = Modifier,
 ) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -195,7 +196,7 @@ internal fun OtherField(
             ),
         shape = MaterialTheme.shapes.medium,
         colors = neutralFieldColors(),
-        modifier = Modifier.fillMaxWidth().focusRequester(focus),
+        modifier = modifier.fillMaxWidth().focusRequester(focus),
     )
 }
 
