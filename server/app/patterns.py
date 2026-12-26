@@ -19,3 +19,9 @@ LABELS = {
 
 def label(pattern: str) -> str:
     return LABELS.get(pattern) or pattern.replace("_", " ").strip().capitalize() or "Other mistakes"
+
+
+def is_named(pattern: str) -> bool:
+    """True for a mistake with a real name. The catch-all "other", and anything this version
+    does not know, is not a lesson: it must not become a plan step, a practice or a title."""
+    return pattern in LABELS and pattern != "other"
