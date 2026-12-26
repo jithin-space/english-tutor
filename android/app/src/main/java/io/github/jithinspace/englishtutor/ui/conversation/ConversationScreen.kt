@@ -417,16 +417,14 @@ private fun ConversationScroll(
             ),
     ) {
         val scroll = rememberScrollState()
-        // A finger on the page silences Lily at once (#299). Not "any scroll": she scrolls the page herself to the part
-        // she is talking about, and that must not cut her off.
-        val voice: PageVoiceViewModel = hiltViewModel()
+        // A touch or a scroll by hand never stops Lily (Jithin: only the sound button, leaving the page or starting a
+        // practice does); she scrolls the page herself to the part she is talking about.
         LaunchedEffect(scroll.maxValue, inSession) { scroll.scrollTo(scrollTarget(inSession, scroll.maxValue)) }
         val spacing = Spacing.m
         Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .stopsLilyOnTouch { voice.stop("touch") }
                     .verticalScroll(scroll)
                     .heightIn(min = maxHeight)
                     .padding(start = Spacing.page, end = Spacing.page, bottom = Spacing.l),

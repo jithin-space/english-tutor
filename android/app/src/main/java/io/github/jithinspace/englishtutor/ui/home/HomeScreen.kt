@@ -53,7 +53,6 @@ import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.components.LilyFace
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
-import io.github.jithinspace.englishtutor.ui.guide.SilenceWhileScrolling
 import io.github.jithinspace.englishtutor.ui.guide.SoundButton
 import io.github.jithinspace.englishtutor.ui.tabs.AvatarButton
 import io.github.jithinspace.englishtutor.ui.theme.DisplayStyle
@@ -99,7 +98,6 @@ fun HomeScreen(
     val start = homeStart(state, viewModel, onStartSession, onContinue)
     val startText = startLabel(state)
     val scroll = rememberScrollState()
-    SilenceWhileScrolling(scroll)
     Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
         Column(
             modifier = Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = Spacing.page),

@@ -45,7 +45,6 @@ import io.github.jithinspace.englishtutor.data.PracticeStats
 import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
-import io.github.jithinspace.englishtutor.ui.guide.SilenceWhileScrolling
 import io.github.jithinspace.englishtutor.ui.guide.SoundButton
 import io.github.jithinspace.englishtutor.ui.plan.PlanUiState
 import io.github.jithinspace.englishtutor.ui.plan.PlanViewModel
@@ -77,7 +76,6 @@ fun ProgressScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { lateViewModel.stop() }
     val late by lateViewModel.state.collectAsStateWithLifecycle()
     val scroll = rememberScrollState()
-    SilenceWhileScrolling(scroll)
     // The pinned button's real height (with its margins), so the last card clears it at any text size.
     var barHeightPx by remember { mutableIntStateOf(0) }
     val barHeight = with(LocalDensity.current) { barHeightPx.toDp() }
