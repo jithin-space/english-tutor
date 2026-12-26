@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -25,6 +24,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
+import io.github.jithinspace.englishtutor.ui.components.LoadingPage
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 
@@ -81,9 +81,7 @@ private fun NoticeStatus(
                 Spacer(Modifier.height(Spacing.m))
                 OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.keeps_retry)) }
             } else {
-                CircularProgressIndicator(color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(Spacing.s))
-                Text(stringResource(R.string.keeps_loading), style = SecondaryStyle)
+                LoadingPage(stringResource(R.string.keeps_loading))
             }
         }
     }
