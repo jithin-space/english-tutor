@@ -97,39 +97,33 @@ class PastConversationsViewModel
          * (a talk still running) or a lost connection leaves the row and says so. A second call for a talk that is
          * already gone is the same as the first: the list is asked again and the row is not there.
          */
-        fun delete(conversation: Conversation) {
+        fun delete(conversation: Conversation) = deleteById(conversation.id)
+
+        /** The delete asked for on a talk's own page: the same as any delete here, even before the list has loaded. */
+        fun deleteById(id: String) {
             if (_state.value.deleting) return
             _state.update { it.copy(deleting = true, problem = null, deleted = false) }
             viewModelScope.launch {
-                when (repository.deleteConversation(conversation.id)) {
-                    is Outcome.Success -> removed(conversation)
-                    is Outcome.Failure -> confirmGone(conversation)
+                when (repository.deleteConversation(id)) {
+                    is Outcome.Success -> removed(id)
+                    is Outcome.Failure -> confirmGone(id)
                 }
             }
         }
 
-        private suspend fun confirmGone(conversation: Conversation) {
+        private suspend fun confirmGone(id: String) {
             val page = repository.conversations()
-            val stillThere = page is Outcome.Success && page.value.items.any { it.id == conversation.id }
+            val stillThere = page is Outcome.Success && page.value.items.any { it.id == id }
             val unknown = page is Outcome.Failure
             if (stillThere || unknown) {
                 _state.update { it.copy(deleting = false, problem = PastProblem.DeleteFailed) }
             } else {
-                removed(conversation)
+                removed(id)
             }
         }
 
-        private fun removed(conversation: Conversation) {
-            _state.update {
-                it.copy(items = it.items.filter { c -> c.id != conversation.id }, deleting = false, deleted = true)
-            }
-        }
-
-        /** The delete asked for on a talk's own page: the same as any delete here. */
-        fun deleteById(id: String) {
-            _state.value.items
-                .firstOrNull { it.id == id }
-                ?.let(::delete)
+        private fun removed(id: String) {
+            _state.update { it.copy(items = it.items.filter { c -> c.id != id }, deleting = false, deleted = true) }
         }
 
         /** "Talk deleted" has been read: it goes away with the next thing the learner does. */

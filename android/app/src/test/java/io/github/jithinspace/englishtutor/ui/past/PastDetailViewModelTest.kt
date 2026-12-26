@@ -68,4 +68,15 @@ class PastDetailViewModelTest {
         assertEquals(listOf("a1"), repository.deletedConversations)
         assertTrue(list.state.value.deleted)
     }
+
+    @Test
+    fun `a delete asked for by id still goes out when the list has not loaded`() {
+        repository.conversationsResult = Outcome.Failure(TutorError.Network)
+        val list = PastConversationsViewModel(repository)
+
+        list.deleteById("a1")
+
+        assertEquals(listOf("a1"), repository.deletedConversations)
+        assertTrue(list.state.value.deleted)
+    }
 }
