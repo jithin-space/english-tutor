@@ -179,5 +179,5 @@ def test_a_failure_halfway_leaves_the_earlier_steps_applied_and_the_old_code_can
     db.close()
     command.upgrade(config, "head")  # started again: it carries on from 0028
     db = sqlite3.connect(path)
-    assert db.execute("SELECT version_num FROM alembic_version").fetchone() == ("0034",)
+    assert db.execute("SELECT version_num FROM alembic_version").fetchone() == ("0035",)
     db.close()
