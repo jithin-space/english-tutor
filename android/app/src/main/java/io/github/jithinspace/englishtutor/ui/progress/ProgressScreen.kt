@@ -44,7 +44,6 @@ import io.github.jithinspace.englishtutor.ui.components.DetailsRow
 import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.components.LoadingLine
 import io.github.jithinspace.englishtutor.ui.components.entrance
-import io.github.jithinspace.englishtutor.ui.guide.SoundButton
 import io.github.jithinspace.englishtutor.ui.plan.PlanUiState
 import io.github.jithinspace.englishtutor.ui.plan.PlanViewModel
 import io.github.jithinspace.englishtutor.ui.tabs.AvatarButton
@@ -98,7 +97,6 @@ fun ProgressScreen(
                     color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.weight(1f).semantics { heading() }.entrance(0),
                 )
-                SoundButton("progress", listOfNotNull(progressLine(state.stats)))
                 AvatarButton(onClick = onOpenSettings)
             }
             Spacer(Modifier.height(Spacing.l))
@@ -210,23 +208,6 @@ private fun FillersLine(direction: Direction?) {
             null -> return
         }
     Text(stringResource(text), style = RowTitleStyle, color = MaterialTheme.colorScheme.onSurface)
-}
-
-/** The one sentence Lily says on Progress: the first trend that moved up, else the days practised. */
-@Composable
-private fun progressLine(stats: PracticeStats?): String? {
-    if (stats == null || stats.totalSessions == 0) return null
-    val progress = stats.progress
-    return when {
-        (progress?.wordsPerAnswer?.delta ?: 0.0) > 0.0 -> stringResource(R.string.voice_progress_longer)
-        (progress?.talkingShare?.delta ?: 0.0) > 0.0 -> stringResource(R.string.voice_progress_more)
-        else ->
-            pluralStringResource(
-                R.plurals.voice_progress_days,
-                stats.practiceDaysLast7,
-                stats.practiceDaysLast7,
-            )
-    }
 }
 
 /** After this many talks the starting-point card goes away. */

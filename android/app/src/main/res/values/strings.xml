@@ -299,16 +299,6 @@
     <string name="progress_fillers_down">Filler words and restarts: going down</string>
     <string name="progress_fillers_steady">Filler words and restarts: about the same</string>
     <string name="progress_fillers_up">Filler words and restarts: going up</string>
-    <string name="voice_home_ready">Hello. Ready when you are.</string>
-    <string name="voice_home_ready_named">Hi %1$s. Ready when you are.</string>
-    <string name="voice_home_idea">Hello. Today I suggest this: %1$s.</string>
-    <string name="voice_home_idea_named">Hi %1$s. Today I suggest this: %2$s.</string>
-    <string name="voice_progress_longer">Your answers are longer than last week. Nice work.</string>
-    <string name="voice_progress_more">You are doing more of the talking than last week. Nice work.</string>
-    <plurals name="voice_progress_days">
-        <item quantity="one">You practised on %d day this week.</item>
-        <item quantity="other">You practised on %d days this week.</item>
-    </plurals>
     <string name="progress_in_a_row">in a row</string>
     <string name="progress_streak_none">in a row. Talk today to start.</string>
     <string name="progress_minutes_a_day">minutes a day</string>
@@ -809,7 +799,6 @@
     <string name="sound_off">Sound off</string>
     <string name="sound_turn_off">Turn sound off</string>
     <string name="sound_turn_on">Turn sound on</string>
-    <string name="voice_settings">Here you can change how I sound, and what I give you tips on.</string>
     <string name="end_question_title">End this session?</string>
     <string name="end_question_end">End and see summary</string>
     <string name="end_question_keep">Keep talking</string>

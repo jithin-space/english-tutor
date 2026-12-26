@@ -23,7 +23,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -49,22 +48,18 @@ import io.github.jithinspace.englishtutor.data.Idea
 import io.github.jithinspace.englishtutor.data.KeepWorking
 import io.github.jithinspace.englishtutor.data.SURPRISE_TOPIC
 import io.github.jithinspace.englishtutor.data.TodayWords
-import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.components.LilyFace
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
-import io.github.jithinspace.englishtutor.ui.guide.SoundButton
 import io.github.jithinspace.englishtutor.ui.tabs.AvatarButton
 import io.github.jithinspace.englishtutor.ui.theme.DisplayStyle
 import io.github.jithinspace.englishtutor.ui.theme.PillShape
-import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 import io.github.jithinspace.englishtutor.ui.theme.TutorTheme
 import io.github.jithinspace.englishtutor.ui.theme.tutorName
 import io.github.jithinspace.englishtutor.ui.topic.TopicSheet
 import kotlinx.coroutines.delay
-import java.time.LocalTime
 
 @Composable
 fun HomeScreen(
@@ -102,7 +97,7 @@ fun HomeScreen(
         Column(
             modifier = Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = Spacing.page),
         ) {
-            HomeTopRow(state.name, homeLine(state), onOpenSettings)
+            HomeTopRow(state.name, onOpenSettings)
             state.connectedHost?.let { host ->
                 Spacer(Modifier.height(Spacing.s))
                 ConnectedNotice(host, onDismiss = viewModel::dismissNotice)
@@ -212,7 +207,6 @@ private fun startIdea(
 @Composable
 private fun HomeTopRow(
     name: String,
-    line: String?,
     onOpenSettings: () -> Unit,
 ) {
     Row(
@@ -235,22 +229,7 @@ private fun HomeTopRow(
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.weight(1f).entrance(0),
         )
-        SoundButton("home", listOfNotNull(line))
         AvatarButton(onClick = onOpenSettings)
-    }
-}
-
-/** The one sentence Lily says on Home: the greeting and today's suggestion. Null until there is something to say. */
-@Composable
-private fun homeLine(state: HomeUiState): String? {
-    if (!state.isConfigured || !state.settled) return null
-    val who = state.name.trim()
-    val title = state.continueCard?.let { shownTitle(it) } ?: state.main?.title
-    return when {
-        title == null && who.isEmpty() -> stringResource(R.string.voice_home_ready)
-        title == null -> stringResource(R.string.voice_home_ready_named, who)
-        who.isEmpty() -> stringResource(R.string.voice_home_idea, title)
-        else -> stringResource(R.string.voice_home_idea_named, who, title)
     }
 }
 
