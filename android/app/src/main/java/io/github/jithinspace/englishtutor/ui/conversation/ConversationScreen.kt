@@ -281,7 +281,7 @@ private fun ConversationBody(
         val spoken = rememberSpokenSummary(state.summary.takeIf { summaryShown }, state.summarySessionId)
         if (inSession) {
             LilyStrip(
-                speaking = state.playingMessageId != null,
+                speaking = state.tutorHeard,
                 level = viewModel.replyLevel.collectAsStateWithLifecycle(),
                 saying = state.saying,
                 position = viewModel.replyPosition.collectAsStateWithLifecycle(),
