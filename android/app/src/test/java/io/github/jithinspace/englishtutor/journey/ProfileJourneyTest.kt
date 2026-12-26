@@ -47,7 +47,7 @@ class ProfileJourneyTest : JourneyTest() {
             .onAllNodes(hasContentDescription("Settings and account"))
             .onFirst()
             .performSemanticsAction(SemanticsActions.OnClick)
-        tap("Your profile, level and goals")
+        tap("Your profile")
         see("Why you practise")
     }
 
