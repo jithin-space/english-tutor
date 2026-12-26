@@ -89,7 +89,6 @@ fun TopicSheet(
                         onChosen(topic)
                     },
                     onForget = viewModel::forget,
-                    onTutorPick = { onChosen(null) },
                 )
             } else {
                 ChooseWhat(
@@ -105,7 +104,6 @@ fun TopicSheet(
                                 onChosen(choice.topic)
                             }
                             TopicChoice.TutorPick -> onChosen(null)
-                            TopicChoice.Nothing -> onDismiss()
                             is TopicChoice.Card -> onSituation(choice.situation)
                         }
                     },
@@ -116,16 +114,16 @@ fun TopicSheet(
 }
 
 @Composable
-private fun OwnTopic(
+internal fun OwnTopic(
     title: String,
     ownOnly: Boolean,
     recent: List<String>,
     onBack: () -> Unit,
     onStart: (String) -> Unit,
     onForget: (String) -> Unit,
-    onTutorPick: () -> Unit,
+    initial: String = "",
 ) {
-    var text by remember { mutableStateOf("") }
+    var text by remember { mutableStateOf(initial) }
     val topic = cleanTopic(text)
     Row(verticalAlignment = Alignment.CenterVertically) {
         // The arrow itself sits on the page margin: the 48 dp touch box reaches 12 dp past it.
@@ -164,10 +162,5 @@ private fun OwnTopic(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = Spacing.s),
         )
-    }
-    if (!ownOnly) {
-        TextButton(onClick = onTutorPick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Text(stringResource(R.string.topic_skip, tutorName()))
-        }
     }
 }

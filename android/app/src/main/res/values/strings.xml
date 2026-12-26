@@ -412,13 +412,9 @@
     <string name="topic_sheet_title">What shall we talk about?</string>
     <string name="topic_sheet_change">Change the topic</string>
     <string name="topic_anything">Talk about anything</string>
-    <string name="topic_anything_detail">Pick your own topic</string>
-    <string name="topic_pick">Let %1$s pick</string>
-    <string name="topic_pick_detail">A surprise topic, different each time</string>
-    <string name="topic_pick_title">%1$s picks the topic</string>
-    <string name="topic_situations">Or practise a situation</string>
-    <string name="topic_situations_help">%1$s plays the other person.</string>
-    <string name="topic_done">Done</string>
+    <string name="topic_surprise">Surprise me</string>
+    <string name="topic_surprise_detail">A random topic from %1$s</string>
+    <string name="topic_situations_label">Situations · %1$s plays the other person</string>
     <string name="topic_use">Use this topic</string>
     <string name="topic_back">Back</string>
     <string name="topic_your">Your topic</string>
@@ -642,8 +638,8 @@
     <string name="home_new_learner_hint">No streak, words or skills yet. They appear after your first session.</string>
     <string name="home_today_with">Today with %1$s:</string>
     <string name="home_topic_pick">%1$s picks the topic</string>
+    <string name="home_chose_label">You chose</string>
     <string name="home_topic_surprise">A surprise topic from %1$s</string>
-    <string name="home_situation">Situation: %1$s</string>
     <string name="home_topic_change">Change</string>
     <string name="home_minutes_short">%1$d min</string>
     <string name="home_start_minutes">Talk for %1$d minutes</string>

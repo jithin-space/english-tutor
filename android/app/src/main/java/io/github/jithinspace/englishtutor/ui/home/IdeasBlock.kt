@@ -51,19 +51,25 @@ private val IconCircle = 40.dp
 
 /** The line icon for the server's icon key (a closed list); an unknown key gets the neutral spark. */
 @DrawableRes
-internal fun ideaIcon(key: String): Int =
-    when (key) {
-        "brief" -> R.drawable.ic_briefcase
-        "people" -> R.drawable.ic_users_three
-        "clock" -> R.drawable.ic_clock
-        "bank" -> R.drawable.ic_bank
-        "sun" -> R.drawable.ic_sun
-        "book" -> R.drawable.ic_book_open
-        "plane" -> R.drawable.ic_airplane
-        "coffee" -> R.drawable.ic_coffee
-        "chat" -> R.drawable.ic_chat_text
-        else -> R.drawable.ic_sparkle
-    }
+internal fun ideaIcon(key: String): Int = IDEA_ICONS[key] ?: R.drawable.ic_sparkle
+
+private val IDEA_ICONS =
+    mapOf(
+        "brief" to R.drawable.ic_briefcase,
+        "people" to R.drawable.ic_users_three,
+        "clock" to R.drawable.ic_clock,
+        "bank" to R.drawable.ic_bank,
+        "sun" to R.drawable.ic_sun,
+        "book" to R.drawable.ic_book_open,
+        "plane" to R.drawable.ic_airplane,
+        "coffee" to R.drawable.ic_coffee,
+        "chat" to R.drawable.ic_chat_text,
+        // The situation cards (their own icons in the topic list).
+        "standup" to R.drawable.ic_users_three,
+        "interview" to R.drawable.ic_briefcase,
+        "client" to R.drawable.ic_user,
+        "airport" to R.drawable.ic_suitcase,
+    )
 
 /**
  * The tutor's first choice with its reason, and "Change" (the full list). Start talking below starts this one.
@@ -113,6 +119,50 @@ internal fun MainIdeaCard(
                 }
                 LengthLine(minutes, onLength)
             }
+        }
+    }
+}
+
+/**
+ * What the learner chose in the topic list, on Home: "YOU CHOSE", the choice, a line under it and the length. Same
+ * card as the tutor's idea, without the icon. Start talking below starts it.
+ */
+@Composable
+internal fun ChosenCard(
+    title: String,
+    line: String?,
+    minutes: Int,
+    onChange: () -> Unit,
+    onLength: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = RoundedCornerShape(CardRadius),
+        color = TutorTheme.colors.chosenFill,
+        border = BorderStroke(Chooser.BORDER_DP.dp, TutorTheme.colors.chosenEdge),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(start = Spacing.l, end = Spacing.l)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.home_chose_label).uppercase(),
+                    style = EyebrowStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                EdgeTextButton(onClick = onChange, atRight = true) {
+                    Text(
+                        stringResource(R.string.home_topic_change),
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                }
+            }
+            Text(title, style = RowTitleStyle, color = MaterialTheme.colorScheme.onBackground)
+            if (!line.isNullOrBlank()) {
+                Text(line, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            LengthLine(minutes, onLength)
         }
     }
 }
