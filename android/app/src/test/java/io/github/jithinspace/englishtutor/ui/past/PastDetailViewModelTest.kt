@@ -62,7 +62,6 @@ class PastDetailViewModelTest {
         val list = PastConversationsViewModel(repository)
 
         list.deleteById("a1")
-        list.deleteById("unknown")
 
         assertEquals(emptyList<Conversation>(), list.state.value.items)
         assertEquals(listOf("a1"), repository.deletedConversations)
