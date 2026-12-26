@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -32,6 +34,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
+import io.github.jithinspace.englishtutor.ui.components.ChoiceListRow
 import io.github.jithinspace.englishtutor.ui.components.ChoiceTile
 import io.github.jithinspace.englishtutor.ui.components.Chooser
 import io.github.jithinspace.englishtutor.ui.components.ChooserHelper
@@ -135,37 +138,35 @@ private fun WhyStep(
         )
     }
     Spacer(Modifier.size(Spacing.s))
-    val otherOpen = Goal.Other in state.goals
-    TileGrid(Goal.entries.filter { it != Goal.Other || !otherOpen }) { goal, cell ->
-        ChoiceTile(
-            selected = goal in state.goals,
-            onClick = { viewModel.toggleGoal(goal) },
-            label = stringResource(goal.label),
-            modifier = cell,
-            icon = goal.icon,
-            multiple = true,
-            dimmed = atLimit,
-            error = state.showError && state.goals.isEmpty(),
-        )
-    }
-    if (otherOpen) {
-        Spacer(Modifier.size(Chooser.TileGap))
-        ChoiceTile(
-            selected = true,
-            onClick = { viewModel.toggleGoal(Goal.Other) },
+    // Compact rows with a square box: up to three, the Other row opens its field right under it.
+    Column(modifier = Modifier.selectableGroup()) {
+        Goal.entries.filter { it != Goal.Other }.forEach { goal ->
+            ChoiceListRow(
+                label = stringResource(goal.label),
+                chosen = goal in state.goals,
+                multiple = true,
+                onClick = { viewModel.toggleGoal(goal) },
+                icon = goal.icon,
+                dimmed = atLimit && goal !in state.goals,
+            )
+        }
+        ChoiceListRow(
             label = stringResource(Goal.Other.label),
-            modifier = Modifier.fillMaxWidth(),
-            icon = Goal.Other.icon,
+            chosen = Goal.Other in state.goals,
             multiple = true,
-            extra = {
-                OtherField(
-                    value = state.otherGoal,
-                    onChange = viewModel::onOtherGoalChange,
-                    label = stringResource(R.string.welcome_other_label),
-                    max = MAX_OTHER_SHOWN,
-                )
-            },
+            onClick = { viewModel.toggleGoal(Goal.Other) },
+            icon = Goal.Other.icon,
+            dimmed = atLimit && Goal.Other !in state.goals,
         )
+        if (Goal.Other in state.goals) {
+            OtherField(
+                value = state.otherGoal,
+                onChange = viewModel::onOtherGoalChange,
+                label = stringResource(R.string.welcome_other_label),
+                max = MAX_OTHER_SHOWN,
+                modifier = Modifier.padding(vertical = 4.dp),
+            )
+        }
     }
 }
 
@@ -238,55 +239,34 @@ private fun WorkStep(
         error = state.showError,
     )
     Spacer(Modifier.size(Spacing.s))
-    // A null item is the "Something else" tile; once ticked it leaves the grid and opens full width below it.
-    TileGrid(WorkField.entries + if (state.workElse) emptyList() else listOf(null)) { field, cell ->
-        if (field == null) {
-            ElseTile(selected = false, state, viewModel, cell)
-        } else {
-            ChoiceTile(
-                selected = !state.workElse && state.work.equals(field.value, ignoreCase = true),
-                onClick = { viewModel.pickWork(field) },
+    // One tick: the eight fields, then "Something else…", which opens the field for the learner's own words.
+    Column(modifier = Modifier.selectableGroup()) {
+        WorkField.entries.forEach { field ->
+            ChoiceListRow(
                 label = stringResource(field.label),
-                modifier = cell,
+                chosen = !state.workElse && state.work.equals(field.value, ignoreCase = true),
+                multiple = false,
+                onClick = { viewModel.pickWork(field) },
                 icon = field.icon,
-                error = state.showError && !state.workElse,
+            )
+        }
+        ChoiceListRow(
+            label = stringResource(R.string.welcome_work_else),
+            chosen = state.workElse,
+            multiple = false,
+            onClick = viewModel::toggleWorkElse,
+            icon = R.drawable.ic_pencil_simple,
+        )
+        if (state.workElse) {
+            OtherField(
+                value = state.work,
+                onChange = viewModel::onWorkChange,
+                label = stringResource(R.string.welcome_work_label),
+                max = MAX_OTHER_SHOWN,
+                modifier = Modifier.padding(vertical = 4.dp),
             )
         }
     }
-    if (state.workElse) {
-        Spacer(Modifier.size(Chooser.TileGap))
-        ElseTile(selected = true, state, viewModel, Modifier.fillMaxWidth())
-    }
-}
-
-/** "Something else": ticked, it holds the field for the learner's own work or field. */
-@Composable
-private fun ElseTile(
-    selected: Boolean,
-    state: WelcomeUiState,
-    viewModel: WelcomeViewModel,
-    modifier: Modifier,
-) {
-    ChoiceTile(
-        selected = selected,
-        onClick = viewModel::toggleWorkElse,
-        label = stringResource(R.string.welcome_work_else),
-        modifier = modifier,
-        icon = R.drawable.ic_pencil_simple,
-        extra =
-            if (selected) {
-                {
-                    OtherField(
-                        value = state.work,
-                        onChange = viewModel::onWorkChange,
-                        label = stringResource(R.string.welcome_work_label),
-                        max = MAX_OTHER_SHOWN,
-                    )
-                }
-            } else {
-                null
-            },
-    )
 }
 
 @Composable
