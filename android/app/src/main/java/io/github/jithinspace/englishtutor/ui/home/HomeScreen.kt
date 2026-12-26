@@ -81,6 +81,7 @@ fun HomeScreen(
     val keep by keepModel.focus.collectAsStateWithLifecycle()
     var choosingTopic by remember { mutableStateOf(false) }
     var showingDetails by remember { mutableStateOf(false) }
+    var sheet by remember { mutableStateOf<HomeSheet?>(null) }
     // Home stays on the back stack during a session, so reload the streak when we come back to it.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.refresh()
@@ -107,24 +108,18 @@ fun HomeScreen(
                 Spacer(Modifier.height(Spacing.s))
                 ConnectedNotice(host, onDismiss = viewModel::dismissNotice)
             }
-            if (!state.isNewLearner) {
-                Spacer(Modifier.height(Spacing.l))
-                StreakBlock(state.stats, Modifier.entrance(1))
-            }
-            Spacer(Modifier.height(Spacing.xl))
-            // Lily's face fills the free space on a tall screen at normal text size.
-            if (!pinStart) HomeLily(hasIdeas = state.main != null)
+            Spacer(Modifier.height(Spacing.l))
+            HomeLily()
             NextStep(
                 state = state,
                 words = words,
                 keep = keep,
-                onPractiseKeep = { title -> onStartSession(title, null) },
                 onChange = { choosingTopic = true },
-                onSelectMinutes = viewModel::selectMinutes,
+                onLength = { sheet = HomeSheet.Length },
+                onOpenSheet = { sheet = it },
                 showStart = showStart && !pinStart,
                 startText = startText,
                 onStart = start,
-                onPickIdea = { viewModel.swapIdea(it.id) },
                 onOpenSettings = onOpenSettings,
                 past = PastLinks(onDetails = { showingDetails = true }, onOpenPast = onOpenPast),
                 modifier = Modifier.entrance(2),
@@ -133,6 +128,16 @@ fun HomeScreen(
         }
         if (showStart && pinStart) PinnedStart(startText, onStart = start)
     }
+    HomeSheets(
+        open = sheet,
+        state = state,
+        words = words,
+        keep = keep,
+        onPickIdea = { viewModel.swapIdea(it.id) },
+        onPractiseKeep = { title -> onStartSession(title, null) },
+        onSelectMinutes = viewModel::selectMinutes,
+        onDismiss = { sheet = null },
+    )
     ContinueDetailsIfShown(showingDetails && resume != null, resume, onContinue, onOpenPast) { showingDetails = false }
     if (choosingTopic) {
         TopicSheet(
@@ -183,19 +188,11 @@ private fun startLabel(state: HomeUiState): String {
     }
 }
 
-/** Lily's face, still, on a tall screen: 96 dp when ideas share the screen, else 140 dp (120 dp on a narrow one). */
+/** Maya's portrait, still: a picture only (not a button), 72 dp, centred above the card, with a neutral ring. */
 @Composable
-private fun HomeLily(hasIdeas: Boolean) {
-    val configuration = LocalConfiguration.current
-    if (configuration.screenHeightDp < LILY_MIN_SCREEN_DP) return
-    val size =
-        when {
-            hasIdeas -> LILY_SIZE_IDEAS
-            configuration.screenWidthDp <= NARROW_DP -> LILY_SIZE_NARROW
-            else -> LILY_SIZE
-        }
-    Box(Modifier.fillMaxWidth().padding(bottom = Spacing.xl), contentAlignment = Alignment.Center) {
-        LilyFace(size, animate = false)
+private fun HomeLily() {
+    Box(Modifier.fillMaxWidth().padding(bottom = Spacing.l), contentAlignment = Alignment.Center) {
+        LilyFace(LILY_SIZE, animate = false)
     }
 }
 
@@ -260,13 +257,12 @@ private fun NextStep(
     state: HomeUiState,
     words: TodayWords?,
     keep: KeepWorking?,
-    onPractiseKeep: (String) -> Unit,
     onChange: () -> Unit,
-    onSelectMinutes: (Int) -> Unit,
+    onLength: () -> Unit,
+    onOpenSheet: (HomeSheet) -> Unit,
     showStart: Boolean,
     startText: String,
     onStart: () -> Unit,
-    onPickIdea: (Idea) -> Unit,
     onOpenSettings: () -> Unit,
     past: PastLinks,
     modifier: Modifier = Modifier,
@@ -287,21 +283,18 @@ private fun NextStep(
             ContinueCard(resume, past.onDetails)
         } else if (state.situation != null) {
             TopicLine(stringResource(R.string.home_situation, state.situation.title), onChange)
+            LengthLine(state.selectedMinutes, onLength)
         } else if (main != null) {
             state.openingNote?.let {
                 Text(it, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            MainIdeaCard(main, onChange)
-            // 24 dp from the main card to the label: the column's 16 dp plus 8 (alignment item 10).
-            MoreIdeas(state.moreIdeas, onPickIdea, Modifier.padding(top = Spacing.s))
+            MainIdeaCard(main, onChange, minutes = state.selectedMinutes, onLength = onLength)
         } else {
             TopicLine(state.topic, onChange)
+            LengthLine(state.selectedMinutes, onLength)
         }
-        if (words != null && state.situation == null) WordsCard(words)
-        if (keep != null && resume == null && state.situation == null) KeepWorkingCard(keep, onPractiseKeep)
-        if (state.lastTalk != null) PastLink(past.onOpenPast)
-        LengthPicker(state.lengths, state.selectedMinutes, onSelectMinutes)
         if (showStart) PrimaryButton(text = startText, onClick = onStart)
+        HomeMore(state, words, keep, onOpenSheet, past.onOpenPast)
     }
 }
 
@@ -323,11 +316,7 @@ private fun PinnedStart(
 
 private const val LARGE_TEXT = 1.3f
 private const val PIN_START_BELOW_DP = 700
-private const val LILY_MIN_SCREEN_DP = 760
-private val LILY_SIZE = 140.dp
-private val LILY_SIZE_NARROW = 120.dp
-private val LILY_SIZE_IDEAS = 96.dp
-private const val NARROW_DP = 320
+private val LILY_SIZE = 72.dp
 
 /** "Today with Lily: Meetings at work  Change": what the session will be about, and a way to change it. */
 @Composable
@@ -354,7 +343,7 @@ private fun TopicLine(
 
 /** 5, 10 or 15 minutes (the lengths the server offers): one is chosen, and the choice is kept. */
 @Composable
-private fun LengthPicker(
+internal fun LengthPicker(
     lengths: List<Int>,
     selected: Int,
     onSelect: (Int) -> Unit,
