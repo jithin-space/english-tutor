@@ -33,8 +33,8 @@ data class PageVoiceState(
 
 /**
  * The tutor's voice outside a session (#300). A page reads what it shows, line by line, once when it opens (again after
- * [AGAIN_AFTER_MILLIS] away, or when the words change), and only the Sound button, leaving the page or starting a practice stops it (a touch or a scroll does not; every stop is
- * logged with its reason). A line that cannot be loaded is tried once more, then skipped: the next line still plays.
+ * [AGAIN_AFTER_MILLIS] away, or when the words change). Only the Sound button, leaving the page or starting a practice
+ * stops it (a touch or a scroll does not); every stop is logged with its reason. A line that cannot be loaded is tried once more, then skipped: the next line still plays.
  * It follows the one "speaks" setting, on by default; the Sound button always switches it. No voice (no connection,
  * 503, daily limit) or [Politeness] means silence, and the page still works. Onboarding keeps its own [GuideVoice].
  */
@@ -172,7 +172,8 @@ class PageVoice(
     }
 
     /**
-     * Leaving the page, the Sound button, another sound or a call: she stops at once. A touch or a scroll does not stop her. [reason] is logged, so a stop can be explained. With
+     * Leaving the page, the Sound button, another sound or a call: she stops at once. A touch or a scroll does not
+     * stop her. [reason] is logged, so a stop can be explained. With
      * [onlyPage] (a page being left) she stops only if that page is the one being read: the next page may already have
      * started, and a page that is gone must not cut it off.
      */

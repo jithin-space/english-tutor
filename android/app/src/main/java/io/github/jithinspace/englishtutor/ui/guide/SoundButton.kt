@@ -41,8 +41,8 @@ private val IconSize = 18.dp
 /**
  * The Sound button on Home, Summary, Progress and Settings: one place, one look, a round icon (no words on screen;
  * "Sound on" or "Sound off" is the TalkBack label).
- * A tap ALWAYS switches the one remembered setting; touching or scrolling the page does not stop her. On a silent phone or with
- * TalkBack it still says "Sound on" and nothing plays. [lines] is what the page reads when it opens (empty: nothing to
+ * A tap ALWAYS switches the one remembered setting; touching or scrolling the page does not stop her. On a silent
+ * phone or with TalkBack it still says "Sound on" and nothing plays. [lines] is what the page reads when it opens (empty: nothing to
  * read yet); [autoRead] false (Settings) reads only after a tap that turns sound on; [ownsReading]: the page reads by
  * itself (the Summary), so the button only shows the state and answers a tap. She stops when the page is left.
  */
