@@ -393,8 +393,8 @@ internal fun scrollTarget(
 ): Int = if (inSession) maxValue else 0
 
 /**
- * The body scrolls between the fixed top bar and the fixed orb zone (200% text). In a session it sits at the bottom,
- * close to the talk button, and follows new text; the start and summary screens start at the top.
+ * The body scrolls between the fixed top bar and the fixed orb zone (200% text). It starts at the top under the face;
+ * in a session, once the text is taller than the area, it follows the newest line down to the talk button.
  */
 @Composable
 private fun ConversationScroll(
@@ -431,7 +431,7 @@ private fun ConversationScroll(
                     .heightIn(min = maxHeight)
                     .padding(start = Spacing.page, end = Spacing.page, bottom = Spacing.l),
             verticalArrangement =
-                if (inSession) Arrangement.spacedBy(spacing, Alignment.Bottom) else Arrangement.spacedBy(spacing),
+                Arrangement.spacedBy(spacing),
             content = content,
         )
     }
