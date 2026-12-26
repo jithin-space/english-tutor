@@ -35,5 +35,5 @@ fun talkLabel(
 /** A press shorter than this is a tap: the recording stays on until the next tap. */
 const val TAP_MAX_MILLIS = 250L
 
-/** In hold mode, sliding the finger this far (dp) from where it went down cancels the recording. */
-const val SLIDE_CANCEL_DP = 80f
+/** The bin sits this far (dp) to the left of the talk button's centre: the centres are 104 dp apart. */
+const val BIN_DISTANCE_DP = 104f

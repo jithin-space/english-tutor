@@ -75,7 +75,7 @@
     <string name="notice_mic_denied">Microphone access is off, so the tutor cannot hear you. You can turn it on in system settings.</string>
     <string name="notice_mic_unavailable">The microphone could not be opened. Another app may be using it.</string>
     <string name="notice_too_short">Too short, nothing sent.</string>
-    <string name="notice_cancelled">Cancelled. Nothing was sent.</string>
+    <string name="notice_cancelled">Recording deleted. Nothing was sent.</string>
 
     <string name="summary_title">Session summary</string>
     <string name="summary_default_focus">Good session.</string>
@@ -200,10 +200,14 @@
     <string name="start_slow_title">Taking longer than usual</string>
     <string name="start_slow_hint">Check your connection, or try again.</string>
     <string name="start_try_again">Try again</string>
-    <string name="start_cancel">Cancel</string>
+    <string name="start_leave">Leave</string>
     <string name="talk_almost_ready">Almost ready</string>
     <string name="talk_not_ready">Not ready yet</string>
     <string name="talk_wait">One moment</string>
+    <string name="talk_delete">Delete</string>
+    <string name="talk_slide_here">Slide here</string>
+    <string name="talk_release_delete">Release to delete</string>
+    <string name="talk_delete_semantics">Delete recording</string>
     <string name="wait_eyebrow">WHILE YOU WAIT</string>
     <string name="wait_tip_short">One or two sentences are enough. You do not need a long answer.</string>
     <string name="wait_tip_words">If you cannot find a word, say it another way. %1$s will help.</string>
@@ -228,11 +232,8 @@
     <string name="settings_talk_hold">Hold while you speak</string>
     <string name="talk_release">Release to send</string>
     <string name="talk_tap_send">Tap to send</string>
-    <string name="talk_slide_hint">Slide away to cancel</string>
-    <string name="talk_cancel">Cancel</string>
     <string name="end_session_now">End now</string>
     <string name="end_session_try_again">Try again</string>
-    <string name="talk_cancel_semantics">Cancel recording. Double-tap to discard. Nothing is sent.</string>
     <string name="talk_semantics_idle">Talk. Double-tap to start, double-tap again to send.</string>
     <string name="talk_semantics_listening">Listening. Double-tap to send.</string>
     <string name="status_hold"></string>
