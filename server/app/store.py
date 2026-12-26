@@ -363,6 +363,20 @@ class Store:
             row = self._owned_or_none(db, session_id)
         return row.topic if row else None
 
+    def recent_topics(self, limit: int) -> list[str]:
+        """The topics of this person's latest sessions, newest first (no words of a talk)."""
+        with self._db() as db:
+            return [
+                t
+                for t in db.scalars(
+                    select(SessionRow.topic)
+                    .where(SessionRow.user_id == self._uid, SessionRow.topic.is_not(None))
+                    .order_by(SessionRow.started_at.desc())
+                    .limit(limit)
+                )
+                if t
+            ]
+
     def set_topic(self, session_id: str, topic: str, max_changes: int) -> bool:
         """Changes the topic of a running session. The history stays. False (and nothing
         changes) when the session already used its `max_changes` changes."""
