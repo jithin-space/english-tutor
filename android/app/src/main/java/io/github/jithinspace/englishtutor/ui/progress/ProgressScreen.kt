@@ -47,7 +47,6 @@ import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
 import io.github.jithinspace.englishtutor.ui.guide.SilenceWhileScrolling
 import io.github.jithinspace.englishtutor.ui.guide.SoundButton
-import io.github.jithinspace.englishtutor.ui.guide.soundBelowTitle
 import io.github.jithinspace.englishtutor.ui.plan.PlanUiState
 import io.github.jithinspace.englishtutor.ui.plan.PlanViewModel
 import io.github.jithinspace.englishtutor.ui.tabs.AvatarButton
@@ -91,7 +90,22 @@ fun ProgressScreen(
                     .verticalScroll(scroll)
                     .padding(horizontal = Spacing.page),
         ) {
-            ProgressTitleRow(progressLine(state.stats), onOpenSettings)
+            // The title and the avatar share a row, so the title is not pushed down by a row of its own.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                // The avatar button adds 4 dp of air and a 4 dp offset: 4 dp here is 12 dp from the pill to the avatar.
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = Spacing.s),
+            ) {
+                Text(
+                    stringResource(R.string.tab_progress),
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.weight(1f).semantics { heading() }.entrance(0),
+                )
+                SoundButton("progress", listOfNotNull(progressLine(state.stats)))
+                AvatarButton(onClick = onOpenSettings)
+            }
             Spacer(Modifier.height(Spacing.l))
             if (late != LateState.None) {
                 LateSummaryCard(
@@ -294,33 +308,5 @@ private fun PastConversationsRow(onClick: () -> Unit) {
             }
             Icon(painterResource(R.drawable.ic_caret_right), contentDescription = null, modifier = Modifier.size(20.dp))
         }
-    }
-}
-
-/** The title and the avatar share a row, so the title is not pushed down; the Sound button joins them. */
-@Composable
-private fun ProgressTitleRow(
-    line: String?,
-    onOpenSettings: () -> Unit,
-) {
-    val below = soundBelowTitle()
-    val lines = listOfNotNull(line)
-    Column {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            // The avatar button adds 4 dp of air and a 4 dp offset: 4 dp here is 12 dp from the pill to the avatar.
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier.fillMaxWidth().padding(top = Spacing.s),
-        ) {
-            Text(
-                stringResource(R.string.tab_progress),
-                style = MaterialTheme.typography.headlineLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.weight(1f).semantics { heading() }.entrance(0),
-            )
-            if (!below) SoundButton("progress", lines)
-            AvatarButton(onClick = onOpenSettings)
-        }
-        if (below) SoundButton("progress", lines)
     }
 }

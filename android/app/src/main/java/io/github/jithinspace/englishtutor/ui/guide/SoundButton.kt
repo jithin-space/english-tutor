@@ -5,16 +5,13 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -22,33 +19,28 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
-import io.github.jithinspace.englishtutor.ui.theme.TutorTheme
 
-/** At large text (200%) the button moves under the title, so the title keeps its width. */
-@Composable
-fun soundBelowTitle(): Boolean = LocalConfiguration.current.fontScale > LARGE_TEXT_SCALE
-
-private const val LARGE_TEXT_SCALE = 1.3f
-private val TouchHeight = 48.dp
-private val PillHeight = 40.dp
-private val IconSize = 20.dp
+private val TouchSize = 48.dp
+private val ButtonSize = 32.dp
+private val IconSize = 18.dp
 
 /**
- * The Sound button on Home, Summary, Progress and Settings: one place, one look, one word ("Sound on" or "Sound off").
+ * The Sound button on Home, Summary, Progress and Settings: one place, one look, a round icon (no words on screen;
+ * "Sound on" or "Sound off" is the TalkBack label).
  * A tap ALWAYS switches the one remembered setting; touching the page only stops her. On a silent phone or with
  * TalkBack it still says "Sound on" and nothing plays. [lines] is what the page reads when it opens (empty: nothing to
  * read yet); [autoRead] false (Settings) reads only after a tap that turns sound on; [ownsReading]: the page reads by
@@ -79,55 +71,49 @@ fun SoundButton(
     val on = state.enabled
     val word = stringResource(if (on) R.string.sound_on else R.string.sound_off)
     val tapLabel = stringResource(if (on) R.string.sound_turn_off else R.string.sound_turn_on)
+    val haptic = LocalHapticFeedback.current
     Box(
         contentAlignment = Alignment.Center,
         modifier =
             modifier
-                .height(TouchHeight)
-                .clickable(role = Role.Button, onClickLabel = tapLabel) { model.toggle(page, lines) }
-                .clearAndSetSemantics {
+                .size(TouchSize)
+                .clickable(role = Role.Button, onClickLabel = tapLabel) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    model.toggle(page, lines)
+                }.clearAndSetSemantics {
                     contentDescription = word
                     role = Role.Button
                 },
     ) {
-        SoundPill(on, word)
+        SoundPill(on)
     }
 }
 
-/** The pill: on is a chosen fill and edge with the speaker's waves, off is an outline and a crossed speaker. */
+/**
+ * The button (Jithin, 26 Dec: "the icon itself is meaningful", so no words on screen): a 32 dp round button with a
+ * 16 dp speaker. On is filled in the text colour with the page colour for the icon; off has no fill, a 2 dp edge and
+ * a crossed speaker, so the two read differently even in grey scale. Both colours come from the theme, so the light
+ * theme swaps them. The words "Sound on" and "Sound off" are the TalkBack label.
+ */
 @Composable
-private fun SoundPill(
-    on: Boolean,
-    word: String,
-) {
-    val shape = RoundedCornerShape(PillHeight / 2)
-    val colors = TutorTheme.colors
-    val ink = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-    val fill = if (on) colors.chosenFill else Color.Transparent
-    val edge = if (on) colors.chosenEdge else MaterialTheme.colorScheme.outline
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+private fun SoundPill(on: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    val ink = if (on) scheme.background else scheme.onSurfaceVariant
+    val fill = if (on) scheme.onSurface else Color.Transparent
+    val edge = if (on) scheme.onSurface else scheme.outline
+    Box(
+        contentAlignment = Alignment.Center,
         modifier =
             Modifier
-                .height(PillHeight)
-                .background(fill, shape)
-                .border(BorderStroke(2.dp, edge), shape)
-                .padding(horizontal = 12.dp),
+                .size(ButtonSize)
+                .background(fill, CircleShape)
+                .border(BorderStroke(2.dp, edge), CircleShape),
     ) {
         Icon(
             painterResource(if (on) R.drawable.ic_speaker_high else R.drawable.ic_speaker_off),
             contentDescription = null,
             tint = ink,
             modifier = Modifier.size(IconSize),
-        )
-        Text(
-            word,
-            style = MaterialTheme.typography.labelLarge,
-            color = ink,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Visible,
         )
     }
 }
