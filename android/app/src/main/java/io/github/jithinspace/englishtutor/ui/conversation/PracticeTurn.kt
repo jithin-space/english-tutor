@@ -91,6 +91,7 @@ private fun YourTurn(words: ChatMessage.Learner) {
     val you = stringResource(R.string.you_label)
     Column(horizontalAlignment = Alignment.End, modifier = Modifier.fillMaxWidth()) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+            val limit = maxWidth * YOU_MAX_WIDTH
             Column(horizontalAlignment = Alignment.End) {
                 Text(
                     you.uppercase(),
@@ -105,7 +106,7 @@ private fun YourTurn(words: ChatMessage.Learner) {
                     color = MaterialTheme.colorScheme.onBackground,
                     modifier =
                         Modifier
-                            .widthIn(max = maxWidth * YOU_MAX_WIDTH)
+                            .widthIn(max = limit)
                             .background(TutorTheme.colors.chosenFill, YouShape)
                             .padding(horizontal = Spacing.l, vertical = Spacing.m)
                             .semantics { contentDescription = "$you: ${words.transcript}" },
