@@ -104,7 +104,11 @@ class PageVoice(
         val key = texts.joinToString("\n")
         val before = spoken[page]
         val heardJustNow = before != null && before.first == key && now() - before.second < AGAIN_AFTER_MILLIS
-        if (texts.isEmpty() || heardJustNow || !canSpeak()) return
+        if (texts.isEmpty() || heardJustNow || !canSpeak()) {
+            // Lines made ready for a page that is not read now are not kept.
+            texts.forEach { loading.remove(it)?.cancel() }
+            return
+        }
         read(page, texts)
     }
 
