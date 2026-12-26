@@ -716,7 +716,20 @@
     <string name="home_continue_details">Details ›</string>
     <string name="home_continue_untitled">Your last talk</string>
     <string name="home_continue_topic">Continue: %1$s</string>
-    <string name="home_past_link">Past conversations ›</string>
+    <string name="home_more_label">More</string>
+    <string name="home_row_ideas">Other ideas</string>
+    <string name="home_row_ideas_sub">Two more topics for today</string>
+    <string name="home_row_words">Three words for today</string>
+    <string name="home_row_words_sub">Learn, then use them</string>
+    <string name="home_row_keep">Keep working on</string>
+    <string name="home_row_keep_sub">Your focus from last time</string>
+    <string name="home_row_past">Past conversations</string>
+    <string name="home_row_past_sub">Your talks and summaries</string>
+    <string name="home_length_title">How long?</string>
+    <plurals name="home_card_minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
     <string name="home_said_last">%1$s said last</string>
     <string name="home_see_all_past">See all past conversations</string>
     <string name="words_eyebrow">Three words for today</string>

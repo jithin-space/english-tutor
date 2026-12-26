@@ -89,14 +89,6 @@ internal fun ContinueCard(
     }
 }
 
-/** "Past conversations ›", a quiet link under the card. */
-@Composable
-internal fun PastLink(onClick: () -> Unit) {
-    EdgeTextButton(onClick = onClick) {
-        Text(stringResource(R.string.home_past_link), fontWeight = FontWeight.ExtraBold)
-    }
-}
-
 /** The Details window (drawing 2) when [show] is set; nothing otherwise. */
 @Composable
 internal fun ContinueDetailsIfShown(

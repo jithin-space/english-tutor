@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -27,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -71,6 +73,8 @@ internal fun ideaIcon(key: String): Int =
 internal fun MainIdeaCard(
     idea: Idea,
     onChange: () -> Unit,
+    minutes: Int,
+    onLength: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -84,7 +88,7 @@ internal fun MainIdeaCard(
         Row(
             verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(Spacing.m),
-            modifier = Modifier.padding(start = Spacing.l, end = Spacing.l, bottom = Spacing.l),
+            modifier = Modifier.padding(start = Spacing.l, end = Spacing.l),
         ) {
             IdeaIconCircle(idea.icon, Modifier.padding(top = Spacing.m))
             Column(modifier = Modifier.weight(1f)) {
@@ -107,9 +111,32 @@ internal fun MainIdeaCard(
                 if (idea.why.isNotBlank()) {
                     Text(idea.why, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                LengthLine(minutes, onLength)
             }
         }
     }
+}
+
+/** "5 minutes": the length the talk will have; a tap opens the window to change it (5, 10 or 15). */
+@Composable
+internal fun LengthLine(
+    minutes: Int,
+    onClick: () -> Unit,
+) {
+    val label = pluralStringResource(R.plurals.home_card_minutes, minutes, minutes)
+    Text(
+        label,
+        style = SecondaryStyle,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier =
+            Modifier
+                .heightIn(min = 48.dp)
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = stringResource(R.string.home_length_title),
+                    onClick = onClick,
+                ).wrapContentHeight(Alignment.CenterVertically),
+    )
 }
 
 /** "MORE IDEAS" and up to two small cards in two equal columns. A tap swaps the card with the main one. */
