@@ -162,7 +162,10 @@ internal fun EndSessionCaption(
     caption?.let { Text(it, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
-/** A talk needs this many learner turns to count for the streak and Progress (the server's practice_min_turns). */
+/**
+ * A talk needs this many learner turns to count for the streak and Progress. A copy of the server setting
+ * practice_min_turns (default 3): if the server's value changes, change this too (to be read from the server later).
+ */
 internal const val MIN_TURNS_THAT_COUNT = 3
 
 /**
