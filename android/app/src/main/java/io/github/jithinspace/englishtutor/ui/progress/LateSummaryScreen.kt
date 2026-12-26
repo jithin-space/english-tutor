@@ -62,7 +62,6 @@ fun LateSummaryScreen(
                 SummaryPanel(
                     summary = ready.summary.copy(toneTip = null),
                     minutes = ready.minutes,
-                    week = emptyList(),
                     sessionId = null,
                     feedback = feedback,
                     tip = TipActions(answer = null, problem = false, onNotForMe = {}, onPractise = {}),

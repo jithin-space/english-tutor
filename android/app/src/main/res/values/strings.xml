@@ -109,6 +109,11 @@
     <string name="summary_stat_words">words</string>
     <string name="summary_stat_streak">day streak</string>
     <string name="summary_practise_this">Practise this</string>
+    <string name="summary_practise_next">Practise next</string>
+    <string name="summary_cell_time">practice time</string>
+    <string name="summary_cell_words">words you said</string>
+    <string name="summary_cell_share">your share</string>
+    <string name="summary_share_line">You %1$d%% · %2$s %3$d%%</string>
     <string name="summary_see_details">See details</string>
     <string name="summary_hide_details">Hide details</string>
     <string name="summary_show_more">Show more</string>
