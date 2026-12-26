@@ -781,4 +781,6 @@
     <string name="late_summary_back">Back</string>
     <string name="late_summary_done">Done</string>
     <string name="preparing_home">Go to Home</string>
+    <string name="switcher_position">%1$d of %2$d</string>
+    <string name="switcher_selected_position">selected, %1$d of %2$d</string>
 </resources>
