@@ -4,9 +4,9 @@
   "audio_format": "mp3",
   "corrections": [
     {
-      "corrected": "I went to the office",
+      "corrected": "went to the",
       "explanation": "Use the past tense for yesterday, and 'the office'.",
-      "original": "I go to office",
+      "original": "go to",
       "pattern": "past_tense"
     },
     {
