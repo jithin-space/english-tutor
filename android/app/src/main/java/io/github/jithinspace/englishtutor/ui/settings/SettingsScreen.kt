@@ -53,7 +53,6 @@ import io.github.jithinspace.englishtutor.data.ConnectionResult
 import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
-import io.github.jithinspace.englishtutor.ui.guide.SoundButton
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.NoteShape
 import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
@@ -201,8 +200,6 @@ private fun HubHeader(onBack: (() -> Unit)?) {
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.weight(1f).semantics { heading() },
         )
-        // Settings is read only on a tap (#300): a page you work in should not talk by itself.
-        SoundButton("settings", listOf(stringResource(R.string.voice_settings)), autoRead = false)
     }
 }
 

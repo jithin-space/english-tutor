@@ -34,9 +34,10 @@ private val MARK_PAD = 4.dp
 private val MARK_BAR = 3.dp
 private val MARK_RADIUS = 8.dp
 
-/** The lines Lily reads: only what the first view shows (the headline and "Practise next"), not the details. */
+/** The one line Lily reads on the Summary: the headline of how it went. Everything else is read with the button. */
 internal val SessionSummary.shownLines: List<SummaryLine>
-    get() = spoken.filter { it.part == null || it.part == SummaryPart.HowItWent || it.part == SummaryPart.NextStep }
+    get() =
+        listOfNotNull(spoken.firstOrNull { it.part == SummaryPart.HowItWent } ?: spoken.firstOrNull { it.part == null })
 
 /**
  * Lily reads what the Summary shows (#299) when the page opens, in order, with the part of the page marked while she
