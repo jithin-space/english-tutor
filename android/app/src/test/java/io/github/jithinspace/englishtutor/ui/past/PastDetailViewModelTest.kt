@@ -11,6 +11,7 @@ import io.github.jithinspace.englishtutor.testing.FakeTutorRepository
 import io.github.jithinspace.englishtutor.testing.MainDispatcherRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.time.Instant
@@ -56,7 +57,7 @@ class PastDetailViewModelTest {
     }
 
     @Test
-    fun `a delete asked for by id removes that row with Undo`() {
+    fun `a delete asked for by id deletes that row`() {
         repository.conversationsResult = Outcome.Success(ConversationPage(listOf(talk), null))
         val list = PastConversationsViewModel(repository)
 
@@ -64,10 +65,7 @@ class PastDetailViewModelTest {
         list.deleteById("unknown")
 
         assertEquals(emptyList<Conversation>(), list.state.value.items)
-        assertEquals(
-            "a1",
-            list.state.value.undoable
-                ?.id,
-        )
+        assertEquals(listOf("a1"), repository.deletedConversations)
+        assertTrue(list.state.value.deleted)
     }
 }

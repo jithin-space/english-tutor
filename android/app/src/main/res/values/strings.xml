@@ -686,21 +686,22 @@
     </plurals>
     <string name="past_stopped">stopped halfway</string>
     <string name="past_you_share">You %d%%</string>
-    <string name="past_continue">Continue</string>
     <string name="past_empty_title">No conversations yet</string>
     <string name="past_empty_body">After your first talk with %1$s, it will be listed here.</string>
     <string name="past_start">Start talking</string>
     <string name="past_load_failed">Could not load your conversations.</string>
-    <string name="past_delete_failed">Could not delete that conversation. It is back in the list.</string>
+    <string name="past_delete_failed">Could not delete that talk. A talk that is still running cannot be deleted.</string>
     <string name="past_more_failed">Could not load more conversations.</string>
     <string name="past_retry">Try again</string>
     <string name="past_read">Read this conversation</string>
-    <string name="past_continue_topic">Continue this topic</string>
-    <string name="past_menu">More</string>
-    <string name="past_delete">Delete</string>
+    <string name="past_continue_topic">Continue talking</string>
+    <string name="past_delete">Delete talk</string>
+    <string name="past_delete_this">Delete this talk</string>
+    <string name="past_open">Open</string>
     <string name="past_keep">Keep it</string>
-    <string name="past_delete_title">Delete this conversation?</string>
-    <string name="past_delete_body">Your progress, mistake counts, notes and plan stay. To erase everything, go to Settings. You can undo for 8 seconds.</string>
+    <string name="past_delete_title">Delete this talk?</string>
+    <string name="past_delete_body">The talk and its summary will be removed. This cannot be undone.</string>
+    <string name="past_delete_stays">Your streak and what %1$s knows about you stay. To erase everything, go to Settings.</string>
     <string name="past_gone">This conversation was deleted.</string>
     <string name="past_detail_failed">Could not load this conversation.</string>
     <string name="past_when">%1$s, %2$s · %3$s</string>
@@ -708,8 +709,7 @@
         <item quantity="one">%d minute</item>
         <item quantity="other">%d minutes</item>
     </plurals>
-    <string name="past_deleted">Conversation deleted</string>
-    <string name="past_undo">Undo</string>
+    <string name="past_deleted">Talk deleted</string>
     <!-- Time is up (#188) -->
     <string name="time_up_label">Time is up</string>
     <string name="time_up_title">Time is up</string>

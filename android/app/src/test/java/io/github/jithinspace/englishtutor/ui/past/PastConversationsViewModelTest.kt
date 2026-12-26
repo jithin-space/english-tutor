@@ -6,9 +6,7 @@ import io.github.jithinspace.englishtutor.data.Outcome
 import io.github.jithinspace.englishtutor.data.TutorError
 import io.github.jithinspace.englishtutor.testing.FakeTutorRepository
 import io.github.jithinspace.englishtutor.testing.MainDispatcherRule
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -31,9 +29,7 @@ class PastConversationsViewModelTest {
 
     private fun build(vararg items: Conversation): PastConversationsViewModel {
         repository.conversationsResult = Outcome.Success(ConversationPage(items.toList(), null))
-        return PastConversationsViewModel(
-            repository,
-        ).also { it.deleteScope = CoroutineScope(mainDispatcher.dispatcher) }
+        return PastConversationsViewModel(repository)
     }
 
     @Test
@@ -101,7 +97,7 @@ class PastConversationsViewModelTest {
     }
 
     @Test
-    fun `a delete takes the row away at once and reaches the server after eight seconds`() =
+    fun `a confirmed delete reaches the server and the row goes with a Talk deleted note`() =
         runTest(mainDispatcher.dispatcher) {
             val model = build(talk("a", 20), talk("b", 10))
 
@@ -110,44 +106,20 @@ class PastConversationsViewModelTest {
                     .first(),
             )
 
+            assertEquals(listOf("a"), repository.deletedConversations)
             assertEquals(
                 listOf("b"),
                 model.state.value.items
                     .map { it.id },
             )
-            assertEquals(
-                "a",
-                model.state.value.undoable
-                    ?.id,
-            )
-            assertTrue(repository.deletedConversations.isEmpty())
-            advanceTimeBy(UNDO_MILLIS + 1)
-            assertEquals(listOf("a"), repository.deletedConversations)
-            assertNull(model.state.value.undoable)
+            assertTrue(model.state.value.deleted)
+            assertTrue(!model.state.value.deleting)
+            model.noteSeen()
+            assertTrue(!model.state.value.deleted)
         }
 
     @Test
-    fun `undo puts the row back in date order and nothing reaches the server`() =
-        runTest(mainDispatcher.dispatcher) {
-            val model = build(talk("a", 20), talk("b", 10))
-            model.delete(
-                model.state.value.items
-                    .first(),
-            )
-
-            model.undo()
-            advanceTimeBy(UNDO_MILLIS * 2)
-
-            assertEquals(
-                listOf("a", "b"),
-                model.state.value.items
-                    .map { it.id },
-            )
-            assertTrue(repository.deletedConversations.isEmpty())
-        }
-
-    @Test
-    fun `a refused delete brings the row back and says so`() =
+    fun `a refused delete keeps the row and says so`() =
         runTest(mainDispatcher.dispatcher) {
             val model = build(talk("a", 20))
             repository.deleteConversationResult = Outcome.Failure(TutorError.Server(404, null))
@@ -156,7 +128,6 @@ class PastConversationsViewModelTest {
                 model.state.value.items
                     .first(),
             )
-            model.flushDelete()
 
             assertEquals(
                 listOf("a"),
@@ -164,21 +135,27 @@ class PastConversationsViewModelTest {
                     .map { it.id },
             )
             assertEquals(PastProblem.DeleteFailed, model.state.value.problem)
+            assertTrue(!model.state.value.deleted)
         }
 
     @Test
-    fun `a second delete sends the first at once`() =
+    fun `a talk that is already gone counts as deleted`() =
         runTest(mainDispatcher.dispatcher) {
-            val model = build(talk("a", 20), talk("b", 10))
+            val model = build(talk("a", 20))
+            repository.deleteConversationResult = Outcome.Failure(TutorError.Server(404, null))
+            // The server no longer lists it: the second delete finds the same end.
+            repository.conversationsResult = Outcome.Success(ConversationPage(emptyList(), null))
 
-            model.delete(model.state.value.items[0])
-            model.delete(model.state.value.items[0])
-
-            assertEquals(listOf("a"), repository.deletedConversations)
-            assertEquals(
-                "b",
-                model.state.value.undoable
-                    ?.id,
+            model.delete(
+                model.state.value.items
+                    .first(),
             )
+
+            assertTrue(
+                model.state.value.items
+                    .isEmpty(),
+            )
+            assertTrue(model.state.value.deleted)
+            assertNull(model.state.value.problem)
         }
 }
