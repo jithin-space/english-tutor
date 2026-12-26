@@ -1,5 +1,6 @@
 package io.github.jithinspace.englishtutor.ui.conversation
 
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -31,10 +32,16 @@ class ReplyOrderTest {
     }
 
     @Test
-    fun `an old question that was replayed after the words stays below them in the list order`() {
-        // Words said after the question: the question (older) is not "first" once the words came later in the list.
+    fun `words that come first in the list are first, without live text`() {
         val state = ConversationUiState(messages = listOf(words, oldQuestion), liveText = null)
 
-        assertTrue(!learnerWordsFirst(state, words, state.question))
+        assertTrue(learnerWordsFirst(state, words, state.question))
+    }
+
+    @Test
+    fun `words that come after the question in the list are not first, without live text`() {
+        val state = ConversationUiState(messages = listOf(oldQuestion, words), liveText = null)
+
+        assertFalse(learnerWordsFirst(state, words, oldQuestion))
     }
 }
