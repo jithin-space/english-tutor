@@ -50,7 +50,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.jithinspace.englishtutor.R
-import io.github.jithinspace.englishtutor.data.ErrorNote
 import io.github.jithinspace.englishtutor.data.SessionSummary
 import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.theme.Motion
@@ -245,42 +244,7 @@ internal fun StrengthChips(
     }
 }
 
-@Composable
-internal fun ErrorItem(note: ErrorNote) {
-    val diff = remember(note) { wordDiff(note.example, note.fix) }
-    val a11y = stringResource(R.string.summary_error_a11y, note.pattern, note.example, note.fix)
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(Spacing.s),
-            modifier = Modifier.padding(vertical = Spacing.m).clearAndSetSemantics { contentDescription = a11y },
-        ) {
-            Text(note.pattern, style = RowTitleStyle, color = MaterialTheme.colorScheme.onBackground)
-            SaidLine(stringResource(R.string.summary_you_said), diff.said, better = false)
-            SaidLine(stringResource(R.string.summary_better), diff.better, better = true)
-        }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    }
-}
-
-@Composable
-private fun SaidLine(
-    label: String,
-    words: List<DiffWord>,
-    better: Boolean,
-) {
-    val ink = MaterialTheme.colorScheme.onBackground
-    val soft = MaterialTheme.colorScheme.onSurfaceVariant
-    Column {
-        Text(label, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(
-            highlighted(words, better, ink, soft),
-            style = SecondaryStyle.copy(fontSize = RowTitleStyle.fontSize),
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-    }
-}
-
-private fun highlighted(
+internal fun highlighted(
     words: List<DiffWord>,
     better: Boolean,
     ink: Color,

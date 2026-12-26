@@ -2,18 +2,19 @@ package io.github.jithinspace.englishtutor.ui.conversation
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -22,7 +23,6 @@ import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.ErrorNote
 import io.github.jithinspace.englishtutor.data.SessionSummary
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
-import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
 import io.github.jithinspace.englishtutor.ui.theme.tutorName
@@ -66,28 +66,33 @@ internal fun WentWellSection(strengths: List<String>) {
     }
 }
 
+/** WORTH FIXING: one "A better way" card per mistake, each with a play button for the better sentence. */
 @Composable
-internal fun FixSection(errors: List<ErrorNote>) {
-    Column {
-        Text(
-            stringResource(R.string.summary_practise_this),
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.semantics { heading() },
-        )
-        HorizontalDivider(
-            color = MaterialTheme.colorScheme.outlineVariant,
-            modifier = Modifier.padding(top = Spacing.s),
-        )
-        if (errors.isEmpty()) {
-            Text(
-                stringResource(R.string.summary_no_errors),
-                style = RowTitleStyle,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(vertical = Spacing.m),
+internal fun FixSection(
+    errors: List<ErrorNote>,
+    voicePage: String,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
+        SectionEyebrow(stringResource(R.string.summary_worth_fixing))
+        errors.take(MAX_PRACTISE_ROWS).forEach { CorrectionCard(it, voicePage) }
+    }
+}
+
+/** TRY NEXT TIME: one line with the bulb, the first tip. Nothing when the server sent none. */
+@Composable
+internal fun TryNextSection(summary: SessionSummary) {
+    val tip = summary.focusNext.firstOrNull { it.isNotBlank() } ?: return
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
+        SectionEyebrow(stringResource(R.string.summary_try_next))
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.m), modifier = Modifier.semantics(true) {}) {
+            Icon(
+                painterResource(R.drawable.ic_lightbulb),
+                null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp).size(20.dp),
             )
+            Text(tip, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onBackground)
         }
-        errors.take(MAX_PRACTISE_ROWS).forEach { ErrorItem(it) }
     }
 }
 

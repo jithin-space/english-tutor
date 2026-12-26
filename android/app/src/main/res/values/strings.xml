@@ -78,7 +78,7 @@
     <string name="summary_default_focus">Good session.</string>
     <string name="practise_again">Talk again</string>
     <string name="back_to_home">Back to Home</string>
-    <string name="summary_strengths">What went well</string>
+    <string name="summary_strengths">Went well</string>
     <string name="summary_focus">Next time</string>
     <string name="summary_practise_now">Practise this now</string>
     <string name="summary_nothing_eyebrow">Nothing to fix</string>
@@ -105,7 +105,6 @@
     <string name="summary_stat_minutes">minutes</string>
     <string name="summary_stat_words">words</string>
     <string name="summary_stat_streak">day streak</string>
-    <string name="summary_practise_this">Practise this</string>
     <string name="summary_practise_next">Practise next</string>
     <string name="summary_cell_time">practice time</string>
     <string name="summary_cell_words">words you said</string>
@@ -128,10 +127,6 @@
     <string name="summary_more_chips">+%1$d more</string>
     <string name="summary_worth_fixing">Worth fixing</string>
     <string name="summary_show_more_errors">Show %1$d more</string>
-    <string name="summary_you_said">You said</string>
-    <string name="summary_better">Better</string>
-    <string name="summary_error_a11y">Pattern %1$s. You said: %2$s. Better: %3$s.</string>
-    <string name="summary_no_errors">No errors to fix this time.</string>
     <string name="summary_streak_days">%1$d-day streak</string>
 
     <string name="error_not_configured">Add the server URL and token in settings first.</string>
@@ -215,6 +210,9 @@
     <string name="say_it_again">Say it again</string>
     <string name="better_way_label">A better way</string>
     <string name="better_way_spoken">A better way: %1$s, not %2$s</string>
+    <string name="better_way_spoken_named">A better way, %3$s: %1$s, not %2$s</string>
+    <string name="summary_hear_fix">Hear the better sentence</string>
+    <string name="summary_try_next">Try next time</string>
     <string name="correction_quiet">%1$s, not %2$s</string>
     <string name="hold_to_speak">Hold to speak</string>
     <string name="talk_hold">Hold to talk</string>
