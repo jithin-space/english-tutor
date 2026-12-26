@@ -70,6 +70,28 @@ internal fun PreparingPage(
     val name by hiltViewModel<AvatarViewModel>().name.collectAsStateWithLifecycle()
     // No way back into the talk: the session has ended.
     BackHandler(enabled = true) {}
+    PreparingContent(
+        state = state,
+        name = name,
+        onRetry = viewModel::retrySummary,
+        onHome = {
+            // The summary is still being made: Progress shows it when it is ready.
+            viewModel.currentSessionId?.takeIf { state.summary == null }?.let {
+                late.keepWaiting(it, sessionMinutes(state.frozenElapsedMillis))
+            }
+            onHome()
+        },
+    )
+}
+
+/** The page itself, from the state of the talk; nothing here reaches a server. */
+@Composable
+internal fun PreparingContent(
+    state: ConversationUiState,
+    name: String,
+    onRetry: () -> Unit,
+    onHome: () -> Unit,
+) {
     val stage = preparingStage(state)
     val praise = praiseOf(state)
     Column(
@@ -90,18 +112,10 @@ internal fun PreparingPage(
             PreparingFigures(state)
             SavedLine()
         }
-        PreparingStatus(stage, short = state.learnerTurns < MIN_TURNS_THAT_COUNT)
-        PreparingActions(
-            stage,
-            onRetry = viewModel::retrySummary,
-            onHome = {
-                // The summary is still being made: Progress shows it when it is ready.
-                viewModel.currentSessionId?.takeIf { state.summary == null }?.let {
-                    late.keepWaiting(it, sessionMinutes(state.frozenElapsedMillis))
-                }
-                onHome()
-            },
-        )
+        // A short talk is not listed in Progress: while it is slow, leaving would lose the summary, so no way out.
+        val short = state.learnerTurns < MIN_TURNS_THAT_COUNT
+        PreparingStatus(stage, short)
+        PreparingActions(stage, hideHome = short && stage == PreparingStage.Slow, onRetry = onRetry, onHome = onHome)
     }
 }
 
@@ -233,10 +247,11 @@ private fun StatusText(
 @Composable
 private fun PreparingActions(
     stage: PreparingStage,
+    hideHome: Boolean,
     onRetry: () -> Unit,
     onHome: () -> Unit,
 ) {
-    if (stage == PreparingStage.Waiting) return
+    if (stage == PreparingStage.Waiting || hideHome) return
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Spacing.s),

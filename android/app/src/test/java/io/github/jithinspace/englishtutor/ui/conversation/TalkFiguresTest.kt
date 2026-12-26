@@ -40,6 +40,11 @@ class TalkFiguresTest {
     }
 
     @Test
+    fun `a whole-session line needs at least three turns`() {
+        assertEquals(Praise.Short, praiseOf(talk(listOf("a", "b"), minutes = 10, elapsedMinutes = 9.0)))
+    }
+
+    @Test
     fun `under three turns is a short talk and no speech is no praise`() {
         assertEquals(Praise.Short, praiseOf(talk(listOf("a", "b"))))
         assertEquals(Praise.None, praiseOf(talk(emptyList())))

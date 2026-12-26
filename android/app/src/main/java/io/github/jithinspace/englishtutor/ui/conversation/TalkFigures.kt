@@ -26,8 +26,10 @@ internal fun praiseOf(state: ConversationUiState): Praise {
     val elapsed = state.frozenElapsedMillis
     return when {
         state.learnerTurns == 0 -> Praise.None
-        total != null && elapsed != null && elapsed >= WHOLE_SESSION_SHARE * total * MS_PER_MINUTE_F ->
-            Praise.WholeSession
+        state.learnerTurns >= MIN_TURNS_THAT_COUNT &&
+            total != null &&
+            elapsed != null &&
+            elapsed >= WHOLE_SESSION_SHARE * total * MS_PER_MINUTE_F -> Praise.WholeSession
         state.learnerTurns >= MIN_TURNS_THAT_COUNT -> Praise.WellDone
         else -> Praise.Short
     }
