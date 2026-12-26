@@ -195,7 +195,7 @@
     <string name="start_slow_title">Taking longer than usual</string>
     <string name="start_slow_hint">Check your connection, or try again.</string>
     <string name="start_try_again">Try again</string>
-    <string name="start_cancel">Cancel</string>
+    <string name="start_leave">Leave</string>
     <string name="talk_almost_ready">Almost ready</string>
     <string name="talk_not_ready">Not ready yet</string>
     <string name="talk_wait">One moment</string>

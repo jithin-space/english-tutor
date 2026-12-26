@@ -114,10 +114,13 @@ class ConversationViewModel
                             delay(START_SLOW_MILLIS)
                             _state.update { if (it.phase == Phase.Starting) it.copy(startSlow = true) else it }
                         }
+                    // The timer shows this length quietly from the first frame; it counts once her words begin.
+                    val minutes = sessionLength.current()
+                    _state.update { if (it.phase == Phase.Starting) it.copy(minutes = minutes) else it }
                     val result =
                         repository.startSession(
                             topic,
-                            sessionLength.current(),
+                            minutes,
                             suggestionId,
                             continueSessionId,
                         )
