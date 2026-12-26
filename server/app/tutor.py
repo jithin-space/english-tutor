@@ -76,7 +76,8 @@ field is exactly three short sentences that fit one phone screen, spoken in your
 voice to the learner: say "you" and "my questions", never "the tutor" or "the learner". \
 The first sentence is a headline of about 10 words; the other two have about 12 words \
 each. Then fill in the other fields: what went well, the recurring error patterns \
-with a real example and the fix for each, and one or two things to focus on next time. Give each focus area a title of at most three \
+with a real example and the fix for each, and one or two things to focus on next \
+time. Give each focus area a title of at most three \
 words in focus_titles, in the same order. For each focus area also give focus_why, \
 one short sentence on why it matters to this learner, and focus_example, one short \
 example of the better way to say it (empty when there is none), in the same order. \
