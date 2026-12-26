@@ -839,6 +839,7 @@
     <string name="late_summary_back">Back</string>
     <string name="late_summary_done">Done</string>
     <string name="preparing_slow_body_short">Still working. A short talk is not listed in Progress, so please wait here for your summary.</string>
+    <string name="preparing_may_be_lost">Your summary may be lost if you leave.</string>
     <string name="preparing_well_done">Well done, %1$s</string>
     <string name="preparing_well_done_plain">Well done</string>
     <string name="preparing_thanks">Thanks for practising</string>

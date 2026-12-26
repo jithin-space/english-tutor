@@ -93,6 +93,8 @@ data class ConversationUiState(
     val actionChip: ActionChip? = null,
     /** The summary is taking longer than 20 seconds (#291): the page says so and keeps waiting. */
     val summarySlow: Boolean = false,
+    /** The summary has taken over 90 seconds: a short talk then gets a way out (it is not listed in Progress). */
+    val summaryLong: Boolean = false,
     /** The server could not prepare the summary, or its answers did not come: the page offers "Try again". */
     val summaryFailed: Boolean = false,
     /** The words of today that answers in this talk have ticked so far, lower case (#199). */

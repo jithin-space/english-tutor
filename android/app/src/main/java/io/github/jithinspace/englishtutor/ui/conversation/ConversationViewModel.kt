@@ -325,7 +325,9 @@ class ConversationViewModel
                         }
                     }
                 }
-                if (monotonicMillis() - started >= SUMMARY_SLOW_MILLIS) _state.update { it.copy(summarySlow = true) }
+                val waited = monotonicMillis() - started
+                if (waited >= SUMMARY_SLOW_MILLIS) _state.update { it.copy(summarySlow = true) }
+                if (waited >= SUMMARY_LONG_MILLIS) _state.update { it.copy(summaryLong = true) }
                 delay(SUMMARY_POLL_MILLIS)
             }
         }
@@ -333,7 +335,7 @@ class ConversationViewModel
         /** "Try again" on the preparing page: asks the server to prepare it once more, then waits as before. */
         fun retrySummary() {
             val id = sessionId ?: return
-            _state.update { it.copy(summaryFailed = false, summarySlow = false) }
+            _state.update { it.copy(summaryFailed = false, summarySlow = false, summaryLong = false) }
             summaryJob?.cancel()
             summaryJob =
                 viewModelScope.launch {
@@ -745,4 +747,5 @@ internal fun timeIsUp(
 private const val MILLIS_PER_MINUTE = 60_000L
 private const val SUMMARY_POLL_MILLIS = 2_000L
 private const val SUMMARY_SLOW_MILLIS = 20_000L
+private const val SUMMARY_LONG_MILLIS = 90_000L
 private const val SUMMARY_MAX_MISSES = 5

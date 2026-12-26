@@ -112,10 +112,17 @@ internal fun PreparingContent(
             PreparingFigures(state)
             SavedLine()
         }
-        // A short talk is not listed in Progress: while it is slow, leaving would lose the summary, so no way out.
+        // A short talk is not listed in Progress: while it is slow, leaving would lose the summary, so no way out
+        // until it has taken 90 seconds; then the way out comes with a warning.
         val short = state.learnerTurns < MIN_TURNS_THAT_COUNT
-        PreparingStatus(stage, short)
-        PreparingActions(stage, hideHome = short && stage == PreparingStage.Slow, onRetry = onRetry, onHome = onHome)
+        val warn = short && stage == PreparingStage.Slow && state.summaryLong
+        PreparingStatus(stage, short, warn)
+        PreparingActions(
+            stage,
+            hideHome = short && stage == PreparingStage.Slow && !state.summaryLong,
+            onRetry = onRetry,
+            onHome = onHome,
+        )
     }
 }
 
@@ -210,6 +217,7 @@ private fun SavedLine() {
 private fun PreparingStatus(
     stage: PreparingStage,
     short: Boolean,
+    warn: Boolean,
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -221,6 +229,7 @@ private fun PreparingStatus(
             PreparingStage.Slow -> {
                 StatusText(R.string.preparing_slow_title, strong = true)
                 StatusText(if (short) R.string.preparing_slow_body_short else R.string.preparing_slow_body)
+                if (warn) StatusText(R.string.preparing_may_be_lost)
             }
             PreparingStage.Failed -> {
                 StatusText(R.string.preparing_failed_title, strong = true)

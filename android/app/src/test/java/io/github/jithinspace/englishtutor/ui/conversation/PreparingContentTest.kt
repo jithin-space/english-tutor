@@ -31,11 +31,13 @@ class PreparingContentTest {
         turns: List<String>,
         elapsedMinutes: Double = 8.0,
         slow: Boolean = false,
+        long: Boolean = false,
     ) = ConversationUiState(
         messages = turns.mapIndexed { index, text -> ChatMessage.Learner(index.toLong(), text, emptyList()) },
         minutes = 10,
         frozenElapsedMillis = (elapsedMinutes * 60_000).toLong(),
         summarySlow = slow,
+        summaryLong = long,
     )
 
     private fun show(state: ConversationUiState) {
@@ -78,6 +80,14 @@ class PreparingContentTest {
 
         compose.onNodeWithText("Taking longer than usual.").assertExists()
         compose.onNodeWithText("Go to Home").assertDoesNotExist()
+    }
+
+    @Test
+    fun `after 90 seconds a short talk gets a way out with a warning`() {
+        show(talk(listOf("hello there"), slow = true, long = true))
+
+        compose.onNodeWithText("Your summary may be lost if you leave.").assertExists()
+        compose.onNodeWithText("Go to Home").assertExists()
     }
 
     @Test
