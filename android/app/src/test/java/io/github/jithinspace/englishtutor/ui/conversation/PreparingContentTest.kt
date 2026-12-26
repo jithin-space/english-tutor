@@ -1,14 +1,17 @@
 package io.github.jithinspace.englishtutor.ui.conversation
 
+import android.provider.Settings
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNode
 import androidx.compose.ui.test.onNodeWithText
 import io.github.jithinspace.englishtutor.ui.theme.EnglishTutorTheme
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /** The page that waits for the summary: kind words by rule, the numbers, the saved line and the way out. */
@@ -17,6 +20,13 @@ import org.robolectric.annotation.Config
 class PreparingContentTest {
     @get:Rule
     val compose = createComposeRule()
+
+    @Before
+    fun noAnimations() {
+        // "Reduce motion": the loader and the ring stand still, so the test clock is never kept busy.
+        val app = RuntimeEnvironment.getApplication()
+        Settings.Global.putFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+    }
 
     private fun talk(
         turns: List<String>,
