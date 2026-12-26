@@ -123,6 +123,14 @@ fun ProgressScreen(
                 stats == null -> LoadFailed(onRetry = viewModel::refresh)
                 state.isFirstDay -> Message(R.string.progress_first_day)
                 else -> {
+                    StreakCard(
+                        streak = stats.currentStreakDays,
+                        best = stats.longestStreakDays,
+                        practisedDays = stats.practiceDaysLast7,
+                        days = stats.last7Days,
+                        modifier = Modifier.entrance(1),
+                    )
+                    Spacer(Modifier.height(Spacing.xl))
                     ProgressBody(stats, plan)
                     Spacer(Modifier.height(Spacing.l))
                     PastConversationsRow(onOpenPast)
@@ -201,7 +209,6 @@ private fun ProgressBody(
             PathSection(plan)
         }
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.m), modifier = Modifier.entrance(1)) {
-            WeekCircles(stats.last7Days, stats.practiceDaysLast7, stats.longestStreakDays)
             WordsWeekLine()
         }
         val fillers = trendOf(stats.lastWeek.fillersPer100, stats.thisWeek.fillersPer100)

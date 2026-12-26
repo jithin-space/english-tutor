@@ -74,7 +74,7 @@ class ProgressJourneyTest : JourneyTest() {
         openProgress()
 
         see("Lily changed your plan: articles moved up.")
-        see("This week")
+        see("days this week")
     }
 
     @Test
@@ -94,7 +94,7 @@ class ProgressJourneyTest : JourneyTest() {
         serverWith(stats = oneDay)
         openProgress()
 
-        see("This week")
+        see("days this week")
         step("a day described as 1 session") {
             compose
                 .onAllNodes(
