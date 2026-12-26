@@ -74,7 +74,7 @@ class ProgressJourneyTest : JourneyTest() {
         openProgress()
 
         see("Lily changed your plan: articles moved up.")
-        see("This week")
+        see("days this week")
     }
 
     @Test
@@ -88,13 +88,18 @@ class ProgressJourneyTest : JourneyTest() {
             }
             body = body.replaceFirst("\"sessions\": 0", "\"sessions\": 1")
             body = body.replaceFirst("\"practice_days_last_7\": 0", "\"practice_days_last_7\": 1")
+            body = body.replaceFirst("\"current_streak_days\": 0", "\"current_streak_days\": 4")
+            body = body.replaceFirst("\"longest_streak_days\": 0", "\"longest_streak_days\": 9")
             check("\"sessions\": 1" in body && "<date>" !in body) { "stats.json changed shape" }
             MockResponse().setHeader("Content-Type", "application/json").setBody(body)
         }
         serverWith(stats = oneDay)
         openProgress()
 
-        see("This week")
+        see("days this week")
+        // The streak card reads its numbers from the stats (current 4, best 9).
+        see("4 days")
+        see("Best: 9 days")
         step("a day described as 1 session") {
             compose
                 .onAllNodes(

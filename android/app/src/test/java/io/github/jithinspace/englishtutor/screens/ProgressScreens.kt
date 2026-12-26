@@ -9,11 +9,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.jithinspace.englishtutor.data.PracticeDay
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
-import io.github.jithinspace.englishtutor.ui.progress.WeekCircles
+import io.github.jithinspace.englishtutor.ui.progress.StreakCard
 import io.github.jithinspace.englishtutor.ui.theme.EnglishTutorTheme
 import java.time.LocalDate
 
-/** "This week" and a pinned-style main button with a long label, with invented numbers only. */
+/** "Your streak" and a pinned-style main button with a long label, with invented numbers only. */
 @Composable
 internal fun ProgressPieces(dark: Boolean) {
     val monday = LocalDate.of(2026, 12, 14)
@@ -21,7 +21,7 @@ internal fun ProgressPieces(dark: Boolean) {
     EnglishTutorTheme(darkTheme = dark) {
         Surface {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(24.dp)) {
-                WeekCircles(days, practisedDays = 6, bestStreak = 9)
+                StreakCard(streak = 3, best = 9, practisedDays = 6, days = days)
                 PrimaryButton("Practise: Job interview, past tense stories", onClick = {})
             }
         }
