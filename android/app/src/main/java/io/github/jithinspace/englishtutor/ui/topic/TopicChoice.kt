@@ -39,6 +39,9 @@ internal sealed interface TopicChoice {
 
     data object TutorPick : TopicChoice
 
+    /** Done with nothing picked: the window closes and nothing changes (Home keeps its own suggestion). */
+    data object Nothing : TopicChoice
+
     data class Card(
         val situation: Situation,
     ) : TopicChoice
@@ -48,10 +51,15 @@ internal sealed interface TopicChoice {
 internal data class CurrentChoice(
     val topic: String? = null,
     val situationId: String? = null,
+    /** "{Tutor} picks the topic" (a surprise) is what today's session is. */
+    val surprise: Boolean = false,
+    /** Home shows the tutor's own suggestion: no tile is ticked until the learner picks one. */
+    val undecided: Boolean = false,
 )
 
 private const val ANYTHING = "anything"
 private const val TUTOR = "tutor"
+private const val NONE = "none"
 private const val FIELD_LINES = 2
 
 /**
@@ -69,15 +77,7 @@ internal fun ChooseWhat(
     onDone: (TopicChoice) -> Unit,
 ) {
     // The picked tile: ANYTHING, TUTOR or a card id; it starts on what is chosen now, so Done at once changes nothing.
-    var picked by rememberSaveable {
-        mutableStateOf(
-            when {
-                current.situationId != null && situations.any { it.id == current.situationId } -> current.situationId
-                current.topic != null -> ANYTHING
-                else -> TUTOR
-            },
-        )
-    }
+    var picked by rememberSaveable { mutableStateOf(firstPick(current, situations)) }
     var text by rememberSaveable { mutableStateOf(current.topic.orEmpty()) }
     val topic = cleanTopic(text)
     val card = situations.firstOrNull { it.id == picked }
@@ -141,6 +141,7 @@ internal fun ChooseWhat(
                 when {
                     picked == ANYTHING -> TopicChoice.Own(topic)
                     card != null -> TopicChoice.Card(card)
+                    picked == NONE -> TopicChoice.Nothing
                     else -> TopicChoice.TutorPick
                 },
             )
@@ -149,6 +150,18 @@ internal fun ChooseWhat(
         modifier = Modifier.padding(top = Spacing.m),
     )
 }
+
+/** The tile that starts ticked: what is chosen now, or none on Home's own suggestion (Done then changes nothing). */
+private fun firstPick(
+    current: CurrentChoice,
+    situations: List<Situation>,
+): String =
+    when {
+        current.situationId != null && situations.any { it.id == current.situationId } -> current.situationId
+        current.topic != null -> ANYTHING
+        current.undecided && !current.surprise -> NONE
+        else -> TUTOR
+    }
 
 /** The field inside the "Talk about anything" tile, with the recent topics under it. */
 @Composable

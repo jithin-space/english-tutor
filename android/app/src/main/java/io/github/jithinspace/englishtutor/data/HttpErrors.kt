@@ -64,7 +64,7 @@ internal class HttpErrors(
         private const val HTTP_CONFLICT = 409
         private const val HTTP_TOO_LARGE = 413
         private const val HTTP_UNSUPPORTED_MEDIA = 415
-        private const val HTTP_UNPROCESSABLE = 422
+        const val HTTP_UNPROCESSABLE = 422
         private const val HTTP_UNAVAILABLE = 503
     }
 }

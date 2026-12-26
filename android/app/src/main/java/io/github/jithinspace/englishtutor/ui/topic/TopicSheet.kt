@@ -62,6 +62,8 @@ fun TopicSheet(
     situations: List<Situation> = emptyList(),
     currentTopic: String? = null,
     currentSituation: String? = null,
+    currentSurprise: Boolean = false,
+    undecided: Boolean = false,
     onSituation: (Situation) -> Unit = {},
     viewModel: TopicViewModel = hiltViewModel(),
 ) {
@@ -94,7 +96,7 @@ fun TopicSheet(
                     title = title,
                     recent = recent,
                     situations = situations,
-                    current = CurrentChoice(currentTopic, currentSituation),
+                    current = CurrentChoice(currentTopic, currentSituation, currentSurprise, undecided),
                     onForget = viewModel::forget,
                     onDone = { choice ->
                         when (choice) {
@@ -103,6 +105,7 @@ fun TopicSheet(
                                 onChosen(choice.topic)
                             }
                             TopicChoice.TutorPick -> onChosen(null)
+                            TopicChoice.Nothing -> onDismiss()
                             is TopicChoice.Card -> onSituation(choice.situation)
                         }
                     },
