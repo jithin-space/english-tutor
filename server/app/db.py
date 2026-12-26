@@ -196,6 +196,8 @@ class ErrorLogRow(Base):
     last_seen: Mapped[datetime]
     last_example: Mapped[str] = mapped_column(Text)
     last_fix: Mapped[str] = mapped_column(Text)
+    # The talk the example came from (null for older rows): deleting that talk clears it.
+    last_session_id: Mapped[str | None] = mapped_column(String(32))
     # Set when a pattern marked fixed shows up again; cleared when it is fixed again.
     returned_at: Mapped[datetime | None]
 
