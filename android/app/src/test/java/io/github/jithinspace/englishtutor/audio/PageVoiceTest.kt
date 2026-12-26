@@ -136,6 +136,37 @@ class PageVoiceTest {
     }
 
     @Test
+    fun `a page that is left does not cut off the page that opened after it`() {
+        voice.pageOpened("progress", "Line two.")
+
+        voice.stop("page left", onlyPage = "home") // home goes away late, progress is already reading
+        assertTrue(voice.state.value.speaking)
+
+        voice.stop("page left", onlyPage = "progress")
+        assertFalse(voice.state.value.speaking)
+    }
+
+    @Test
+    fun `switching sound off in Settings stops her at once`() {
+        voice.pageOpened("home", "Line one.")
+        assertTrue(voice.state.value.speaking)
+
+        runBlocking { speaks.setEnabled(false) }
+
+        assertFalse(voice.state.value.speaking)
+        assertFalse(voice.state.value.enabled)
+    }
+
+    @Test
+    fun `two quick taps end on the setting the last tap asked for`() {
+        voice.toggle("home", listOf("Line one."))
+        voice.toggle("home", listOf("Line one."))
+
+        assertTrue(voice.state.value.enabled)
+        assertTrue(runBlocking { speaks.isEnabled() })
+    }
+
+    @Test
     fun `a stop is logged with its reason, only while she speaks`() {
         voice.stop("early")
         voice.pageOpened("home", "Line one.")

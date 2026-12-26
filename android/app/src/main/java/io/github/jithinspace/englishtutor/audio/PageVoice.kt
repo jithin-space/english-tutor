@@ -67,9 +67,15 @@ class PageVoice(
     private var job: Job? = null
     private var turn = 0
     private val spoken = HashMap<String, Pair<String, Long>>()
+    private var reading: String? = null
 
     init {
-        speaks.enabled.onEach { on -> _state.update { it.copy(enabled = on) } }.launchIn(scope)
+        speaks.enabled
+            .onEach { on ->
+                _state.update { it.copy(enabled = on) }
+                // Turned off somewhere else (the Settings row): she stops now, not at the end of the line.
+                if (!on) stop("sound turned off in Settings")
+            }.launchIn(scope)
     }
 
     /** A page opened with its one line: speaks it when the voice is on, allowed, and not heard just now. */
@@ -92,6 +98,12 @@ class PageVoice(
         val heardJustNow = before != null && before.first == key && now() - before.second < AGAIN_AFTER_MILLIS
         if (texts.isEmpty() || heardJustNow || !canSpeak()) return
         read(page, texts)
+    }
+
+    /** True when [page] is the page being read, or nothing is (a page key may carry a ":session" suffix). */
+    private fun isReading(page: String): Boolean {
+        val current = reading ?: return true
+        return current == page || current.startsWith("$page:")
     }
 
     private fun canSpeak() = _state.value.enabled && !politeness.mustStaySilent()
@@ -118,8 +130,16 @@ class PageVoice(
         }
     }
 
-    /** Any touch, scroll or leaving the page: she stops at once. [reason] is logged, so a stop can be explained. */
-    fun stop(reason: String = "unknown") {
+    /**
+     * Any touch, scroll or leaving the page: she stops at once. [reason] is logged, so a stop can be explained. With
+     * [onlyPage] (a page being left) she stops only if that page is the one being read: the next page may already have
+     * started, and a page that is gone must not cut it off.
+     */
+    fun stop(
+        reason: String = "unknown",
+        onlyPage: String? = null,
+    ) {
+        if (onlyPage != null && !isReading(onlyPage)) return
         if (_state.value.speaking) onStop(reason)
         turn++
         job?.cancel()
@@ -133,6 +153,7 @@ class PageVoice(
     ) {
         val key = texts.joinToString("\n")
         val mine = ++turn
+        reading = page
         job =
             scope.launch {
                 try {
