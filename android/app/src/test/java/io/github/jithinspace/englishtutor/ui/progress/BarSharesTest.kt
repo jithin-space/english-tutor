@@ -50,4 +50,11 @@ class BarSharesTest {
         assertEquals(20.0, barTop(days, targetMinutes = 10), 0.0)
         assertEquals(barShares(days), barShares(days, targetMinutes = null))
     }
+
+    @Test
+    fun `a practised day never reads as zero minutes`() {
+        assertEquals(1, spokenMinutes(0.2))
+        assertEquals(1, spokenMinutes(0.6))
+        assertEquals(5, spokenMinutes(4.6))
+    }
 }
