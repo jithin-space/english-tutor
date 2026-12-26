@@ -69,13 +69,14 @@ class PageVoice(
     private val spoken = HashMap<String, Pair<String, Long>>()
     private var reading: String? = null
 
+    // What the last tap on the button asked for, until the saved setting catches up with it: with two quick taps the
+    // first write can arrive after the second tap, and must not undo it.
+    private var asked: Boolean? = null
+
     init {
         speaks.enabled
-            .onEach { on ->
-                _state.update { it.copy(enabled = on) }
-                // Turned off somewhere else (the Settings row): she stops now, not at the end of the line.
-                if (!on) stop("sound turned off in Settings")
-            }.launchIn(scope)
+            .onEach { on -> settingChanged(on) }
+            .launchIn(scope)
     }
 
     /** A page opened with its one line: speaks it when the voice is on, allowed, and not heard just now. */
@@ -100,6 +101,17 @@ class PageVoice(
         read(page, texts)
     }
 
+    private fun settingChanged(on: Boolean) {
+        val wanted = asked
+        if (wanted != null) {
+            if (on == wanted) asked = null
+            return
+        }
+        _state.update { it.copy(enabled = on) }
+        // Turned off somewhere else (the Settings row): she stops now, not at the end of the line.
+        if (!on) stop("sound turned off in Settings")
+    }
+
     /** True when [page] is the page being read, or nothing is (a page key may carry a ":session" suffix). */
     private fun isReading(page: String): Boolean {
         val current = reading ?: return true
@@ -117,10 +129,12 @@ class PageVoice(
         texts: List<String>,
     ) {
         if (_state.value.enabled) {
+            asked = false
             _state.update { it.copy(enabled = false) }
             scope.launch { speaks.setEnabled(false) }
             stop("sound turned off")
         } else {
+            asked = true
             _state.update { it.copy(enabled = true) }
             scope.launch { speaks.setEnabled(true) }
             if (texts.isNotEmpty() && !politeness.mustStaySilent()) {
