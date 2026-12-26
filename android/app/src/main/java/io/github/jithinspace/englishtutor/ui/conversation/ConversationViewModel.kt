@@ -349,6 +349,20 @@ class ConversationViewModel
             }
         }
 
+        /**
+         * Leaves a talk in which the learner has said nothing: no summary is asked for (it would cost a model call for
+         * nothing). The empty talk stays open on the server until it closes it by itself.
+         */
+        fun leaveEmpty() {
+            stopPlayback()
+            turnJob?.cancel()
+            turnJob = null
+            discardPending()
+            if (_state.value.isRecording) recorder.cancel()
+            sessionId = null
+            _state.value = ConversationUiState(isConfigured = _state.value.isConfigured)
+        }
+
         /** Gives up on a reply that is taking too long and ends the session (the "Cancel and end" path). */
         fun cancelTurnAndEnd() {
             turnJob?.cancel()

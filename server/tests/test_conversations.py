@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app.config import Settings
-from app.db import ActivityRow, SessionRow, TurnRow
+from app.db import ActivityRow, ErrorLogRow, SessionRow, TurnRow
 from app.main import create_app
 from app.schemas import ErrorPattern, SessionReview
 
@@ -205,3 +205,60 @@ def test_a_running_conversation_cannot_be_deleted(tmp_path, fakes):
         assert client.delete(f"/conversations/{running}").status_code == 404
         client.post(f"/sessions/{running}/end")
         assert client.delete(f"/conversations/{running}").status_code == 204
+
+
+def _review(example):
+    return SessionReview(
+        summary="ok",
+        strengths=[],
+        errors=[ErrorPattern(pattern="articles", example=example, fix="fixed " + example)],
+        focus_next=[],
+        profile_updates=[],
+    )
+
+
+def _mistake(client):
+    return client.get("/progress").json()
+
+
+def test_delete_clears_the_example_that_came_from_that_talk(tmp_path, fakes):
+    app, client = make(tmp_path, fakes)
+    with client:
+        store = app.state.store.for_user(1)
+        keep = talk(client, end=False)
+        store.end_session(keep, _review("kept sentence"))
+        sid = talk(client, end=False)
+        store.end_session(sid, _review("secret sentence"))
+        rows = store.mistake_rows()
+        assert rows[0].example == "secret sentence"
+        assert client.delete(f"/conversations/{sid}").status_code == 204
+        rows = store.mistake_rows()
+        assert rows[0].example == "" and rows[0].fix == ""
+        assert "secret sentence" not in store.known_facts_text()
+        assert rows[0].count == 2  # the count stays
+
+
+def test_delete_leaves_another_talks_example(tmp_path, fakes):
+    app, client = make(tmp_path, fakes)
+    with client:
+        store = app.state.store.for_user(1)
+        old = talk(client, end=False)
+        store.end_session(old, _review("older sentence"))
+        newer = talk(client, end=False)
+        store.end_session(newer, _review("newer sentence"))
+        assert client.delete(f"/conversations/{old}").status_code == 204
+        assert store.mistake_rows()[0].example == "newer sentence"
+
+
+def test_delete_clears_an_old_example_with_no_known_talk_when_it_matches(tmp_path, fakes):
+    app, client = make(tmp_path, fakes)
+    with client:
+        store = app.state.store.for_user(1)
+        sid = talk(client, end=False)
+        store.end_session(sid, _review("x"))
+        with app.state.store._db() as db, db.begin():  # a row saved before the migration
+            row = db.scalars(select(ErrorLogRow)).one()
+            row.last_session_id = None
+            row.last_example = "My answer number 1 is here."
+        assert client.delete(f"/conversations/{sid}").status_code == 204
+        assert store.mistake_rows()[0].example == ""

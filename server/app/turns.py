@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from . import metrics, practice, situations
 from . import profile as learner_profile
 from .coaching import coaching_note, rate_turn
+from .corrections import tidy_corrections
 from .opening import Offer, pending_note
 from .schemas import Correction, Message, TutorTurn
 from .store import Store
@@ -225,7 +226,7 @@ def save_turn(
     answer_ms: int | None = None,
 ) -> TurnResult:
     """Saves the whole exchange once the tutor has answered."""
-    corrections = turn.corrections[: request.max_corrections]
+    corrections = tidy_corrections(turn.corrections)[: request.max_corrections]
     # Time up is the server's call, not only the model's: the goodbye closes the session.
     end_session = turn.end_session or request.time_up
     try:

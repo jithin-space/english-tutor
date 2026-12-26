@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
+import io.github.jithinspace.englishtutor.ui.components.DecisionSheet
 import io.github.jithinspace.englishtutor.ui.tabs.AvatarViewModel
 import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
@@ -101,19 +101,14 @@ private fun ConfirmSignOut(
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onCancel,
-        title = { Text(stringResource(if (named) R.string.account_sign_out_title else R.string.account_remove_title)) },
-        text = { Text(stringResource(if (named) R.string.account_sign_out_body else R.string.account_remove_body)) },
-        confirmButton = {
-            TextButton(onClick = onConfirm, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(stringResource(if (named) R.string.account_sign_out else R.string.account_remove_token))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onCancel, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.account_cancel))
-            }
-        },
+    DecisionSheet(
+        title = stringResource(if (named) R.string.account_sign_out_title else R.string.account_remove_title),
+        line = stringResource(if (named) R.string.account_sign_out_body else R.string.account_remove_body),
+        // Signing out is hard to undo: the safe choice is the main button.
+        main = stringResource(if (named) R.string.account_stay else R.string.account_stay_token),
+        onMain = onCancel,
+        onDismiss = onCancel,
+        quiet = stringResource(if (named) R.string.account_sign_out else R.string.account_remove_token),
+        onQuiet = onConfirm,
     )
 }

@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.jithinspace.englishtutor.R
+import io.github.jithinspace.englishtutor.ui.components.DecisionSheet
 import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
@@ -161,26 +162,59 @@ internal fun EndSessionCaption(
     caption?.let { Text(it, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
-/** One question when the learner taps End session (#293): nothing ends before the answer, and there is no Undo. */
+/**
+ * A talk needs this many learner turns to count for the streak and Progress. A copy of the server setting
+ * practice_min_turns (default 3): if the server's value changes, change this too (to be read from the server later).
+ */
+internal const val MIN_TURNS_THAT_COUNT = 3
+
+/**
+ * One question when the learner taps End session (#293), as a sheet: nothing ends before the answer, and there is no
+ * Undo. A normal talk: "End and see summary" is the main button. A talk under [MIN_TURNS_THAT_COUNT] turns does not
+ * count, so the safe choice, "Keep talking", is the main button and "End anyway" is quiet. Back and a tap outside keep
+ * talking.
+ */
 @Composable
 internal fun EndQuestion(
     onEnd: () -> Unit,
     onKeepTalking: () -> Unit,
+    elapsedMillis: Long = 0L,
+    turns: Int = MIN_TURNS_THAT_COUNT,
 ) {
-    AlertDialog(
-        onDismissRequest = onKeepTalking,
-        title = { Text(stringResource(R.string.end_question_title)) },
-        confirmButton = {
-            TextButton(onClick = onEnd, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.end_question_end), fontWeight = FontWeight.ExtraBold)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onKeepTalking, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.end_question_keep), fontWeight = FontWeight.ExtraBold)
-            }
-        },
-    )
+    if (turns < MIN_TURNS_THAT_COUNT) {
+        DecisionSheet(
+            title = stringResource(R.string.end_short_title),
+            line = pluralStringResource(R.plurals.end_short_line, turns, turns, MIN_TURNS_THAT_COUNT),
+            main = stringResource(R.string.end_question_keep),
+            onMain = onKeepTalking,
+            onDismiss = onKeepTalking,
+            quiet = stringResource(R.string.end_short_anyway),
+            onQuiet = onEnd,
+        )
+    } else {
+        DecisionSheet(
+            title = stringResource(R.string.end_question_title),
+            line = stringResource(R.string.end_question_line, spokenDuration(elapsedMillis), tutorName()),
+            main = stringResource(R.string.end_question_end),
+            onMain = onEnd,
+            onDismiss = onKeepTalking,
+            quiet = stringResource(R.string.end_question_keep),
+            onQuiet = onKeepTalking,
+        )
+    }
+}
+
+/** "2 min 48 s", or "48 s" under a minute. */
+@Composable
+private fun spokenDuration(millis: Long): String {
+    val total = (millis / 1000).coerceAtLeast(0)
+    val minutes = (total / 60).toInt()
+    val seconds = (total % 60).toInt()
+    return if (minutes == 0) {
+        stringResource(R.string.end_duration_seconds, seconds)
+    } else {
+        stringResource(R.string.end_duration_minutes, minutes, seconds)
+    }
 }
 
 /**
@@ -189,12 +223,18 @@ internal fun EndQuestion(
  */
 @Composable
 internal fun rememberEndAsk(
+    state: ConversationUiState,
     onEnd: () -> Unit,
+    onLeaveEmpty: () -> Unit,
     onAsk: () -> Unit,
 ): () -> Unit {
     var asking by remember { mutableStateOf(false) }
+    // Frozen when the sheet opens: the talk time does not tick while the learner reads it.
+    var elapsed by remember { mutableStateOf(0L) }
     if (asking) {
         EndQuestion(
+            elapsedMillis = elapsed,
+            turns = state.learnerTurns,
             onEnd = {
                 asking = false
                 onEnd()
@@ -204,7 +244,16 @@ internal fun rememberEndAsk(
     }
     return {
         onAsk()
-        asking = true
+        when {
+            // Nothing said: there is nothing to summarise, so leave without asking for a summary.
+            state.learnerTurns == 0 -> onLeaveEmpty()
+            // Time is up: the Time is up card already offers the end.
+            state.timeUp -> onEnd()
+            else -> {
+                elapsed = state.timerStartMillis?.let { monotonicMillis() - it } ?: 0L
+                asking = true
+            }
+        }
     }
 }
 

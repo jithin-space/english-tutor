@@ -986,7 +986,9 @@ class Store:
                     db, activity, finished=activity.turn_count >= ACTIVITY_MIN_LEARNER_TURNS
                 )
                 self._keep_newest_unfinished(db)
-            self._update_error_log(db, self._uid, summary, now, self._is_evidence(db, session_id))
+            self._update_error_log(
+                db, self._uid, summary, now, self._is_evidence(db, session_id), session_id
+            )
             self._refresh_plan(db, session_id, summary, now)
             self._apply_fact_updates(db, self._uid, review.profile_updates, session_id, now)
 
@@ -1407,7 +1409,12 @@ class Store:
 
     @staticmethod
     def _update_error_log(
-        db: Session, user_id: int, summary: SessionSummary, now: datetime, evidence: bool
+        db: Session,
+        user_id: int,
+        summary: SessionSummary,
+        now: datetime,
+        evidence: bool,
+        session_id: str,
     ) -> None:
         seen = {e.pattern: e for e in summary.errors}
         for row in db.scalars(select(ErrorLogRow).where(ErrorLogRow.user_id == user_id)).all():
@@ -1431,6 +1438,7 @@ class Store:
                         last_seen=now,
                         last_example=error.example,
                         last_fix=error.fix,
+                        last_session_id=session_id,
                     )
                 )
             else:
@@ -1442,6 +1450,7 @@ class Store:
                 log_row.last_seen = now
                 log_row.last_example = error.example
                 log_row.last_fix = error.fix
+                log_row.last_session_id = session_id
 
     @staticmethod
     def _apply_fact_updates(
@@ -1590,8 +1599,8 @@ class Store:
         if errors:
             lines.append("Recurring error patterns (most frequent first):")
             lines += [
-                f'- {e.pattern} (seen in {e.count} sessions), e.g. "{e.last_example}" '
-                f"-> {e.last_fix}"
+                f"- {e.pattern} (seen in {e.count} sessions)"
+                + (f' e.g. "{e.last_example}" -> {e.last_fix}' if e.last_example else "")
                 for e in errors
             ]
         todays = [w.word for w, said in self.todays_words() if not said]
@@ -2682,6 +2691,7 @@ class Store:
             if row is None:
                 return False
             turn_ids = select(TurnRow.id).where(TurnRow.session_id == session_id)
+            self._forget_examples(db, session_id)
             db.execute(delete(CorrectionRow).where(CorrectionRow.turn_id.in_(turn_ids)))
             db.execute(
                 update(TurnRow)
@@ -2710,6 +2720,28 @@ class Store:
             row.deleted_at = utcnow()
         shutil.rmtree(data_dir / "audio" / session_id, ignore_errors=True)
         return True
+
+    def _forget_examples(self, db: Session, session_id: str) -> None:
+        """Clears the quoted example and fix of every mistake kind that took them from this talk.
+        Rows saved before the talk was recorded are cleared when their example appears in
+        something the learner said in the talk (the safe side: it may clear one too many)."""
+        said = " ".join(
+            " ".join(t.split()).lower()
+            for t in db.scalars(
+                select(TurnRow.text).where(
+                    TurnRow.session_id == session_id, TurnRow.role == "learner"
+                )
+            )
+        )
+        for r in db.scalars(select(ErrorLogRow).where(ErrorLogRow.user_id == self._uid)).all():
+            mine = r.last_session_id == session_id
+            old = r.last_session_id is None and bool(
+                " ".join(r.last_example.split()).lower().strip(" .,!?")
+                and " ".join(r.last_example.split()).lower().strip(" .,!?") in said
+            )
+            if mine or old:
+                r.last_example = r.last_fix = ""
+                r.last_session_id = None
 
     # --- the admin audit log (ADR 0008) ---
 

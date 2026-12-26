@@ -256,7 +256,16 @@ private fun ConversationBody(
         // One tap asks "End this session?"; only the answer ends it.
         val endNow = { if (state.isSending) viewModel.cancelTurnAndEnd() else viewModel.endSession() }
         val pendingEnd = rememberPendingEnd(endNow)
-        val askEnd = rememberEndAsk(onEnd = endNow, onAsk = viewModel::stopSpeaking)
+        val askEnd =
+            rememberEndAsk(
+                state = state,
+                onEnd = endNow,
+                onLeaveEmpty = {
+                    viewModel.leaveEmpty()
+                    onHome()
+                },
+                onAsk = viewModel::stopSpeaking,
+            )
         UndoOnTalk(state, pendingEnd)
         GoodbyeEffect(state, pendingEnd)
         if (inSession) {
