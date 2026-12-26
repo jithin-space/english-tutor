@@ -203,6 +203,7 @@ private fun PhaseBody(
                     summary = it,
                     minutes = sessionMinutes(state.frozenElapsedMillis),
                     elapsedMillis = state.frozenElapsedMillis,
+                    words = state.learnerWords?.takeIf { it > 0 },
                     sessionId = state.summarySessionId,
                     feedback = feedback,
                     spoken = spoken,

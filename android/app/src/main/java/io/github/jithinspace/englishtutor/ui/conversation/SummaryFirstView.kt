@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
@@ -45,6 +46,7 @@ import androidx.compose.ui.text.TextStyle as ComposeTextStyle
 private val TopBlock = 44.dp
 private val RingStroke = 4.dp
 private const val MAX_RING_SCALE = 1.5f
+private const val RING_DASH = 8f
 private const val START_ANGLE = -90f
 private const val FULL_CIRCLE = 360f
 private const val SECONDS = 60
@@ -98,18 +100,55 @@ internal fun talkTime(
 internal fun NumbersCard(
     summary: SessionSummary,
     time: String,
+    words: Int? = summary.learnerWords.takeIf { it > 0 },
 ) {
     val percent = summary.sharePercent()
     val tutor = tutorName()
     val a11y = stringResource(R.string.summary_spoke_a11y, percent, summary.learnerWords, tutor, summary.tutorWords)
     SummaryCard(Modifier.clearAndSetSemantics { contentDescription = a11y }) {
-        Row(modifier = Modifier.fillMaxWidth()) {
-            Cell(R.string.summary_cell_time, Modifier.weight(1f)) { Figure(time) }
-            if (summary.learnerWords > 0) {
-                Cell(R.string.summary_cell_words, Modifier.weight(1f)) { Figure(summary.learnerWords.toString()) }
-            }
-            Cell(R.string.summary_cell_share, Modifier.weight(1f)) { ShareRing(summary.learnerWordShare, percent) }
+        FiguresRow(time, words) { ShareRing(summary.learnerWordShare, percent) }
+    }
+}
+
+/**
+ * The cells of the numbers card, the same on the page that waits for the summary and on the Summary itself: time, the
+ * words the learner said (left out when the app cannot count them) and the ring slot.
+ */
+@Composable
+internal fun FiguresRow(
+    time: String,
+    words: Int?,
+    ring: @Composable () -> Unit,
+) {
+    Row(modifier = Modifier.fillMaxWidth()) {
+        Cell(R.string.summary_cell_time, Modifier.weight(1f)) { Figure(time) }
+        if (words != null) {
+            Cell(R.string.summary_cell_words, Modifier.weight(1f)) { Figure(words.toString()) }
         }
+        Cell(R.string.summary_cell_share, Modifier.weight(1f), ring)
+    }
+}
+
+/** The ring before the summary exists: a dashed empty ring with "…" inside, which the Summary fills in. */
+@Composable
+internal fun PendingRing() {
+    val size = TopBlock * LocalConfiguration.current.fontScale.coerceIn(1f, MAX_RING_SCALE)
+    val track = MaterialTheme.colorScheme.outline
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(size)) {
+        Canvas(Modifier.size(size)) {
+            val stroke = RingStroke.toPx()
+            val box = Size(this.size.width - stroke, this.size.height - stroke)
+            drawArc(
+                track,
+                0f,
+                FULL_CIRCLE,
+                false,
+                Offset(stroke / 2, stroke / 2),
+                box,
+                style = Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(RING_DASH, RING_DASH))),
+            )
+        }
+        Text("…", style = RingPercentStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

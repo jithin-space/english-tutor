@@ -826,12 +826,10 @@
     <string name="settings_listen_first">Listen first</string>
     <string name="settings_listen_first_hint">%1$s\'s words stay hidden while the tutor speaks until you tap Show words.</string>
     <string name="show_words">Show words</string>
-    <string name="preparing_title">Preparing your summary</string>
-    <string name="preparing_body">This can take a little while.</string>
-    <string name="preparing_slow_title">Taking longer than usual</string>
-    <string name="preparing_slow_body">Your session is saved. Your summary will be in Progress when it is ready.</string>
-    <string name="preparing_failed_title">We couldn\'t make your summary</string>
-    <string name="preparing_failed_body">Your session is saved. You can try again or go to Home.</string>
+    <string name="preparing_slow_title">Taking longer than usual.</string>
+    <string name="preparing_slow_body">Your summary will be in Progress when it is ready.</string>
+    <string name="preparing_failed_title">We couldn\'t make your summary.</string>
+    <string name="preparing_failed_body">Your talk is saved. You can try again or go to Home.</string>
     <string name="late_summary_pending">Your summary is still being made</string>
     <string name="late_summary_pending_hint">It will appear here when it is ready.</string>
     <string name="late_summary_ready">Your summary is ready</string>
@@ -841,6 +839,20 @@
     <string name="late_summary_dismiss">Not now</string>
     <string name="late_summary_back">Back</string>
     <string name="late_summary_done">Done</string>
+    <string name="preparing_slow_body_short">Still working. A short talk is not listed in Progress, so please wait here for your summary.</string>
+    <string name="preparing_may_be_lost">Your summary may be lost if you leave.</string>
+    <string name="preparing_well_done">Well done, %1$s</string>
+    <string name="preparing_well_done_plain">Well done</string>
+    <string name="preparing_thanks">Thanks for practising</string>
+    <string name="preparing_whole_session">You talked for the whole session.</string>
+    <string name="preparing_short_talk">A short one today. Every bit helps.</string>
+    <string name="preparing_saved">Your talk is saved</string>
+    <string name="preparing_writing">%1$s is writing your summary</string>
+    <string name="preparing_time_a11y">%1$s of practice</string>
+    <plurals name="preparing_words_a11y">
+        <item quantity="one">%1$d word said</item>
+        <item quantity="other">%1$d words said</item>
+    </plurals>
     <string name="preparing_home">Go to Home</string>
     <string name="switcher_position">%1$d of %2$d</string>
     <string name="switcher_selected_position">selected, %1$d of %2$d</string>

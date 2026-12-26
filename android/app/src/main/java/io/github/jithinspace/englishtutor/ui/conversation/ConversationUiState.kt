@@ -93,6 +93,8 @@ data class ConversationUiState(
     val actionChip: ActionChip? = null,
     /** The summary is taking longer than 20 seconds (#291): the page says so and keeps waiting. */
     val summarySlow: Boolean = false,
+    /** The summary has taken over 90 seconds: a short talk then gets a way out (it is not listed in Progress). */
+    val summaryLong: Boolean = false,
     /** The server could not prepare the summary, or its answers did not come: the page offers "Try again". */
     val summaryFailed: Boolean = false,
     /** The words of today that answers in this talk have ticked so far, lower case (#199). */
@@ -103,6 +105,8 @@ data class ConversationUiState(
     val tipProblem: Boolean = false,
     /** True when a start has taken more than 20 seconds: the page offers "Try again". */
     val startSlow: Boolean = false,
+    /** True for a talk that continues an earlier one: its earlier turns are not in the app (no word count). */
+    val resumed: Boolean = false,
 ) {
     /** The goodbye has been heard: time to show "Keep practising" and end the session. */
     val goodbyeHeard: Boolean get() = endsAfterReply && playingMessageId == null && phase == Phase.Active
