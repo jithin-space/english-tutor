@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +42,7 @@ import io.github.jithinspace.englishtutor.data.PlanStep
 import io.github.jithinspace.englishtutor.data.PracticeStats
 import io.github.jithinspace.englishtutor.ui.components.DetailsRow
 import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
+import io.github.jithinspace.englishtutor.ui.components.LoadingLine
 import io.github.jithinspace.englishtutor.ui.components.entrance
 import io.github.jithinspace.englishtutor.ui.guide.SoundButton
 import io.github.jithinspace.englishtutor.ui.plan.PlanUiState
@@ -135,19 +135,7 @@ fun ProgressScreen(
 
 @Composable
 private fun Loading() {
-    val label = stringResource(R.string.progress_loading)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.m),
-        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = label },
-    ) {
-        CircularProgressIndicator(
-            modifier = Modifier.size(Spacing.l),
-            strokeWidth = 2.dp,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Text(label, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
+    LoadingLine(stringResource(R.string.progress_loading))
 }
 
 @Composable

@@ -6,10 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.components.LilyFace
+import io.github.jithinspace.englishtutor.ui.components.Loader
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.progress.LateSummaryViewModel
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
@@ -112,7 +111,7 @@ private fun PreparingText(stage: PreparingStage) {
             textAlign = TextAlign.Center,
         )
         if (stage != PreparingStage.Failed) {
-            CircularProgressIndicator(modifier = Modifier.padding(top = Spacing.m).size(32.dp), strokeWidth = 3.dp)
+            Loader(Modifier.padding(top = Spacing.m))
         }
     }
 }
