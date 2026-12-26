@@ -79,13 +79,14 @@ internal fun MainIdeaCard(
         border = BorderStroke(Chooser.BORDER_DP.dp, TutorTheme.colors.chosenEdge),
         modifier = modifier.fillMaxWidth(),
     ) {
-        // 16 dp inside on every side, the icon centred against the label, title and reason (alignment items 8, 9).
+        // 16 dp inside on every side. The Change button is 48 dp high for the touch, so the top of the card has no
+        // padding of its own: the label sits 16 dp from the edge, and the icon starts at the label's line.
         Row(
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(Spacing.m),
-            modifier = Modifier.padding(Spacing.l),
+            modifier = Modifier.padding(start = Spacing.l, end = Spacing.l, bottom = Spacing.l),
         ) {
-            IdeaIconCircle(idea.icon)
+            IdeaIconCircle(idea.icon, Modifier.padding(top = Spacing.m))
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
