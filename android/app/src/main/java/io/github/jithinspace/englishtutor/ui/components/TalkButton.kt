@@ -117,7 +117,8 @@ fun TalkButton(
                                 Offset(size.width / 2f - BIN_DISTANCE_DP.dp.toPx(), size.height / 2f),
                                 BIN_ZONE_DP.dp.toPx(),
                             )
-                        runTalkGesture(current, bin, { onOverBinNow(it) }) {
+                        // What the button does is read when the finger lands, not when the last gesture ended.
+                        runTalkGesture({ current }, bin, { onOverBinNow(it) }) {
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         }
                     }
@@ -194,12 +195,14 @@ private fun Modifier.talkSemantics(
 
 /** One touch from first finger down to the end: tap, hold, slide away, or the second tap of tap mode. */
 private suspend fun AwaitPointerEventScope.runTalkGesture(
-    talk: TalkGesture,
+    currentTalk: () -> TalkGesture,
     bin: BinZone,
     onOverBin: (Boolean) -> Unit,
     tick: () -> Unit,
 ) {
     val down = awaitFirstDown(requireUnconsumed = false)
+    // Read now: the screen may have changed (recording started, her reply arrived) since the last gesture ended.
+    val talk = currentTalk()
     if (!talk.enabled && talk.state != OrbState.Listening) return
     down.consume()
     if (talk.state == OrbState.Listening && talk.tapMode) {
