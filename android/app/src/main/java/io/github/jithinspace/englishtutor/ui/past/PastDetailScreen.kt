@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -17,14 +16,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,17 +37,17 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.Conversation
 import io.github.jithinspace.englishtutor.data.ConversationMessage
-import io.github.jithinspace.englishtutor.ui.components.AppSheet
+import io.github.jithinspace.englishtutor.data.SessionSummary
 import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.components.LilyMark
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
+import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.ReplyLeadStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
@@ -66,8 +62,8 @@ private const val LEARNER_WIDTH_DP = 320
 
 /**
  * One past conversation (#304): the words, Lily on the left and the learner as a soft block on the right, and
- * "Continue this topic" below. The menu has Delete, which asks once with calm words; the delete itself (with Undo)
- * happens back on the list, so [onDelete] only hands over the id.
+ * "Continue talking" below. The bin at the top right asks once with calm words; the delete itself happens back on
+ * the list, so [onDelete] only hands over the id.
  */
 @Composable
 fun PastDetailScreen(
@@ -83,7 +79,7 @@ fun PastDetailScreen(
         DetailTopBar(detail?.conversation?.title, onBack, canDelete = detail != null) { asking = true }
         when {
             detail != null -> {
-                DetailWords(detail.conversation, detail.messages, Modifier.weight(1f))
+                DetailWords(detail.conversation, detail.messages, state.summary, Modifier.weight(1f))
                 PrimaryButton(
                     stringResource(R.string.past_continue_topic),
                     onClick = { onContinue(detail.conversation) },
@@ -101,7 +97,7 @@ fun PastDetailScreen(
         }
     }
     if (asking && detail != null) {
-        DeleteSheet(
+        DeleteTalkSheet(
             onKeep = { asking = false },
             onDelete = {
                 asking = false
@@ -118,8 +114,10 @@ private fun DetailTopBar(
     canDelete: Boolean,
     onAskDelete: () -> Unit,
 ) {
-    var menu by remember { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = Spacing.backStart)) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(start = Spacing.backStart, end = Spacing.s),
+    ) {
         IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
             Icon(painterResource(R.drawable.ic_arrow_left), stringResource(R.string.past_back))
         }
@@ -129,19 +127,8 @@ private fun DetailTopBar(
             modifier = Modifier.weight(1f).semantics { heading() },
         )
         if (canDelete) {
-            Box {
-                IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp)) {
-                    Icon(painterResource(R.drawable.ic_dots_three), stringResource(R.string.past_menu))
-                }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.past_delete)) },
-                        onClick = {
-                            menu = false
-                            onAskDelete()
-                        },
-                    )
-                }
+            IconButton(onClick = onAskDelete, modifier = Modifier.size(48.dp)) {
+                Icon(painterResource(R.drawable.ic_trash), stringResource(R.string.past_delete_this))
             }
         }
     }
@@ -151,6 +138,7 @@ private fun DetailTopBar(
 private fun DetailWords(
     conversation: Conversation,
     messages: List<ConversationMessage>,
+    summary: SessionSummary?,
     modifier: Modifier,
 ) {
     LazyColumn(
@@ -159,9 +147,35 @@ private fun DetailWords(
         modifier = modifier.fillMaxWidth(),
     ) {
         item(key = "when") { WhenLine(conversation) }
+        if (summary != null) item(key = "summary") { SummaryBlock(summary) }
         itemsIndexed(messages) { _, message ->
             if (message.fromLearner) LearnerLine(message.text) else LilyLine(message.text)
         }
+    }
+}
+
+/** What was saved when the talk ended: the one-line summary and what to practise next. */
+@Composable
+private fun SummaryBlock(summary: SessionSummary) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        if (summary.summary.isNotBlank()) {
+            Text(summary.summary, style = ReplyLeadStyle, color = MaterialTheme.colorScheme.onBackground)
+        }
+        if (summary.focusNext.isNotEmpty()) {
+            Text(
+                stringResource(R.string.summary_practise_next).uppercase(),
+                style = EyebrowStyle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = Spacing.s).semantics { heading() },
+            )
+            summary.focusNext.forEachIndexed { index, point ->
+                Text(summary.focusTitles.getOrNull(index)?.takeIf { it.isNotBlank() } ?: point, style = SecondaryStyle)
+            }
+        }
+        HorizontalDivider(
+            color = MaterialTheme.colorScheme.outlineVariant,
+            modifier = Modifier.padding(top = Spacing.s),
+        )
     }
 }
 
@@ -236,41 +250,6 @@ private fun DetailProblemLine(
         )
         EdgeTextButton(onClick = if (gone) onBack else onRetry) {
             Text(stringResource(if (gone) R.string.past_back else R.string.past_retry))
-        }
-    }
-}
-
-/** "Delete this conversation?": asks once, in calm words, and says what stays. */
-@Composable
-private fun DeleteSheet(
-    onKeep: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    AppSheet(onDismiss = onKeep) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(Spacing.m),
-            modifier = Modifier.navigationBarsPadding().padding(horizontal = Spacing.page).padding(bottom = Spacing.m),
-        ) {
-            Text(
-                stringResource(R.string.past_delete_title),
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(
-                stringResource(R.string.past_delete_body),
-                style = SecondaryStyle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            OutlinedButton(onClick = onDelete, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                Text(
-                    stringResource(R.string.past_delete),
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-            TextButton(onClick = onKeep, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.past_keep), fontWeight = FontWeight.Bold)
-            }
         }
     }
 }

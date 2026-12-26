@@ -7,10 +7,12 @@ import io.github.jithinspace.englishtutor.data.ConversationMessage
 import io.github.jithinspace.englishtutor.data.ConversationPage
 import io.github.jithinspace.englishtutor.data.Outcome
 import io.github.jithinspace.englishtutor.data.TutorError
+import io.github.jithinspace.englishtutor.testing.FakeSummarySource
 import io.github.jithinspace.englishtutor.testing.FakeTutorRepository
 import io.github.jithinspace.englishtutor.testing.MainDispatcherRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.time.Instant
@@ -24,7 +26,10 @@ class PastDetailViewModelTest {
     private val talk =
         Conversation("a1", "Ordering coffee", Instant.parse("2026-12-23T18:40:00Z"), 4f, 38, false, null, null)
 
-    private fun model() = PastDetailViewModel(repository, SavedStateHandle(mapOf(PAST_ID_ARG to "a1")))
+    private val summaries =
+        FakeSummarySource(repository).also { it.statuses.add(Outcome.Failure(TutorError.SessionGone)) }
+
+    private fun model() = PastDetailViewModel(repository, summaries, SavedStateHandle(mapOf(PAST_ID_ARG to "a1")))
 
     @Test
     fun `the words of the conversation load`() {
@@ -56,18 +61,25 @@ class PastDetailViewModelTest {
     }
 
     @Test
-    fun `a delete asked for by id removes that row with Undo`() {
+    fun `a delete asked for by id deletes that row`() {
         repository.conversationsResult = Outcome.Success(ConversationPage(listOf(talk), null))
         val list = PastConversationsViewModel(repository)
 
         list.deleteById("a1")
-        list.deleteById("unknown")
 
         assertEquals(emptyList<Conversation>(), list.state.value.items)
-        assertEquals(
-            "a1",
-            list.state.value.undoable
-                ?.id,
-        )
+        assertEquals(listOf("a1"), repository.deletedConversations)
+        assertTrue(list.state.value.deleted)
+    }
+
+    @Test
+    fun `a delete asked for by id still goes out when the list has not loaded`() {
+        repository.conversationsResult = Outcome.Failure(TutorError.Network)
+        val list = PastConversationsViewModel(repository)
+
+        list.deleteById("a1")
+
+        assertEquals(listOf("a1"), repository.deletedConversations)
+        assertTrue(list.state.value.deleted)
     }
 }
