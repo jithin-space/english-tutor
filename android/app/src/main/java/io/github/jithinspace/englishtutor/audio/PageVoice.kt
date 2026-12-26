@@ -5,9 +5,11 @@ import io.github.jithinspace.englishtutor.data.guide.PageAudio
 import io.github.jithinspace.englishtutor.data.guide.SpokenLine
 import io.github.jithinspace.englishtutor.data.settings.LilySpeaks
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,6 +17,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -69,6 +72,10 @@ class PageVoice(
     private val spoken = HashMap<String, Pair<String, Long>>()
     private var reading: String? = null
 
+    // Lines being loaded or already loaded, by text: every line of a page is asked for at once, so the next one is
+    // ready when the one before it ends (no gap between sentences), and a page can be made ready before it opens.
+    private val loading = HashMap<String, Deferred<SpokenLine?>>()
+
     // What the last tap on the button asked for, until the saved setting catches up with it: with two quick taps the
     // first write can arrive after the second tap, and must not undo it.
     private var asked: Boolean? = null
@@ -97,8 +104,32 @@ class PageVoice(
         val key = texts.joinToString("\n")
         val before = spoken[page]
         val heardJustNow = before != null && before.first == key && now() - before.second < AGAIN_AFTER_MILLIS
-        if (texts.isEmpty() || heardJustNow || !canSpeak()) return
+        if (texts.isEmpty() || heardJustNow || !canSpeak()) {
+            // Lines made ready for a page that is not read now are not kept.
+            texts.forEach { loading.remove(it)?.cancel() }
+            return
+        }
         read(page, texts)
+    }
+
+    private fun loadAsync(text: String): Deferred<SpokenLine?> =
+        loading.getOrPut(text) {
+            // A line that fails is tried once more, then skipped.
+            scope.async { audio.load(text) ?: audio.load(text) }
+        }
+
+    /**
+     * The Summary is about to open: asks for all its lines now and waits until the first is ready, but never longer
+     * than [timeoutMillis]. With the voice off, or a phone that must stay silent, it returns at once. The lines are
+     * then read by [linesOpened] without waiting again.
+     */
+    suspend fun makeReady(
+        texts: List<String>,
+        timeoutMillis: Long,
+    ) {
+        if (texts.isEmpty() || !canSpeak()) return
+        texts.forEach(::loadAsync)
+        withTimeoutOrNull(timeoutMillis) { loadAsync(texts.first()).await() }
     }
 
     private fun settingChanged(on: Boolean) {
@@ -171,9 +202,14 @@ class PageVoice(
         job =
             scope.launch {
                 try {
+                    texts.forEach(::loadAsync)
                     for ((index, text) in texts.withIndex()) {
-                        // A line that fails is tried once more, then skipped: the next line still plays.
-                        val line = audio.load(text) ?: audio.load(text) ?: continue
+                        // A line that failed twice is skipped: the next line still plays.
+                        val line = loadAsync(text).await()
+                        if (line == null) {
+                            loading.remove(text)
+                            continue
+                        }
                         if (turn != mine) return@launch
                         spoken[page] = key to now()
                         _state.update { it.copy(speaking = true, line = line, index = index) }
@@ -181,6 +217,7 @@ class PageVoice(
                         if (turn != mine) return@launch
                     }
                 } finally {
+                    texts.forEach { loading.remove(it) }
                     if (turn == mine) _state.update { it.copy(speaking = false, line = null, index = null) }
                 }
             }
