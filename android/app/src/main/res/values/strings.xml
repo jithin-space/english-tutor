@@ -638,10 +638,10 @@
     <string name="welcome_goal_daily">Daily life</string>
     <string name="welcome_goal_confidence">Confidence</string>
     <string name="welcome_goal_other">Other</string>
-    <string name="welcome_work_title">What kind of work do you do?</string>
+    <string name="welcome_work_title">What work do you do?</string>
     <string name="welcome_work_help">Tap one, or choose Something else.</string>
     <string name="welcome_work_label">Your work or field</string>
-    <string name="welcome_work_else">Something else</string>
+    <string name="welcome_work_else">Something else…</string>
     <string name="welcome_tutor_title">Your tutor is %1$s</string>
     <string name="welcome_tutor_help">Keep this name or choose another. You can change it later in Settings.</string>
     <string name="welcome_tutor_label">Tutor name</string>
