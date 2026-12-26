@@ -1,15 +1,18 @@
 package io.github.jithinspace.englishtutor.ui.conversation
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -82,9 +86,33 @@ internal fun StartWaiting(
             )
             PrimaryButton(text = stringResource(R.string.start_try_again), onClick = onTryAgain)
         }
+        if (!slow) SkeletonLines()
         WaitTip()
     }
 }
+
+/** Where her words will appear: three quiet bars in the surface colour (a picture only, nothing for TalkBack). */
+@Composable
+private fun SkeletonLines() {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(Spacing.s),
+        modifier = Modifier.fillMaxWidth().padding(top = Spacing.s).clearAndSetSemantics {},
+    ) {
+        listOf(1f, SKELETON_MEDIUM, SKELETON_SHORT).forEach { share ->
+            Box(
+                Modifier
+                    .fillMaxWidth(share)
+                    .height(SKELETON_HEIGHT)
+                    .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(SKELETON_RADIUS)),
+            )
+        }
+    }
+}
+
+private const val SKELETON_MEDIUM = 0.85f
+private const val SKELETON_SHORT = 0.55f
+private val SKELETON_HEIGHT = 16.dp
+private val SKELETON_RADIUS = 8.dp
 
 /** One fixed tip at a time under "WHILE YOU WAIT"; they take turns. */
 @Composable

@@ -175,6 +175,12 @@ private fun TutorQuestion(
     } else {
         var revealed by remember(question?.id) { mutableStateOf(false) }
         if (hidesReply(listenFirst, state.playingMessageId != null, revealed)) {
+            // Where her words will be: one muted line, so the page is not empty while she speaks.
+            Text(
+                stringResource(R.string.listen_first_line),
+                style = SecondaryStyle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             EdgeTextButton(onClick = { revealed = true }) {
                 Text(
                     stringResource(R.string.show_words),

@@ -822,6 +822,7 @@
         <item quantity="other">You have said only %1$d sentences. A talk needs %2$d turns to count for your streak and progress. You will still get a summary.</item>
     </plurals>
     <string name="end_short_anyway">End anyway</string>
+    <string name="listen_first_line">Listen first: her words appear when she has finished.</string>
     <string name="settings_listen_first">Listen first</string>
     <string name="settings_listen_first_hint">%1$s\'s words stay hidden while the tutor speaks until you tap Show words.</string>
     <string name="show_words">Show words</string>
