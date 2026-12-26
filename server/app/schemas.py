@@ -98,8 +98,15 @@ class ErrorPattern(BaseModel):
     fix: str
 
 
+SUMMARY_SENTENCES = 3
+
+
 class SessionSummary(BaseModel):
-    summary: str = Field(description="Two or three sentences on how the session went")
+    summary: str = Field(
+        description="How the session went, spoken to the learner in the tutor's voice ('you', "
+        "'my questions', never 'the tutor'): exactly three short sentences. The first is a "
+        "headline of about 10 words; the other two are about 12 words each"
+    )
     strengths: list[str]
     errors: list[ErrorPattern] = Field(description="Recurring error patterns this session")
     focus_next: list[str] = Field(description="One or two focus areas for next time")
@@ -118,6 +125,14 @@ class SessionSummary(BaseModel):
         description="One short example (at most 80 characters) of the better way to say it "
         "for each focus area, in the same order; empty text when there is none",
     )
+
+    @model_validator(mode="after")
+    def _short_summary(self) -> "SessionSummary":
+        """The Summary shows a headline and two sentences in the first view: keep the first
+        three whole sentences and drop the rest. A sentence is never cut in the middle."""
+        sentences = re.split(r"(?<=[.!?])\s+", " ".join(self.summary.split()))
+        self.summary = " ".join(sentences[:SUMMARY_SENTENCES])
+        return self
 
     @model_validator(mode="after")
     def _titles_match_focus_areas(self) -> "SessionSummary":
