@@ -28,8 +28,8 @@ class CorrectionCardTest {
             correctionBody(
                 ErrorNote(
                     "Word order",
-                    "Yesterday me go market buy many thing.",
-                    "Yesterday I went to the market to buy many things.",
+                    SAID,
+                    BETTER,
                 ),
                 ink,
                 grey,

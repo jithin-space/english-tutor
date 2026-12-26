@@ -45,8 +45,8 @@ class InlineDiffTest {
         assertTrue(
             differsALot(
                 wordDiff(
-                    "Yesterday me go market buy many thing.",
-                    "Yesterday I went to the market to buy many things.",
+                    VERY_DIFFERENT,
+                    VERY_DIFFERENT_BETTER,
                 ),
             ),
         )
