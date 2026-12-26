@@ -3,7 +3,6 @@ package io.github.jithinspace.englishtutor.ui.topic
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -17,7 +16,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,7 +39,6 @@ import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.feedback.DictationButton
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
-import io.github.jithinspace.englishtutor.ui.theme.tutorName
 
 private val BACK_ARROW_INSET = 12.dp
 
@@ -104,7 +101,6 @@ fun TopicSheet(
                                 onChosen(choice.topic)
                             }
                             TopicChoice.TutorPick -> onChosen(null)
-                            TopicChoice.Nothing -> onDismiss()
                             is TopicChoice.Card -> onSituation(choice.situation)
                         }
                     },
