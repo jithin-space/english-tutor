@@ -147,7 +147,7 @@ internal fun OwnTopic(
     )
     RecentChips(recent, onPick = { text = it }, onForget = onForget)
     PrimaryButton(
-        text = stringResource(R.string.topic_start),
+        text = stringResource(if (ownOnly) R.string.topic_start else R.string.topic_use),
         onClick = { onStart(topic) },
         enabled = topic.isNotEmpty(),
         modifier = Modifier.padding(top = Spacing.m),

@@ -55,7 +55,7 @@ class HomeTopicListTest : JourneyTest() {
         tap("Calling the bank")
 
         step("the list is closed") { !compose.shows("What shall we talk about?") }
-        see("You chose")
+        see("YOU CHOSE")
         see("Sort out a card problem.")
         assertFalse("nothing started yet", requests().any { it.method == "POST" && it.path == "/sessions" })
     }
@@ -86,7 +86,7 @@ class HomeTopicListTest : JourneyTest() {
         tap("Surprise me")
 
         step("the list is closed") { !compose.shows("What shall we talk about?") }
-        see("You chose")
+        see("YOU CHOSE")
         see("A surprise topic from")
         assertFalse("nothing started yet", requests().any { it.method == "POST" && it.path == "/sessions" })
 
