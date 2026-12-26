@@ -1,5 +1,6 @@
 package io.github.jithinspace.englishtutor.ui.components
 
+import android.provider.Settings
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
@@ -17,15 +18,28 @@ import io.github.jithinspace.englishtutor.data.settings.TalkMode
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.ExternalResource
+import org.junit.rules.TestRule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /** Recording by hold: sliding onto the bin and letting go deletes, letting go anywhere else sends. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class TalkBinTest {
-    @get:Rule
+    /** The petals breathe for ever while idle; with animations off, as the journey tests do, Compose can go idle. */
+    @get:Rule(order = 0)
+    val noAnimations: TestRule =
+        object : ExternalResource() {
+            override fun before() {
+                val app = RuntimeEnvironment.getApplication()
+                Settings.Global.putFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+            }
+        }
+
+    @get:Rule(order = 1)
     val compose = createComposeRule()
 
     private var state by mutableStateOf(OrbState.Idle)
