@@ -471,6 +471,8 @@
     <string name="account_remove_title">Remove the token?</string>
     <string name="account_remove_body">You will need your access token or an invite code to connect again.</string>
     <string name="account_cancel">Cancel</string>
+    <string name="account_stay">Stay signed in</string>
+    <string name="account_stay_token">Keep the token</string>
     <string name="chooser_choose">Choose</string>
     <string name="data_export">Export my data</string>
     <string name="data_erase">Erase everything</string>
@@ -765,6 +767,15 @@
     <string name="end_question_title">End this session?</string>
     <string name="end_question_end">End and see summary</string>
     <string name="end_question_keep">Keep talking</string>
+    <string name="end_question_line">You talked for %1$s. %2$s will make your summary.</string>
+    <string name="end_duration_minutes">%1$d min %2$d s</string>
+    <string name="end_duration_seconds">%1$d s</string>
+    <string name="end_short_title">End this short talk?</string>
+    <plurals name="end_short_line">
+        <item quantity="one">You have said only %1$d sentence. A talk needs %2$d turns to count for your streak and progress. You will still get a summary.</item>
+        <item quantity="other">You have said only %1$d sentences. A talk needs %2$d turns to count for your streak and progress. You will still get a summary.</item>
+    </plurals>
+    <string name="end_short_anyway">End anyway</string>
     <string name="settings_listen_first">Listen first</string>
     <string name="settings_listen_first_hint">%1$s\'s words stay hidden while the tutor speaks until you tap Show words.</string>
     <string name="show_words">Show words</string>

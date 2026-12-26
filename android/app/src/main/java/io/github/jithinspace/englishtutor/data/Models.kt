@@ -47,7 +47,13 @@ data class Correction(
     val original: String,
     val corrected: String,
     val explanation: String,
-)
+) {
+    /** The corrected words without a final . , ! or ?, so "you., not you know" reads "you, not you know". */
+    val correctedForJoin: String get() = corrected.trimEnd('.', ',', '!', '?', ' ')
+
+    /** The original words without a final . , ! or ?, for the same reason. */
+    val originalForJoin: String get() = original.trimEnd('.', ',', '!', '?', ' ')
+}
 
 data class TurnResult(
     val transcript: String,

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
+import io.github.jithinspace.englishtutor.ui.components.DecisionSheet
 import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
@@ -89,15 +89,12 @@ internal fun EarlyRepliesRow(viewModel: EarlyRepliesViewModel = hiltViewModel())
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     if (explaining) {
-        AlertDialog(
-            onDismissRequest = { explaining = false },
-            title = { Text(stringResource(R.string.settings_early_replies)) },
-            text = { Text(stringResource(R.string.settings_early_replies_help, tutorName())) },
-            confirmButton = {
-                TextButton(onClick = { explaining = false }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.settings_early_replies_ok))
-                }
-            },
+        DecisionSheet(
+            title = stringResource(R.string.settings_early_replies),
+            line = stringResource(R.string.settings_early_replies_help, tutorName()),
+            main = stringResource(R.string.settings_early_replies_ok),
+            onMain = { explaining = false },
+            onDismiss = { explaining = false },
         )
     }
 }
