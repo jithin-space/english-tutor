@@ -7,6 +7,7 @@ import io.github.jithinspace.englishtutor.data.ConversationMessage
 import io.github.jithinspace.englishtutor.data.ConversationPage
 import io.github.jithinspace.englishtutor.data.Outcome
 import io.github.jithinspace.englishtutor.data.TutorError
+import io.github.jithinspace.englishtutor.testing.FakeSummarySource
 import io.github.jithinspace.englishtutor.testing.FakeTutorRepository
 import io.github.jithinspace.englishtutor.testing.MainDispatcherRule
 import org.junit.Assert.assertEquals
@@ -25,7 +26,10 @@ class PastDetailViewModelTest {
     private val talk =
         Conversation("a1", "Ordering coffee", Instant.parse("2026-12-23T18:40:00Z"), 4f, 38, false, null, null)
 
-    private fun model() = PastDetailViewModel(repository, SavedStateHandle(mapOf(PAST_ID_ARG to "a1")))
+    private val summaries =
+        FakeSummarySource(repository).also { it.statuses.add(Outcome.Failure(TutorError.SessionGone)) }
+
+    private fun model() = PastDetailViewModel(repository, summaries, SavedStateHandle(mapOf(PAST_ID_ARG to "a1")))
 
     @Test
     fun `the words of the conversation load`() {

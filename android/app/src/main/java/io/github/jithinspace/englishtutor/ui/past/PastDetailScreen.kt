@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,9 +43,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.Conversation
 import io.github.jithinspace.englishtutor.data.ConversationMessage
+import io.github.jithinspace.englishtutor.data.SessionSummary
 import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.components.LilyMark
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
+import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.ReplyLeadStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
@@ -76,7 +79,7 @@ fun PastDetailScreen(
         DetailTopBar(detail?.conversation?.title, onBack, canDelete = detail != null) { asking = true }
         when {
             detail != null -> {
-                DetailWords(detail.conversation, detail.messages, Modifier.weight(1f))
+                DetailWords(detail.conversation, detail.messages, state.summary, Modifier.weight(1f))
                 PrimaryButton(
                     stringResource(R.string.past_continue_topic),
                     onClick = { onContinue(detail.conversation) },
@@ -135,6 +138,7 @@ private fun DetailTopBar(
 private fun DetailWords(
     conversation: Conversation,
     messages: List<ConversationMessage>,
+    summary: SessionSummary?,
     modifier: Modifier,
 ) {
     LazyColumn(
@@ -143,9 +147,35 @@ private fun DetailWords(
         modifier = modifier.fillMaxWidth(),
     ) {
         item(key = "when") { WhenLine(conversation) }
+        if (summary != null) item(key = "summary") { SummaryBlock(summary) }
         itemsIndexed(messages) { _, message ->
             if (message.fromLearner) LearnerLine(message.text) else LilyLine(message.text)
         }
+    }
+}
+
+/** What was saved when the talk ended: the one-line summary and what to practise next. */
+@Composable
+private fun SummaryBlock(summary: SessionSummary) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        if (summary.summary.isNotBlank()) {
+            Text(summary.summary, style = ReplyLeadStyle, color = MaterialTheme.colorScheme.onBackground)
+        }
+        if (summary.focusNext.isNotEmpty()) {
+            Text(
+                stringResource(R.string.summary_practise_next).uppercase(),
+                style = EyebrowStyle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = Spacing.s).semantics { heading() },
+            )
+            summary.focusNext.forEachIndexed { index, point ->
+                Text(summary.focusTitles.getOrNull(index)?.takeIf { it.isNotBlank() } ?: point, style = SecondaryStyle)
+            }
+        }
+        HorizontalDivider(
+            color = MaterialTheme.colorScheme.outlineVariant,
+            modifier = Modifier.padding(top = Spacing.s),
+        )
     }
 }
 
