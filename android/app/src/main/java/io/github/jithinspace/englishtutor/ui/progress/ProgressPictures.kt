@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -59,6 +61,9 @@ import kotlin.math.roundToInt
 import java.time.format.TextStyle as DayTextStyle
 
 private val BarArea = 56.dp
+
+/** Room above the bars for the goal's number when the goal is the tallest thing (11 sp text, one line). */
+private val GoalLabelRoom = 14.dp
 private val BarWidth = 20.dp
 private val TileBar = 24.dp
 private const val MIN_BAR_SHARE = 0.18f
@@ -68,11 +73,27 @@ private const val MAX_RING_SCALE = 1.5f
 private val BigStyle = TextStyle(fontWeight = FontWeight.ExtraBold, fontSize = 28.sp, lineHeight = 34.sp)
 private val SmallLabel = TextStyle(fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp)
 private val SmallBold = TextStyle(fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, lineHeight = 16.sp)
+private val GoalLabel = TextStyle(fontWeight = FontWeight.Normal, fontSize = 11.sp, lineHeight = 14.sp)
 private val TileTitle = TextStyle(fontWeight = FontWeight.Bold, fontSize = 13.sp, lineHeight = 16.sp)
 
-/** Bar heights for a week of minutes: the busiest day is full height, a practised day never thinner than a stub. */
-internal fun barShares(days: List<PracticeDay>): List<Float> {
-    val top = days.maxOfOrNull { it.minutes }?.takeIf { it > 0.0 } ?: 1.0
+/** The scale of the bars: the tallest day, or the daily goal when that is more, so the goal line is never cut off. */
+internal fun barTop(
+    days: List<PracticeDay>,
+    targetMinutes: Int? = null,
+): Double {
+    val tallest = days.maxOfOrNull { it.minutes } ?: 0.0
+    return maxOf(tallest, targetMinutes?.toDouble() ?: 0.0).takeIf { it > 0.0 } ?: 1.0
+}
+
+/**
+ * Bar heights for a week of minutes: the busiest day (or the goal, when higher) is full height, a practised day is
+ * never thinner than a stub.
+ */
+internal fun barShares(
+    days: List<PracticeDay>,
+    targetMinutes: Int? = null,
+): List<Float> {
+    val top = barTop(days, targetMinutes)
     return days.map { day ->
         if (day.sessions <= 0) 0f else (day.minutes / top).toFloat().coerceIn(MIN_BAR_SHARE, 1f)
     }
@@ -85,6 +106,7 @@ internal fun barShares(days: List<PracticeDay>): List<Float> {
 @Composable
 internal fun StreakBarsCard(
     stats: PracticeStats,
+    targetMinutes: Int?,
     modifier: Modifier = Modifier,
 ) {
     val days = stats.last7Days
@@ -98,7 +120,8 @@ internal fun StreakBarsCard(
                 ", ",
             ) { "${it.date.dayOfWeek.getDisplayName(DayTextStyle.FULL, locale)} ${it.minutes.roundToInt()}" }
             .ifEmpty { stringResource(R.string.progress_no_practice_yet) }
-    val spoken = stringResource(R.string.progress_streak_spoken, streakText, perDay)
+    val goal = targetMinutes?.let { " " + stringResource(R.string.progress_goal_spoken, it) }.orEmpty()
+    val spoken = stringResource(R.string.progress_streak_spoken, streakText, perDay) + goal
     OutlinedCard(
         border = BorderStroke(2.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier.fillMaxWidth().semantics { contentDescription = spoken },
@@ -133,14 +156,50 @@ internal fun StreakBarsCard(
                     modifier = Modifier.padding(bottom = 2.dp),
                 )
             }
-            val shares = barShares(days)
-            Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                days.forEachIndexed { index, day ->
-                    DayBar(day, shares[index], today = index == days.lastIndex, locale = locale)
+            val shares = barShares(days, targetMinutes)
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth().padding(top = GoalLabelRoom),
+                ) {
+                    days.forEachIndexed { index, day ->
+                        DayBar(day, shares[index], today = index == days.lastIndex, locale = locale)
+                    }
+                }
+                if (targetMinutes != null) {
+                    GoalLine(targetMinutes, (targetMinutes / barTop(days, targetMinutes)).toFloat())
                 }
             }
         }
     }
+}
+
+/**
+ * The daily goal across the bars: one thin dashed line (1 dp, 4 on, 4 off) in the quiet grey, never rose or green,
+ * with its number ("10 min") above the right end. Drawn over the bar area; the bars themselves start at zero.
+ */
+@Composable
+private fun BoxScope.GoalLine(
+    minutes: Int,
+    share: Float,
+) {
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    Canvas(Modifier.fillMaxWidth().padding(top = GoalLabelRoom).height(BarArea)) {
+        val y = size.height * (1f - share.coerceIn(0f, 1f))
+        drawLine(
+            color,
+            Offset(0f, y),
+            Offset(size.width, y),
+            strokeWidth = 1.dp.toPx(),
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())),
+        )
+    }
+    Text(
+        stringResource(R.string.profile_minutes, minutes),
+        style = GoalLabel,
+        color = color,
+        modifier = Modifier.align(Alignment.TopEnd).offset(y = BarArea * (1f - share.coerceIn(0f, 1f))),
+    )
 }
 
 @Composable

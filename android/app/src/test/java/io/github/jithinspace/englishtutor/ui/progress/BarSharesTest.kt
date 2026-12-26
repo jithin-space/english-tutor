@@ -33,4 +33,21 @@ class BarSharesTest {
     fun `a week with no minutes at all draws no bars`() {
         assertEquals(listOf(0f, 0f), barShares(listOf(day(0, 0.0), day(0, 0.0))))
     }
+
+    @Test
+    fun `the goal is the scale when it is higher than every day, so its line is never cut off`() {
+        val days = listOf(day(1, 5.0), day(1, 8.0))
+
+        assertEquals(10.0, barTop(days, targetMinutes = 10), 0.0)
+        assertEquals(0.5f, barShares(days, targetMinutes = 10)[0], 0.001f)
+        assertEquals(0.8f, barShares(days, targetMinutes = 10)[1], 0.001f)
+    }
+
+    @Test
+    fun `a tall day stays the scale and without a goal nothing changes`() {
+        val days = listOf(day(1, 5.0), day(1, 20.0))
+
+        assertEquals(20.0, barTop(days, targetMinutes = 10), 0.0)
+        assertEquals(barShares(days), barShares(days, targetMinutes = null))
+    }
 }

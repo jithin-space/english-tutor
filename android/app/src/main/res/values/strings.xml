@@ -317,6 +317,7 @@
     <string name="progress_streak_none">in a row. Talk today to start.</string>
     <string name="progress_minutes_a_day">minutes a day</string>
     <string name="progress_no_practice_yet">no practice yet</string>
+    <string name="progress_goal_spoken">Your goal is %1$d minutes a day.</string>
     <string name="progress_streak_spoken">Streak: %1$s in a row; minutes per day this week: %2$s.</string>
     <string name="progress_tile_share">your share</string>
     <string name="progress_tile_last_week">last week %1$d%%</string>
