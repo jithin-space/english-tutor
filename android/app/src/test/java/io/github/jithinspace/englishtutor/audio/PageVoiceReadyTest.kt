@@ -58,7 +58,7 @@ class PageVoiceReadyTest {
     fun `the page waits until the first line is loaded, and every line is asked for at once`() =
         runTest {
             val audio = Slow(millis = 1_500)
-            val voice = voice(this, audio)
+            val voice = voice(backgroundScope, audio)
 
             voice.makeReady(lines, timeoutMillis = 4_000)
 
@@ -70,12 +70,11 @@ class PageVoiceReadyTest {
     fun `a voice that is too slow is not waited for beyond the limit`() =
         runTest {
             val audio = Slow(millis = 10_000)
-            val voice = voice(this, audio)
+            val voice = voice(backgroundScope, audio)
 
             voice.makeReady(lines, timeoutMillis = 4_000)
 
             assertEquals(4_000L, currentTime)
-            voice.stop("test")
         }
 
     @Test
@@ -84,7 +83,7 @@ class PageVoiceReadyTest {
             val speaks = FakeLilySpeaks()
             speaks.setEnabled(false)
             val audio = Slow(millis = 1_500)
-            val voice = voice(this, audio, speaks)
+            val voice = voice(backgroundScope, audio, speaks)
             // Let the voice hear the setting before the page asks.
             runCurrent()
 
