@@ -120,6 +120,7 @@ fun ProgressScreen(
                 else ->
                     ProgressContent(
                         stats = stats,
+                        targetMinutes = state.targetMinutes,
                         plan = plan,
                         next = next,
                         details = details,
@@ -306,6 +307,7 @@ private fun PastConversationsRow(onClick: () -> Unit) {
 @Composable
 private fun ProgressContent(
     stats: PracticeStats,
+    targetMinutes: Int?,
     plan: PlanUiState,
     next: PlanStep?,
     details: Boolean,
@@ -314,7 +316,7 @@ private fun ProgressContent(
     onOpenPast: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-        StreakBarsCard(stats, Modifier.entrance(1))
+        StreakBarsCard(stats, targetMinutes, Modifier.entrance(1))
         stats.progress?.let { progress ->
             PictureTiles(progress.talkingShare, progress.wordsPerAnswer, progress.differentWords)
             progress.startingPoint?.takeIf { progress.talkingShare.previous == null }?.let { FirstTalkLine(it.words) }

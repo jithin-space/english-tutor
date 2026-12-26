@@ -2,6 +2,7 @@ package io.github.jithinspace.englishtutor.ui.progress
 
 import io.github.jithinspace.englishtutor.data.Outcome
 import io.github.jithinspace.englishtutor.data.PracticeStats
+import io.github.jithinspace.englishtutor.testing.FakeProfileRepository
 import io.github.jithinspace.englishtutor.testing.FakeTutorRepository
 import io.github.jithinspace.englishtutor.testing.MainDispatcherRule
 import org.junit.Assert.assertEquals
@@ -34,7 +35,7 @@ class ProgressViewModelTest {
     @Test
     fun `shows the first-day state until a session has been practised`() {
         repository.statsResult = Outcome.Success(empty)
-        val model = ProgressViewModel(repository)
+        val model = ProgressViewModel(repository, FakeProfileRepository())
         assertFalse(model.state.value.isFirstDay)
 
         model.refresh()
@@ -47,7 +48,7 @@ class ProgressViewModelTest {
 
     @Test
     fun `a failed load is loaded but has no stats`() {
-        val model = ProgressViewModel(repository)
+        val model = ProgressViewModel(repository, FakeProfileRepository())
 
         model.refresh()
 
@@ -58,7 +59,7 @@ class ProgressViewModelTest {
 
     @Test
     fun `retry after a failed load shows the stats and clears loading`() {
-        val model = ProgressViewModel(repository)
+        val model = ProgressViewModel(repository, FakeProfileRepository())
         model.refresh()
         assertNull(model.state.value.stats)
         assertFalse(model.state.value.loading)
