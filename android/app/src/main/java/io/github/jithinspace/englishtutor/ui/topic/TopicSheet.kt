@@ -104,6 +104,7 @@ fun TopicSheet(
                                 onChosen(choice.topic)
                             }
                             TopicChoice.TutorPick -> onChosen(null)
+                            TopicChoice.Nothing -> onDismiss()
                             is TopicChoice.Card -> onSituation(choice.situation)
                         }
                     },
