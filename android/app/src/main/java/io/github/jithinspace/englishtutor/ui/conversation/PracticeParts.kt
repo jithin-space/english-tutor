@@ -365,15 +365,18 @@ internal fun OrbZone(
     }
 }
 
-/** While a session starts the talk button says why it is off; afterwards it keeps its usual label. */
-private fun talkLabelText(
+/**
+ * While a session starts, or her answer is on its way, the talk button is off and says why; otherwise it keeps its
+ * usual label. A button that is dimmed and ignores a tap must not say "Tap or hold to talk".
+ */
+internal fun talkLabelText(
     state: ConversationUiState,
     usual: Int,
 ): Int =
     when {
-        state.phase != Phase.Starting -> usual
-        state.startSlow -> R.string.talk_not_ready
-        else -> R.string.talk_almost_ready
+        state.phase == Phase.Starting -> if (state.startSlow) R.string.talk_not_ready else R.string.talk_almost_ready
+        state.phase == Phase.Active && state.isSending -> R.string.talk_wait
+        else -> usual
     }
 
 @Composable
