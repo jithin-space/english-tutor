@@ -211,7 +211,6 @@
     <string name="better_way_label">A better way</string>
     <string name="better_way_spoken">A better way: %1$s, not %2$s</string>
     <string name="better_way_spoken_named">A better way, %3$s: %1$s, not %2$s</string>
-    <string name="summary_worth_fixing">Worth fixing</string>
     <string name="summary_hear_fix">Hear the better sentence</string>
     <string name="summary_try_next">Try next time</string>
     <string name="correction_quiet">%1$s, not %2$s</string>
