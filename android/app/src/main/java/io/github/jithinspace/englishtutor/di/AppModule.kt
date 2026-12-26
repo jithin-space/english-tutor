@@ -16,9 +16,11 @@ import io.github.jithinspace.englishtutor.audio.AndroidPoliteness
 import io.github.jithinspace.englishtutor.audio.AudioCompressor
 import io.github.jithinspace.englishtutor.audio.AudioRecordRecorder
 import io.github.jithinspace.englishtutor.audio.MediaPlayerPlayer
+import io.github.jithinspace.englishtutor.audio.PageSummaryVoice
 import io.github.jithinspace.englishtutor.audio.Player
 import io.github.jithinspace.englishtutor.audio.Politeness
 import io.github.jithinspace.englishtutor.audio.Recorder
+import io.github.jithinspace.englishtutor.audio.SummaryVoice
 import io.github.jithinspace.englishtutor.data.AndroidNetworkState
 import io.github.jithinspace.englishtutor.data.AndroidRequestInfo
 import io.github.jithinspace.englishtutor.data.ConnectionChecker
@@ -208,6 +210,9 @@ abstract class VoiceBindingsModule {
 
     @Binds
     abstract fun summarySource(impl: ServerSummarySource): SummarySource
+
+    @Binds
+    abstract fun summaryVoice(impl: PageSummaryVoice): SummaryVoice
 
     @Binds
     abstract fun keepWorkingSource(impl: ServerKeepWorkingSource): KeepWorkingSource
