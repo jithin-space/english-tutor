@@ -53,7 +53,6 @@ import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.components.entrance
 import io.github.jithinspace.englishtutor.ui.guide.SoundButton
-import io.github.jithinspace.englishtutor.ui.guide.soundBelowTitle
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.NoteShape
 import io.github.jithinspace.englishtutor.ui.theme.RowTitleStyle
@@ -176,27 +175,25 @@ private fun SettingsTitleRow(
     firstRun: Boolean,
     advanced: Boolean,
 ) {
-    val below = soundBelowTitle()
-    val showSound = !firstRun && !advanced
-    val soundLines = listOf(stringResource(R.string.voice_settings))
-    Column {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Text(
-                stringResource(
-                    when {
-                        firstRun -> R.string.connect_title
-                        advanced -> R.string.settings_advanced_title
-                        else -> R.string.settings_title
-                    },
-                ),
-                style = MaterialTheme.typography.headlineLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.weight(1f).semantics { heading() }.entrance(0),
-            )
-            // Settings is read only on a tap (#300): a page you work in should not talk by itself.
-            if (showSound && !below) SoundButton("settings", soundLines, autoRead = false)
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text(
+            stringResource(
+                when {
+                    firstRun -> R.string.connect_title
+                    advanced -> R.string.settings_advanced_title
+                    else -> R.string.settings_title
+                },
+            ),
+            style = MaterialTheme.typography.headlineLarge,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.weight(1f).semantics { heading() }.entrance(0),
+        )
+        // Settings is read only on a tap (#300): a page you work in should not talk by itself.
+        if (!firstRun &&
+            !advanced
+        ) {
+            SoundButton("settings", listOf(stringResource(R.string.voice_settings)), autoRead = false)
         }
-        if (showSound && below) SoundButton("settings", soundLines, autoRead = false)
     }
 }
 
