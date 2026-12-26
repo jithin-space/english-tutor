@@ -1,5 +1,6 @@
 package io.github.jithinspace.englishtutor.ui.conversation
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
@@ -58,5 +59,13 @@ class PracticeTurnTest {
 
         compose.onNode(hasContentDescription("You: I ask the AI tool.")).assertIsDisplayed()
         compose.onNodeWithText("Tell me about your stand-up.").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a turn sent without new words keeps the old turn and does not draw a second YOU block`() {
+        show(ConversationUiState(messages = listOf(question, words, reply), sendingSinceMillis = 1L))
+
+        compose.onAllNodes(hasContentDescription("You: I ask the AI tool.")).assertCountEquals(1)
+        compose.onNodeWithText("Nice, that saves time. How will you decide?").assertIsDisplayed()
     }
 }
