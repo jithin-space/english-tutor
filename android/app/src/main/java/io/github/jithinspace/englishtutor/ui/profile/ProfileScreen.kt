@@ -1,5 +1,6 @@
 package io.github.jithinspace.englishtutor.ui.profile
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -21,22 +23,28 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
 import io.github.jithinspace.englishtutor.data.profile.Level
 import io.github.jithinspace.englishtutor.data.profile.Strictness
-import io.github.jithinspace.englishtutor.ui.components.ChoiceSheetRow
 import io.github.jithinspace.englishtutor.ui.components.ChoiceSwitcher
 import io.github.jithinspace.englishtutor.ui.components.EdgeTextButton
+import io.github.jithinspace.englishtutor.ui.components.ExplainButton
+import io.github.jithinspace.englishtutor.ui.components.ExplainLine
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.theme.EyebrowStyle
 import io.github.jithinspace.englishtutor.ui.theme.SecondaryStyle
@@ -166,35 +174,7 @@ private fun ProfileForm(
         Field(R.string.profile_tutor_name, state.tutorName, MAX_NAME_CHARS) { text ->
             viewModel.edit { it.copy(tutorName = text) }
         }
-        ChoiceGroup(
-            title = R.string.profile_level,
-            options = Level.entries,
-            selected = state.level,
-            label = { stringResource(levelLabel(it)) },
-        ) { choice -> viewModel.edit { it.copy(level = if (it.level == choice) null else choice) } }
-        ChoiceGroup(
-            title = R.string.profile_strictness,
-            options = Strictness.entries,
-            selected = state.strictness,
-            label = { stringResource(strictnessLabel(it)) },
-        ) { choice -> viewModel.edit { it.copy(strictness = if (it.strictness == choice) null else choice) } }
-        Field(R.string.profile_goals, state.goals, MAX_TEXT_CHARS) { text -> viewModel.edit { it.copy(goals = text) } }
-        Field(R.string.profile_job, state.jobDomain, MAX_TEXT_CHARS) { text ->
-            viewModel.edit { it.copy(jobDomain = text) }
-        }
-        Field(R.string.profile_language, state.nativeLanguage, MAX_NAME_CHARS) { text ->
-            viewModel.edit { it.copy(nativeLanguage = text) }
-        }
-        Field(R.string.profile_interests, state.interestsText, MAX_INTERESTS * (MAX_INTEREST_CHARS + 2)) { text ->
-            viewModel.edit { it.copy(interestsText = text) }
-        }
-        ChoiceSheetRow(
-            label = stringResource(R.string.profile_target),
-            options = DAILY_TARGETS.map { it to stringResource(R.string.profile_minutes, it) },
-            selected = state.dailyTargetMinutes,
-            onSelect = { choice -> viewModel.edit { it.copy(dailyTargetMinutes = choice) } },
-            clearable = true,
-        )
+        ProfileChoiceRows(state, viewModel)
         Spacer(Modifier.height(Spacing.s))
     }
 }
@@ -215,22 +195,26 @@ private fun Field(
     )
 }
 
-/** One choice out of three, as a switcher with a tick; tap the chosen part again to clear it. */
+/** One choice out of three, as a switcher; tap the chosen part again to clear it. [help] is the "?" after the title. */
 @Composable
 private fun <T> ChoiceGroup(
-    title: Int,
+    title: String,
     options: List<T>,
     selected: T?,
     label: @Composable (T) -> String,
+    help: @Composable () -> Unit,
     onChoose: (T) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-        Text(
-            stringResource(title).uppercase(),
-            style = EyebrowStyle,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.semantics { heading() },
-        )
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                title.uppercase(),
+                style = EyebrowStyle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.semantics { heading() },
+            )
+            help()
+        }
         ChoiceSwitcher(
             options = options.map { label(it) },
             selected = options.indexOf(selected).takeIf { it >= 0 },
@@ -238,6 +222,155 @@ private fun <T> ChoiceGroup(
         )
     }
 }
+
+@Composable
+private fun ProfileChoiceRows(
+    state: ProfileUiState,
+    viewModel: ProfileViewModel,
+) {
+    ChoiceGroup(
+        title = stringResource(R.string.profile_level),
+        options = Level.entries,
+        selected = state.level,
+        label = { stringResource(levelLabel(it)) },
+        help = {
+            ExplainButton(
+                description = stringResource(R.string.profile_explain_level),
+                title = stringResource(R.string.profile_level),
+                lines =
+                    Level.entries.map {
+                        ExplainLine(stringResource(levelLabel(it)), stringResource(levelText(it)), it == state.level)
+                    },
+            )
+        },
+    ) { choice -> viewModel.edit { it.copy(level = if (it.level == choice) null else choice) } }
+    val strictTitle = stringResource(R.string.profile_strictness_for, tutorName())
+    ChoiceGroup(
+        title = strictTitle,
+        options = Strictness.entries,
+        selected = state.strictness,
+        label = { stringResource(strictnessLabel(it)) },
+        help = {
+            ExplainButton(
+                description = stringResource(R.string.profile_explain_corrections),
+                title = strictTitle,
+                lines =
+                    Strictness.entries.map {
+                        ExplainLine(
+                            stringResource(strictnessLabel(it)),
+                            stringResource(strictnessText(it), tutorName()),
+                            it == state.strictness,
+                        )
+                    },
+            )
+        },
+    ) { choice -> viewModel.edit { it.copy(strictness = if (it.strictness == choice) null else choice) } }
+    ProfileListRows(state, viewModel)
+    ChoiceGroup(
+        title = stringResource(R.string.profile_target),
+        options = DAILY_TARGETS,
+        selected = state.dailyTargetMinutes,
+        label = { stringResource(R.string.profile_minutes, it) },
+        help = {
+            ExplainButton(
+                description = stringResource(R.string.profile_explain_target),
+                title = stringResource(R.string.profile_target),
+                body = stringResource(R.string.profile_target_text),
+            )
+        },
+    ) { choice ->
+        viewModel.edit {
+            it.copy(
+                dailyTargetMinutes =
+                    if (it.dailyTargetMinutes ==
+                        choice
+                    ) {
+                        null
+                    } else {
+                        choice
+                    },
+            )
+        }
+    }
+}
+
+private enum class ProfileList { Goals, Work, Language, Interests }
+
+/** The four rows that show what was chosen and open the welcome's own lists in a window. */
+@Composable
+private fun ProfileListRows(
+    state: ProfileUiState,
+    viewModel: ProfileViewModel,
+) {
+    var open by remember { mutableStateOf<ProfileList?>(null) }
+    Column {
+        ProfileRow(stringResource(R.string.profile_goals), state.goals) { open = ProfileList.Goals }
+        ProfileRow(stringResource(R.string.profile_job), state.jobDomain) { open = ProfileList.Work }
+        ProfileRow(stringResource(R.string.profile_language), state.nativeLanguage) { open = ProfileList.Language }
+        ProfileRow(stringResource(R.string.profile_interests), state.interestsText) { open = ProfileList.Interests }
+    }
+    val close = { open = null }
+    when (open) {
+        ProfileList.Goals -> GoalsSheet(state.goals, { text -> viewModel.edit { it.copy(goals = text) } }, close)
+        ProfileList.Work -> WorkSheet(state.jobDomain, { text -> viewModel.edit { it.copy(jobDomain = text) } }, close)
+        ProfileList.Language ->
+            LanguageSheet(state.nativeLanguage, { text -> viewModel.edit { it.copy(nativeLanguage = text) } }, close)
+        ProfileList.Interests ->
+            InterestsSheet(state.interestsText, { text -> viewModel.edit { it.copy(interestsText = text) } }, close)
+        null -> Unit
+    }
+}
+
+/** A row of the profile: the small label, the saved words under it (or "Not chosen"), and a chevron. */
+@Composable
+private fun ProfileRow(
+    label: String,
+    value: String,
+    onClick: () -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(
+                        role = Role.Button,
+                        onClick = onClick,
+                    ).padding(vertical = 10.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(label, style = SecondaryStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    value.ifBlank { stringResource(R.string.profile_not_chosen) },
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Icon(
+                painterResource(R.drawable.ic_caret_right),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    }
+}
+
+private fun levelText(level: Level): Int =
+    when (level) {
+        Level.Beginner -> R.string.profile_level_beginner_text
+        Level.Intermediate -> R.string.profile_level_intermediate_text
+        Level.Advanced -> R.string.profile_level_advanced_text
+    }
+
+private fun strictnessText(strictness: Strictness): Int =
+    when (strictness) {
+        Strictness.Gentle -> R.string.profile_strict_gentle_text
+        Strictness.Normal -> R.string.profile_strict_normal_text
+        Strictness.Strict -> R.string.profile_strict_strict_text
+    }
 
 private fun levelLabel(level: Level): Int =
     when (level) {
