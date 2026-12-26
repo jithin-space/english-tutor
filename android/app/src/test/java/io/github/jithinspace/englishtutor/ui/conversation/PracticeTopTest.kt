@@ -23,9 +23,9 @@ class PracticeTopTest {
     fun `before her first words the timer shows the chosen length quietly and says nothing to TalkBack`() {
         compose.setContent { SessionTimer(ConversationUiState(phase = Phase.Starting, minutes = 5)) }
 
-        compose.onNodeWithText("5:00").assertExists()
+        compose.onNodeWithText("5:00", useUnmergedTree = true).assertExists()
         // The counting timer carries a spoken description; the quiet one has none.
-        compose.onNode(hasContentDescription("minutes", substring = true)).assertDoesNotExist()
+        compose.onNode(hasContentDescription("minutes", substring = true), useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -34,15 +34,15 @@ class PracticeTopTest {
             ConversationUiState(phase = Phase.Active, minutes = 5, timerStartMillis = monotonicMillis())
         compose.setContent { SessionTimer(started) }
 
-        compose.onNodeWithText("5:00").assertExists()
-        compose.onNode(hasContentDescription("minutes", substring = true)).assertExists()
+        compose.onNodeWithText("5:00", useUnmergedTree = true).assertExists()
+        compose.onNode(hasContentDescription("minutes", substring = true), useUnmergedTree = true).assertExists()
     }
 
     @Test
     fun `no length known yet shows no timer at all`() {
         compose.setContent { SessionTimer(ConversationUiState(phase = Phase.Starting)) }
 
-        compose.onNodeWithText("5:00").assertDoesNotExist()
+        compose.onNodeWithText("5:00", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
