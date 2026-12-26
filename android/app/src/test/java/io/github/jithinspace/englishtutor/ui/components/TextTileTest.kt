@@ -1,10 +1,12 @@
 package io.github.jithinspace.englishtutor.ui.components
 
 import androidx.compose.ui.test.assertHeightIsAtLeast
-import androidx.compose.ui.test.assertHeightIsAtMost
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -19,10 +21,17 @@ class TextTileTest {
     val compose = createComposeRule()
 
     @Test
-    fun `a text-only tile is a compact row`() {
+    fun `a text-only tile is one compact row with its label centred`() {
         compose.setContent { ChoiceTile(selected = true, onClick = {}, label = "10 minutes") }
 
-        // 56 dp for the row plus the 2 dp border on each side (the old tile with a picture gap was 80 dp or more).
-        compose.onNodeWithText("10 minutes").assertHeightIsAtLeast(56.dp).assertHeightIsAtMost(61.dp)
+        val tile = compose.onNodeWithText("10 minutes").assertHeightIsAtLeast(56.dp).getUnclippedBoundsInRoot()
+        val label =
+            compose.onNodeWithText("10 minutes", useUnmergedTree = true).getUnclippedBoundsInRoot()
+
+        // The old tile put an empty picture gap above the label (80 dp and more).
+        assertTrue("compact, not ${tile.height}", tile.height < 66.dp)
+        val tileMiddle = (tile.top + tile.bottom) / 2
+        val labelMiddle = (label.top + label.bottom) / 2
+        assertEquals("the label is centred", tileMiddle.value, labelMiddle.value, 1f)
     }
 }

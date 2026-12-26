@@ -131,7 +131,9 @@ private fun TileHeader(
                 .then(
                     press,
                 ).defaultMinSize(minHeight = if (textOnly) TextTileMinHeight else Chooser.TileMinHeight)
-                .chooserPadding(),
+                .then(
+                    if (textOnly) Modifier.padding(horizontal = 12.dp, vertical = 4.dp) else Modifier.chooserPadding(),
+                ),
     ) {
         if (leading == null && icon == null) {
             // Text only: a compact row, the label and the circle or tick on one centred line.
