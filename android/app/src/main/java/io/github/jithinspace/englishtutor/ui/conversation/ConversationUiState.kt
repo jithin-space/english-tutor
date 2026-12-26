@@ -115,6 +115,14 @@ data class ConversationUiState(
 
     val isSending: Boolean get() = sendingSinceMillis != null
 
+    /**
+     * The tutor's voice is really heard: a reply is playing and either its first sentence has started (the words are
+     * then in [liveText]) or the message already has its text (a replay). An early reply has no text and no sound
+     * for a moment while its first sentence loads: then nothing is heard yet and the page must not say so.
+     */
+    val tutorHeard: Boolean
+        get() = playingMessageId != null && (liveText != null || question?.text?.isNotBlank() == true)
+
     /** The tutor's latest words: the question in focus. */
     val question: ChatMessage.Tutor? get() = messages.lastOrNull { it is ChatMessage.Tutor } as? ChatMessage.Tutor
 
