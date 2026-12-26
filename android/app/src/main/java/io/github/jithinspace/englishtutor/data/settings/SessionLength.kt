@@ -18,7 +18,7 @@ interface SessionLength {
 
     companion object {
         /** What a learner who has not chosen gets. */
-        const val DEFAULT_MINUTES = 10
+        const val DEFAULT_MINUTES = 5
     }
 }
 
