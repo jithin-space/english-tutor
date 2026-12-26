@@ -13,11 +13,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import io.github.jithinspace.englishtutor.R
 import kotlinx.coroutines.delay
 
+/** Marks the timer for tests: its text is hidden from the accessibility tree on purpose. */
+internal const val TIMER_TAG = "session_timer"
 private const val TICK_MILLIS = 1_000L
 private const val SECONDS_PER_MINUTE = 60L
 
@@ -47,7 +50,15 @@ internal fun SessionTimer(
     if (start == null) {
         // Before her first words the chosen length shows quietly, so the bar is not empty and nothing moves later.
         val total = state.totalMinutes ?: return
-        TimerText(total, 0, MaterialTheme.colorScheme.onSurfaceVariant, modifier.clearAndSetSemantics {})
+        TimerText(
+            total,
+            0,
+            MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier.clearAndSetSemantics {
+                testTag =
+                    TIMER_TAG
+            },
+        )
         return
     }
     val frozen = state.frozenElapsedMillis
@@ -71,14 +82,21 @@ internal fun SessionTimer(
         TimerText(
             text = stringResource(R.string.time_up_label),
             color = MaterialTheme.colorScheme.onSurface,
-            modifier = modifier.clearAndSetSemantics { contentDescription = spoken },
+            modifier =
+                modifier.clearAndSetSemantics {
+                    testTag = TIMER_TAG
+                    contentDescription = spoken
+                },
         )
     } else {
         TimerText(
             minutes.toInt(),
             rest.toInt(),
             MaterialTheme.colorScheme.onSurface,
-            modifier.clearAndSetSemantics { contentDescription = spoken },
+            modifier.clearAndSetSemantics {
+                testTag = TIMER_TAG
+                contentDescription = spoken
+            },
         )
     }
 }

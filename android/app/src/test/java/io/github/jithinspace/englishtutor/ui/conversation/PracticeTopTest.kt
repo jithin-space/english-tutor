@@ -3,6 +3,7 @@ package io.github.jithinspace.englishtutor.ui.conversation
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import org.junit.Assert.assertEquals
@@ -23,7 +24,7 @@ class PracticeTopTest {
     fun `before her first words the timer shows the chosen length quietly and says nothing to TalkBack`() {
         compose.setContent { SessionTimer(ConversationUiState(phase = Phase.Starting, minutes = 5)) }
 
-        compose.onNodeWithText("5:00", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(TIMER_TAG, useUnmergedTree = true).assertExists()
         // The counting timer carries a spoken description; the quiet one has none.
         compose.onNode(hasContentDescription("minutes", substring = true), useUnmergedTree = true).assertDoesNotExist()
     }
@@ -34,15 +35,20 @@ class PracticeTopTest {
             ConversationUiState(phase = Phase.Active, minutes = 5, timerStartMillis = monotonicMillis())
         compose.setContent { SessionTimer(started) }
 
-        compose.onNodeWithText("5:00", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(TIMER_TAG, useUnmergedTree = true).assertExists()
         compose.onNode(hasContentDescription("minutes", substring = true), useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `the full length counts as 5 minutes before she speaks`() {
+        assertEquals(300L, timerSeconds(0, 5))
     }
 
     @Test
     fun `no length known yet shows no timer at all`() {
         compose.setContent { SessionTimer(ConversationUiState(phase = Phase.Starting)) }
 
-        compose.onNodeWithText("5:00", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag(TIMER_TAG, useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
