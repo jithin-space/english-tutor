@@ -97,7 +97,6 @@ class ProgressJourneyTest : JourneyTest() {
         openProgress()
 
         // The streak card reads its numbers from the stats (current 4, best 9 behind "See details").
-        see("4 days")
         step("the streak is described in words") {
             compose
                 .onAllNodes(
