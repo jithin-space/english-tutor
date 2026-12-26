@@ -205,7 +205,7 @@ internal fun EndQuestion(
 
 /** "2 min 48 s", or "48 s" under a minute. */
 @Composable
-private fun spokenDuration(millis: Long): String {
+internal fun spokenDuration(millis: Long): String {
     val total = (millis / 1000).coerceAtLeast(0)
     val minutes = (total / 60).toInt()
     val seconds = (total % 60).toInt()

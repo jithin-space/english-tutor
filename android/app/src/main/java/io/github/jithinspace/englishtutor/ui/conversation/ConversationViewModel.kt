@@ -148,6 +148,7 @@ class ConversationViewModel
                     tutorName = session.tutorName,
                     minutes = session.minutes,
                     startSlow = false,
+                    resumed = requestedContinue != null,
                 )
             }
             play(greeting)

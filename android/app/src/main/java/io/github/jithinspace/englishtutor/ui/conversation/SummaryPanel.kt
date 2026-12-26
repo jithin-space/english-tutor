@@ -62,6 +62,7 @@ internal fun SummaryPanel(
     tip: TipActions,
     spoken: SpokenNow = SpokenNow(),
     elapsedMillis: Long? = null,
+    words: Int? = summary.learnerWords.takeIf { it > 0 },
 ) {
     var details by rememberSaveable { mutableStateOf(false) }
     Column(
@@ -70,7 +71,7 @@ internal fun SummaryPanel(
     ) {
         if (summary.hasSpeech) {
             SummaryTopRow(summary.shownLines.map { it.text }.filter { it.isNotBlank() })
-            NumbersCard(summary, talkTime(elapsedMillis, minutes))
+            NumbersCard(summary, talkTime(elapsedMillis, minutes), words)
             SpokenPart(SummaryPart.HowItWent, spoken) { SummaryHeadline(summary.summary) }
             SpokenPart(SummaryPart.NextStep, spoken) { PractiseNextRows(summary) }
             DetailsRow(details) { details = !details }

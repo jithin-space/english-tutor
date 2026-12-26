@@ -103,6 +103,8 @@ data class ConversationUiState(
     val tipProblem: Boolean = false,
     /** True when a start has taken more than 20 seconds: the page offers "Try again". */
     val startSlow: Boolean = false,
+    /** True for a talk that continues an earlier one: its earlier turns are not in the app (no word count). */
+    val resumed: Boolean = false,
 ) {
     /** The goodbye has been heard: time to show "Keep practising" and end the session. */
     val goodbyeHeard: Boolean get() = endsAfterReply && playingMessageId == null && phase == Phase.Active
