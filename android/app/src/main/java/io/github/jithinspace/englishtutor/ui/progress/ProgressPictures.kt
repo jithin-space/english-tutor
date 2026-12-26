@@ -85,6 +85,9 @@ internal fun barTop(
     return maxOf(tallest, targetMinutes?.toDouble() ?: 0.0).takeIf { it > 0.0 } ?: 1.0
 }
 
+/** Minutes for TalkBack: a day that was practised never reads as 0 (under half a minute counts as 1). */
+internal fun spokenMinutes(minutes: Double): Int = minutes.roundToInt().coerceAtLeast(1)
+
 /**
  * Bar heights for a week of minutes: the busiest day (or the goal, when higher) is full height, a practised day is
  * never thinner than a stub.
@@ -118,7 +121,7 @@ internal fun StreakBarsCard(
             .filter { it.sessions > 0 }
             .joinToString(
                 ", ",
-            ) { "${it.date.dayOfWeek.getDisplayName(DayTextStyle.FULL, locale)} ${it.minutes.roundToInt()}" }
+            ) { "${it.date.dayOfWeek.getDisplayName(DayTextStyle.FULL, locale)} ${spokenMinutes(it.minutes)}" }
             .ifEmpty { stringResource(R.string.progress_no_practice_yet) }
     val goal = targetMinutes?.let { " " + stringResource(R.string.progress_goal_spoken, it) }.orEmpty()
     val spoken = stringResource(R.string.progress_streak_spoken, streakText, perDay) + goal
