@@ -16,6 +16,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -25,12 +29,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.jithinspace.englishtutor.R
-import io.github.jithinspace.englishtutor.data.PracticeDay
 import io.github.jithinspace.englishtutor.data.SessionSummary
 import io.github.jithinspace.englishtutor.data.SummaryAction
 import io.github.jithinspace.englishtutor.data.SummaryPart
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
-import io.github.jithinspace.englishtutor.ui.components.entrance
 import io.github.jithinspace.englishtutor.ui.feedback.FeedbackBlock
 import io.github.jithinspace.englishtutor.ui.feedback.FeedbackViewModel
 import io.github.jithinspace.englishtutor.ui.theme.DisplayStyle
@@ -47,43 +49,32 @@ internal fun sessionMinutes(elapsedMillis: Long?): Int =
     ((elapsedMillis ?: 0L) / MS_PER_MINUTE).toInt().coerceAtLeast(1)
 
 /**
- * End of a session, with little text: a title, three numbers, what to practise, one thing that went well, what is
- * next and "How did it feel?". The paragraph, all strengths and the talking share are behind "See details". The two
- * buttons are pinned below this panel by the screen ([SummaryButtons]).
+ * End of a session, key things in the first view: the top row, the numbers card (time, words, your share), what the
+ * tutor says and "Practise next". The rest sits behind one "See details" row and opens in place. The two buttons are
+ * pinned below this panel by the screen ([SummaryButtons]).
  */
 @Composable
 internal fun SummaryPanel(
     summary: SessionSummary,
     minutes: Int,
-    week: List<PracticeDay>,
     sessionId: String?,
     feedback: FeedbackViewModel,
     tip: TipActions,
     spoken: SpokenNow = SpokenNow(),
+    elapsedMillis: Long? = null,
 ) {
+    var details by rememberSaveable { mutableStateOf(false) }
     Column(
-        modifier = Modifier.fillMaxWidth().padding(top = Spacing.l),
+        modifier = Modifier.fillMaxWidth().padding(top = Spacing.s),
         verticalArrangement = Arrangement.spacedBy(Spacing.l),
     ) {
         if (summary.hasSpeech) {
-            SpokenPart(SummaryPart.HowItWent, spoken) {
-                SummaryHeader(
-                    summary.summary,
-                    Modifier.entrance(0),
-                    summary.spoken.map { it.text }.filter { it.isNotBlank() },
-                )
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.l), modifier = Modifier.entrance(1)) {
-                TalkingCard(summary, minutes)
-                if (week.isNotEmpty()) WeekCard(week, summary.currentStreakDays, summary.practisedToday)
-                SpokenPart(SummaryPart.WentWell, spoken) { WentWellSection(summary.strengths) }
-                summary.words?.let { SummaryWords(it, summary.wordsSaid) }
-                SpokenPart(SummaryPart.WorthFixing, spoken) {
-                    if (summary.errors.isEmpty()) NothingToFixCard() else FixSection(summary.errors)
-                }
-                SpokenPart(SummaryPart.NextStep, spoken) { NextTimeSection(summary, max = 1, withTip = true) }
-                summary.toneTip?.let { ToneTipSection(it, tip) }
-            }
+            SummaryTopRow(summary.shownLines.map { it.text }.filter { it.isNotBlank() })
+            NumbersCard(summary, talkTime(elapsedMillis, minutes))
+            SpokenPart(SummaryPart.HowItWent, spoken) { SummaryHeadline(summary.summary) }
+            SpokenPart(SummaryPart.NextStep, spoken) { PractiseNextRows(summary) }
+            DetailsRow(details) { details = !details }
+            if (details) SummaryDetails(summary, sessionId, feedback, tip)
         } else {
             Text(
                 stringResource(R.string.summary_done_eyebrow),
@@ -96,8 +87,26 @@ internal fun SummaryPanel(
                 style = SecondaryStyle,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (sessionId != null) FeedbackBlock(sessionId, feedback)
         }
-        if (sessionId != null) FeedbackBlock(sessionId, feedback, Modifier.entrance(2))
+    }
+}
+
+/** What "See details" opens: who did the talking, what went well, what to fix, the tip, and "How did it feel?". */
+@Composable
+private fun SummaryDetails(
+    summary: SessionSummary,
+    sessionId: String?,
+    feedback: FeedbackViewModel,
+    tip: TipActions,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.l)) {
+        ShareLine(summary)
+        WentWellSection(summary.strengths)
+        summary.words?.let { SummaryWords(it, summary.wordsSaid) }
+        if (summary.errors.isEmpty()) NothingToFixCard() else FixSection(summary.errors)
+        summary.toneTip?.let { ToneTipSection(it, tip) }
+        if (sessionId != null) FeedbackBlock(sessionId, feedback)
     }
 }
 
