@@ -281,7 +281,7 @@ private fun YourWords(
 @Composable
 private fun QuietCorrection(correction: Correction) {
     Text(
-        text = stringResource(R.string.correction_quiet, correction.corrected, correction.original),
+        text = stringResource(R.string.correction_quiet, correction.correctedForJoin, correction.originalForJoin),
         style = SecondaryStyle,
         fontWeight = FontWeight.Medium,
         color = MaterialTheme.colorScheme.onBackground,
