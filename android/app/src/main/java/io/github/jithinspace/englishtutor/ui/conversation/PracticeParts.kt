@@ -158,8 +158,8 @@ private fun TutorQuestion(
     val question = state.question
     // A streamed reply shows its words sentence by sentence as they are spoken; never ahead of the voice.
     val questionText = state.liveText ?: question?.text
-    if (questionText == null) {
-        // First turn: the tutor is getting ready.
+    if (questionText.isNullOrBlank()) {
+        // First turn, or an early reply whose first sentence is not heard yet: the tutor is getting ready.
         StartWaiting(slow = state.startSlow, onTryAgain = onTryAgainStart)
     } else {
         var revealed by remember(question?.id) { mutableStateOf(false) }
@@ -311,14 +311,7 @@ internal fun OrbZone(
             PrimaryButton(stringResource(R.string.mic_allow), onClick = onAskForMic)
             return
         }
-        val orbState =
-            when {
-                state.isRecording -> OrbState.Listening
-                // Lily's words are already playing (an early reply): not "Thinking" any more.
-                state.playingMessageId != null -> OrbState.Speaking
-                state.isSending || state.phase == Phase.Ending || state.phase == Phase.Starting -> OrbState.Thinking
-                else -> OrbState.Idle
-            }
+        val orbState = orbStateOf(state)
         // A tap-mode recording nobody ends is sent after a minute, so the microphone never stays on.
         LaunchedEffect(state.tapMode) {
             if (state.tapMode) {
@@ -365,15 +358,18 @@ internal fun OrbZone(
     }
 }
 
-/** While a session starts the talk button says why it is off; afterwards it keeps its usual label. */
-private fun talkLabelText(
+/**
+ * While a session starts, or her answer is on its way, the talk button is off and says why; otherwise it keeps its
+ * usual label. A button that is dimmed and ignores a tap must not say "Tap or hold to talk".
+ */
+internal fun talkLabelText(
     state: ConversationUiState,
     usual: Int,
 ): Int =
     when {
-        state.phase != Phase.Starting -> usual
-        state.startSlow -> R.string.talk_not_ready
-        else -> R.string.talk_almost_ready
+        state.phase == Phase.Starting -> if (state.startSlow) R.string.talk_not_ready else R.string.talk_almost_ready
+        state.phase == Phase.Active && state.isSending -> R.string.talk_wait
+        else -> usual
     }
 
 @Composable
@@ -443,3 +439,14 @@ private fun CancelRecordingButton(onCancel: () -> Unit) {
         Text(stringResource(R.string.talk_cancel), fontWeight = FontWeight.SemiBold)
     }
 }
+
+/** What the talk button and the status line show: the voice counts as heard only once it really starts. */
+private fun orbStateOf(state: ConversationUiState): OrbState =
+    when {
+        state.isRecording -> OrbState.Listening
+        // Lily's words are already playing (an early reply): not "Thinking" any more.
+        state.tutorHeard -> OrbState.Speaking
+        state.isSending || state.phase == Phase.Ending || state.phase == Phase.Starting ||
+            state.playingMessageId != null -> OrbState.Thinking
+        else -> OrbState.Idle
+    }

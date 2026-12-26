@@ -231,7 +231,9 @@ def validate_tutor_name(value: str) -> str:
 class SessionIn(BaseModel):
     tutor_name: str | None = None
     topic: str | None = None
-    topic_mode: Literal["free", "tutor_pick"] = "tutor_pick"
+    topic_mode: Literal["free", "tutor_pick", "random"] = "tutor_pick"
+    # "random": the server picks a topic from its list of everyday topics (never a card, never
+    # one of the learner's last topics). "tutor_pick": no topic; Lily offers the plan's step.
     # How long the learner wants to practise, in minutes. It must be one of SESSION_MINUTES.
     minutes: int | None = Field(default=None, ge=1, le=120)
     # The suggestion the learner tapped, from GET /opening. Stale or unknown ids are not errors.
@@ -251,7 +253,7 @@ class SessionIn(BaseModel):
     def _topic_matches_mode(self) -> "SessionIn":
         if self.topic_mode == "free" and not self.topic:
             raise ValueError("topic is required when topic_mode is free")
-        if self.topic_mode == "tutor_pick":
+        if self.topic_mode in ("tutor_pick", "random"):
             self.topic = None
         return self
 

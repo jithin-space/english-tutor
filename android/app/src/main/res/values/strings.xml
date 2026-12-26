@@ -198,6 +198,7 @@
     <string name="start_cancel">Cancel</string>
     <string name="talk_almost_ready">Almost ready</string>
     <string name="talk_not_ready">Not ready yet</string>
+    <string name="talk_wait">One moment</string>
     <string name="wait_eyebrow">WHILE YOU WAIT</string>
     <string name="wait_tip_short">One or two sentences are enough. You do not need a long answer.</string>
     <string name="wait_tip_words">If you cannot find a word, say it another way. %1$s will help.</string>

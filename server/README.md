@@ -263,7 +263,9 @@ backfilled on purpose).
 ### Choosing the session topic
 
 `POST /sessions` takes an optional `{"topic": "my cricket club", "topic_mode": "free"}`
-(`topic_mode` is `free` or `tutor_pick`, the default; `free` needs a topic of 1 to 100
+(`topic_mode` is `free`, `tutor_pick` (the default) or `random`; `random` makes the server pick one
+topic from its own list of everyday topics, never a card and never one of the learner's last 10
+topics; `free` needs a topic of 1 to 100
 characters, and `tutor_pick` ignores any topic). The answer has `topic`. With a topic the
 greeting asks about it and the tutor stays on it until the learner changes it. The topic
 goes to Claude as quoted data in the system prompt and never changes the correction rules.

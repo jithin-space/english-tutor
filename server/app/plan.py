@@ -10,6 +10,8 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from .patterns import is_named
+
 StepKind = Literal["topic", "roleplay", "mistake_practice", "words", "free_chat", "tone"]
 STEP_KINDS: tuple[str, ...] = (
     "topic",
@@ -29,6 +31,7 @@ TITLE_MAX = 100
 WHY_MAX = 200
 MAX_DROPPED = 10
 MIN_MATCH = 3
+MISTAKE_WHY = "A mistake that keeps coming back"
 
 
 @dataclass
@@ -75,6 +78,22 @@ class PlanInputs:
     practice_pattern: str | None = None  # top active pattern seen in enough talks (practice.py)
 
 
+def _unnamed_mistake_step(item: dict[str, Any]) -> bool:
+    """A stored step made from the catch-all pattern: "Other", a mistake that keeps coming back."""
+    pattern = item.get("pattern")
+    if isinstance(pattern, str) and not is_named(pattern):
+        return True
+    title = str(item.get("title", "")).strip().lower()
+    return title in {"other", "other mistakes"} and item.get("why") == MISTAKE_WHY
+
+
+def clean_focus(focus: str | None) -> str | None:
+    """A saved focus skill that is only the catch-all name is no focus."""
+    if focus and focus.strip().lower() in {"other", "other mistakes"}:
+        return None
+    return focus
+
+
 def pattern_title(pattern: str) -> str:
     """'past_tense' becomes 'Past tense'."""
     words = pattern.replace("_", " ").strip()
@@ -110,6 +129,8 @@ def load_steps(text: str | None) -> list[Step]:
     for item in raw if isinstance(raw, list) else []:
         if not isinstance(item, dict) or item.get("kind") not in STEP_KINDS:
             continue
+        if _unnamed_mistake_step(item):
+            continue  # saved before "other" was kept out of the plan
         steps.append(
             Step(
                 id=str(item.get("id", "")),
@@ -141,21 +162,21 @@ def _candidates(data: PlanInputs) -> list[Step]:
     leader = _area_step(data)
     if leader is not None:  # grammar leads by the order below; words and situations go first
         found.append(leader)
-    for pattern in data.top_mistakes[:2]:
-        if pattern == data.practice_pattern:
+    for pattern in _named(data.top_mistakes)[:2]:
+        if pattern == data.practice_pattern and is_named(pattern):
             title = f"Practise {pattern_title(pattern).lower()}"[:TITLE_MAX]
             found.append(
                 Step(
                     "",
                     "mistake_practice",
                     title,
-                    "A mistake that keeps coming back",
+                    MISTAKE_WHY,
                     topic=title,
                     pattern=pattern,
                 )
             )
             continue
-        found.append(Step("", "topic", pattern_title(pattern), "A mistake that keeps coming back"))
+        found.append(Step("", "topic", pattern_title(pattern), MISTAKE_WHY))
     for title in data.last_focus_titles[:1]:
         found.append(
             Step(
@@ -180,6 +201,10 @@ def _candidates(data: PlanInputs) -> list[Step]:
         )
     found.append(Step("", "free_chat", "Free chat", "Talk about anything"))
     return found
+
+
+def _named(patterns: list[str]) -> list[str]:
+    return [p for p in patterns if is_named(p)]
 
 
 def _area_step(data: PlanInputs) -> Step | None:
@@ -234,7 +259,8 @@ def build_plan(previous: Plan | None, data: PlanInputs) -> Plan:
         candidate.skips = known.skips if known else 0
         steps.append(candidate)
     pinned_focus = bool(previous and previous.focus_pinned and previous.focus_skill)
-    focus = pattern_title(data.top_mistakes[0]) if data.top_mistakes else None
+    named = _named(data.top_mistakes)
+    focus = pattern_title(named[0]) if named else None
     if data.priority_area in FOCUS_TITLES:
         focus = FOCUS_TITLES[data.priority_area]
     if focus is None and data.last_focus_titles:
