@@ -31,5 +31,8 @@ class PageVoiceViewModel
             texts: List<String>,
         ) = voice.linesOpened(page, texts)
 
-        fun stop(reason: String) = voice.stop(reason)
+        fun stop(
+            reason: String,
+            onlyPage: String? = null,
+        ) = voice.stop(reason, onlyPage)
     }

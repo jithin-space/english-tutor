@@ -66,9 +66,15 @@ fun SoundButton(
     val state by model.state.collectAsStateWithLifecycle()
     LaunchedEffect(page, lines, autoRead) {
         if (ownsReading) return@LaunchedEffect
-        if (lines.isNotEmpty() && autoRead) model.linesOpened(page, lines) else model.stop("page has nothing to read")
+        if (lines.isNotEmpty() &&
+            autoRead
+        ) {
+            model.linesOpened(page, lines)
+        } else {
+            model.stop("page has nothing to read", onlyPage = page)
+        }
     }
-    DisposableEffect(Unit) { onDispose { model.stop("page left") } }
+    DisposableEffect(Unit) { onDispose { model.stop("page left", onlyPage = page) } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { model.stop("app in background") }
     val on = state.enabled
     val word = stringResource(if (on) R.string.sound_on else R.string.sound_off)
