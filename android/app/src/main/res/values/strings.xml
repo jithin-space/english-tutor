@@ -313,6 +313,23 @@
         <item quantity="one">You practised on %d day this week.</item>
         <item quantity="other">You practised on %d days this week.</item>
     </plurals>
+    <string name="progress_in_a_row">in a row</string>
+    <string name="progress_streak_none">in a row. Talk today to start.</string>
+    <string name="progress_minutes_a_day">minutes a day</string>
+    <string name="progress_no_practice_yet">no practice yet</string>
+    <string name="progress_streak_spoken">Streak: %1$s in a row; minutes per day this week: %2$s.</string>
+    <string name="progress_tile_share">your share</string>
+    <string name="progress_tile_last_week">last week %1$d%%</string>
+    <string name="progress_tile_words">words per answer</string>
+    <string name="progress_tile_different">different words</string>
+    <string name="progress_before">before</string>
+    <string name="progress_now_bar">now</string>
+    <string name="progress_share_spoken">Your share of the talking: %1$d percent.</string>
+    <string name="progress_share_spoken_last">Your share of the talking: %1$d percent, last week %2$d percent.</string>
+    <string name="progress_bars_spoken">%1$s: %2$d.</string>
+    <string name="progress_bars_spoken_last">%1$s: %2$d, last week %3$d.</string>
+    <string name="progress_first_talk">First talk: %1$d words. Compare next week.</string>
+    <string name="progress_path_next">Your path · next</string>
     <string name="progress_streak_eyebrow">Your streak</string>
     <plurals name="progress_streak_days">
         <item quantity="one">%d day</item>

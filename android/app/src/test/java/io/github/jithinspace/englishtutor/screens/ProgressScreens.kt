@@ -8,8 +8,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.jithinspace.englishtutor.data.PracticeDay
+import io.github.jithinspace.englishtutor.data.PracticeStats
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
-import io.github.jithinspace.englishtutor.ui.progress.StreakCard
+import io.github.jithinspace.englishtutor.ui.progress.StreakBarsCard
 import io.github.jithinspace.englishtutor.ui.theme.EnglishTutorTheme
 import java.time.LocalDate
 
@@ -17,12 +18,33 @@ import java.time.LocalDate
 @Composable
 internal fun ProgressPieces(dark: Boolean) {
     val monday = LocalDate.of(2026, 12, 14)
-    val days = List(7) { PracticeDay(monday.plusDays(it.toLong()), sessions = if (it == 2) 0 else 1) }
+    val days =
+        List(7) {
+            PracticeDay(
+                monday.plusDays(it.toLong()),
+                sessions =
+                    if (it ==
+                        2
+                    ) {
+                        0
+                    } else {
+                        1
+                    },
+                minutes = if (it == 2) 0.0 else 3.0 + it,
+            )
+        }
     EnglishTutorTheme(darkTheme = dark) {
         Surface {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(24.dp)) {
-                StreakCard(streak = 3, best = 9, practisedDays = 6, days = days)
-                PrimaryButton("Practise: Job interview, past tense stories", onClick = {})
+                StreakBarsCard(
+                    PracticeStats(
+                        currentStreakDays = 3,
+                        practisedToday = true,
+                        practiceDaysLast7 = 6,
+                        last7Days = days,
+                    ),
+                )
+                PrimaryButton("Practise this now", onClick = {})
             }
         }
     }
