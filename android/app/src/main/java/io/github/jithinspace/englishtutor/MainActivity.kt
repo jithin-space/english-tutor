@@ -240,7 +240,6 @@ private fun TutorNavigation(root: RootViewModel = hiltViewModel()) {
                 val deleteRequest by entry.savedStateHandle.getStateFlow<String?>(KEY_DELETE, null).collectAsState()
                 PastConversationsScreen(
                     onBack = { navController.popBackStack() },
-                    onContinue = { navController.navigate(practiceRoute(null, continueId = it.id)) },
                     onStart = { navController.navigate(practiceRoute(null)) },
                     onOpen = { navController.navigate("$ROUTE_PAST/${Uri.encode(it.id)}") },
                     deleteRequest = deleteRequest,

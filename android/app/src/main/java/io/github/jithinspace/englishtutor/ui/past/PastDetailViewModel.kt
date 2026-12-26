@@ -6,8 +6,11 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.jithinspace.englishtutor.data.ConversationDetail
 import io.github.jithinspace.englishtutor.data.Outcome
+import io.github.jithinspace.englishtutor.data.SessionSummary
+import io.github.jithinspace.englishtutor.data.SummaryStatus
 import io.github.jithinspace.englishtutor.data.TutorError
 import io.github.jithinspace.englishtutor.data.TutorRepository
+import io.github.jithinspace.englishtutor.data.summary.SummarySource
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,14 +27,20 @@ data class PastDetailUiState(
     val detail: ConversationDetail? = null,
     val loading: Boolean = true,
     val problem: DetailProblem? = null,
+    /** The saved summary of this talk; null for an old or unfinished talk (that part is simply left out). */
+    val summary: SessionSummary? = null,
 )
 
-/** One past conversation (#304): its words, read only. A conversation that is no longer there says so. */
+/**
+ * One past conversation (#304): its summary (when one was saved) and its words, read only. The summary is only
+ * read, never asked for: an old talk without one shows the words alone, and nothing new is made or paid for.
+ */
 @HiltViewModel
 class PastDetailViewModel
     @Inject
     constructor(
         private val repository: TutorRepository,
+        private val summarySource: SummarySource,
         handle: SavedStateHandle,
     ) : ViewModel() {
         val conversationId: String = handle.get<String>(PAST_ID_ARG).orEmpty()
@@ -43,11 +52,23 @@ class PastDetailViewModel
             load()
         }
 
+        /** The saved summary, if the server has one; any other answer (pending, failed, none) leaves it out. */
+        private fun loadSummary() {
+            viewModelScope.launch {
+                val answer = summarySource.status(conversationId)
+                val ready = (answer as? Outcome.Success)?.value as? SummaryStatus.Ready
+                if (ready != null) _state.update { it.copy(summary = ready.summary) }
+            }
+        }
+
         fun load() {
             _state.update { it.copy(loading = true, problem = null) }
             viewModelScope.launch {
                 when (val result = repository.conversation(conversationId)) {
-                    is Outcome.Success -> _state.update { it.copy(detail = result.value, loading = false) }
+                    is Outcome.Success -> {
+                        _state.update { it.copy(detail = result.value, loading = false) }
+                        loadSummary()
+                    }
                     is Outcome.Failure ->
                         _state.update {
                             val gone = result.error == TutorError.SessionGone
