@@ -43,6 +43,7 @@ internal fun ProgressPieces(dark: Boolean) {
                         practiceDaysLast7 = 6,
                         last7Days = days,
                     ),
+                    targetMinutes = 10,
                 )
                 PrimaryButton("Practise this now", onClick = {})
             }
