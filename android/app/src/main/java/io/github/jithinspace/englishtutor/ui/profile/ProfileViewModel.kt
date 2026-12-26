@@ -67,7 +67,11 @@ internal fun parseInterests(text: String): List<String> =
         .distinctBy { it.lowercase() }
         .take(MAX_INTERESTS)
 
-internal val DAILY_TARGETS = listOf(5, 10, 15, 20, 30, 45, 60)
+/** The practice lengths offered anywhere in the app: 5, 10 and 15 minutes (longer ones cost more to run). */
+internal val DAILY_TARGETS = listOf(5, 10, 15)
+
+/** A saved goal from before this limit (up to 60) is shown, and saved again, as the nearest offered length. */
+internal fun shownTarget(minutes: Int?): Int? = minutes?.coerceIn(DAILY_TARGETS.first(), DAILY_TARGETS.last())
 
 /**
  * The learner's profile (#111). The whole profile is read first and the whole profile is sent back, because the
@@ -131,7 +135,7 @@ class ProfileViewModel
             jobDomain = profile.jobDomain,
             nativeLanguage = profile.nativeLanguage,
             interestsText = profile.interests.joinToString(", "),
-            dailyTargetMinutes = profile.dailyTargetMinutes,
+            dailyTargetMinutes = shownTarget(profile.dailyTargetMinutes),
             ageGroup = profile.ageGroup,
         )
 
