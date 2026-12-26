@@ -8,9 +8,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -197,7 +201,11 @@ internal fun PictureTiles(
     different: Metric,
     modifier: Modifier = Modifier,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s), modifier = modifier.fillMaxWidth()) {
+    // The tiles are as tall as the tallest one, so large text makes all three taller together.
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+        modifier = modifier.fillMaxWidth().height(IntrinsicSize.Max),
+    ) {
         ShareTile(share, Modifier.weight(1f))
         BarsTile(R.string.progress_tile_words, words, Modifier.weight(1f))
         BarsTile(R.string.progress_tile_different, different, Modifier.weight(1f))
@@ -212,26 +220,25 @@ private fun TileCard(
 ) {
     OutlinedCard(
         border = BorderStroke(2.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier.semantics { contentDescription = spoken },
+        modifier = modifier.fillMaxHeight().semantics { contentDescription = spoken },
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Bottom,
             modifier =
                 Modifier
-                    .fillMaxWidth()
-                    .height(
-                        TileHeight,
-                    ).padding(horizontal = Spacing.s, vertical = Spacing.m)
-                    .clearAndSetSemantics {
-                    },
+                    .heightIn(min = TileMinHeight)
+                    .fillMaxSize()
+                    .padding(horizontal = Spacing.s, vertical = Spacing.m)
+                    .clearAndSetSemantics {},
         ) {
             content()
         }
     }
 }
 
-private val TileHeight = 150.dp
+/** The least height of a tile; with large text it grows, and the three tiles stay equal. */
+private val TileMinHeight = 150.dp
 
 @Composable
 private fun ShareTile(
@@ -249,9 +256,7 @@ private fun ShareTile(
         }
     TileCard(spoken, modifier) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            if (value !=
-                null
-            ) {
+            if (value != null) {
                 ShareRing(value)
             } else {
                 Text("–", style = BigStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
