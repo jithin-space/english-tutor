@@ -116,6 +116,17 @@ data class ConversationUiState(
     val isSending: Boolean get() = sendingSinceMillis != null
 
     /**
+     * How many times the learner has spoken in this talk (a turn that heard words). A turn still being sent counts
+     * as one, even before its words have come back: ending then must not throw it away as "said nothing".
+     */
+    val learnerTurns: Int
+        get() =
+            messages
+                .count {
+                    it is ChatMessage.Learner && it.transcript.isNotBlank()
+                }.coerceAtLeast(if (isSending) 1 else 0)
+
+    /**
      * The tutor's voice is really heard: a reply is playing and either its first sentence has started (the words are
      * then in [liveText]) or the message already has its text (a replay). An early reply has no text and no sound
      * for a moment while its first sentence loads: then nothing is heard yet and the page must not say so.

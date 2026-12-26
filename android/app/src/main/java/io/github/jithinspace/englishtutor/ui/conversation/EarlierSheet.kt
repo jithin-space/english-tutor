@@ -119,7 +119,12 @@ private fun LearnerBlock(message: ChatMessage.Learner) {
     val correction = message.corrections.firstOrNull()
     val said =
         correction?.let {
-            stringResource(R.string.transcript_you_said_correction, message.transcript, it.corrected, it.original)
+            stringResource(
+                R.string.transcript_you_said_correction,
+                message.transcript,
+                it.correctedForJoin,
+                it.originalForJoin,
+            )
         } ?: stringResource(R.string.transcript_you_said, message.transcript)
     Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -145,7 +150,7 @@ private val LearnerBlockShape =
 @Composable
 private fun QuietCorrection(correction: Correction) {
     Text(
-        text = stringResource(R.string.correction_quiet, correction.corrected, correction.original),
+        text = stringResource(R.string.correction_quiet, correction.correctedForJoin, correction.originalForJoin),
         style = SecondaryStyle,
         fontWeight = FontWeight.Medium,
         color = MaterialTheme.colorScheme.onBackground,

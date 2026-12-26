@@ -3,9 +3,11 @@ package io.github.jithinspace.englishtutor.ui.conversation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.jithinspace.englishtutor.audio.NoSummaryVoice
 import io.github.jithinspace.englishtutor.audio.Player
 import io.github.jithinspace.englishtutor.audio.Recorder
 import io.github.jithinspace.englishtutor.audio.Recording
+import io.github.jithinspace.englishtutor.audio.SummaryVoice
 import io.github.jithinspace.englishtutor.data.Correction
 import io.github.jithinspace.englishtutor.data.LilyAction
 import io.github.jithinspace.englishtutor.data.Outcome
@@ -35,7 +37,8 @@ import kotlinx.coroutines.launch
 import java.util.UUID
 import javax.inject.Inject
 
-@Suppress("TooManyFunctions") // One function per thing the learner can do; splitting them would hide the list.
+// One function per thing the learner can do; splitting them would hide the list. The services come by injection.
+@Suppress("TooManyFunctions", "LongParameterList")
 @HiltViewModel
 class ConversationViewModel
     @Inject
@@ -46,6 +49,7 @@ class ConversationViewModel
         settings: SettingsRepository,
         private val sessionLength: SessionLength,
         private val summarySource: SummarySource,
+        private val summaryVoice: SummaryVoice = NoSummaryVoice,
     ) : ViewModel() {
         private val _state = MutableStateFlow(ConversationUiState())
         val state: StateFlow<ConversationUiState> = _state.asStateFlow()
@@ -297,6 +301,8 @@ class ConversationViewModel
                     is Outcome.Success ->
                         when (val status = answer.value) {
                             is SummaryStatus.Ready -> {
+                                // The page stays on "Preparing" until her first line is loaded (at most 4 s).
+                                summaryVoice.ready(status.summary.spoken.map { it.text })
                                 _state.update {
                                     it.copy(phase = Phase.Ended, summary = status.summary, summarySessionId = id)
                                 }
@@ -341,6 +347,20 @@ class ConversationViewModel
                 val stats = (repository.stats() as? Outcome.Success)?.value ?: return@launch
                 _state.update { it.copy(week = stats.last7Days) }
             }
+        }
+
+        /**
+         * Leaves a talk in which the learner has said nothing: no summary is asked for (it would cost a model call for
+         * nothing). The empty talk stays open on the server until it closes it by itself.
+         */
+        fun leaveEmpty() {
+            stopPlayback()
+            turnJob?.cancel()
+            turnJob = null
+            discardPending()
+            if (_state.value.isRecording) recorder.cancel()
+            sessionId = null
+            _state.value = ConversationUiState(isConfigured = _state.value.isConfigured)
         }
 
         /** Gives up on a reply that is taking too long and ends the session (the "Cancel and end" path). */
