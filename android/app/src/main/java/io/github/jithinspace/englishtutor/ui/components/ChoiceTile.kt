@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 
 private const val DIMMED = 0.5f
+private val TextTileMinHeight = 56.dp
 
 /**
  * A picture tile: pick one (round badge) or pick several ([multiple], square badge). Picture at the top left, badge
@@ -121,32 +122,46 @@ private fun TileHeader(
     leading: (@Composable () -> Unit)?,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val textOnly = leading == null && icon == null
     Column(
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
         modifier =
             Modifier
                 .fillMaxWidth()
                 .then(
                     press,
-                ).defaultMinSize(minHeight = Chooser.TileMinHeight)
+                ).defaultMinSize(minHeight = if (textOnly) TextTileMinHeight else Chooser.TileMinHeight)
                 .chooserPadding(),
     ) {
-        Row(verticalAlignment = Alignment.Top, modifier = Modifier.fillMaxWidth()) {
-            when {
-                leading != null -> leading()
-                icon != null ->
+        if (leading == null && icon == null) {
+            // Text only: a compact row, the label and the circle or tick on one centred line.
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    label,
+                    style = Chooser.label(selected),
+                    color = scheme.onBackground,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.size(Chooser.TileGap))
+                ChooserBadge(chosen = selected, multiple = multiple, error = error)
+            }
+        } else {
+            Row(verticalAlignment = Alignment.Top, modifier = Modifier.fillMaxWidth()) {
+                if (leading != null) {
+                    leading()
+                } else if (icon != null) {
                     Icon(
                         painterResource(icon),
                         contentDescription = null,
                         tint = scheme.onBackground,
                         modifier = Modifier.size(Chooser.TileIcon),
                     )
-                else -> Spacer(Modifier.height(Chooser.TileIcon))
+                }
+                Spacer(Modifier.weight(1f))
+                ChooserBadge(chosen = selected, multiple = multiple, error = error)
             }
-            Spacer(Modifier.weight(1f))
-            ChooserBadge(chosen = selected, multiple = multiple, error = error)
+            Text(label, style = Chooser.label(selected), color = scheme.onBackground)
         }
-        Text(label, style = Chooser.label(selected), color = scheme.onBackground)
         if (text != null) {
             Text(
                 text,
