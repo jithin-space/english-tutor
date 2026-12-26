@@ -35,7 +35,7 @@ class TalkFiguresTest {
 
     @Test
     fun `most of the chosen length earns the whole-session line`() {
-        assertEquals(Praise.WholeSession, praiseOf(talk(listOf("a", "b"), minutes = 10, elapsedMinutes = 8.0)))
+        assertEquals(Praise.WholeSession, praiseOf(talk(listOf("a", "b", "c"), minutes = 10, elapsedMinutes = 8.0)))
         assertEquals(Praise.WellDone, praiseOf(talk(listOf("a", "b", "c"), minutes = 10, elapsedMinutes = 7.9)))
     }
 
