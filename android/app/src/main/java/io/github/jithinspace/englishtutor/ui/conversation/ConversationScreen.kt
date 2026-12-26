@@ -194,7 +194,6 @@ private fun PhaseBody(
                 topicActions = TopicActions(onAnother = actions.onChangeTopic, onRetry = viewModel::changeTopic),
                 onShowEarlier = actions.onShowEarlier,
                 onTryAgainStart = viewModel::retryStart,
-                replyPosition = viewModel.replyPosition.collectAsStateWithLifecycle(),
                 listenFirst = listenFirst,
             )
         Phase.Ended ->

@@ -213,6 +213,8 @@
     <string name="practice_getting_ready">%1$s is getting ready</string>
     <string name="correction_label">Correction</string>
     <string name="say_it_again">Say it again</string>
+    <string name="better_way_label">A better way</string>
+    <string name="better_way_spoken">A better way: %1$s, not %2$s</string>
     <string name="correction_quiet">%1$s, not %2$s</string>
     <string name="hold_to_speak">Hold to speak</string>
     <string name="talk_hold">Hold to talk</string>
