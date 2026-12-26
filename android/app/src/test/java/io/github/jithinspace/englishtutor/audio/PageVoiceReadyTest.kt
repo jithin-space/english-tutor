@@ -4,6 +4,7 @@ import io.github.jithinspace.englishtutor.data.ReplyAudio
 import io.github.jithinspace.englishtutor.data.guide.PageAudio
 import io.github.jithinspace.englishtutor.data.guide.SpokenLine
 import io.github.jithinspace.englishtutor.testing.FakeLilySpeaks
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
@@ -48,7 +49,7 @@ class PageVoiceReadyTest {
     private val lines = listOf("One.", "Two.")
 
     private fun voice(
-        scope: TestScope,
+        scope: CoroutineScope,
         audio: PageAudio,
         speaks: FakeLilySpeaks = FakeLilySpeaks(),
         player: Player = Instant(),
