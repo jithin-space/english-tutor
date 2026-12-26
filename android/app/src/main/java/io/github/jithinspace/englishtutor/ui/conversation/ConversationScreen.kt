@@ -8,6 +8,7 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -31,15 +32,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -47,15 +52,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jithinspace.englishtutor.R
-import io.github.jithinspace.englishtutor.data.SessionSummary
 import io.github.jithinspace.englishtutor.data.TutorError
 import io.github.jithinspace.englishtutor.ui.components.PrimaryButton
 import io.github.jithinspace.englishtutor.ui.feedback.FeedbackViewModel
-import io.github.jithinspace.englishtutor.ui.guide.PageVoiceViewModel
 import io.github.jithinspace.englishtutor.ui.plan.PlanSheet
 import io.github.jithinspace.englishtutor.ui.settings.DisplayPrefsViewModel
 import io.github.jithinspace.englishtutor.ui.theme.LocalTutorName
 import io.github.jithinspace.englishtutor.ui.theme.Spacing
+import io.github.jithinspace.englishtutor.ui.theme.rememberReduceMotion
 import io.github.jithinspace.englishtutor.ui.topic.TopicSheet
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -198,7 +202,7 @@ private fun PhaseBody(
                 SummaryPanel(
                     summary = it,
                     minutes = sessionMinutes(state.frozenElapsedMillis),
-                    week = state.week,
+                    elapsedMillis = state.frozenElapsedMillis,
                     sessionId = state.summarySessionId,
                     feedback = feedback,
                     spoken = spoken,
@@ -403,35 +407,53 @@ private fun ConversationScroll(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    var viewportTop by remember { mutableFloatStateOf(0f) }
+    var viewportHeight by remember { mutableIntStateOf(0) }
     // Outside the scroll, so the text ends above the navigation bar instead of running under it (Summary).
     BoxWithConstraints(
         modifier =
-            modifier.fillMaxWidth().then(
-                if (inSession ||
-                    !padNav
-                ) {
-                    Modifier
-                } else {
-                    Modifier.navigationBarsPadding()
-                },
-            ),
+            modifier
+                .onGloballyPositioned {
+                    viewportTop = it.positionInRoot().y
+                    viewportHeight = it.size.height
+                }.fillMaxWidth()
+                .then(
+                    if (inSession ||
+                        !padNav
+                    ) {
+                        Modifier
+                    } else {
+                        Modifier.navigationBarsPadding()
+                    },
+                ),
     ) {
         val scroll = rememberScrollState()
         // A touch or a scroll by hand never stops Lily (Jithin: only the sound button, leaving the page or starting a
         // practice does); she scrolls the page herself to the part she is talking about.
-        LaunchedEffect(scroll.maxValue, inSession) { scroll.scrollTo(scrollTarget(inSession, scroll.maxValue)) }
+        // The newest line at the bottom in a session; the Summary and the start page open at the top and stay where
+        // the learner or Lily scrolled them when their content grows ("See details").
+        LaunchedEffect(scroll.maxValue, inSession) { if (inSession) scroll.scrollTo(scroll.maxValue) }
+        LaunchedEffect(inSession) { if (!inSession) scroll.scrollTo(0) }
+        val reduceMotion by rememberUpdatedState(rememberReduceMotion())
+        val follow =
+            remember(scroll) { PageFollow(scroll, { viewportTop }, { viewportHeight }, { reduceMotion }) }
+        LaunchedEffect(follow) {
+            scroll.interactionSource.interactions.collect { if (it is DragInteraction) follow.handScrolled() }
+        }
         val spacing = Spacing.m
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(scroll)
-                    .heightIn(min = maxHeight)
-                    .padding(start = Spacing.page, end = Spacing.page, bottom = Spacing.l),
-            verticalArrangement =
-                if (inSession) Arrangement.spacedBy(spacing, Alignment.Bottom) else Arrangement.spacedBy(spacing),
-            content = content,
-        )
+        CompositionLocalProvider(LocalPageFollow provides follow) {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(scroll)
+                        .heightIn(min = maxHeight)
+                        .padding(start = Spacing.page, end = Spacing.page, bottom = Spacing.l),
+                verticalArrangement =
+                    if (inSession) Arrangement.spacedBy(spacing, Alignment.Bottom) else Arrangement.spacedBy(spacing),
+                content = content,
+            )
+        }
     }
 }
 
